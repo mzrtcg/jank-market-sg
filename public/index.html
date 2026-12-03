@@ -189,9 +189,19 @@ input[type=text],input[type=email],input[type=number],input[type=search],select,
 .lcard .name{font-size:14.5px;line-height:1.25;letter-spacing:-.005em}
 .lcard .price{font-size:19px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:6px}
 .lcard .mk{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
-.lcard .seller{margin-top:4px;color:var(--ink2)}
-.lcard .seller a{color:var(--ink);text-decoration:none;font-weight:600}
-.lcard .seller a:hover{color:var(--acc)}
+.lcard .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em}
+.lcard .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lcard .note{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lcard .foot{margin-top:auto;padding-top:8px;display:flex;flex-direction:column;gap:6px}
+.lcard .foot .actions{margin-top:0}
+.lcard .seller{display:flex;align-items:center;gap:6px;min-width:0;padding:5px 8px 5px 5px;border-radius:99px;background:var(--card2);border:1px solid var(--line);
+  color:var(--ink);text-decoration:none;font-size:12.5px;transition:border-color .15s,color .15s}
+.lcard .seller:hover{border-color:var(--acc);color:var(--acc)}
+.lcard .seller .av{margin:0;flex:none}
+.lcard .seller .sn{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.lcard .seller .sa{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 0}
+.lcard .seller .chev{margin-left:auto;color:var(--mut);font-weight:700;flex:none}
+.lcard .adminbar{margin-top:0}
 .lcard .actions .btn.pri{border-radius:10px}
 .lcard .actions [data-report]{flex:0 0 36px;border-color:transparent;background:transparent;color:var(--mut)}
 .lcard .actions [data-report]:hover{color:var(--bad)}
@@ -219,6 +229,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
   .grid{grid-template-columns:repeat(2,1fr);gap:10px}
   .lcard .price{font-size:17px}
   .searchbox kbd{display:none}
+  .lcard .seller .sa{display:none}
   .filters>select,.filters>input[type=number]{flex:1 1 calc(50% - 4px)}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -1273,6 +1284,7 @@ function renderWho() {
       <div class="menu" id="acctMenu" hidden role="menu">
         <div class="who2">${esc(S.user.email || "")}</div>
         <a href="#me" role="menuitem">My listings &amp; profile</a>
+        <a href="#seller-${encodeURIComponent(S.user.id)}" role="menuitem">👤 My public profile</a>
         ${S.isAdmin ? `<a href="#admin" role="menuitem">🛡 Moderation &amp; agent log</a>` : ""}
         <a href="#sell" role="menuitem">List cards</a>
         ${con ? `<button role="menuitem" id="mCon">✉ Contact us</button>` : ""}
@@ -1431,11 +1443,12 @@ function listingCard(l, { showSeller = true } = {}) {
       <div class="meta">${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""}</div>
       <div class="price">${sgd(l.price)} <small>× ${esc(l.qty)}</small></div>
       ${mkt != null ? `<div class="mk">Market ~${sgd(mkt)}</div>` : ""}
-      ${l.notes ? `<div class="small">${esc(l.notes)}</div>` : ""}
-      ${showSeller ? `<div class="seller"><a href="#seller-${encodeURIComponent(l.seller_id)}">${avatar(p)}${esc(p.display_name || "Seller")}</a>${p.area ? ` · ${esc(p.area)}` : ""}</div>` : ""}
+      ${l.notes ? `<div class="note" title="${esc(l.notes)}">${esc(l.notes)}</div>` : ""}
+      <div class="foot">
+      ${showSeller ? `<a class="seller" href="#seller-${encodeURIComponent(l.seller_id)}" title="View ${esc(p.display_name || "seller")}'s profile">${avatar(p)}<span class="sn">${esc(p.display_name || "Seller")}</span><span class="sa">${esc(p.area || "")}</span><span class="chev" aria-hidden="true">›</span></a>` : ""}
       ${S.isAdmin ? `<div class="adminbar"><button class="btn sm" data-adm="hold" data-id="${esc(l.id)}" title="Pause listing (admin)">⏸ Pause</button><button class="btn sm" data-adm="remove" data-id="${esc(l.id)}" title="Delete listing (admin)">✕ Remove</button></div>` : ""}
       <div class="actions"><button class="btn sm pri" data-add="${esc(l.id)}">+ Add</button><button class="btn sm" data-report="${esc(l.id)}" title="Report listing" aria-label="Report listing">⚑</button></div>
-    </div></article>`;
+    </div></div></article>`;
 }
 function wireCards(root, list) {
   const byId = new Map(list.map(l => [String(l.id), l]));
@@ -1481,7 +1494,7 @@ function openTray() {
   const html = [...S.tray.values()].map(g => {
     const items = [...g.items.values()];
     const total = items.reduce((t, i) => t + i.l.price * i.qty, 0);
-    return `<div class="sgroup" data-sid="${esc(g.seller.id)}"><h3>${esc(g.seller.display_name || "Seller")}${g.seller.area ? ` <span class="small">· ${esc(g.seller.area)}</span>` : ""}</h3>
+    return `<div class="sgroup" data-sid="${esc(g.seller.id)}"><h3><a href="#seller-${encodeURIComponent(g.seller.id)}" onclick="document.getElementById('tray')?.classList.remove('open')">${avatar(g.seller)}${esc(g.seller.display_name || "Seller")}</a>${g.seller.area ? ` <span class="small">· ${esc(g.seller.area)}</span>` : ""}</h3>
       ${g.seller.delivery ? `<div class="small">${esc(g.seller.delivery)}</div>` : ""}
       <table>${items.map(i => `<tr><td>${esc(i.l.card_name)} <span class="small">${esc(i.l.set_code || "")} ${esc(i.l.card_number || "")} · ${esc(i.l.condition)}</span></td>
         <td class="n"><input class="qtyin" type="number" min="0" max="${esc(i.l.qty)}" value="${esc(i.qty)}" data-q="${esc(i.l.id)}"></td><td class="n">${sgd(i.l.price)}</td></tr>`).join("")}
@@ -1565,14 +1578,16 @@ async function viewSeller(id) {
     const p = await S.be.getProfile(id);
     if (!p) { el.innerHTML = `<div class="empty">Seller not found.</div>`; return; }
     const st = { q: "", seller: id, sort: "new" };
-    el.innerHTML = `<div class="shead">${avatar(p, true)}<div><h1>${esc(p.display_name)}'s binder</h1>
+    el.innerHTML = `<div class="shead">${avatar(p, true)}<div><h1>${esc(p.display_name)}</h1>
+      <p class="small" style="margin:2px 0 0">${p.created_at ? `Member since ${new Date(p.created_at).toLocaleDateString("en-SG", { month: "short", year: "numeric" })}` : ""}</p>
       <p class="sub" style="margin:2px 0 0">${[p.area && esc(p.area), p.delivery && esc(p.delivery)].filter(Boolean).join(" · ")}</p></div></div>
       ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}
       ${S.isAdmin && S.user?.id !== id ? `<div class="cbtns" style="margin-bottom:10px"><button class="btn sm" data-sanc="mute" data-days="7">🛡 Mute 7 days</button><button class="btn sm" data-sanc="ban">🛡 Ban</button></div>` : ""}
       <div class="cbtns" style="margin-bottom:14px">${p.telegram ? `<a class="btn sm" target="_blank" rel="noopener" href="https://t.me/${esc(p.telegram)}">Telegram @${esc(p.telegram)}</a>` : ""}
       ${p.whatsapp ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${esc(p.whatsapp)}">WhatsApp</a>` : ""}
       ${p.carousell ? `<a class="btn sm" target="_blank" rel="noopener" href="https://www.carousell.sg/u/${esc(p.carousell)}/">Carousell</a>` : ""}
-      <button class="btn sm" id="shareB">Copy binder link</button></div>
+      <button class="btn sm" id="shareB">Copy profile link</button>${S.user?.id === id ? `<a class="btn sm" href="#me">Edit my profile</a>` : ""}</div>
+      <h2 style="margin:18px 0 8px">Cards for sale</h2>
       ${filterBar(st)}<div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
     $("#shareB").onclick = async () => toast(await copy(location.href) ? "Link copied" : location.href);
     $$("[data-sanc]", el).forEach(b => b.onclick = () => sanctionDialog({ id, display_name: p.display_name }, b.dataset.sanc, +b.dataset.days || 0));
@@ -2241,7 +2256,7 @@ async function viewMe() {
   const el = app(); const banner = await sanctionBanner();
   el.innerHTML = `<h1>My listings</h1>${banner}
     <details class="panel" ${S.profile ? "" : "open"}><summary><b>Seller profile</b>${S.profile ? ` — ${esc(S.profile.display_name)}` : " (required to sell)"}</summary><div class="mt">${profileForm(S.profile || {})}</div></details>
-    ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm pri" href="#sell">+ List cards</a><button class="btn sm" id="share">Copy my binder link</button><button class="btn sm" id="renew">Renew all for ${CONFIG.LISTING_DAYS} days</button><button class="btn sm" id="exp">Export my listings (CSV)</button></div>` : ""}
+    ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm pri" href="#sell">+ List cards</a><a class="btn sm" href="#seller-${encodeURIComponent(S.user.id)}">👤 View my public profile</a><button class="btn sm" id="share">Copy my profile link</button><button class="btn sm" id="renew">Renew all for ${CONFIG.LISTING_DAYS} days</button><button class="btn sm" id="exp">Export my listings (CSV)</button></div>` : ""}
     <div id="ml"><div class="empty">Loading…</div></div>
     <details class="panel" style="margin-top:18px"><summary><b>Password login (optional)</b></summary>
       <p class="small">Set a password to log in without waiting for an email code. Use at least 10 characters, and not one you use elsewhere.</p>
