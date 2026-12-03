@@ -1204,6 +1204,8 @@ async function boot() {
   S.profile = S.user ? await S.be.getProfile(S.user.id).catch(() => null) : null;
   S.isAdmin = S.user ? await S.be.isAdmin().catch(() => false) : false;
   if (/[?&]code=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash);
+  const linkErr = /error_code=|error_description=/.test(location.hash + location.search);
+  if (linkErr) { history.replaceState(null, "", location.pathname + "#login"); setTimeout(() => toast("That email link didn't work (it expires, and only works in the browser you asked from). Enter the code from the email instead.", 7000), 300); }
   renderWho(); route();
 }
 function renderWho() {
@@ -1628,25 +1630,65 @@ function wtbText(missing, left) {
 /* ==========================================================================
    Login + profile
    ========================================================================== */
+function loginError(e) {
+  const m = String(e?.message || e || "");
+  if (/expired|invalid|otp/i.test(m)) return "That code has expired or was already used. Opening the email's link uses it up too. Tap \"Send a new code\".";
+  const w = m.match(/after (\d+) seconds?/i); if (w) return `Please wait ${w[1]}s before asking for another code.`;
+  if (/signups? not allowed|not allowed for otp|user not found/i.test(m)) return "This email isn't invited yet - the site is invite-only for now. Ask the site owner to add you.";
+  if (/rate limit|too many/i.test(m)) return "Too many emails sent - wait a few minutes and try again.";
+  return m || "Something went wrong";
+}
 function viewLogin() {
   if (S.user) { location.hash = S.profile ? "#sell" : "#me"; return; }
+  let email = ""; try { email = sessionStorage.getItem("jm_login_email") || ""; } catch {}
+  const step2 = !!email && !S.be.demo;
   app().innerHTML = `<h1>Log in</h1><p class="sub">Only needed to sell or report. Browsing and deck import work without an account.</p>
-    <div class="panel" style="max-width:440px">
-      <div class="field"><label for="em">Email</label><input type="email" id="em" autocomplete="email" placeholder="you@example.com"></div>
-      <button class="btn pri" id="send">${S.be.demo ? "Continue (demo)" : "Email me a login code"}</button>
-      <div id="codeBox" style="display:none" class="mt">
-        <div class="field"><label for="cd">Enter the code from the email</label><input type="text" id="cd" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></div>
-        <button class="btn pri" id="ver">Log in</button><p class="hint">Or tap the link in the email on this device.</p></div>
+    <div class="panel" style="max-width:440px" id="lp">
+      <div id="s1" ${step2 ? "hidden" : ""}>
+        <div class="field"><label for="em">Email</label><input type="email" id="em" autocomplete="email" placeholder="you@example.com" value="${esc(email)}"></div>
+        <button class="btn pri" id="send">${S.be.demo ? "Continue (demo)" : "Email me a login code"}</button>
+      </div>
+      <div id="s2" ${step2 ? "" : "hidden"}>
+        <p style="margin-top:0">We emailed a code to <b id="em2">${esc(email)}</b>.</p>
+        <div class="field"><label for="cd">Login code</label>
+          <input type="text" id="cd" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••" style="font:700 24px/1.2 ui-monospace,monospace;letter-spacing:.3em;text-align:center;padding:12px"></div>
+        <button class="btn pri" id="ver" style="width:100%;justify-content:center">Log in</button>
+        <p class="hint">Type or paste the code - no need to open the link in the email. Can't find it? Check spam or promotions.</p>
+        <div class="cbtns"><button class="btn sm" id="resend">Send a new code</button><button class="btn sm ghost" id="chg">Use a different email</button></div>
+      </div>
     </div>`;
-  $("#send").onclick = async () => {
-    const email = $("#em").value.trim(); if (!/^\S+@\S+\.\S+$/.test(email)) return toast("Enter a valid email");
+  let wait = 0, timer = null;
+  const tick = () => { const b = $("#resend"); if (!b) return clearInterval(timer); if (wait > 0) { b.disabled = true; b.textContent = `Send a new code (${wait--}s)`; } else { b.disabled = false; b.textContent = "Send a new code"; clearInterval(timer); } };
+  const cooldown = (n = 60) => { wait = n; clearInterval(timer); tick(); timer = setInterval(tick, 1000); };
+  const send = async () => {
+    email = $("#em").value.trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(email)) return toast("Enter a valid email");
+    const b = $("#send"), r = $("#resend"); [b, r].forEach(x => x && (x.disabled = true));
     try {
       await S.be.sendCode(email);
       if (S.be.demo) { await S.be.verifyCode(email, ""); return; }
-      $("#codeBox").style.display = "block"; toast("Check your email");
-      $("#ver").onclick = async () => { try { await S.be.verifyCode(email, $("#cd").value.trim()); } catch (e) { toast(e.message); } };
-    } catch (e) { toast(e.message, 4000); }
+      try { sessionStorage.setItem("jm_login_email", email); } catch {}
+      $("#em2").textContent = email; $("#s1").hidden = true; $("#s2").hidden = false; $("#cd").value = ""; $("#cd").focus();
+      toast("Code sent - check your email"); cooldown(60);
+    } catch (e) { toast(loginError(e), 5000); const w = String(e?.message).match(/after (\d+) seconds?/i); if (w) cooldown(+w[1]); else if (r) r.disabled = false; }
+    finally { if (b) b.disabled = false; }
   };
+  let busy = false;
+  const verify = async () => {
+    const code = $("#cd").value.replace(/\D/g, ""); if (code.length < 6) return toast("Enter the code from the email");
+    if (busy) return; busy = true; const v = $("#ver"); v.disabled = true; v.textContent = "Checking…";
+    try { await S.be.verifyCode(email, code); try { sessionStorage.removeItem("jm_login_email"); } catch {} }
+    catch (e) { toast(loginError(e), 6000); $("#cd").select(); }
+    finally { busy = false; if ($("#ver")) { v.disabled = false; v.textContent = "Log in"; } }
+  };
+  $("#send").onclick = send;
+  $("#em").onkeydown = e => { if (e.key === "Enter") send(); };
+  $("#ver").onclick = verify;
+  $("#cd").onkeydown = e => { if (e.key === "Enter") verify(); };
+  // pasted or autofilled codes log in straight away
+  $("#cd").addEventListener("input", e => { const v = e.target.value.replace(/\D/g, ""); if (e.target.value !== v) e.target.value = v; if (v.length >= 6 && (e.inputType === "insertFromPaste" || e.inputType === undefined || e.inputType === "insertReplacementText")) verify(); });
+  $("#resend").onclick = () => { $("#em").value = email; send(); };
+  $("#chg").onclick = () => { try { sessionStorage.removeItem("jm_login_email"); } catch {} viewLogin(); };
+  if (step2) $("#cd").focus(); else $("#em").focus();
 }
 function profileForm(p = {}) {
   return `<div class="row">
