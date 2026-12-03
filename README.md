@@ -141,3 +141,11 @@ Every new report is sent (by a database trigger) to the `agent-report` Supabase 
 
 Admins see the queue, paused listings and the full log under **Account → Moderation & agent log**, can override any decision (overrides are logged too) and can switch the agent off or to "suggestions only".
 Setup: run `supabase/agent.sql` after `schema.sql`, add yourself to `public.admins`, deploy `supabase/functions/agent-report` (JWT verification off - it checks its own secret), and set the function secret `ANTHROPIC_API_KEY`. Default model: Claude Haiku 5.5 (about US$0.0005 per report). Optional: set `AGENT_MODEL` to use another model.
+
+## Profiles, mute/ban and appeals
+
+- Sellers can add a profile photo (checked by the AI agent / admin under **Moderation → To check**) and a 300-character bio, shown on their binder page.
+- **Mute** stops someone adding or editing listings and filing reports; **ban** also hides all their listings and locks their profile. Both can be timed (1-30 days) or open-ended, and are enforced in the database (`supabase/moderation.sql`), not just the page.
+- People see the reason on My listings / Sell and can send **one appeal** per decision. Admins answer under **Moderation → Appeals**; accepting lifts it. Everything is logged.
+- Admins can pause or delete any listing straight from its card, and mute/ban from a seller's page or **Moderation → Users**.
+- Content checks (non-Pokémon listings, obscene photos/bios) are done by the AI agent (`agent-scan` function) when it's on; listings that don't match the card database wait under **To check** until then.

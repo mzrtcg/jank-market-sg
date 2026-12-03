@@ -27,6 +27,17 @@
 .menu .don{color:var(--acc);font-weight:700;border-top:none;padding:9px 11px}
 .menu .who2{padding:6px 11px 8px;font-size:12.5px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
 .danger{border-color:var(--bad)}
+.av{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:-6px;margin-right:6px;border:1px solid var(--line);background:var(--card2)}
+.av.lg{width:72px;height:72px;margin:0;vertical-align:middle}
+.av.ph{display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:var(--acc);font-size:11px}
+.av.lg.ph{font-size:28px}
+.shead{display:flex;gap:14px;align-items:center;margin-bottom:6px}
+.shead h1{margin:0}
+.bio{white-space:pre-line;max-width:640px;margin:6px 0 10px;color:var(--ink2)}
+.sanc{border:1px solid var(--warn);background:var(--warnbg);border-radius:12px;padding:12px 14px;margin:0 0 14px}
+.sanc.ban{border-color:var(--bad);background:var(--badbg)}
+.adminbar{display:flex;gap:4px;margin-top:6px}
+.adminbar .btn{flex:1;justify-content:center;white-space:nowrap;padding:3px 6px;font-size:11.5px;min-height:0}
 .btn.bad{background:var(--bad);border-color:var(--bad);color:var(--card)}
 .qr svg,.qr img{width:200px;height:200px;display:block}
 .addr{font:12.5px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
@@ -948,7 +959,7 @@ const toSGD = usd => usd == null ? null : Math.round(usd * FX * 100) / 100;
 /* ==========================================================================
    Backends: Supabase (real) and Demo (this browser only)
    ========================================================================== */
-const PROFILE_COLS = "display_name,telegram,carousell,whatsapp,area,delivery";
+const PROFILE_COLS = "display_name,telegram,carousell,whatsapp,area,delivery,avatar_url,avatar_review";
 const LISTING_FIELDS = ["card_name", "set_name", "set_code", "card_number", "lang", "condition", "variant", "price", "qty", "image_url", "ext_card_id", "market_usd", "notes"];
 const clean = l => Object.fromEntries(LISTING_FIELDS.filter(k => l[k] !== undefined && l[k] !== "").map(k => [k, l[k]]));
 const expiry = () => new Date(Date.now() + CONFIG.LISTING_DAYS * 864e5).toISOString();
@@ -1002,8 +1013,40 @@ function SupabaseBackend(sb) {
     async remove(id) { const { error } = await sb.from("listings").delete().eq("id", id); if (error) throw error; },
     async removeMany(ids) { for (let i = 0; i < ids.length; i += 200) { const { error } = await sb.from("listings").delete().in("id", ids.slice(i, i + 200)); if (error) throw error; } },
     async report(uid, listingId, reason) { const { error } = await sb.from("reports").insert({ listing_id: listingId, reporter_id: uid, reason }); if (error) throw error; },
+    // --- mute / ban + appeals (own)
+    async mySanction(uid) {
+      const { data, error } = await sb.from("sanctions").select("*, appeals(*)").eq("user_id", uid).is("lifted_at", null).order("created_at", { ascending: false }).limit(5);
+      if (error) throw error; return (data || []).find(x => !x.until || new Date(x.until) > new Date()) || null;
+    },
+    async appeal(uid, sanctionId, message) { const { error } = await sb.from("appeals").insert({ sanction_id: sanctionId, user_id: uid, message }); if (error) throw error; },
     // --- admin / agent
     async isAdmin() { const { data } = await sb.rpc("is_admin"); return !!data; },
+    async toCheck() {
+      const [a, b] = await Promise.all([
+        sb.from("listings").select("id, card_name, set_name, set_code, card_number, price, image_url, notes, review_state, review_reason, mod_hold, seller_id, profiles(display_name)").neq("review_state", "ok").order("created_at", { ascending: false }).limit(200),
+        sb.from("profiles").select("id, display_name, bio, avatar_url, avatar_review").eq("avatar_review", "pending").limit(100)]);
+      if (a.error) throw a.error; if (b.error) throw b.error; return { listings: a.data, avatars: b.data };
+    },
+    async reviewListing(id, verdict) {
+      if (verdict === "remove") { const { error } = await sb.from("listings").delete().eq("id", id); if (error) throw error; }
+      else { const ok = verdict === "approve"; const { error } = await sb.from("listings").update(ok ? { review_state: "ok", review_reason: null, mod_hold: false, mod_note: null } : { review_state: "held", mod_hold: true, mod_note: "Paused by a moderator." }).eq("id", id); if (error) throw error; }
+      await sb.from("agent_log").insert({ actor: "admin", kind: "listing", listing_id: id, action: verdict, summary: "Admin review" });
+    },
+    async reviewAvatar(id, ok) { const { error } = await sb.from("profiles").update(ok ? { avatar_review: "ok" } : { avatar_review: "removed", avatar_url: null }).eq("id", id); if (error) throw error;
+      await sb.from("agent_log").insert({ actor: "admin", kind: "profile", action: ok ? "approve_photo" : "remove_photo", summary: "Admin photo review", detail: { profile_id: id } }); },
+    async users(q) {
+      let x = sb.from("profiles").select("id, display_name, area, avatar_url, created_at").order("created_at", { ascending: false }).limit(100);
+      if (q) x = x.ilike("display_name", `%${q}%`);
+      const [{ data: ps, error }, { data: ss }] = await Promise.all([x, sb.from("sanctions").select("*").is("lifted_at", null)]);
+      if (error) throw error; const now = new Date();
+      return ps.map(p => ({ ...p, sanction: (ss || []).find(z => z.user_id === p.id && (!z.until || new Date(z.until) > now)) || null }));
+    },
+    async sanction(uid, kind, reason, days) { const { error } = await sb.from("sanctions").insert({ user_id: uid, kind, reason, until: days ? new Date(Date.now() + days * 864e5).toISOString() : null, created_by: "admin" }); if (error) throw error; },
+    async lift(id) { const { error } = await sb.from("sanctions").update({ lifted_at: new Date().toISOString(), lifted_by: "admin" }).eq("id", id); if (error) throw error; },
+    async appealsQueue() { const { data, error } = await sb.from("appeals").select("*, sanctions(kind, reason, until, created_by, user_id)").order("created_at", { ascending: false }).limit(100); if (error) throw error;
+      const ids = [...new Set(data.map(a => a.user_id))]; const { data: ps } = ids.length ? await sb.from("profiles").select("id, display_name").in("id", ids) : { data: [] };
+      return data.map(a => ({ ...a, name: (ps || []).find(p => p.id === a.user_id)?.display_name || "?" })); },
+    async decideAppeal(id, accept, response) { const { error } = await sb.from("appeals").update({ status: accept ? "accepted" : "rejected", response: response || null, handled_at: new Date().toISOString() }).eq("id", id); if (error) throw error; },
     async agentSettings() { const { data, error } = await sb.rpc("agent_settings"); if (error) throw error; return data; },
     async setAgent(enabled, auto_act) { const { data, error } = await sb.rpc("set_agent", { p_enabled: enabled, p_auto_act: auto_act }); if (error) throw error; return data; },
     async agentLog(limit = 100) { const { data, error } = await sb.from("agent_log").select("*").order("at", { ascending: false }).limit(limit); if (error) throw error; return data; },
@@ -1040,7 +1083,8 @@ function DemoBackend() {
     async signOut() { db.session = null; save(); authCb(null); },
     async deleteAccount(uid) { db.listings = db.listings.filter(l => l.seller_id !== uid); delete db.profiles[uid]; db.session = null; save(); authCb(null); },
     async getProfile(id) { return db.profiles[id] || null; },
-    async saveProfile(uid, p) { db.profiles[uid] = { id: uid, ...p }; save(); },
+    async saveProfile(uid, p) { if (DEMO_RULE.test(`${p.display_name} ${p.bio || ""}`)) throw new Error("Your name or bio contains words that aren't allowed here. Please change it.");
+      const old = db.profiles[uid] || {}; db.profiles[uid] = { id: uid, ...old, ...p, avatar_review: p.avatar_url && p.avatar_url !== old.avatar_url ? "pending" : (old.avatar_review || "ok") }; save(); },
     async search({ q, lang, cond, max, sort, seller, offset = 0, limit = 48 }) {
       const sq = searchQuery(q, lang);
       let r = db.listings.filter(isLive).filter(l => { const k = searchKey(l); return sq.words.every(w => k.includes(" " + w)); }).filter(l => (!sq.lang || l.lang === sq.lang)
@@ -1068,6 +1112,17 @@ function DemoBackend() {
       save();
     },
     async isAdmin() { return true; },
+    async mySanction(uid) { const n = new Date(); const x = (db.sanctions || []).find(z => z.user_id === uid && !z.lifted_at && (!z.until || new Date(z.until) > n)); return x ? { ...x, appeals: (db.appeals || []).filter(a => a.sanction_id === x.id) } : null; },
+    async appeal(uid, sanctionId, message) { db.appeals = db.appeals || []; if (db.appeals.some(a => a.sanction_id === sanctionId && a.status === "open")) throw new Error("You already have an open appeal"); db.appeals.unshift({ id: (db.aseq = (db.aseq || 0) + 1), sanction_id: sanctionId, user_id: uid, message, status: "open", created_at: new Date().toISOString() }); save(); },
+    async toCheck() { return { listings: db.listings.filter(l => l.review_state && l.review_state !== "ok").map(l => ({ ...l, profiles: db.profiles[l.seller_id] })), avatars: Object.values(db.profiles).filter(p => p.avatar_review === "pending") }; },
+    async reviewListing(id, verdict) { const i = db.listings.findIndex(l => l.id === id); if (i < 0) return; if (verdict === "remove") db.listings.splice(i, 1); else Object.assign(db.listings[i], verdict === "approve" ? { review_state: "ok", mod_hold: false, mod_note: null } : { review_state: "held", mod_hold: true, mod_note: "Paused by a moderator." }); save(); },
+    async reviewAvatar(id, ok) { const p = db.profiles[id]; if (p) Object.assign(p, ok ? { avatar_review: "ok" } : { avatar_review: "removed", avatar_url: null }); save(); },
+    async users(q) { const n = new Date(); return Object.values(db.profiles).filter(p => !q || norm(p.display_name).includes(norm(q))).map(p => ({ ...p, sanction: (db.sanctions || []).find(z => z.user_id === p.id && !z.lifted_at && (!z.until || new Date(z.until) > n)) || null })); },
+    async sanction(uid, kind, reason, days) { db.sanctions = db.sanctions || []; db.sanctions.unshift({ id: (db.sseq = (db.sseq || 0) + 1), user_id: uid, kind, reason, until: days ? new Date(Date.now() + days * 864e5).toISOString() : null, created_by: "admin", created_at: new Date().toISOString() });
+      if (kind === "ban") db.listings.forEach(l => { if (l.seller_id === uid && !l.mod_hold) { l.mod_hold = true; l.mod_note = "Seller account suspended"; } }); save(); },
+    async lift(id) { const z = (db.sanctions || []).find(x => x.id === id); if (!z) return; z.lifted_at = new Date().toISOString(); if (z.kind === "ban") db.listings.forEach(l => { if (l.seller_id === z.user_id && l.mod_note === "Seller account suspended") { l.mod_hold = false; l.mod_note = null; } }); save(); },
+    async appealsQueue() { return (db.appeals || []).map(a => ({ ...a, sanctions: (db.sanctions || []).find(z => z.id === a.sanction_id), name: db.profiles[a.user_id]?.display_name || "?" })); },
+    async decideAppeal(id, accept, response) { const a = (db.appeals || []).find(x => x.id === id); if (!a) return; a.status = accept ? "accepted" : "rejected"; a.response = response; if (accept) await this.lift(a.sanction_id); save(); },
     async agentSettings() { return db.agent || (db.agent = { enabled: true, auto_act: true }); },
     async setAgent(enabled, auto_act) { db.agent = { enabled, auto_act }; (db.log = db.log || []).unshift({ id: (db.lseq = (db.lseq || 0) + 1), at: new Date().toISOString(), actor: "admin", kind: "settings", action: "set_agent", summary: `Agent ${enabled ? "on" : "off"}, acting alone ${auto_act ? "on" : "off"}` }); save(); return db.agent; },
     async agentLog() { return db.log || []; },
@@ -1203,7 +1258,7 @@ async function boot() {
   initChrome();
   if (contactCfg()) { $("#footDon").insertAdjacentHTML("beforebegin", ` · <a href="#" id="footCon">Contact us</a>`); $("#footCon").onclick = e => { e.preventDefault(); viewContact(); }; }
   if (donateCfg()) { $("#footDon").innerHTML = ` · <a href="#" id="footDonA">Support the site ♥</a>`; $("#footDonA").onclick = e => { e.preventDefault(); viewDonate(); }; }
-  S.be.onAuth(async u => { S.user = u; S.profile = u ? await S.be.getProfile(u.id).catch(() => null) : null; S.isAdmin = u ? await S.be.isAdmin().catch(() => false) : false; renderWho(); route(); });
+  S.be.onAuth(async u => { S.user = u; S.profile = u ? await S.be.getProfile(u.id).catch(() => null) : null; S.isAdmin = u ? await S.be.isAdmin().catch(() => false) : false; S.sanction = undefined; renderWho(); route(); });
   S.user = await S.be.session();
   S.profile = S.user ? await S.be.getProfile(S.user.id).catch(() => null) : null;
   S.isAdmin = S.user ? await S.be.isAdmin().catch(() => false) : false;
@@ -1240,6 +1295,12 @@ function renderWho() {
   }
 }
 window.addEventListener("hashchange", route);
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-adm]"); if (!b || !S.isAdmin) return;
+  e.preventDefault(); const id = +b.dataset.id, v = b.dataset.adm;
+  if (v === "remove" && !(await ask("Delete this listing for good? This is logged.", "Delete"))) return;
+  try { await S.be.reviewListing(id, v); toast(v === "remove" ? "Listing deleted - logged" : "Listing paused - logged"); b.closest(".lcard")?.remove(); } catch (er) { toast(er.message); }
+});
 document.addEventListener("click", e => { const c = e.target.closest("[data-contact]"); if (c) { e.preventDefault(); viewContact(); } });
 function route() {
   const h = location.hash.replace(/^#\/?/, "");
@@ -1263,11 +1324,12 @@ async function viewAdmin() {
   el.innerHTML = `<h1>Moderation</h1><p class="sub">Every report goes to the AI agent first. It acts alone on clear cases (confidence ≥ 85%) and leaves the rest here. Everything it does is logged.</p>
     ${S.be.demo ? `<div class="banner" style="margin:0 0 12px">Demo: a simple rule-based stand-in plays the agent here. On the live site it's Claude.</div>` : ""}
     <div class="panel" id="agentBox">Loading…</div><div class="stats" id="mstats"></div>
-    <div class="tabs">${[["queue", "Needs you"], ["all", "All reports"], ["held", "Paused listings"], ["log", "Agent log"]].map(([k, t]) => `<button data-t="${k}" class="${AST.tab === k ? "on" : ""}">${t}</button>`).join("")}</div>
+    <div class="tabs">${[["queue", "Needs you"], ["check", "To check"], ["users", "Users"], ["appeals", "Appeals"], ["all", "All reports"], ["held", "Paused listings"], ["log", "Agent log"]].map(([k, t]) => `<button data-t="${k}" class="${AST.tab === k ? "on" : ""}">${t}</button>`).join("")}</div>
     <div id="mbody"><div class="empty">Loading…</div></div>`;
   $$(".tabs [data-t]", el).forEach(b => b.onclick = () => { AST.tab = b.dataset.t; viewAdmin(); });
   try {
-    const [cfg, reps, held, log] = await Promise.all([S.be.agentSettings(), S.be.reportsQueue(), S.be.held(), S.be.agentLog(150)]);
+    const [cfg, reps, held, log, chk, apps] = await Promise.all([S.be.agentSettings(), S.be.reportsQueue(), S.be.held(), S.be.agentLog(150), S.be.toCheck(), S.be.appealsQueue()]);
+    const openApps = apps.filter(a => a.status === "open"), unv = chk.listings.filter(l => l.review_state === "unverified");
     $("#agentBox").innerHTML = `<div class="row" style="align-items:center">
       <div><b>AI agent</b><div class="small">${cfg.enabled ? (cfg.auto_act ? "On, acting alone on clear cases" : "On, suggestions only (you decide everything)") : "Off - reports wait for you"}</div></div>
       <label style="flex:0 0 auto;display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="agOn" ${cfg.enabled ? "checked" : ""}> Agent on</label>
@@ -1276,7 +1338,7 @@ async function viewAdmin() {
     $("#agOn").onchange = save; $("#agAuto").onchange = save;
     const day = Date.now() - 864e5, need = reps.filter(r => r.status === "needs_human" || r.status === "open");
     const recent = log.filter(x => new Date(x.at) > day && x.kind === "report");
-    $("#mstats").innerHTML = [[need.length, "need you"], [held.length, "paused listings"], [recent.length, "agent decisions (24h)"],
+    $("#mstats").innerHTML = [[need.length, "reports need you"], [unv.length + chk.avatars.length, "to check"], [openApps.length, "open appeals"], [held.length, "paused listings"], [recent.length, "agent decisions (24h)"],
       [recent.filter(x => x.action === "dismiss_report").length, "reports dismissed (24h)"], [log.filter(x => x.kind === "error" && new Date(x.at) > day).length, "agent errors (24h)"]]
       .map(([n, t]) => `<div class="stat"><b>${n}</b><span>${t}</span></div>`).join("");
     const pct = c => c == null ? "" : `${Math.round(c * 100)}%`;
@@ -1295,6 +1357,31 @@ async function viewAdmin() {
     if (AST.tab === "queue") body.innerHTML = need.length ? need.map(repCard).join("") : `<div class="empty">Nothing needs you. The agent has handled everything so far.</div>`;
     if (AST.tab === "all") body.innerHTML = reps.length ? reps.map(repCard).join("") : `<div class="empty">No reports yet.</div>`;
     if (AST.tab === "held") body.innerHTML = held.length ? `<div class="panel tbl"><table><tr><th>Listing</th><th>Seller</th><th>Note</th><th></th></tr>${held.map(l => `<tr><td>${esc(l.card_name)} <span class="small">${esc(l.set_code || "")} ${esc(l.card_number || "")} · ${sgd(l.price)}</span></td><td>${esc(l.profiles?.display_name || "")}</td><td class="small">${esc(l.mod_note || "")}</td><td><button class="btn sm" data-rel="${esc(l.id)}">Release</button></td></tr>`).join("")}</table></div>` : `<div class="empty">No paused listings.</div>`;
+    if (AST.tab === "check") body.innerHTML = (unv.length || chk.avatars.length || chk.listings.length) ? `
+      <p class="small">Listings whose card name isn't in the Pokémon card database, plus anything the rules or AI paused. ${cfg.enabled ? "The AI agent checks new ones automatically." : "The AI agent is off, so these wait for you."}</p>
+      ${chk.listings.map(l => `<div class="panel" style="display:flex;gap:12px;align-items:flex-start">${l.image_url ? `<img src="${esc(l.image_url)}" alt="" style="width:56px;border-radius:6px">` : ""}
+        <div style="flex:1"><b>${esc(l.card_name)}</b> <span class="small">${esc(l.set_code || l.set_name || "")} ${esc(l.card_number || "")} · ${sgd(l.price)} · by ${esc(l.profiles?.display_name || "?")}</span>
+        <div class="mt"><span class="chip ${l.review_state === "held" ? "bad" : "warn"}">${esc(l.review_state)}</span> <span class="small">${esc(l.review_reason || "")}</span></div>
+        ${l.notes ? `<div class="small mt">Notes: ${esc(l.notes)}</div>` : ""}
+        <div class="cbtns mt"><button class="btn sm" data-rv="approve" data-id="${esc(l.id)}">Looks fine</button>${l.review_state !== "held" ? `<button class="btn sm" data-rv="hold" data-id="${esc(l.id)}">Pause</button>` : ""}<button class="btn sm" data-rv="remove" data-id="${esc(l.id)}">Delete</button>
+        <button class="btn sm ghost" data-mute="${esc(l.seller_id)}" data-name="${esc(l.profiles?.display_name || "")}">Mute seller…</button></div></div></div>`).join("")}
+      ${chk.avatars.length ? `<h2>New profile photos</h2><div class="grid">${chk.avatars.map(p => `<div class="panel" style="text-align:center">${avatar(p, true)}<div class="mt"><b>${esc(p.display_name)}</b></div>${p.bio ? `<div class="small">${esc(p.bio)}</div>` : ""}
+        <div class="cbtns mt" style="justify-content:center"><button class="btn sm" data-av="1" data-id="${esc(p.id)}">OK</button><button class="btn sm" data-av="0" data-id="${esc(p.id)}">Remove</button></div></div>`).join("")}</div>` : ""}`
+      : `<div class="empty">Nothing to check.</div>`;
+    if (AST.tab === "users") {
+      const us = await S.be.users(AST.q || "");
+      body.innerHTML = `<div class="filters"><input type="search" id="uq" placeholder="Search display names" value="${esc(AST.q || "")}"></div>
+        <div class="panel tbl"><table><tr><th>User</th><th>Joined</th><th>Status</th><th></th></tr>${us.map(u => `<tr><td><a href="#seller-${encodeURIComponent(u.id)}">${avatar(u)}${esc(u.display_name)}</a> <span class="small">${esc(u.area || "")}</span></td>
+          <td class="small">${u.created_at ? new Date(u.created_at).toLocaleDateString("en-SG") : ""}</td>
+          <td>${u.sanction ? `<span class="chip ${u.sanction.kind === "ban" ? "bad" : "warn"}">${esc(u.sanction.kind)}${u.sanction.until ? ` → ${new Date(u.sanction.until).toLocaleDateString("en-SG")}` : ""}</span> <span class="small">${esc(u.sanction.reason)}</span>` : `<span class="small">OK</span>`}</td>
+          <td style="white-space:nowrap">${u.id === S.user.id ? "" : u.sanction ? `<button class="btn sm" data-lift="${esc(u.sanction.id)}">Lift</button>` : `<button class="btn sm" data-mute="${esc(u.id)}" data-name="${esc(u.display_name)}">Mute…</button> <button class="btn sm" data-ban="${esc(u.id)}" data-name="${esc(u.display_name)}">Ban…</button>`}</td></tr>`).join("")}</table></div>`;
+      const uq = $("#uq"); uq.onchange = () => { AST.q = uq.value.trim(); viewAdmin(); };
+    }
+    if (AST.tab === "appeals") body.innerHTML = apps.length ? apps.map(a => `<div class="panel"><b>${esc(a.name)}</b> <span class="chip ${a.status === "open" ? "warn" : ""}">${esc(a.status)}</span>
+      <span class="small">${esc(a.sanctions?.kind || "")} · ${esc(a.sanctions?.reason || "")}${a.sanctions?.created_by === "rules" ? " (automatic)" : ""}</span>
+      <p style="margin:8px 0">${esc(a.message)}</p>${a.response ? `<p class="small">Reply: ${esc(a.response)}</p>` : ""}
+      ${a.status === "open" ? `<div class="field"><input type="text" id="apr${esc(a.id)}" maxlength="500" placeholder="Reply to the user (optional)"></div>
+        <div class="cbtns"><button class="btn sm pri" data-apd="1" data-id="${esc(a.id)}">Accept - lift it</button><button class="btn sm" data-apd="0" data-id="${esc(a.id)}">Reject</button></div>` : ""}</div>`).join("") : `<div class="empty">No appeals.</div>`;
     if (AST.tab === "log") body.innerHTML = log.length ? `<div class="panel tbl"><table><tr><th>When</th><th>Who</th><th>Action</th><th>Conf.</th><th>Summary</th></tr>${log.map(x => `<tr><td class="small" style="white-space:nowrap">${when(x.at)}</td><td class="small">${esc(x.actor)}</td><td><span class="chip ${x.kind === "error" ? "bad" : ""}">${esc(x.action || x.kind)}</span></td><td class="n small">${pct(x.confidence)}</td><td class="small">${esc(x.summary || "")}${x.report_id ? ` <span class="small">(report #${esc(x.report_id)})</span>` : ""}</td></tr>`).join("")}</table></div>` : `<div class="empty">The log is empty. Every agent decision and admin override will appear here.</div>`;
     body.querySelectorAll("[data-rid]").forEach(card => {
       const r = reps.find(x => String(x.id) === card.dataset.rid), lid = r?.listings?.id;
@@ -1307,8 +1394,26 @@ async function viewAdmin() {
         try { await S.be.moderate(args); toast("Done - logged"); viewAdmin(); } catch (e) { toast(e.message); }
       });
     });
+    const again = m => { toast(m); viewAdmin(); };
+    body.querySelectorAll("[data-rv]").forEach(b => b.onclick = async () => { if (b.dataset.rv === "remove" && !(await ask("Delete this listing for good?", "Delete"))) return;
+      try { await S.be.reviewListing(+b.dataset.id, b.dataset.rv); again("Done - logged"); } catch (e) { toast(e.message); } });
+    body.querySelectorAll("[data-av]").forEach(b => b.onclick = async () => { try { await S.be.reviewAvatar(b.dataset.id, b.dataset.av === "1"); again("Done - logged"); } catch (e) { toast(e.message); } });
+    body.querySelectorAll("[data-mute]").forEach(b => b.onclick = () => sanctionDialog({ id: b.dataset.mute, display_name: b.dataset.name }, "mute", 7));
+    body.querySelectorAll("[data-ban]").forEach(b => b.onclick = () => sanctionDialog({ id: b.dataset.ban, display_name: b.dataset.name }, "ban", 0));
+    body.querySelectorAll("[data-lift]").forEach(b => b.onclick = async () => { try { await S.be.lift(+b.dataset.lift); again("Lifted - logged"); } catch (e) { toast(e.message); } });
+    body.querySelectorAll("[data-apd]").forEach(b => b.onclick = async () => { try { await S.be.decideAppeal(+b.dataset.id, b.dataset.apd === "1", $("#apr" + b.dataset.id)?.value.trim()); again("Appeal answered - logged"); } catch (e) { toast(e.message); } });
     body.querySelectorAll("[data-rel]").forEach(b => b.onclick = async () => { try { await S.be.moderate({ listingId: +b.dataset.rel, hold: false }); toast("Released - logged"); viewAdmin(); } catch (e) { toast(e.message); } });
   } catch (e) { fail($("#mbody"), e); }
+}
+
+function sanctionDialog(u, kind, days) {
+  const m = modal(`${kind === "ban" ? "Ban" : "Mute"} ${u.display_name || "user"}`, `
+    <p class="small" style="margin-top:0">${kind === "ban" ? "Hides all their listings and blocks everything except logging in to appeal." : "They can't add or edit listings or file reports. Existing listings stay up."} They see the reason and can appeal. Logged.</p>
+    <div class="field"><label for="sr">Reason (shown to them)</label><input type="text" id="sr" maxlength="300" placeholder="e.g. Listing non-Pokémon items"></div>
+    <div class="field"><label for="sd">How long</label><select id="sd">${[[1, "1 day"], [3, "3 days"], [7, "7 days"], [30, "30 days"], [0, "Until lifted"]].map(([d, t]) => `<option value="${d}" ${d === days ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+    <button class="btn ${kind === "ban" ? "bad" : "pri"}" id="sgo">${kind === "ban" ? "Ban" : "Mute"}</button>`);
+  $("#sgo", m).onclick = async () => { const r = $("#sr", m).value.trim(); if (r.length < 3) return toast("Give a short reason");
+    try { await S.be.sanction(u.id, kind, r, +$("#sd", m).value); $("#modal").close(); toast(`${kind === "ban" ? "Banned" : "Muted"} - logged`); if (location.hash === "#admin") viewAdmin(); } catch (e) { toast(e.message); } };
 }
 
 /* ==========================================================================
@@ -1328,7 +1433,8 @@ function listingCard(l, { showSeller = true } = {}) {
       <div class="price">${sgd(l.price)} <small>× ${esc(l.qty)}</small></div>
       ${mkt != null ? `<div class="mk">Market ~${sgd(mkt)}</div>` : ""}
       ${l.notes ? `<div class="small">${esc(l.notes)}</div>` : ""}
-      ${showSeller ? `<div class="seller"><a href="#seller-${encodeURIComponent(l.seller_id)}">${esc(p.display_name || "Seller")}</a>${p.area ? ` · ${esc(p.area)}` : ""}</div>` : ""}
+      ${showSeller ? `<div class="seller"><a href="#seller-${encodeURIComponent(l.seller_id)}">${avatar(p)}${esc(p.display_name || "Seller")}</a>${p.area ? ` · ${esc(p.area)}` : ""}</div>` : ""}
+      ${S.isAdmin ? `<div class="adminbar"><button class="btn sm" data-adm="hold" data-id="${esc(l.id)}" title="Pause listing (admin)">⏸ Pause</button><button class="btn sm" data-adm="remove" data-id="${esc(l.id)}" title="Delete listing (admin)">✕ Remove</button></div>` : ""}
       <div class="actions"><button class="btn sm pri" data-add="${esc(l.id)}">+ Add</button><button class="btn sm" data-report="${esc(l.id)}" title="Report listing" aria-label="Report listing">⚑</button></div>
     </div></article>`;
 }
@@ -1460,14 +1566,17 @@ async function viewSeller(id) {
     const p = await S.be.getProfile(id);
     if (!p) { el.innerHTML = `<div class="empty">Seller not found.</div>`; return; }
     const st = { q: "", seller: id, sort: "new" };
-    el.innerHTML = `<h1>${esc(p.display_name)}'s binder</h1>
-      <p class="sub">${[p.area && esc(p.area), p.delivery && esc(p.delivery)].filter(Boolean).join(" · ")}</p>
+    el.innerHTML = `<div class="shead">${avatar(p, true)}<div><h1>${esc(p.display_name)}'s binder</h1>
+      <p class="sub" style="margin:2px 0 0">${[p.area && esc(p.area), p.delivery && esc(p.delivery)].filter(Boolean).join(" · ")}</p></div></div>
+      ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}
+      ${S.isAdmin && S.user?.id !== id ? `<div class="cbtns" style="margin-bottom:10px"><button class="btn sm" data-sanc="mute" data-days="7">🛡 Mute 7 days</button><button class="btn sm" data-sanc="ban">🛡 Ban</button></div>` : ""}
       <div class="cbtns" style="margin-bottom:14px">${p.telegram ? `<a class="btn sm" target="_blank" rel="noopener" href="https://t.me/${esc(p.telegram)}">Telegram @${esc(p.telegram)}</a>` : ""}
       ${p.whatsapp ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${esc(p.whatsapp)}">WhatsApp</a>` : ""}
       ${p.carousell ? `<a class="btn sm" target="_blank" rel="noopener" href="https://www.carousell.sg/u/${esc(p.carousell)}/">Carousell</a>` : ""}
       <button class="btn sm" id="shareB">Copy binder link</button></div>
       ${filterBar(st)}<div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
     $("#shareB").onclick = async () => toast(await copy(location.href) ? "Link copied" : location.href);
+    $$("[data-sanc]", el).forEach(b => b.onclick = () => sanctionDialog({ id, display_name: p.display_name }, b.dataset.sanc, +b.dataset.days || 0));
     listingsView(el, st);
   } catch (e) { fail(el, e); }
 }
@@ -1709,14 +1818,26 @@ function viewLogin() {
   $("#chg").onclick = () => { try { sessionStorage.removeItem("jm_login_email"); } catch {} viewLogin(); };
   if (step2) $("#cd").focus(); else $("#em").focus();
 }
+const DEMO_RULE = /\b(porn|nsfw|nudes?|sex|fuck\w*|iphone|ps5|loans?|crypto|cocaine|weed|vapes?)\b/i;
+function avatar(p, lg) {
+  const ok = p && p.avatar_url && p.avatar_review !== "removed";
+  return ok ? `<img class="av${lg ? " lg" : ""}" src="${esc(p.avatar_url)}" alt="" loading="lazy">` : `<span class="av ph${lg ? " lg" : ""}" aria-hidden="true">${esc((p?.display_name || "?").trim().charAt(0).toUpperCase())}</span>`;
+}
 function profileForm(p = {}) {
-  return `<div class="row">
+  return `<div class="row" style="align-items:center;flex-wrap:nowrap;gap:14px;margin-bottom:6px">
+    <span id="avp">${avatar(p, true)}</span>
+    <div><label class="btn sm" style="cursor:pointer;margin:0">Choose photo<input type="file" id="avf" accept="image/*" hidden></label>
+    ${p.avatar_url ? `<button type="button" class="btn sm ghost" id="avx">Remove</button>` : ""}
+    <div class="hint">Optional. Square works best. Keep it friendly - photos are checked.</div></div></div>
+    <input type="hidden" id="avu" value="${esc(p.avatar_url || "")}">
+    <div class="row">
     <div class="field"><label for="pn">Display name *</label><input type="text" id="pn" maxlength="40" value="${esc(p.display_name || "")}"></div>
     <div class="field"><label for="pa">Area / nearest MRT</label><input type="text" id="pa" maxlength="60" value="${esc(p.area || "")}" placeholder="e.g. Tampines"></div></div>
     <div class="row">
     <div class="field"><label for="pt">Telegram username</label><input type="text" id="pt" maxlength="33" value="${esc(p.telegram || "")}" placeholder="without @"></div>
     <div class="field"><label for="pc">Carousell username</label><input type="text" id="pc" maxlength="40" value="${esc(p.carousell || "")}"></div>
     <div class="field"><label for="pw">WhatsApp number (optional)</label><input type="text" id="pw" maxlength="15" value="${esc(p.whatsapp || "")}" placeholder="65XXXXXXXX - shown publicly"></div></div>
+    <div class="field"><label for="pb">Bio <span class="small">(optional, 300 characters)</span></label><textarea id="pb" maxlength="300" rows="3" placeholder="What you collect, what you're looking for, meetup spots…">${esc(p.bio || "")}</textarea></div>
     <div class="field"><label for="pd">Delivery &amp; payment notes</label><input type="text" id="pd" maxlength="160" value="${esc(p.delivery || "")}" placeholder="e.g. Mail S$1 PWE / S$3.50 tracked · PayNow · meetups at Tampines MRT"></div>
     <p class="hint">At least one contact is required. Contacts are shown publicly so buyers can reach you.</p>
     <button class="btn pri" id="ps">Save profile</button>`;
@@ -1724,7 +1845,7 @@ function profileForm(p = {}) {
 function readProfile() {
   const v = id => $(id).value.trim();
   const p = { display_name: v("#pn"), area: v("#pa") || null, telegram: v("#pt").replace(/^@/, "") || null, carousell: v("#pc") || null,
-    whatsapp: v("#pw").replace(/[^0-9]/g, "") || null, delivery: v("#pd") || null };
+    whatsapp: v("#pw").replace(/[^0-9]/g, "") || null, delivery: v("#pd") || null, bio: v("#pb") || null, avatar_url: v("#avu") || null };
   if (p.display_name.length < 2) throw new Error("Display name needs 2+ characters");
   if (!p.telegram && !p.carousell && !p.whatsapp) throw new Error("Add at least one contact (Telegram, Carousell or WhatsApp)");
   if (p.telegram && !TG_RE.test(p.telegram)) throw new Error("Telegram usernames are 5-32 letters, numbers or _");
@@ -1733,8 +1854,16 @@ function readProfile() {
   return p;
 }
 function wireProfile(root, after) {
+  const f = $("#avf", root);
+  if (f) f.onchange = async () => {
+    const file = f.files[0]; if (!file) return;
+    try { toast("Uploading photo…"); const blob = await shrink(file, 320); const url = await S.be.upload(S.user.id, blob);
+      $("#avu", root).value = url; $("#avp", root).innerHTML = avatar({ avatar_url: url }, true); toast("Photo ready - tap Save profile"); }
+    catch (e) { toast("Couldn't upload: " + e.message, 5000); }
+  };
+  const x = $("#avx", root); if (x) x.onclick = () => { $("#avu", root).value = ""; $("#avp", root).innerHTML = avatar({ display_name: $("#pn", root).value }, true); };
   $("#ps", root).onclick = async () => {
-    try { const p = readProfile(); await S.be.saveProfile(S.user.id, p); S.profile = { id: S.user.id, ...p }; renderWho(); toast("Profile saved"); after && after(); }
+    try { const p = readProfile(); await S.be.saveProfile(S.user.id, p); S.profile = await S.be.getProfile(S.user.id).catch(() => ({ id: S.user.id, ...p })); renderWho(); toast("Profile saved"); after && after(); }
     catch (e) { toast(e.message, 4000); }
   };
 }
@@ -1749,6 +1878,9 @@ function viewSell() {
     app().innerHTML = `<h1>Set up your seller profile</h1><p class="sub">Buyers contact you directly — no fees, no payments through the site.</p><div class="panel">${profileForm()}</div>`;
     wireProfile(app(), viewSell); return;
   }
+  if (S.sanction === undefined) { sanctionBanner().then(() => viewSell()); return; }
+  if (S.sanction && !S._sancChecked) { sanctionBanner().then(b => { if (!b) { S._sancChecked = true; viewSell(); S._sancChecked = false; return; }
+    app().innerHTML = `<h1>Sell your cards</h1>${b}`; wireAppeal(app(), () => { S.sanction = undefined; viewSell(); }); }); return; }
   app().innerHTML = `<h1>Sell your cards</h1><p class="sub">Listings stay up for ${CONFIG.LISTING_DAYS} days; renew them from <a href="#me">My listings</a>.</p>
     <div class="tabs"><button data-t="one" class="${sellTab === "one" ? "on" : ""}">One card</button><button data-t="bulk" class="${sellTab === "bulk" ? "on" : ""}">Bulk import (any list or file)</button></div><div id="sv"></div>`;
   $$("[data-t]").forEach(b => b.onclick = () => { sellTab = b.dataset.t; viewSell(); });
@@ -2092,10 +2224,24 @@ function sellBulk(el) {
 /* ==========================================================================
    My listings
    ========================================================================== */
+async function sanctionBanner() {
+  const z = await S.be.mySanction(S.user.id).catch(() => null); S.sanction = z; if (!z) return "";
+  const ap = (z.appeals || []).sort((a, b) => b.id - a.id)[0], until = z.until ? new Date(z.until).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
+  return `<div class="sanc ${z.kind}" id="sanc"><b>${z.kind === "ban" ? "Your account is suspended" : "Your account is muted"}${until ? ` until ${until}` : ""}.</b>
+    <div class="small" style="margin:4px 0">Reason: ${esc(z.reason)}${z.created_by === "rules" ? " (automatic)" : ""}. ${z.kind === "ban" ? "Your listings are hidden and you can't edit your profile." : "You can't add or edit listings or file reports, but you can still mark cards sold or remove them."}</div>
+    ${ap && ap.status === "open" ? `<div class="small">Your appeal was sent ${new Date(ap.created_at).toLocaleDateString("en-SG")} and is waiting for a moderator.</div>`
+      : ap && ap.status === "rejected" ? `<div class="small">Your appeal was turned down${ap.response ? `: ${esc(ap.response)}` : ""}.</div>`
+      : `<details><summary class="small"><b>Appeal this decision</b></summary><div class="field mt"><textarea id="apm" rows="3" maxlength="1000" placeholder="Explain what happened (at least 10 characters)"></textarea></div><button class="btn sm pri" id="apgo">Send appeal</button></details>`}</div>`;
+}
+function wireAppeal(root, again) {
+  const b = $("#apgo", root); if (!b) return;
+  b.onclick = async () => { const m = $("#apm", root).value.trim(); if (m.length < 10) return toast("Write at least 10 characters");
+    try { await S.be.appeal(S.user.id, S.sanction.id, m); toast("Appeal sent - a moderator will review it"); again(); } catch (e) { toast(e.message, 5000); } };
+}
 async function viewMe() {
   if (!S.user) { location.hash = "#login"; return; }
-  const el = app();
-  el.innerHTML = `<h1>My listings</h1>
+  const el = app(); const banner = await sanctionBanner();
+  el.innerHTML = `<h1>My listings</h1>${banner}
     <details class="panel" ${S.profile ? "" : "open"}><summary><b>Seller profile</b>${S.profile ? ` — ${esc(S.profile.display_name)}` : " (required to sell)"}</summary><div class="mt">${profileForm(S.profile || {})}</div></details>
     ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm pri" href="#sell">+ List cards</a><button class="btn sm" id="share">Copy my binder link</button><button class="btn sm" id="renew">Renew all for ${CONFIG.LISTING_DAYS} days</button><button class="btn sm" id="exp">Export my listings (CSV)</button></div>` : ""}
     <div id="ml"><div class="empty">Loading…</div></div>
@@ -2108,6 +2254,7 @@ async function viewMe() {
       <p>Deletes your profile, every listing and every photo you uploaded, then logs you out. This can't be undone.</p>
       <div class="field" style="max-width:320px"><label for="delc">Type <b>DELETE</b> to confirm</label><input type="text" id="delc" autocomplete="off"></div>
       <button class="btn bad mt" id="delacct" disabled>Delete my account</button></details>`;
+  wireAppeal(el, viewMe);
   $("#npsave").onclick = async () => {
     const a = $("#np1").value, b = $("#np2").value;
     if (a.length < 10) return toast("Use at least 10 characters"); if (a !== b) return toast("The two passwords don't match");
