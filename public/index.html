@@ -961,6 +961,8 @@ function SupabaseBackend(sb) {
     onAuth(cb) { sb.auth.onAuthStateChange((_e, s) => cb(s ? { id: s.user.id, email: s.user.email } : null)); },
     async sendCode(email) { const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } }); if (error) throw error; },
     async verifyCode(email, token) { const { error } = await sb.auth.verifyOtp({ email, token, type: "email" }); if (error) throw error; },
+    async signInPassword(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw error; },
+    async setPassword(password) { const { error } = await sb.auth.updateUser({ password }); if (error) throw error; },
     async signOut() { await sb.auth.signOut(); },
     async deleteAccount(uid) {
       // photos first (Storage API), then the account; profile + listings + reports cascade in the database
@@ -1033,6 +1035,8 @@ function DemoBackend() {
     onAuth(cb) { authCb = cb; },
     async sendCode(email) { db.pending = email; save(); },
     async verifyCode(email) { db.session = { id: "demo-" + norm(email).replace(/ /g, "-"), email }; save(); authCb(db.session); },
+    async signInPassword(email) { db.session = { id: "demo-" + norm(email).replace(/ /g, "-"), email }; save(); authCb(db.session); },
+    async setPassword() {},
     async signOut() { db.session = null; save(); authCb(null); },
     async deleteAccount(uid) { db.listings = db.listings.filter(l => l.seller_id !== uid); delete db.profiles[uid]; db.session = null; save(); authCb(null); },
     async getProfile(id) { return db.profiles[id] || null; },
@@ -1253,7 +1257,7 @@ const fail = (el, e) => { el.innerHTML = `<div class="panel" style="color:var(--
    ========================================================================== */
 const AST = { tab: "queue" };
 async function viewAdmin() {
-  if (!S.user) { location.hash = "#login"; return; }
+  if (!S.user) { try { sessionStorage.setItem("jm_after_login", "#admin"); } catch {} location.hash = "#login"; return; }
   if (!S.isAdmin) { app().innerHTML = `<div class="empty">Admins only.</div>`; return; }
   const el = app();
   el.innerHTML = `<h1>Moderation</h1><p class="sub">Every report goes to the AI agent first. It acts alone on clear cases (confidence ≥ 85%) and leaves the rest here. Everything it does is logged.</p>
@@ -1639,14 +1643,18 @@ function loginError(e) {
   return m || "Something went wrong";
 }
 function viewLogin() {
-  if (S.user) { location.hash = S.profile ? "#sell" : "#me"; return; }
+  if (S.user) { let next = ""; try { next = sessionStorage.getItem("jm_after_login") || ""; sessionStorage.removeItem("jm_after_login"); } catch {}
+    location.hash = next || (!S.profile ? "#me" : S.isAdmin ? "#admin" : "#sell"); return; }
   let email = ""; try { email = sessionStorage.getItem("jm_login_email") || ""; } catch {}
   const step2 = !!email && !S.be.demo;
   app().innerHTML = `<h1>Log in</h1><p class="sub">Only needed to sell or report. Browsing and deck import work without an account.</p>
     <div class="panel" style="max-width:440px" id="lp">
       <div id="s1" ${step2 ? "hidden" : ""}>
         <div class="field"><label for="em">Email</label><input type="email" id="em" autocomplete="email" placeholder="you@example.com" value="${esc(email)}"></div>
+        <div class="field" id="pwf" hidden><label for="pwd">Password</label><input type="password" id="pwd" autocomplete="current-password"></div>
         <button class="btn pri" id="send">${S.be.demo ? "Continue (demo)" : "Email me a login code"}</button>
+        <button class="btn pri" id="pwgo" hidden>Log in</button>
+        <p class="hint"><a href="#" id="pwtog">Log in with a password instead</a> <span class="small">(set one under My listings after your first login)</span></p>
       </div>
       <div id="s2" ${step2 ? "" : "hidden"}>
         <p style="margin-top:0">We emailed a code to <b id="em2">${esc(email)}</b>.</p>
@@ -1681,7 +1689,18 @@ function viewLogin() {
     finally { busy = false; if ($("#ver")) { v.disabled = false; v.textContent = "Log in"; } }
   };
   $("#send").onclick = send;
-  $("#em").onkeydown = e => { if (e.key === "Enter") send(); };
+  const pwMode = on => { $("#pwf").hidden = !on; $("#pwgo").hidden = !on; $("#send").hidden = on; $("#pwtog").textContent = on ? "Email me a code instead" : "Log in with a password instead"; if (on) $("#pwd").focus(); };
+  $("#pwtog").onclick = e => { e.preventDefault(); pwMode($("#pwf").hidden); };
+  const pwLogin = async () => {
+    const em = $("#em").value.trim().toLowerCase(), pw = $("#pwd").value;
+    if (!/^\S+@\S+\.\S+$/.test(em) || !pw) return toast("Enter your email and password");
+    const b = $("#pwgo"); b.disabled = true; b.textContent = "Checking…";
+    try { await S.be.signInPassword(em, pw); }
+    catch (e) { toast(/invalid login|credentials/i.test(e.message) ? "Wrong email or password - or no password set yet (use a code, then set one under My listings)." : loginError(e), 6000); }
+    finally { if ($("#pwgo")) { b.disabled = false; b.textContent = "Log in"; } }
+  };
+  $("#pwgo").onclick = pwLogin; $("#pwd").onkeydown = e => { if (e.key === "Enter") pwLogin(); };
+  $("#em").onkeydown = e => { if (e.key === "Enter") ($("#pwf").hidden ? send() : $("#pwd").focus()); };
   $("#ver").onclick = verify;
   $("#cd").onkeydown = e => { if (e.key === "Enter") verify(); };
   // pasted or autofilled codes log in straight away
@@ -2080,10 +2099,21 @@ async function viewMe() {
     <details class="panel" ${S.profile ? "" : "open"}><summary><b>Seller profile</b>${S.profile ? ` — ${esc(S.profile.display_name)}` : " (required to sell)"}</summary><div class="mt">${profileForm(S.profile || {})}</div></details>
     ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm pri" href="#sell">+ List cards</a><button class="btn sm" id="share">Copy my binder link</button><button class="btn sm" id="renew">Renew all for ${CONFIG.LISTING_DAYS} days</button><button class="btn sm" id="exp">Export my listings (CSV)</button></div>` : ""}
     <div id="ml"><div class="empty">Loading…</div></div>
+    <details class="panel" style="margin-top:18px"><summary><b>Password login (optional)</b></summary>
+      <p class="small">Set a password to log in without waiting for an email code. Use at least 10 characters, and not one you use elsewhere.</p>
+      <div class="row" style="max-width:520px"><div class="field"><label for="np1">New password</label><input type="password" id="np1" autocomplete="new-password" minlength="10"></div>
+      <div class="field"><label for="np2">Repeat it</label><input type="password" id="np2" autocomplete="new-password"></div></div>
+      <button class="btn" id="npsave">Save password</button></details>
     <details class="panel danger" style="margin-top:18px"><summary><b>Delete account</b></summary>
       <p>Deletes your profile, every listing and every photo you uploaded, then logs you out. This can't be undone.</p>
       <div class="field" style="max-width:320px"><label for="delc">Type <b>DELETE</b> to confirm</label><input type="text" id="delc" autocomplete="off"></div>
       <button class="btn bad mt" id="delacct" disabled>Delete my account</button></details>`;
+  $("#npsave").onclick = async () => {
+    const a = $("#np1").value, b = $("#np2").value;
+    if (a.length < 10) return toast("Use at least 10 characters"); if (a !== b) return toast("The two passwords don't match");
+    try { await S.be.setPassword(a); $("#np1").value = $("#np2").value = ""; toast("Password saved - you can now log in with it"); }
+    catch (e) { toast(/same/i.test(e.message) ? "That's already your password" : e.message, 5000); }
+  };
   $("#delc").oninput = e => { $("#delacct").disabled = e.target.value.trim() !== "DELETE"; };
   $("#delacct").onclick = async () => {
     const b = $("#delacct"); b.disabled = true; b.textContent = "Deleting…";
