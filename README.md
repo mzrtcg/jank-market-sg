@@ -1,0 +1,143 @@
+# Jank Market SG
+
+An open-source marketplace for Pokémon TCG singles in Singapore.
+
+- **Anyone can list cards**: one at a time, or paste a whole binder or bulk list (prices can be set automatically as a % of TCGplayer market).
+- **Deck import**: paste a decklist from Pokémon TCG Live or Limitless. It finds which local sellers have the cards, plans the cheapest buy or the fewest sellers, and writes one ready-to-send message per seller. For cards nobody has listed, it writes a want-to-buy (WTB) post you can copy into local groups.
+- **No payments through the site.** Buyers message sellers on Telegram, WhatsApp or Carousell. That keeps it free to run, with no business registration or payment licensing needed to start.
+
+The whole app is one file, `index.html`. The database is [Supabase](https://supabase.com) (free tier).
+
+---
+
+## Try it now (demo mode)
+
+Open `index.html` in your browser. With no database connected it runs in **demo mode**: sample listings, a pretend login, and data stored only in your browser. Everything works, including the deck import (click "use an example").
+
+## Go live (about 20 minutes, free)
+
+### 1. Create the database
+1. Sign up at [supabase.com](https://supabase.com) and click **New project**. Choose the **Southeast Asia (Singapore)** region and save the database password somewhere safe.
+2. When it's ready, open **SQL Editor → New query**, paste everything in `supabase/schema.sql`, and click **Run**. You should see "Success. No rows returned".
+3. Go to **Project Settings → API** (in newer dashboards: **Project Settings → API Keys**) and copy:
+   - the **Project URL** (looks like `https://abcdxyz.supabase.co`)
+   - the **anon public** key (newer dashboards call it the **publishable** key)
+
+   Never use the `service_role` / secret key in the website.
+
+### 2. Turn on email login codes
+1. **Authentication → Sign In / Providers → Email**: make sure Email is enabled.
+2. **Authentication → Emails → Templates → Magic Link**: add the code to the email so people can type it in, for example:
+   ```
+   <h2>Your login code</h2>
+   <p>Your code is <b>{{ .Token }}</b></p>
+   <p>Or tap: <a href="{{ .ConfirmationURL }}">Log in</a></p>
+   ```
+3. Supabase's built-in email sender is limited to a few emails per hour, which is fine for testing. Before you share the site widely, set up a free email service such as Resend or Brevo under **Authentication → Emails → SMTP Settings**. Otherwise logins will fail once that limit is hit.
+
+### 3. Connect the site
+Open `index.html` in any text editor and fill in the settings block near the top:
+```js
+SUPABASE_URL: "https://abcdxyz.supabase.co",
+SUPABASE_ANON_KEY: "eyJ...your anon key...",
+REPO_URL: "https://github.com/you/jank-market",
+```
+The anon key is meant to be public. The database's row-level security rules (in `schema.sql`) are what protect the data.
+
+### 4. Put it online (pick one)
+- **Netlify Drop**: go to [app.netlify.com/drop](https://app.netlify.com/drop) and drag the project folder in. You get a link straight away.
+- **GitHub Pages**: push this folder to a public GitHub repo, then **Settings → Pages → Deploy from branch → main / root**.
+
+### 5. Tell Supabase your site's address
+**Authentication → URL Configuration**: set **Site URL** to your live link (e.g. `https://jank-market.netlify.app`) and add the same link under **Redirect URLs**. Login links in emails won't work until you do this; typed-in codes will.
+
+---
+
+## Bulk import (how sellers list a whole binder)
+
+**Sell → Bulk import** accepts almost anything, so sellers don't have to reformat their lists:
+
+| What they have | Example |
+|---|---|
+| Exports from collection apps | TCGplayer app, Collectr, Eyevo, PriceCharting, ManaBox-style CSVs |
+| Spreadsheets | Excel `.xlsx`, CSV, or cells copied from Google Sheets / Excel and pasted in |
+| Carousell-style text | `Iono PAL 185 x3 $1 each` · `2x Boss's Orders (PAL 172) S$0.80` · `Charizard ex 199/165 NM $85` · `Mew ex sv2a 151 JP 4sgd` |
+| Decklists | Pokémon TCG Live / Limitless exports |
+| Lists grouped by set | `Paldea Evolved:` then `3 Iono 185` |
+
+What happens:
+1. **Read.** The file type is detected (comma/tab/semicolon tables, JSON, Excel, or free text). Column names from the common apps are recognised, and unlabelled columns are guessed from their values. Conditions (*Near Mint*, *Lightly Played*, Cardmarket's *EX/GD/PL*…), languages (*English*, *JPN*, *日本語*…), printings (*Reverse Holofoil*, *1st Edition*, *Master Ball*…) and prices (*S$1.50*, *$2*, *1,50*, *¥3000*) are normalised. Notes like "WTS… meetup Tampines" are skipped.
+2. **Check columns.** For spreadsheets the seller sees which column was read as what, and can change it.
+3. **Check cards.** English cards are matched to the card database by set code, set name, card ID, or "number/total" (e.g. 199/165 finds *151*). Each set is downloaded once, so a 1,000-card binder takes seconds. If the name and number disagree, the name wins and the row is flagged. Name-only rows ("Ralts x4") are priced from the cheapest printing.
+4. **Review.** Every row is marked *ready*, *worth a look* or *needs fixing* (e.g. no price, or a price in yen), and every cell is editable. Rows that need fixing are left out.
+5. **List**, either adding to the seller's listings or replacing them all.
+
+**The standard template**: a button on the Bulk import tab gives the template, with columns
+`quantity, name, set_code, number, language, condition, variant, price_sgd, notes`. Leave `price_sgd` empty to use the seller's pricing rule.
+**Round trip**: *My listings → Export my listings (CSV)* uses the same format. Sellers can reprice in Excel, then re-import with *Replace all my active listings*. New listings are saved before old ones are removed, so a failed upload loses nothing.
+
+## Tests
+- `node tests/importer.test.mjs`: 43 checks on the importer, using real export formats, free text, Japanese lists, European number formats and Excel files. `python3 tests/make_xlsx.py` rebuilds the Excel fixtures (needs `openpyxl`).
+- The importer lives inside `index.html` between the `IMPORTER START` / `IMPORTER END` markers. The test reads it straight from there, so there's only one copy.
+
+## Looking after it
+
+- **Reports** land in the `reports` table (**Table Editor → reports**). To take a listing down, set its `status` to `hidden` in **Table Editor → listings**.
+- **Banning someone**: **Authentication → Users → … → Delete user** removes them and all their listings.
+- **Listings expire** after 60 days unless the seller renews them, which keeps sold cards off the site.
+- **Limits** built into the database: 3,000 active listings per seller and 20 reports per person per day. Photos are capped at 1 MB; the site shrinks them before uploading.
+- **Free tier**: Supabase's free plan pauses a project after a week with no activity. Any visit wakes it up, but the first load can be slow. Upgrade if the site gets regular traffic.
+
+## How the data stays safe
+
+All of this is enforced by the database, not the website, so it holds even if someone edits the page:
+
+- Sellers can only create, edit and delete their **own** listings and photos.
+- Anyone can see **live** listings only (active and not expired). Sellers also see their own sold, hidden and expired ones.
+- Reports can be sent but not read through the site.
+- Prices, quantities, contact formats and image links are all validated.
+
+## Data sources
+- Card search, images and reference prices: [pokemontcg.io](https://pokemontcg.io) (TCGplayer market prices, English cards).
+- USD→SGD rate: [open.er-api.com](https://www.exchangerate-api.com/docs/free), falling back to the rate in the settings.
+
+## Licence
+MIT, see `LICENSE`. Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company.
+
+## Donations (Support button)
+
+Fill in `CONFIG.DONATE` near the top of `index.html`. Anything left `""` is hidden, and the ♥ Support button only appears once at least one option is set (the demo shows example details).
+
+- **Keeping your phone number private:** a PayNow QR made from your mobile number contains that number - anyone can read it out of the QR. To avoid that, open a free personal **Wise** account, go to SGD → Receive → *Get PayNow QR code*, and save that QR as `paynow.png` (set `PAYNOW_QR_IMAGE`, leave `PAYNOW_MOBILE` empty). Payers see "Wise Asia-Pacific Pte. Ltd." instead of you. Ko-fi (via Stripe) and crypto don't reveal your number either.
+- **PayNow (no UEN needed):** set `PAYNOW_MOBILE` to the number registered with PayNow at your bank, and `PAYNOW_NAME` to the name your bank shows payers. The site generates a PayNow QR code that any Singapore bank app can scan, with the amount left for the payer to enter. **Before going live, scan it with your own bank app and check your name comes up.** If you'd rather use the QR from your bank app, save it as `paynow.png` next to `index.html` and set `PAYNOW_QR_IMAGE: "paynow.png"`. `PAYNOW_UEN` is only for later, if you register a business.
+- **Ko-fi (cards, Apple Pay, Google Pay):** Ko-fi pays out through PayPal *or* Stripe. Connect Stripe as an individual with your Singapore bank account; no PayPal needed. Put your page link in `KOFI_URL`.
+- **Crypto:** add one line per coin to `CRYPTO`, always with the network, e.g. `{ coin: "USDT", network: "Tron (TRC20)", address: "T..." }`. Each gets a Copy button, a QR code and a "send only on this network" warning. Double-check every address character by character; a wrong one can't be reversed.
+
+## Light / dark mode
+
+Dark (black) is the default. The ☀/☾ button in the header switches modes and remembers the choice on that device.
+
+## Contact us
+
+Fill in `CONFIG.CONTACT` (email, Telegram, Instagram - any you want). They show on the About page, in the footer and in the account menu. Use a separate email/Telegram for the site if you want to keep your personal ones private.
+
+## Search
+
+Search matches every word against the start of words in the card name, set name, set code, number and printing, so `raikou gold star`, `raikou 114`, `neo revelation 1st` and `014/033` all work. Language words (`jp`, `japanese`, `en`, ...) act as the language filter. Already set up the database before this? Re-run `supabase/schema.sql` once - it adds the search column and the delete-account function without touching your data.
+
+## Delete account
+
+Users can delete their account from **My listings → Delete account** (they type DELETE to confirm). It removes their photos, then calls `delete_my_account()`, which deletes the login and, through the database links, their profile, listings and reports.
+
+## Demo data
+
+The demo includes 72 Raikou listings with photos from `img/rk/` so you can try search and see how cards look. They only appear in demo mode; on the live site, card pictures come from the card database when sellers pick a card. You can delete the `img/` folder before going live.
+
+## AI moderation agent
+
+Every new report is sent (by a database trigger) to the `agent-report` Supabase Edge Function, which gathers the evidence (listing, seller history, other reports, the reporter's recent reports), asks Claude for a verdict, and:
+- **pauses the listing** (valid report, confidence ≥ 85%), **dismisses** the report (false positive / spam report), or leaves it as **needs human**;
+- writes every decision, with its evidence and confidence, to `agent_log`.
+
+Admins see the queue, paused listings and the full log under **Account → Moderation & agent log**, can override any decision (overrides are logged too) and can switch the agent off or to "suggestions only".
+Setup: run `supabase/agent.sql` after `schema.sql`, add yourself to `public.admins`, deploy `supabase/functions/agent-report` (JWT verification off - it checks its own secret), and set the function secret `ANTHROPIC_API_KEY`. Optional: `AGENT_MODEL` to change the model.

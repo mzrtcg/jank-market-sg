@@ -1,0 +1,2113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark light">
+<script>try{if(localStorage.getItem("jm_theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jank Market SG</title>
+<meta name="description" content="Buy and sell Pokémon TCG singles in Singapore. Paste a decklist, see who has the cards locally.">
+<style>
+:root{color-scheme:dark;--bg:#000;--card:#0c0c0c;--ink:#f2f2f2;--ink2:#bdbdbd;--mut:#8a8a8a;--line:#262626;
+ --acc:#34d399;--acc2:#0b2a20;--ok:#5fc47e;--okbg:#0f2416;--warn:#e7b34a;--warnbg:#2a210b;--bad:#ff8a80;--badbg:#2e1412;--r:12px}
+:root[data-theme=light]{color-scheme:light;--bg:#f6f5f1;--card:#fff;--ink:#141414;--ink2:#55534e;--mut:#75736d;--line:#e4e2db;--acc:#047857;--acc2:#e3f5ec;
+ --ok:#1c7c3c;--okbg:#e6f4ea;--warn:#8a5a00;--warnbg:#fff4d6;--bad:#b3261e;--badbg:#fde8e7}
+:root[data-theme=light] .btn.pri{color:#fff}
+.hbtns{display:flex;gap:4px;align-items:center}
+.hbtns .btn{padding:5px 8px}
+.qr{background:#fff;padding:10px;border-radius:10px;display:inline-block;line-height:0;flex:none;width:max-content}
+.row>.qr{flex:0 0 auto}
+.acct{position:relative}
+.menu{position:absolute;right:0;top:calc(100% + 6px);min-width:220px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.35);z-index:40;display:flex;flex-direction:column}
+.menu[hidden]{display:none}
+.menu a,.menu button{all:unset;cursor:pointer;padding:9px 11px;border-radius:8px;font-size:14px;color:var(--ink)}
+.menu a:hover,.menu button:hover,.menu a:focus-visible,.menu button:focus-visible{background:var(--acc2)}
+.menu hr{border:none;border-top:1px solid var(--line);margin:5px 4px}
+.menu .don{color:var(--acc);font-weight:700;border-top:none;padding:9px 11px}
+.menu .who2{padding:6px 11px 8px;font-size:12.5px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
+.danger{border-color:var(--bad)}
+.btn.bad{background:var(--bad);border-color:var(--bad);color:var(--card)}
+.qr svg,.qr img{width:200px;height:200px;display:block}
+.addr{font:12.5px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+.don{border-top:1px solid var(--line);padding:12px 0}
+.don:first-child{border-top:none;padding-top:0}
+@media (max-width:640px){.hbtns .lbl{display:none}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--acc)}
+button,input,select,textarea{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line)}
+.bar{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:6px;padding:10px 14px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:18px;text-decoration:none;color:var(--ink);margin-right:8px}
+.brand span{color:var(--acc)}
+nav{display:flex;gap:2px;flex-wrap:wrap}
+nav a{padding:7px 10px;border-radius:8px;text-decoration:none;color:var(--ink2);font-weight:600;font-size:14px}
+nav a.on{background:var(--acc2);color:var(--acc)}
+.who{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink2)}
+main{max-width:1180px;margin:0 auto;padding:16px 14px 120px}
+h1{font-size:24px;margin:4px 0 4px} h2{font-size:18px;margin:18px 0 8px} h3{font-size:15px;margin:0 0 6px}
+.sub{color:var(--ink2);margin:0 0 14px}
+.btn{border:1px solid var(--line);background:var(--card);padding:8px 13px;border-radius:9px;cursor:pointer;font-weight:600;font-size:14px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#0d1322}
+.btn.sm{padding:5px 9px;font-size:13px}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn:disabled{opacity:.5;cursor:default}
+input[type=text],input[type=email],input[type=number],input[type=search],select,textarea{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px;width:100%}
+textarea{min-height:180px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+label{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:0 0 4px}
+.field{margin-bottom:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.row>*{flex:1 1 150px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.filters>*{flex:1 1 140px;width:auto}
+.filters input[type=search]{flex:3 1 240px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.lcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column}
+.lcard .img{aspect-ratio:63/88;background:linear-gradient(135deg,var(--acc2),var(--line));position:relative;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:12px;text-align:center;padding:10px}
+.lcard .img img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--card)}
+.lcard .img img.noimg{display:none}
+.lcard .body{padding:10px 11px 11px;display:flex;flex-direction:column;gap:3px;flex:1}
+.name{font-weight:700}
+.meta,.small{font-size:12.5px;color:var(--ink2)}
+.price{font-size:18px;font-weight:800;margin-top:2px}
+.price small{font-size:12.5px;font-weight:500;color:var(--ink2)}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--ink2)}
+.chip.ok{background:var(--okbg);color:var(--ok);border-color:transparent}
+.chip.warn{background:var(--warnbg);color:var(--warn);border-color:transparent}
+.chip.bad{background:var(--badbg);color:var(--bad);border-color:transparent}
+.actions{display:flex;gap:6px;margin-top:auto;padding-top:8px}
+.actions .btn{flex:1;justify-content:center}
+.seller{font-size:13px}
+.empty{color:var(--mut);text-align:center;padding:40px 10px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:7px 12px;font-weight:600;cursor:pointer}
+.tabs button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12.5px;color:var(--ink2)}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td input{padding:5px 7px;min-width:70px}
+.tbl{overflow-x:auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0 14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:11px 13px}
+.stat b{display:block;font-size:22px}
+.stat span{font-size:12.5px;color:var(--ink2)}
+.sgroup{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:10px;background:var(--card)}
+.sgroup ul{margin:6px 0 10px;padding-left:18px}
+.cbtns{display:flex;gap:6px;flex-wrap:wrap}
+.results{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:10px 0}
+.pick{border:2px solid transparent;border-radius:9px;background:var(--bg);padding:4px;cursor:pointer;text-align:center;font-size:11.5px}
+.pick img{width:100%;aspect-ratio:63/88;object-fit:contain;display:block}
+.pick.on{border-color:var(--acc)}
+#tray{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:30;display:none}
+#tray .btn{box-shadow:0 6px 24px rgba(0,0,0,.6);padding:12px 18px;font-size:15px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:70px;z-index:60;background:var(--ink);color:var(--card);padding:10px 16px;border-radius:10px;font-weight:600;display:none;max-width:90vw}
+dialog{border:none;border-radius:16px;padding:0;max-width:640px;width:calc(100% - 24px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.75);backdrop-filter:blur(3px)}
+dialog .dh{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+dialog .db{padding:14px 16px;max-height:70vh;overflow:auto}
+.banner{background:var(--warnbg);color:var(--warn);font-size:13.5px;padding:8px 14px;text-align:center}
+.note{font-size:13px;color:var(--ink2)}
+.qtyin{width:64px!important}
+.hint{font-size:12.5px;color:var(--mut);margin-top:4px}
+.qp{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+.right{text-align:right}
+.mt{margin-top:10px}
+footer{max-width:1180px;margin:0 auto;padding:0 14px 30px;color:var(--mut);font-size:12.5px}
+.wide{flex:1 1 300px}
+
+@media (max-width:640px){
+ .bar{gap:4px;padding:8px 12px}
+ nav{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+ nav a{white-space:nowrap;padding:6px 9px}
+ h1{font-size:21px}
+ main{padding:12px 12px 120px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .lcard .body{padding:8px 9px 9px}
+ .price{font-size:16px}
+}
+
+/* ===== design refresh: layered surfaces, motion, mobile tab bar ===== */
+:root{--card2:#141414;--sh:0 1px 0 rgba(255,255,255,.04) inset,0 8px 24px rgba(0,0,0,.45);--ring:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent)}
+:root[data-theme=light]{--card2:#f3f2ee;--sh:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.06)}
+body{font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1{font-size:clamp(22px,3.2vw,30px);letter-spacing:-.02em;line-height:1.15}
+h2{letter-spacing:-.01em}
+header{background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px)}
+.brand{display:inline-flex;align-items:center;gap:8px;letter-spacing:-.02em}
+.brand svg{width:26px;height:26px;flex:none}
+nav a{transition:background .15s,color .15s}
+nav a:hover{color:var(--ink)}
+nav a svg{display:none}
+.btn{transition:transform .08s,background .15s,border-color .15s,box-shadow .15s}
+.btn:active{transform:scale(.97)}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn:focus-visible,input:focus,select:focus,textarea:focus,a:focus-visible,summary:focus-visible{outline:none;box-shadow:var(--ring);border-color:var(--acc)}
+input[type=text],input[type=email],input[type=number],input[type=search],select,textarea{transition:border-color .15s,box-shadow .15s}
+.panel,.stat,.sgroup{box-shadow:var(--sh)}
+.hero{padding:10px 0 4px}
+.hero .sub{max-width:640px}
+.searchbox{position:relative;flex:3 1 280px}
+.searchbox svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--mut);pointer-events:none}
+.searchbox input[type=search]{padding:11px 12px 11px 38px;font-size:16px;border-radius:12px}
+.searchbox kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:600 11px/1 ui-monospace,monospace;color:var(--mut);border:1px solid var(--line);border-radius:5px;padding:3px 6px}
+.filters select,.filters input[type=number]{border-radius:12px;padding:10px}
+.quick{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:-4px 0 16px;padding-bottom:2px}
+.quick::-webkit-scrollbar{display:none}
+.quick button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:99px;padding:5px 11px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
+.quick button:hover,.quick button.on{border-color:var(--acc);color:var(--acc);background:var(--acc2)}
+.grid{grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:14px}
+.lcard{border-radius:16px;transition:transform .18s cubic-bezier(.2,.7,.3,1),box-shadow .18s,border-color .18s;box-shadow:var(--sh)}
+.lcard:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.lcard .img{background:radial-gradient(120% 80% at 50% 0%,var(--card2),var(--card));padding:10px;overflow:hidden}
+.lcard .img img{padding:8px;background:transparent;transition:transform .3s cubic-bezier(.2,.7,.3,1)}
+.lcard:hover .img img{transform:scale(1.035)}
+.lcard .ov{position:absolute;left:8px;right:8px;top:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:4px;z-index:1;pointer-events:none}
+.lcard .ov .chips{gap:3px}
+.lcard .ov .chip{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:color-mix(in srgb,var(--card) 80%,transparent);border-color:color-mix(in srgb,var(--line) 70%,transparent)}
+.lcard .ov .chip.ok{background:color-mix(in srgb,var(--okbg) 88%,transparent)}
+.lcard .ov .chip.warn{background:color-mix(in srgb,var(--warnbg) 88%,transparent)}
+.deal{font-size:11px;font-weight:800;padding:3px 7px;border-radius:99px;background:var(--acc);color:#04130d;white-space:nowrap}
+:root[data-theme=light] .deal{color:#fff}
+.lcard .body{padding:11px 12px 12px;gap:2px}
+.lcard .name{font-size:14.5px;line-height:1.25;letter-spacing:-.005em}
+.lcard .price{font-size:19px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:6px}
+.lcard .mk{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.lcard .seller{margin-top:4px;color:var(--ink2)}
+.lcard .seller a{color:var(--ink);text-decoration:none;font-weight:600}
+.lcard .seller a:hover{color:var(--acc)}
+.lcard .actions .btn.pri{border-radius:10px}
+.lcard .actions [data-report]{flex:0 0 36px;border-color:transparent;background:transparent;color:var(--mut)}
+.lcard .actions [data-report]:hover{color:var(--bad)}
+.lcard.added{border-color:var(--acc)}
+.sk{border-radius:16px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.sk i{display:block;background:linear-gradient(90deg,var(--card2) 0%,color-mix(in srgb,var(--card2) 60%,var(--line)) 50%,var(--card2) 100%);background-size:200% 100%;animation:shim 1.2s linear infinite;border-radius:8px}
+.sk .a{aspect-ratio:63/88;border-radius:0}.sk .b{height:13px;margin:12px 12px 6px;width:70%}.sk .c{height:11px;margin:0 12px 6px;width:40%}.sk .d{height:18px;margin:8px 12px 14px;width:35%}
+@keyframes shim{to{background-position:-200% 0}}
+main>*{animation:rise .22s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+dialog[open]{animation:pop .18s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+#toast{border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#tray .btn{border-radius:99px}
+footer{border-top:1px solid var(--line);padding-top:18px}
+@media (max-width:640px){
+  header{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}
+  main{padding:12px 12px 150px}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:25;justify-content:space-around;flex-wrap:nowrap;gap:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+      background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+  nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;padding:5px 2px;border-radius:10px}
+  nav a svg{display:block;width:21px;height:21px}
+  nav a.on{background:transparent}
+  #tray{bottom:calc(74px + env(safe-area-inset-bottom))}
+  .grid{grid-template-columns:repeat(2,1fr);gap:10px}
+  .lcard .price{font-size:17px}
+  .searchbox kbd{display:none}
+  .filters>select,.filters>input[type=number]{flex:1 1 calc(50% - 4px)}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <a class="brand" href="#browse"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--acc)"/><path d="M18.5 5 9 18h6l-2 9 10-13h-6z" fill="#04130d"/></svg><span id="brand" style="color:inherit">Jank<span>Market</span> SG</span></a>
+  <nav id="nav">
+    <a href="#browse" data-r="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/></svg>Browse</a>
+    <a href="#deck" data-r="deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>Deck import</a>
+    <a href="#sell" data-r="sell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Sell</a>
+    <a href="#me" data-r="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>My listings</a>
+    <a href="#about" data-r="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About</a>
+  </nav>
+  <div class="who" id="who"></div>
+  <div class="hbtns"><button class="btn sm ghost" id="donBtn" hidden aria-label="Support the site">♥<span class="lbl"> Support</span></button>
+  <button class="btn sm ghost" id="themeBtn"></button></div>
+</div></header>
+<div id="banner"></div>
+<main id="app"></main>
+<footer id="foot"></footer>
+<div id="tray"><button class="btn pri" id="trayBtn"></button></div>
+<div id="toast" role="status"></div>
+<dialog id="modal"><div class="dh"><b id="mTitle"></b><button class="btn ghost" id="mClose" aria-label="Close">✕</button></div><div class="db" id="mBody"></div></dialog>
+
+<script type="module">
+/* ==========================================================================
+   SETTINGS - the only part you need to edit (see README.md)
+   ========================================================================== */
+const CONFIG = {
+  SITE_NAME: "Jank Market SG",
+  SUPABASE_URL: "https://zxbnbssnxctzyghhwjxx.supabase.co",            // e.g. "https://abcdxyz.supabase.co"   (empty = demo mode)
+  SUPABASE_ANON_KEY: "sb_publishable_Iq98SQkDodsOd6spUy9zxg_V4MLTLAC",       // the "anon public" key from Supabase > Project Settings > API
+  REPO_URL: "",                // your GitHub repo link, shown in the footer
+  USD_TO_SGD_FALLBACK: 1.30,   // used if the live exchange rate can't be loaded
+  LISTING_DAYS: 60,            // listings auto-hide after this many days unless renewed
+  // Contact details shown under "Contact us" (About page, footer, account menu). Leave "" to hide.
+  CONTACT: {
+    EMAIL: "",                 // e.g. "hello@yourdomain.com"
+    TELEGRAM: "",              // username without @, e.g. "jankmarketsg"
+    INSTAGRAM: "",             // username without @
+  },
+  // Donations - fill in any you use; leave "" to hide. The Support button only shows if at least one is set.
+  DONATE: {
+    KOFI_URL: "",              // e.g. "https://ko-fi.com/yourname"  (needs a Stripe or PayPal account on Ko-fi's side)
+    PAYNOW_MOBILE: "",         // e.g. "+6591234567" - personal PayNow, no UEN needed
+    PAYNOW_UEN: "",            // only if you register a business later; used instead of the mobile number
+    PAYNOW_NAME: "",           // the name your bank shows payers, e.g. "AMZAR A" - tells people they've got the right account
+    PAYNOW_QR_IMAGE: "",       // optional: your bank app's PayNow QR saved next to index.html, e.g. "paynow.png" (used instead of the generated one)
+    CRYPTO: [                  // add/remove lines; always state the network
+      // { coin: "USDT", network: "Tron (TRC20)", address: "T..." },
+      // { coin: "BTC",  network: "Bitcoin",      address: "bc1..." },
+    ],
+  },
+};
+
+/* ===== IMPORTER START =====
+   Turns any bulk list into standard rows. Pure functions, no page code - tested by tests/importer.test.mjs.
+   Reads: CSV / TSV / semicolon / pipe tables (with or without a header row), pasted spreadsheet cells,
+   JSON exports, Excel .xlsx, and free text (Carousell-style lines, PTCGL decklists, set-grouped lists).
+   Output row: { qty, name, set_code, set_name, number, total, lang, condition, variant, rarity,
+                 price, price_cur, market, market_cur, grade, notes, card_id, issues[], raw } */
+const IMP = (() => {
+  const nh = s => String(s ?? "").toLowerCase().replace(/[^a-z0-9#]+/g, "");
+  const clean = s => String(s ?? "").replace(/ /g, " ").replace(/\s+/g, " ").trim();
+
+  // ---------- fields + header synonyms (normalised: lowercase, letters/digits only) ----------
+  const FIELDS = ["qty", "name", "set_name", "set_code", "number", "lang", "condition", "variant", "rarity", "price", "market", "grade", "notes", "card_id", "ignore"];
+  const LABELS = { qty: "Quantity", name: "Card name", set_name: "Set name", set_code: "Set code / ID", number: "Card number", lang: "Language", condition: "Condition",
+    variant: "Printing / variant", rarity: "Rarity", price: "Your price (S$)", market: "Market price (US$)", grade: "Grade", notes: "Notes", card_id: "Card ID (pokemontcg.io)", ignore: "— ignore —" };
+  const SYN = {
+    qty: ["quantity", "qty", "count", "amount", "copies", "owned", "have", "stock", "instock", "inventory", "totalquantity", "addtoquantity", "numberowned", "quantityowned", "qnty", "pcs"],
+    name: ["name", "cardname", "productname", "card", "title", "itemname", "item", "pokemon", "cardtitle", "englishname", "simplename", "product"],
+    set_name: ["setname", "set", "expansion", "expansionname", "groupname", "group", "consolename", "console", "setfullname"],
+    set_code: ["setcode", "setid", "code", "ptcgocode", "setabbreviation", "abbreviation", "abbr", "setabbr", "expansioncode"],
+    number: ["cardnumber", "number", "no", "num", "collectornumber", "printnumber", "cardno", "localid", "setnumber", "#", "cardnum", "nr", "collectorno"],
+    lang: ["language", "lang", "cardlanguage"],
+    condition: ["condition", "cardcondition", "cond", "quality", "conditionname"],
+    variant: ["printing", "variant", "variance", "printingvariance", "finish", "foil", "version", "edition", "holo", "printingtype", "subtype", "subtypename", "treatment"],
+    rarity: ["rarity"],
+    price: ["pricesgd", "sgdprice", "askingprice", "sellprice", "sellingprice", "myprice", "mystoreprice", "assignedprice", "priceoverride", "customprice", "listingprice", "listprice", "yourprice", "price", "salesprice", "saleprice"],
+    market: ["marketprice", "tcgmarketprice", "market", "marketvalue", "value", "currentvalue", "unitprice", "priceeach", "tcgmarket", "tcgplayermarket", "marketpriceusd", "averageprice", "avgprice", "tcglowprice", "lowprice", "midprice", "looseprice", "ungradedprice"],
+    grade: ["grade", "grader", "grading", "gradevalue", "gradedby", "gradecompany"],
+    notes: ["notes", "note", "comments", "comment", "description", "remarks"],
+    card_id: ["cardid", "pokemontcgid", "pokemontcgioid", "apiid"],
+    ignore: ["totalprice", "totalvalue", "total", "dateadded", "createdat", "updatedat", "collectionname", "portfolioname", "productline", "category", "sku", "binder", "list",
+      "foldername", "averagecostpaid", "costpaid", "purchaseprice", "watchlist", "productid", "tcgplayerid", "id", "series", "artist", "hp", "type", "types", "supertype"],
+  };
+  const SYN_INDEX = new Map();
+  for (const [f, list] of Object.entries(SYN)) list.forEach((h, i) => { if (!SYN_INDEX.has(h)) SYN_INDEX.set(h, { f, rank: i }); });
+
+  // ---------- value vocabularies ----------
+  const COND = [
+    [/^(nm|near ?mint|nearmint|mint|m|mt|nm[-\/ ]?m|near mint or better|nmint|brand new|new|pack fresh|fresh)$/i, "NM"],
+    [/^(lp|lightly played|light played|light play|excellent|ex|exc|slightly played|sp|nm[-\/ ]?lp|near mint ?- ?lightly played)$/i, "LP"],
+    [/^(mp|moderately played|moderate play|played|pl?d|gd|good|lp[-\/ ]?mp|well used)$/i, "MP"],
+    [/^(hp|heavily played|heavy played|heavy play|pl|poor[- ]?played|mp[-\/ ]?hp)$/i, "HP"],
+    [/^(dmg|damaged|damage|poor|po|creased|bent)$/i, "DMG"],
+  ];
+  const condOf = v => { const s = clean(v); if (!s) return null; for (const [re, c] of COND) if (re.test(s)) return c; return undefined; };
+  const LANG = [
+    [/^(en|eng|english|us|usa|uk|international|intl|in)$/i, "EN"],
+    [/^(jp|jpn|jap|japanese|ja|japan|日本語|日本)$/i, "JP"],
+    [/^(cn|chn|chinese|zh|zh[-_ ]?(tw|cn|hans|hant)|traditional chinese|simplified chinese|s[-_ ]?chinese|t[-_ ]?chinese|中文|繁體中文|简体中文|tc|sc)$/i, "CN"],
+    [/^(kr|kor|korean|ko|한국어)$/i, "KR"],
+    [/^(fr|french|de|german|it|italian|es|spanish|pt|portuguese|nl|dutch|th|thai|id|indonesian|ru|russian|pl|polish)$/i, "OTHER"],
+  ];
+  const langOf = v => { const s = clean(v); if (!s) return null; for (const [re, l] of LANG) if (re.test(s)) return l; return undefined; };
+  const variantOf = v => {
+    const s = clean(v).toLowerCase(); if (!s) return null;
+    if (/master ?ball/.test(s)) return "Master Ball";
+    if (/pok[eé] ?ball/.test(s)) return "Poké Ball";
+    if (/1st|first ed/.test(s)) return "1st Edition";
+    if (/reverse|^rh$|rev\.? ?holo|^rev$/.test(s)) return "Reverse Holo";
+    if (/full ?art|^fa$|alt ?art|^aa$/.test(s)) return "Full Art";
+    // named special printings are kept as written so they stay searchable ("raikou gold star")
+    if (/gold ?star|★|shining|crystal|\bprime\b|\blegend\b|lv\.? ?x|prize ?pack|cracked ice|neo premium|staff|pre-?release|stamp/.test(s))
+      return clean(v).replace(/\b[a-z]/g, c => c.toUpperCase()).slice(0, 30);
+    if (/non[- ]?holo|^nh$|^normal$|^regular$|^unlimited$|^standard$|^no$|^false$|^0$|^nonfoil$|^non[- ]?foil$/.test(s)) return "Normal";
+    if (/holo|foil|^yes$|^true$|^1$|cosmos|cracked ice|etched/.test(s)) return "Holo";
+    return "Other";
+  };
+  const CUR = [[/^(s\$|sgd|sg\$)$/i, "SGD"], [/^(us\$|usd|us)$/i, "USD"], [/^\$$/, "$"], [/^(€|eur)$/i, "EUR"], [/^(£|gbp)$/i, "GBP"], [/^(¥|円|jpy|yen)$/i, "JPY"], [/^(rm|myr)$/i, "MYR"]];
+  function money(v) {
+    let s = clean(v); if (!s) return null;
+    let cur = null;
+    const m = s.match(/(s\$|sg\$|us\$|sgd|usd|eur|gbp|jpy|yen|myr|rm|\$|€|£|¥|円)/i);
+    if (m) { for (const [re, c] of CUR) if (re.test(m[1])) cur = c; s = s.replace(m[0], ""); }
+    s = s.replace(/\s+/g, "").replace(/(ea|each|pc|\/pc|\/ea)$/i, "");
+    if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, "");      // 1,234.50
+    else if (/^\d+,\d{1,2}$/.test(s)) s = s.replace(",", ".");              // 1,50 (European)
+    if (!/^\d+(\.\d+)?$/.test(s)) return null;
+    return { v: Math.round(parseFloat(s) * 100) / 100, cur };
+  }
+  function numberOf(v) {
+    const s = clean(v).replace(/^#\s*/, ""); if (!s) return { number: "", total: "" };
+    const m = s.match(/^([A-Za-z]{0,6}-?\d{1,4}[a-z]?)\s*\/\s*([A-Za-z]{0,6}-?\d{1,4})$/);
+    if (m) return { number: m[1], total: m[2] };
+    if (/^[A-Za-z]{0,6}-?\d{1,4}[a-z]?$/.test(s)) return { number: s, total: "" };
+    return { number: "", total: "" };
+  }
+  const intOf = v => { const s = clean(v).replace(/^x\s*|\s*x$/i, ""); return /^\d{1,5}$/.test(s) ? +s : null; };
+  const GRADE_RE = /\b(PSA|BGS|CGC|ACE|TAG|SGC|ARS|BECKETT)\s*-?\s*(10|[1-9](?:\.5)?)\b/i;
+  const hasKana = s => /[぀-ヿ一-鿿]/.test(s);
+  const RARITY_RE = /\b(SAR|SIR|SR|UR|HR|AR|IR|CHR|CSR|RRR|RR|ACE ?SPEC|MUR|BWR|TG|GG)\b/;
+
+  // Known set codes (PTCGL / pokemontcg ptcgoCode). The app adds the live list via setKnownCodes().
+  const KNOWN = new Set(("SVI PAL OBF MEW PAR PAF TEF TWM SFA SCR SSP PRE JTG DRI BLK WHT MEG PFL ASC SVE SVP PR-SV MEE " +
+    "SSH RCL DAA CPA VIV SHF BST CRE EVS FST BRS ASR PGO LOR SIT CRZ PR-SW SWSHP " +
+    "SUM GRI BUS SLG CIN UPR FLI CES DRM LOT TEU DET UNB UNM HIF CEC SMP PR-SM " +
+    "XY FLF FFI PHF PRC DCR ROS AOR BKT BKP GEN FCO STS EVO XYP PR-XY " +
+    "BLW EPO NVI NXD DEX DRX DRV BCR PLS PLF PLB LTR BWP PR-BW").split(" "));
+  // Japanese set codes end in a letter (sv2a, s12a, sv4K, sv1S, M2a); bare "sv8" is ambiguous with English set ids
+  const JP_CODE = /^(sv\d{1,2}[a-z]|s\d{1,2}[a-z]|sm\d{1,2}[a-z+]|m\d{1,2}[a-z]|sv-?p|s-?p|sm-?p)$/i;
+  function setKnownCodes(codes) { for (const c of codes || []) if (c) KNOWN.add(String(c).toUpperCase()); }
+  const isCode = t => KNOWN.has(String(t).toUpperCase()) && /^[A-Z][A-Z0-9-]{1,5}$/.test(t);   // codes must be written in capitals in free text
+  const isJpCode = t => JP_CODE.test(String(t));
+
+  // ---------- CSV ----------
+  function parseCSV(text, d) {
+    const rows = []; let row = [], f = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; continue; }
+      if (c === '"' && f === "") { q = true; continue; }
+      if (c === d) { row.push(f); f = ""; continue; }
+      if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; continue; }
+      f += c;
+    }
+    if (f !== "" || row.length) { row.push(f); rows.push(row); }
+    return rows.map(r => r.map(x => x.trim())).filter(r => r.some(x => x !== ""));
+  }
+  function sniffDelimiter(text) {
+    const lines = text.split(/\r?\n/).filter(l => l.trim()).slice(0, 40);
+    let best = null;
+    for (const d of ["\t", ",", ";", "|"]) {
+      const counts = lines.map(l => parseCSV(l, d)[0]?.length || 0);
+      const mode = counts.sort((a, b) => counts.filter(x => x === b).length - counts.filter(x => x === a).length)[0];
+      const share = counts.filter(c => c === mode).length / (counts.length || 1);
+      if (mode >= 2 && share >= 0.6 && (!best || share > best.share + 0.05 || (Math.abs(share - best.share) <= 0.05 && mode > best.mode))) best = { d, mode, share };
+    }
+    return best;
+  }
+
+  // ---------- header detection + column mapping ----------
+  function headerField(h) {
+    const k = nh(h); if (!k) return null;
+    if (SYN_INDEX.has(k)) return SYN_INDEX.get(k);
+    // loose: "Card Name (EN)", "Qty Owned", "TCG Market Price (USD)"
+    for (const [f, list] of Object.entries(SYN)) for (let i = 0; i < list.length; i++) {
+      const s = list[i]; if (s.length >= 4 && k.includes(s) && !(f === "price" && /market|total|cost|paid|purchase/.test(k))) return { f, rank: 50 + i };
+    }
+    return null;
+  }
+  function findHeader(rows) {
+    for (let i = 0; i < Math.min(rows.length, 15); i++) {
+      const hits = rows[i].map(headerField).filter(Boolean), fs = new Set(hits.map(h => h.f));
+      if (hits.length >= 2 && (fs.has("name") || fs.has("number") || (fs.has("qty") && fs.size >= 2))) return i;
+    }
+    return -1;
+  }
+  function profile(values) {
+    const v = values.map(clean).filter(Boolean).slice(0, 60), n = v.length || 1;
+    const share = re => v.filter(x => re.test(x)).length / n;
+    return {
+      n: v.length,
+      int: v.filter(x => intOf(x) != null).length / n,
+      intMed: (() => { const xs = v.map(intOf).filter(x => x != null).sort((a, b) => a - b); return xs.length ? xs[xs.length >> 1] : 0; })(),
+      frac: share(/^#?[A-Za-z]{0,6}-?\d{1,4}[a-z]?\s*\/\s*[A-Za-z]{0,6}-?\d{1,4}$/),
+      cardno: share(/^#?[A-Za-z]{0,4}\d{1,4}[a-z]?$/),
+      money: v.filter(x => /[$€£¥]|sgd|usd|\d\.\d{2}$/i.test(x) && money(x)).length / n,
+      code: v.filter(x => isCode(x.toUpperCase()) || isJpCode(x)).length / n,
+      cond: v.filter(x => condOf(x)).length / n,
+      lang: v.filter(x => langOf(x)).length / n,
+      variant: share(/holo|foil|reverse|normal|1st|non-?holo|full art/i),
+      text: share(/[A-Za-z぀-ヿ一-鿿]{2,}/),
+      avgLen: v.reduce((t, x) => t + x.length, 0) / n,
+      distinct: new Set(v).size / n,
+    };
+  }
+  function mapColumns(rows, headerRow) {
+    const width = Math.max(...rows.slice(0, 50).map(r => r.length));
+    const headers = headerRow >= 0 ? rows[headerRow] : Array.from({ length: width }, (_, i) => `Column ${i + 1}`);
+    const data = rows.slice(headerRow + 1);
+    const map = new Array(width).fill("ignore"), taken = new Map();
+    if (headerRow >= 0) {
+      const cand = headers.map((h, i) => ({ i, h: headerField(h) })).filter(x => x.h).sort((a, b) => a.h.rank - b.h.rank);
+      for (const { i, h } of cand) if (!taken.has(h.f) || h.f === "ignore") { map[i] = h.f; taken.set(h.f, i); }
+    }
+    // fill gaps from the values themselves
+    const prof = Array.from({ length: width }, (_, i) => profile(data.map(r => r[i])));
+    // only guess for columns whose header we didn't recognise at all
+    const free = () => prof.map((p, i) => ({ p, i })).filter(({ i, p }) => map[i] === "ignore" && p.n && !(headerRow >= 0 && headerField(headers[i])));
+    const pick = (f, score, min) => { if (taken.has(f)) return; const c = free().map(x => ({ ...x, s: score(x.p, x.i) })).filter(x => x.s >= min).sort((a, b) => b.s - a.s)[0];
+      if (c) { map[c.i] = f; taken.set(f, c.i); } };
+    pick("number", p => p.frac, 0.6);
+    pick("set_code", p => p.code, 0.7);
+    pick("condition", p => p.cond, 0.7);
+    pick("lang", p => p.lang * (p.cond > 0.5 ? 0 : 1), 0.7);
+    pick("variant", p => p.variant, 0.7);
+    pick("qty", (p, i) => p.int >= 0.9 && p.intMed <= 20 ? 1 - i / 100 : 0, 0.5);
+    pick("price", p => p.money * (p.int > 0.95 ? 0.5 : 1), 0.7);
+    pick("number", p => p.cardno * (p.int > 0.95 && p.intMed <= 20 ? 0 : 1), 0.8);
+    pick("name", p => p.text >= 0.8 ? p.avgLen * (0.5 + p.distinct) : 0, 1);
+    pick("set_name", p => p.text >= 0.8 ? p.avgLen : 0, 1);
+    return { headers, map, data, width };
+  }
+
+  // ---------- one table row -> item ----------
+  function fromRow(r, map, ctx) {
+    const get = f => { const i = map.indexOf(f); return i >= 0 ? clean(r[i]) : ""; };
+    const it = blank(ctx); it.raw = r.filter(Boolean).join(" | ");
+    let name = get("name");
+    const q = get("qty");
+    if (q !== "") { const n = intOf(q); if (n == null) it.issues.push(`Quantity "${q}" isn't a number`); else it.qty = n; }
+    it.set_name = get("set_name"); it.set_code = get("set_code");
+    const nb = numberOf(get("number")); it.number = nb.number; it.total = nb.total;
+    if (get("number") && !nb.number) it.issues.push(`Card number "${get("number")}" not recognised`);
+    applyCondition(it, get("condition"));
+    applyLang(it, get("lang"));
+    const v = get("variant"); if (v) it.variant = variantOf(v);
+    it.rarity = get("rarity");
+    const p = money(get("price")); if (p) { it.price = p.v; it.price_cur = p.cur; } else if (get("price")) it.issues.push(`Price "${get("price")}" not recognised`);
+    const m = money(get("market")); if (m) { it.market = m.v; it.market_cur = !m.cur || m.cur === "$" ? "USD" : m.cur; }   // app exports quote US$
+    const g = get("grade"); if (g && !/^(raw|ungraded|none|n\/a|-|0)$/i.test(g)) it.grade = GRADE_RE.test(g) ? g.match(GRADE_RE)[0].toUpperCase() : g;
+    it.notes = get("notes"); it.card_id = get("card_id");
+    name = tidyName(name, it);
+    it.name = name;
+    if (/japanese/i.test(it.set_name)) { it.lang = it.lang_set ? it.lang : "JP"; it.set_name = clean(it.set_name.replace(/\bjapanese\b/i, "")); }
+    it.set_name = it.set_name.replace(/^pokemon\s+/i, "");
+    finish(it, ctx);
+    return it;
+  }
+  function applyCondition(it, v) {
+    if (!v) return; const g = v.match(GRADE_RE); if (g) { it.grade = g[0].toUpperCase(); return; }
+    const c = condOf(v); if (c) it.condition = c; else it.issues.push(`Condition "${v}" not recognised — using ${it.condition}`);
+  }
+  function applyLang(it, v) { if (!v) return; const l = langOf(v); if (l) { it.lang = l; it.lang_set = true; } else it.issues.push(`Language "${v}" not recognised — using ${it.lang}`); }
+  function tidyName(name, it) {
+    let n = clean(name);
+    // "Charizard ex - 199/165", "Iono [Reverse Holo] #185", "Pikachu (Full Art)"
+    const br = n.match(/\[([^\]]+)\]/); if (br) { const v = variantOf(br[1]); if (v !== "Other") { it.variant = it.variant === "Normal" ? v : it.variant; n = n.replace(br[0], " "); } }
+    const tail = n.match(/\s[-–—]\s*#?([A-Za-z]{0,6}-?\d{1,4}[a-z]?)(?:\s*\/\s*([A-Za-z]{0,6}-?\d{1,4}))?\s*$/);
+    if (tail) { if (!it.number) { it.number = tail[1]; it.total = tail[2] || ""; } n = n.slice(0, tail.index); }
+    const hash = n.match(/\s#\s*([A-Za-z]{0,6}-?\d{1,4}[a-z]?)\s*$/); if (hash) { if (!it.number) it.number = hash[1]; n = n.slice(0, hash.index); }
+    return clean(n.replace(/\s[-–—|]+\s*$/, ""));
+  }
+  function blank(ctx) {
+    return { qty: 1, name: "", set_code: "", set_name: ctx.section || "", number: "", total: "", lang: ctx.lang || "EN", condition: ctx.condition || "NM",
+      variant: "Normal", rarity: "", price: null, price_cur: null, market: null, market_cur: null, grade: "", notes: "", card_id: "", issues: [], raw: "" };
+  }
+  function finish(it, ctx) {
+    if (hasKana(it.name) && !it.lang_set) it.lang = "JP";
+    if (isJpCode(it.set_code) && !it.lang_set) it.lang = "JP";
+    if (it.price != null && it.price_cur && !["SGD", "$"].includes(it.price_cur)) it.issues.push(`Price is in ${it.price_cur} — check it's what you want in S$`);
+    if (it.grade) it.issues.push(`Graded card (${it.grade}) — add photos and say so in the notes`);
+    if (it.grade && !/graded|psa|bgs|cgc/i.test(it.notes)) it.notes = clean(`${it.grade} ${it.notes}`);
+    if (!it.name && !(it.set_code && it.number) && !it.card_id) it.error = "No card name";
+    if (it.qty === 0) it.skip = "Quantity is 0";
+    if (it.qty > 999) { it.issues.push("Quantity capped at 999"); it.qty = 999; }
+    delete it.lang_set;
+    return it;
+  }
+
+  // ---------- free text ----------
+  const DECK_HDR = /^(pok[eé]mon|trainer|trainers|energy|total cards|items|supporters?|stadiums?|tools?)\b[^0-9a-z]*:?\s*\d*\s*$/i;
+  function sectionHeader(line, next) {
+    if (/^[=\-*_#\s]+$/.test(line)) return null;
+    const t = line.replace(/^[=#*\-\s]+|[=#*\-\s:]+$/g, "");
+    if (!t || /\d/.test(t) && !/\b(151|\d{4})\b/.test(t)) return null;      // allow "151", "2024"
+    if (/[:=]$/.test(line.trim()) || /^[=#]+/.test(line) || (next && /^[-=]{3,}$/.test(next.trim()))) return t;
+    return null;
+  }
+  function parseLine(raw, ctx) {
+    const it = blank(ctx); it.raw = raw.trim();
+    let s = " " + raw.replace(/ /g, " ").replace(/^\s*(?:[-*•·▪◦>]|\d+[.)](?=\s+\d))\s*/, "") + " ";
+    // take(re, fn, ok): first match that passes ok() is handed to fn() and cut out of the line
+    const take = (re, fn, ok) => {
+      const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
+      for (const m of s.matchAll(g)) { if (ok && !ok(m)) continue; fn(m); s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length); return true; }
+      return false;
+    };
+    // grade
+    take(GRADE_RE, m => it.grade = m[0].toUpperCase().replace(/\s*-\s*/, " "));
+    // price: "S$1.50", "$1", "1.50sgd", "@ 0.5", "1 each"
+    const P = "(\\d+(?:[.,]\\d{1,2})?)";
+    take(new RegExp(`(?:@|at)\\s*(s\\$|sg\\$|us\\$|\\$|€|£|¥|rm)?\\s*${P}\\s*(sgd|usd|ea|each)?(?=\\s|$)`, "i"), m => { const r = money((m[1] || "") + m[2] + (m[3] && !/ea|each/i.test(m[3]) ? m[3] : "")); if (r) { it.price = r.v; it.price_cur = r.cur; } }) ||
+    take(new RegExp(`(s\\$|sg\\$|us\\$|\\$|€|£|¥|rm)\\s*${P}(?:\\s*(?:ea|each|per card|/pc|/ea))?(?=\\s|[,;)]|$)`, "i"), m => { const r = money(m[1] + m[2]); if (r) { it.price = r.v; it.price_cur = r.cur; } }) ||
+    take(new RegExp(`(?<=\\s)${P}\\s*(sgd|usd|dollars?|bucks|円|yen)(?:\\s*(?:ea|each))?(?=\\s|$)`, "i"), m => { const r = money(m[1] + (/dollar|buck/i.test(m[2]) ? "" : m[2])); if (r) { it.price = r.v; it.price_cur = r.cur; } }) ||
+    take(new RegExp(`(?<=\\s)${P}\\s*(?:ea|each)(?=\\s|$)`, "i"), m => { const r = money(m[1]); if (r) it.price = r.v; }) ||
+    take(/(?<=\s)(\d+\.\d{2})\s*$/, m => { const r = money(m[1]); if (r) it.price = r.v; });           // "Iono x2 1.50"
+    // quantity: "4 Iono", "4x Iono", "Iono x4", "Iono (4)", "qty: 4", "4 pcs"
+    take(/^\s*(\d{1,3})\s*[x×*]?\s+(?=\D)/i, m => it.qty = +m[1]) ||
+    take(/(?<=\s)[x×]\s*(\d{1,3})(?=\s|[,;)]|$)/i, m => it.qty = +m[1]) ||
+    take(/(?<=\s)(\d{1,3})\s*[x×](?=\s|$)/i, m => it.qty = +m[1]) ||
+    take(/\bqty[:\s]*(\d{1,3})\b/i, m => it.qty = +m[1]) ||
+    take(/(?<=\s)(\d{1,3})\s*(?:pcs|copies|cards|nos?)\b/i, m => it.qty = +m[1]) ||
+    take(/\(\s*(\d{1,2})\s*\)\s*$/, m => it.qty = +m[1]);
+    // card number with total: "199/165", "#199", "TG05/TG30"
+    take(/(?<=\s)#?([A-Za-z]{0,6}-?\d{1,4}[a-z]?)\s*\/\s*([A-Za-z]{0,6}-?\d{1,4})(?=\s|[,;)]|$)/, m => { it.number = m[1]; it.total = m[2]; });
+    // PTCGL style "... PAL 185" or JP "sv2a 151"
+    take(/(?<=[\s(\[])([A-Z][A-Z0-9]{1,4}(?:-[A-Z0-9]{1,4})?|[a-zA-Z]{1,3}\d{1,2}[a-zA-Z]?)\s+#?([A-Za-z]{0,4}\d{1,4}[a-z]?)(?=\s|[,;)\]]|$)/,
+      m => { it.set_code = m[1]; if (!it.number) it.number = m[2]; }, m => isCode(m[1]) || isJpCode(m[1]));
+    if (!it.number) take(/(?<=\s)#\s*([A-Za-z]{0,4}\d{1,4}[a-z]?)(?=\s|[,;)]|$)/, m => it.number = m[1]);
+    if (!it.set_code) take(/(?<=[\s(\[])([A-Z][A-Z0-9]{1,4}(?:-[A-Z0-9]{1,4})?|[a-zA-Z]{1,3}\d{1,2}[a-zA-Z]?)(?=[\s)\],;]|$)/,
+      m => it.set_code = m[1], m => isCode(m[1]) || isJpCode(m[1]));
+    if (!it.number) take(/(?<=\s)((?:TG|GG|SV|SWSH|SM|XY|BW|RC|SL|H)\d{1,3})(?=\s|[,;)]|$)/, m => it.number = m[1]);
+    // condition, language, printing, rarity
+    take(/\b(near mint|lightly played|light played|moderately played|heavily played|heavy played|damaged|NM|LP|MP|HP|DMG)\b/i, m => it.condition = condOf(m[1]) || it.condition);
+    take(/\b(japanese|jpn|jap|jp|english|eng|chinese|korean|kor)\b|日本語|中文|한국어/i, m => { it.lang = langOf(m[1] || m[0]) || it.lang; it.lang_set = true; });
+    take(/\b(reverse holo|rev holo|reverse|RH|non[- ]?holo|NH|full art|FA|alt art|1st edition|1st ed|first edition|master ball|pok[eé] ?ball|cosmos holo|holo)\b/i, m => it.variant = variantOf(m[1]));
+    take(RARITY_RE, m => it.rarity = m[1]);
+    // inside a set section, "3 Iono 185": a bare trailing number is the card number
+    if (!it.number && (it.set_name || it.set_code)) take(/(?<=\s)(\d{1,3})\s*$/, m => it.number = m[1]);
+    // what's left is the name (and maybe a set name)
+    // drop listing noise ("Pokemon TCG card", "WTS", "each") but keep words like "Card" inside real names
+    let name = s.replace(/\b(pok[eé]mon|pkmn)(\s+tcg)?(\s+(cards?|singles?))?\b/gi, " ").replace(/\btcg(\s+(cards?|singles?))?\b/gi, " ")
+      .replace(/^\s*(cards?|singles?)\b|\b(cards?|singles?)\s*$/gi, " ").replace(/\b(wts|for sale|fs|each|ea|per|selling)\b/gi, " ")
+      .replace(/[(\[]\s*[)\]]/g, " ").replace(/\s[-–—|:,;/]+(?=\s|$)/g, " ").replace(/^[\s\-–—|:,;/]+|[\s\-–—|:,;/]+$/g, "");
+    if (ctx.setNames) {   // "Iono Paldea Evolved" -> set name
+      const low = " " + name.toLowerCase() + " ";
+      // multi-word set names only: single words like "Arceus" or "Dragon" are also card names
+      const hit = ctx.setNames.filter(n => n.includes(" ") && low.includes(" " + n + " ")).sort((a, b) => b.length - a.length)[0];
+      if (hit && !it.set_name) { it.set_name = hit; name = clean((" " + name + " ").replace(new RegExp(" " + hit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " ", "i"), " ")); }
+    }
+    it.name = tidyName(name, it);
+    return finish(it, ctx);
+  }
+
+  // ---------- entry points ----------
+  function fromJSON(text) {
+    let d; try { d = JSON.parse(text); } catch { return null; }
+    if (!Array.isArray(d)) d = d && (d.cards || d.data || d.items || d.collection || Object.values(d).find(Array.isArray));
+    if (!Array.isArray(d) || !d.length || typeof d[0] !== "object") return null;
+    const keys = [...new Set(d.flatMap(o => Object.keys(o || {})))].filter(k => typeof d.find(o => o?.[k] != null)?.[k] !== "object");
+    return [keys, ...d.map(o => keys.map(k => o?.[k] == null ? "" : String(o[k])))];
+  }
+  /** Read any text. opts: { lang, condition, setNames, rows (pre-split table, e.g. from xlsx), map (column override) } */
+  function parseAny(text, opts = {}) {
+    const ctx = { lang: opts.lang || "EN", condition: opts.condition || "NM", setNames: opts.setNames || null };
+    text = String(text || "").replace(/^﻿/, "");
+    let rows = opts.rows || null, kind = opts.rows ? "spreadsheet" : null, delim = null;
+    if (!rows) { const j = /^\s*[\[{]/.test(text) ? fromJSON(text) : null; if (j) { rows = j; kind = "json"; } }
+    if (!rows) {
+      const sn = sniffDelimiter(text);
+      if (sn) {
+        const t = parseCSV(text, sn.d), h = findHeader(t);
+        if (h >= 0 || sn.d === "\t" || (sn.mode >= 3 && sn.share >= 0.8)) { rows = t; kind = { "\t": "tab-separated", ",": "CSV", ";": "semicolon-separated", "|": "pipe-separated" }[sn.d]; delim = sn.d; }
+      }
+    }
+    const out = { kind: kind || "text", source: "", items: [], skipped: [], table: null };
+    if (rows) {
+      const headerRow = findHeader(rows);
+      const m = mapColumns(rows, headerRow);
+      if (opts.map && opts.map.length === m.map.length) m.map = opts.map.slice();
+      out.table = { headers: m.headers, map: m.map, headerRow, samples: m.headers.map((_, i) => m.data.slice(0, 3).map(r => r[i] || "")), fields: FIELDS, labels: LABELS };
+      out.source = guessSource(m.headers, headerRow);
+      for (const r of m.data) {
+        const it = fromRow(r, m.map, ctx);
+        if (it.skip || it.error && !r.some(x => clean(x))) { out.skipped.push({ raw: it.raw, why: it.skip || it.error }); continue; }
+        if (DECK_HDR.test(it.name) || /^(total|subtotal|grand total)\b/i.test(it.name)) { out.skipped.push({ raw: it.raw, why: "Header/total row" }); continue; }
+        out.items.push(it);
+      }
+      if (!m.map.includes("name") && !m.map.includes("number")) out.warning = "Couldn't find a card name column — choose it below.";
+      return out;
+    }
+    // free text
+    const lines = text.split(/\r?\n/);
+    out.source = /^\s*(pok[eé]mon|trainer)\s*:\s*\d+/im.test(text) ? "Pokémon TCG Live / Limitless decklist" : "Free text list";
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim(); if (!line) continue;
+      if (/^[-=_*~]{3,}$/.test(line)) continue;
+      if (DECK_HDR.test(line) || /^(total|subtotal)\b.*\d/i.test(line) || /^\/\/|^#\s/.test(line) ||
+          /^(collection|collection name|unique cards|total value|total cards|exported|generated|date)\s*:/i.test(line)) { out.skipped.push({ raw: line, why: "Header/total line" }); continue; }
+      const known = ctx.setNames && !/\d{2,}/.test(line) && ctx.setNames.includes(line.toLowerCase().replace(/^(pokemon|pokémon)\s+/, "").replace(/[:\s]+$/, ""));
+      const sec = known ? line.replace(/[:\s]+$/, "") : sectionHeader(line, lines[i + 1]);
+      if (sec) { ctx.section = sec; const jl = /japanese/i.test(sec); ctx.lang = jl ? "JP" : (opts.lang || "EN"); if (jl) ctx.section = clean(sec.replace(/\bjapanese\b/i, "")); continue; }
+      const it = parseLine(line, ctx);
+      if (!it.number && !it.set_code && /\b(wts|wtb|wtt|meet ?ups?|mailing|mail|delivery|dm|pm|paynow|postage|shipping|tracked|selling|price list|for sale|available|collection:)\b/i.test(line)) {
+        out.skipped.push({ raw: line, why: "Looks like a note, not a card" }); continue; }
+      if (it.skip) { out.skipped.push({ raw: line, why: it.skip }); continue; }
+      if (it.error) { out.skipped.push({ raw: line, why: it.error }); continue; }
+      out.items.push(it);
+    }
+    return out;
+  }
+  function guessSource(h, headerRow) {
+    if (headerRow < 0) return "Spreadsheet without a header row (columns guessed from the values)";
+    const k = new Set(h.map(nh));
+    if (k.has("pricesgd")) return `${"Standard template"}`;
+    if (k.has("simplename") && k.has("printing")) return "TCGplayer app export";
+    if (k.has("portfolioname") || (k.has("productname") && k.has("cardcondition"))) return "Collectr export";
+    if (k.has("setid") && k.has("unitprice")) return "Eyevo export";
+    if (k.has("consolename") || k.has("looseprice")) return "PriceCharting export";
+    if (k.has("collectornumber") && k.has("finish")) return "ManaBox-style export";
+    return "Spreadsheet (columns matched by name)";
+  }
+  /** Merge identical rows (same card, condition, language, printing and price). */
+  function merge(items) {
+    const m = new Map();
+    for (const it of items) {
+      const k = [nh(it.name), nh(it.set_code || it.set_name), nh(it.number), it.lang, it.condition, it.variant, it.price ?? "", it.grade].join("|");
+      const cur = m.get(k);
+      if (cur) { cur.qty = Math.min(999, cur.qty + it.qty); cur.merged = (cur.merged || 1) + 1; } else m.set(k, { ...it, issues: [...it.issues] });
+    }
+    return [...m.values()];
+  }
+
+  // ---------- standard template ----------
+  const TEMPLATE_HEADERS = ["quantity", "name", "set_code", "number", "language", "condition", "variant", "price_sgd", "notes"];
+  const TEMPLATE = [TEMPLATE_HEADERS.join(","),
+    "4,Buddy-Buddy Poffin,TEF,144,EN,NM,Normal,0.50,",
+    "2,Iono,PAL,185,EN,LP,Reverse Holo,1.20,slight whitening on back",
+    "1,Charizard ex,OBF,125,EN,NM,Holo,,leave price empty to use your pricing rule",
+    "1,Mew ex,sv2a,151,JP,NM,Normal,4.00,Japanese 151"].join("\n") + "\n";
+  const csvCell = v => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  function toCSV(listings) {
+    return [TEMPLATE_HEADERS.join(","), ...listings.map(l => [l.qty, l.card_name, l.set_code || "", l.card_number || "", l.lang, l.condition, l.variant || "Normal",
+      l.price != null ? Number(l.price).toFixed(2) : "", l.notes || ""].map(csvCell).join(","))].join("\n") + "\n";
+  }
+
+  // ---------- Excel .xlsx (no library: unzip + read the first sheet) ----------
+  async function readXlsx(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), td = new TextDecoder();
+    let eocd = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error("This doesn't look like an .xlsx file. In Excel or Google Sheets, save it as CSV and try again.");
+    const files = {}; let p = dv.getUint32(eocd + 16, true);
+    for (let i = 0, n = dv.getUint16(eocd + 10, true); i < n; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+      files[td.decode(u8.subarray(p + 46, p + 46 + nl))] = { m: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true) };
+      p += 46 + nl + xl + cl;
+    }
+    const read = async name => {
+      const f = files[name] || files[Object.keys(files).find(k => k.toLowerCase() === name.toLowerCase())]; if (!f) return null;
+      const s = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), data = u8.slice(s, s + f.size);
+      if (f.m === 0) return td.decode(data);
+      if (f.m !== 8) throw new Error("Unsupported .xlsx compression - save as CSV instead.");
+      return td.decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    };
+    const ent = s => s.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-f]+);/gi, (_, e) => ({ lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" }[e.toLowerCase()] ||
+      String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))));
+    const texts = x => [...x.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(m => ent(m[1])).join("");
+    const shared = [...((await read("xl/sharedStrings.xml")) || "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => texts(m[1]));
+    let sheet = "xl/worksheets/sheet1.xml";
+    const wb = await read("xl/workbook.xml"), rels = await read("xl/_rels/workbook.xml.rels");
+    const first = wb && wb.match(/<sheet\b[^>]*\br:id="([^"]+)"/);
+    if (first && rels) for (const r of rels.matchAll(/<Relationship\b([^>]*)\/?>/g)) {
+      const id = r[1].match(/\bId="([^"]+)"/)?.[1], t = r[1].match(/\bTarget="([^"]+)"/)?.[1];
+      if (id === first[1] && t) sheet = t.startsWith("/") ? t.slice(1) : "xl/" + t.replace(/^\.\//, "");
+    }
+    const xml = await read(sheet); if (!xml) throw new Error("Couldn't find a worksheet in this file.");
+    const rows = [];
+    for (const rm of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+      const row = [];
+      for (const cm of rm[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const ref = cm[1].match(/\br="([A-Z]+)\d+"/)?.[1], t = cm[1].match(/\bt="([^"]+)"/)?.[1], body = cm[2] || "";
+        const col = ref ? [...ref].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1 : row.length;
+        const v = body.match(/<v>([\s\S]*?)<\/v>/)?.[1];
+        let val = t === "s" ? shared[+v] ?? "" : t === "inlineStr" ? texts(body) : t === "b" ? (v === "1" ? "TRUE" : "FALSE") : v != null ? ent(v) : "";
+        if (!t && /^-?\d+\.\d{6,}$/.test(val)) val = String(Math.round(parseFloat(val) * 100) / 100);   // 0.30000000000000004
+        row[col] = val;
+      }
+      rows.push(Array.from(row, x => x ?? ""));
+    }
+    return rows.filter(r => r.some(x => String(x).trim() !== ""));
+  }
+
+  return { parseAny, merge, readXlsx, toCSV, TEMPLATE, TEMPLATE_HEADERS, FIELDS, LABELS, setKnownCodes, condOf, langOf, variantOf, money, numberOf, parseCSV, isJpCode };
+})();
+/* ===== IMPORTER END ===== */
+/* ===== QR START =====
+   Tiny QR encoder (byte mode, error correction M, versions 1-20) + PayNow (SGQR) payload. No libraries. */
+const QR = (() => {
+  const ECC = [10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26];
+  const BLK = [1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16];
+  const raw = v => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; };
+  const dataCap = v => Math.floor(raw(v) / 8) - ECC[v - 1] * BLK[v - 1];
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z; };
+  const rsDiv = n => { const r = Array(n).fill(0); r[n - 1] = 1; let root = 1;
+    for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) { r[j] = mul(r[j], root); if (j + 1 < n) r[j] ^= r[j + 1]; } root = mul(root, 2); } return r; };
+  const rsRem = (data, div) => { const r = div.map(() => 0);
+    for (const b of data) { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => r[i] ^= mul(c, f)); } return r; };
+  const align = v => { if (v === 1) return []; const n = Math.floor(v / 7) + 2, step = Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2, r = [6];
+    for (let p = v * 4 + 10; r.length < n; p -= step) r.splice(1, 0, p); return r; };
+  const MASKS = [(x,y)=>(x+y)%2==0,(x,y)=>y%2==0,(x,y)=>x%3==0,(x,y)=>(x+y)%3==0,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2==0,
+    (x,y)=>x*y%2+x*y%3==0,(x,y)=>(x*y%2+x*y%3)%2==0,(x,y)=>((x+y)%2+x*y%3)%2==0];
+
+  function encode(text) {
+    const bytes = [...new TextEncoder().encode(text)];
+    let v = 1; for (; v <= 20; v++) if (4 + (v < 10 ? 8 : 16) + bytes.length * 8 <= dataCap(v) * 8) break;
+    if (v > 20) throw new Error("Too long for a QR code");
+    const bits = [], put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, v < 10 ? 8 : 16); bytes.forEach(b => put(b, 8));
+    const cap = dataCap(v) * 8; put(0, Math.min(4, cap - bits.length)); put(0, (8 - bits.length % 8) % 8);
+    for (let p = 0xEC; bits.length < cap; p ^= 0xEC ^ 0x11) put(p, 8);
+    const data = []; for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(""), 2));
+    // error correction + interleave
+    const nb = BLK[v - 1], el = ECC[v - 1], rc = Math.floor(raw(v) / 8), ns = nb - rc % nb, sl = Math.floor(rc / nb), div = rsDiv(el), blocks = [];
+    for (let i = 0, k = 0; i < nb; i++) { const d = data.slice(k, k + sl - el + (i < ns ? 0 : 1)); k += d.length; const e = rsRem(d, div); if (i < ns) d.push(0); blocks.push(d.concat(e)); }
+    const cw = []; for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== sl - el || j >= ns) cw.push(b[i]); });
+    // modules
+    const size = v * 4 + 17, M = [...Array(size)].map(() => Array(size).fill(false)), F = [...Array(size)].map(() => Array(size).fill(false));
+    const set = (x, y, d) => { M[y][x] = d; F[y][x] = true; };
+    for (let i = 0; i < size; i++) { set(6, i, i % 2 == 0); set(i, 6, i % 2 == 0); }
+    for (const [cx, cy] of [[3, 3], [size - 4, 3], [3, size - 4]])
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (x >= 0 && x < size && y >= 0 && y < size) set(x, y, d != 2 && d != 4); }
+    const ap = align(v), L = ap.length - 1;
+    ap.forEach((a, i) => ap.forEach((b, j) => { if ((i == 0 && j == 0) || (i == 0 && j == L) || (i == L && j == 0)) return;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(a + dx, b + dy, Math.max(Math.abs(dx), Math.abs(dy)) != 1); }));
+    const fmt = mask => { const d = mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537); const b = ((d << 10) | r) ^ 0x5412, g = i => ((b >>> i) & 1) == 1;
+      for (let i = 0; i <= 5; i++) set(8, i, g(i)); set(8, 7, g(6)); set(8, 8, g(7)); set(7, 8, g(8));
+      for (let i = 9; i < 15; i++) set(14 - i, 8, g(i));
+      for (let i = 0; i < 8; i++) set(size - 1 - i, 8, g(i)); for (let i = 8; i < 15; i++) set(8, size - 15 + i, g(i)); set(8, size - 8, true); };
+    fmt(0);
+    if (v >= 7) { let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25); const b = (v << 12) | r;
+      for (let i = 0; i < 18; i++) { const d = ((b >>> i) & 1) == 1, a = size - 11 + i % 3, c = Math.floor(i / 3); set(a, c, d); set(c, a, d); } }
+    let i = 0;
+    for (let right = size - 1; right >= 1; right -= 2) { if (right == 6) right = 5;
+      for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) { const x = right - j, up = ((right + 1) & 2) == 0, y = up ? size - 1 - vert : vert;
+        if (!F[y][x] && i < cw.length * 8) { M[y][x] = ((cw[i >>> 3] >>> (7 - (i & 7))) & 1) == 1; i++; } } }
+    // pick the mask with the lowest (simplified) penalty
+    const base = M.map(r => r.slice()); let best = null, bestScore = Infinity;
+    for (let m = 0; m < 8; m++) {
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) M[y][x] = F[y][x] ? M[y][x] : base[y][x] ^ MASKS[m](x, y);
+      fmt(m); let s = 0, dark = 0;
+      for (let a = 0; a < size; a++) { let rx = 1, ry = 1;
+        for (let b = 1; b < size; b++) { if (M[a][b] == M[a][b - 1]) { rx++; if (rx == 5) s += 3; else if (rx > 5) s++; } else rx = 1;
+          if (M[b][a] == M[b - 1][a]) { ry++; if (ry == 5) s += 3; else if (ry > 5) s++; } else ry = 1; } }
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { if (M[y][x]) dark++;
+        if (x && y && M[y][x] == M[y - 1][x] && M[y][x] == M[y][x - 1] && M[y][x] == M[y - 1][x - 1]) s += 3; }
+      s += Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size)) * 10;
+      if (s < bestScore) { bestScore = s; best = m; }
+    }
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) M[y][x] = F[y][x] ? M[y][x] : base[y][x] ^ MASKS[best](x, y);
+    fmt(best);
+    return M;
+  }
+  function svg(text) {
+    const M = encode(text), q = 4, n = M.length + q * 2; let d = "";
+    M.forEach((r, y) => r.forEach((on, x) => { if (on) d += `M${x + q} ${y + q}h1v1h-1z`; }));
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  // PayNow (SGQR / EMVCo) static payload. Amount left editable by the payer.
+  const tlv = (id, val) => id + String(val.length).padStart(2, "0") + val;
+  function crc16(s) { let c = 0xFFFF; for (const ch of new TextEncoder().encode(s)) { c ^= ch << 8; for (let i = 0; i < 8; i++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, "0"); }
+  function paynowMobile(m) { const d = String(m).replace(/\D/g, ""); return d.length === 8 ? "+65" + d : "+" + d; }
+  function paynow({ mobile = "", uen = "", name = "" }) {
+    const proxy = uen ? String(uen).trim().toUpperCase() : paynowMobile(mobile);
+    const nm = (String(name).normalize("NFKD").replace(/[^\x20-\x7E]/g, "").trim() || "NA").slice(0, 25);
+    const p = tlv("00", "01") + tlv("01", "11") + tlv("26", tlv("00", "SG.PAYNOW") + tlv("01", uen ? "2" : "0") + tlv("02", proxy) + tlv("03", "1"))
+      + tlv("52", "0000") + tlv("53", "702") + tlv("58", "SG") + tlv("59", nm) + tlv("60", "Singapore") + "6304";
+    return p + crc16(p);
+  }
+  return { encode, svg, paynow, paynowMobile, crc16 };
+})();
+/* ===== QR END ===== */
+
+
+/* ==========================================================================
+   Helpers
+   ========================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// must match card_key in schema.sql
+// Search: every word must match the start of a word in name / set / code / number / printing; "jp", "japanese" etc. become a language filter.
+const LANG_WORDS = { jp: "JP", jpn: "JP", japanese: "JP", en: "EN", eng: "EN", english: "EN", cn: "CN", chinese: "CN", kr: "KR", korean: "KR" };
+function searchQuery(q, lang) {
+  let L = lang || "";
+  const words = norm(String(q || "").replace(/★/g, " star ").replace(/(\d+)\s*\/\s*\d+/g, "$1")).split(" ").filter(Boolean)
+    .filter(w => { if (LANG_WORDS[w]) { if (!L) L = LANG_WORDS[w]; return false; } return true; })
+    .map(w => w === "goldstar" ? "gold star" : w).join(" ").split(" ").filter(Boolean).map(w => w.replace(/^0+(?=\d)/, ""));
+  return { words: [...new Set(words)].slice(0, 8), lang: L };
+}
+const searchKey = l => " " + norm([l.card_name, l.set_name, l.set_code, l.card_number, l.variant, l.lang].filter(Boolean).join(" ")).replace(/(^| )0+(?=\d)/g, "$1");
+const norm = s => String(s || "").toLowerCase().replace(/[éÉ]/g, "e").replace(/[’‘]/g, "'").replace(/[^a-z0-9]+/g, " ").trim();
+const sgd = n => n == null || isNaN(n) ? "–" : "S$" + Number(n).toFixed(2);
+const CONDS = ["NM", "LP", "MP", "HP", "DMG"];
+const LANGS = ["EN", "JP", "CN", "KR", "OTHER"];
+const VARIANTS = ["Normal", "Holo", "Reverse Holo", "1st Edition", "Full Art", "Poké Ball", "Master Ball", "Other"];
+const TG_RE = /^[A-Za-z0-9_]{5,32}$/, CAR_RE = /^[A-Za-z0-9._-]{2,40}$/, WA_RE = /^[0-9]{8,15}$/;
+const debounce = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
+const store = {
+  get(k, maxH) { try { const v = JSON.parse(localStorage.getItem(k)); if (!v) return null; if (maxH && Date.now() - v.t > maxH * 3600e3) return null; return v.d; } catch { return null; } },
+  set(k, d) { try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d })); } catch {} },
+};
+function toast(msg, ms = 2600) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", ms); }
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch {} ta.remove(); return ok; }
+}
+function modal(title, html) { $("#mTitle").textContent = title; $("#mBody").innerHTML = html; const d = $("#modal"); if (!d.open) d.showModal(); return $("#mBody"); }
+$("#mClose").onclick = () => $("#modal").close();
+document.addEventListener("error", e => { if (e.target.tagName === "IMG") e.target.classList.add("noimg"); }, true);
+async function pool(items, n, fn) { const out = new Array(items.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); } })); return out; }
+
+/* ==========================================================================
+   Decklist / bulk list parser  (PTCGL + Limitless formats, optional "@ price")
+   "4 Buddy-Buddy Poffin TEF 144"   "* 2 Iono PAL 185"   "3x Nest Ball @ 0.50"
+   ========================================================================== */
+function parseList(text) {
+  const items = [], bad = [];
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    let line = raw.trim();
+    if (!line || line.startsWith("#") || line.startsWith("//")) continue;
+    if (/^(pok[eé]mon|trainer|trainers|energy|total cards)\b[^0-9]*:?\s*\d*\s*$/i.test(line)) continue;
+    line = line.replace(/^[*•-]\s*/, "");
+    let price = null;
+    const pm = line.match(/\s*(?:@|S\$|\$)\s*(\d+(?:\.\d{1,2})?)\s*$/i);
+    if (pm) { price = +pm[1]; line = line.slice(0, pm.index).trim(); }
+    const m = line.match(/^(\d{1,3})\s*x?\s+(.+)$/i);
+    if (!m) { bad.push(raw.trim()); continue; }
+    let name = m[2].trim(), code = "", num = "";
+    const cm = name.match(/^(.*\S)\s+([A-Z][A-Z0-9]{1,4}(?:-[A-Z0-9]{1,4})?)\s+([A-Za-z]{0,4}\d{1,4}[a-z]?)$/);
+    if (cm) { name = cm[1]; code = cm[2]; num = cm[3]; }
+    items.push({ qty: +m[1], name, code, num, price, raw: raw.trim() });
+  }
+  return { items, bad };
+}
+const isBasicEnergy = n => /^basic\b.*\benergy$/i.test(n) || /^(grass|fire|water|lightning|psychic|fighting|darkness|metal|fairy)\s+energy$/i.test(n) || /\{[GRWLPFDMY]\}\s*energy/i.test(n);
+
+/* ==========================================================================
+   Card database (pokemontcg.io - English cards with TCGplayer prices)
+   ========================================================================== */
+const API = "https://api.pokemontcg.io/v2";
+const SEL = "id,name,number,set,images,tcgplayer,rarity";
+const CardDB = {
+  _sets: null, _byCode: new Map(),
+  async json(url) { const r = await fetch(url); if (!r.ok) throw new Error("card database: " + r.status); return r.json(); },
+  async sets() {
+    if (this._sets) return this._sets;
+    let s = store.get("jm_sets2", 24 * 7);
+    if (!s) { s = (await this.json(`${API}/sets?pageSize=250&select=id,name,ptcgoCode,releaseDate,printedTotal`)).data; store.set("jm_sets2", s); }
+    return (this._sets = s);
+  },
+  async setByCode(code) {
+    const c = String(code || "").toUpperCase(), alias = { "PR-SV": "SVP", SVP: "PR-SV", "PR-SW": "SWSHP", SWSHP: "PR-SW" };
+    const sets = await this.sets();
+    if (!this._fed) { this._fed = true; IMP.setKnownCodes(sets.map(s => s.ptcgoCode)); }
+    return sets.find(s => (s.ptcgoCode || "").toUpperCase() === c) || sets.find(s => (s.ptcgoCode || "").toUpperCase() === alias[c]) || null;
+  },
+  async search(q) {
+    q = String(q || "").replace(/["*\\]/g, "").trim(); if (q.length < 2) return [];
+    return (await this.json(`${API}/cards?q=${encodeURIComponent(`name:"${q}*"`)}&pageSize=30&orderBy=-set.releaseDate&select=${SEL}`)).data || [];
+  },
+  async byCode(code, num) {
+    const k = `${code}|${num}`; if (this._byCode.has(k)) return this._byCode.get(k);
+    const p = (async () => { const set = await this.setByCode(code); if (!set) return null;
+      const d = await this.json(`${API}/cards?q=${encodeURIComponent(`set.id:${set.id} number:${num}`)}&select=${SEL}`); return (d.data || [])[0] || null; })()
+      .catch(() => null);
+    this._byCode.set(k, p); return p;
+  },
+  _setCards: new Map(),
+  async setCards(setId) {           // every card in a set (1-2 requests), cached
+    if (this._setCards.has(setId)) return this._setCards.get(setId);
+    const p = (async () => { let all = [], page = 1;
+      for (;;) { const d = await this.json(`${API}/cards?q=${encodeURIComponent(`set.id:${setId}`)}&pageSize=250&page=${page}&select=${SEL}`);
+        all = all.concat(d.data || []); if (all.length >= (d.totalCount || 0) || !(d.data || []).length) return all; page++; } })();
+    this._setCards.set(setId, p); p.catch(() => this._setCards.delete(setId)); return p;
+  },
+  async byId(id) { try { return (await this.json(`${API}/cards/${encodeURIComponent(id)}?select=${SEL}`)).data || null; } catch { return null; } },
+  setKey(n) {
+    let k = String(n || "").toLowerCase().replace(/[éÉ]/g, "e").replace(/^pok[eé]mon\s+/, "").replace(/^[a-z0-9.\- ]{1,10}:\s*/, "")
+      .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+    if (k === "base set") return "base";
+    return k.replace(/ base set$/, "").trim();
+  },
+  async findSet(code, name, total) {
+    const sets = await this.sets();
+    if (code) { const s = await this.setByCode(code) || sets.find(x => x.id.toLowerCase() === String(code).toLowerCase()); if (s) return s; }
+    if (!name) return null;
+    const k = this.setKey(name), toks = new Set(k.split(" "));
+    let hit = sets.find(x => this.setKey(x.name) === k);
+    if (hit) return hit;
+    // every word of the set's name appears in the given name ("SV: Scarlet & Violet 151" -> "151"); card totals break ties
+    let c = sets.filter(x => { const t = this.setKey(x.name).split(" "); return t.length && t.every(w => toks.has(w)); });
+    if (total && c.length > 1) { const byTotal = c.filter(x => String(x.printedTotal) === String(+total || total)); if (byTotal.length) c = byTotal; }
+    return c.sort((a, b) => this.setKey(b.name).length - this.setKey(a.name).length)[0] || null;
+  },
+  marketUSD(card, variant = "Normal") {
+    const p = card?.tcgplayer?.prices || {};
+    const order = /reverse|ball/i.test(variant) ? ["reverseHolofoil", "normal", "holofoil"] : /1st/i.test(variant) ? ["1stEditionHolofoil", "1stEditionNormal", "holofoil", "normal"]
+      : /holo/i.test(variant) ? ["holofoil", "normal", "reverseHolofoil"]
+      : ["normal", "holofoil", "reverseHolofoil", "1stEditionHolofoil", "1stEditionNormal", "unlimitedHolofoil"];
+    for (const k of order) if (p[k]?.market) return +p[k].market;
+    return null;
+  },
+};
+let FX = CONFIG.USD_TO_SGD_FALLBACK;
+(async () => { const c = store.get("jm_fx", 24); if (c) { FX = c; return; }
+  try { const r = await (await fetch("https://open.er-api.com/v6/latest/USD")).json(); if (r?.rates?.SGD) { FX = r.rates.SGD; store.set("jm_fx", FX); } } catch {} })();
+const toSGD = usd => usd == null ? null : Math.round(usd * FX * 100) / 100;
+
+/* ==========================================================================
+   Backends: Supabase (real) and Demo (this browser only)
+   ========================================================================== */
+const PROFILE_COLS = "display_name,telegram,carousell,whatsapp,area,delivery";
+const LISTING_FIELDS = ["card_name", "set_name", "set_code", "card_number", "lang", "condition", "variant", "price", "qty", "image_url", "ext_card_id", "market_usd", "notes"];
+const clean = l => Object.fromEntries(LISTING_FIELDS.filter(k => l[k] !== undefined && l[k] !== "").map(k => [k, l[k]]));
+const expiry = () => new Date(Date.now() + CONFIG.LISTING_DAYS * 864e5).toISOString();
+
+function SupabaseBackend(sb) {
+  const live = q => q.eq("status", "active").eq("mod_hold", false).gt("expires_at", new Date().toISOString());
+  return {
+    demo: false,
+    async session() { const { data } = await sb.auth.getSession(); return data.session ? { id: data.session.user.id, email: data.session.user.email } : null; },
+    onAuth(cb) { sb.auth.onAuthStateChange((_e, s) => cb(s ? { id: s.user.id, email: s.user.email } : null)); },
+    async sendCode(email) { const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } }); if (error) throw error; },
+    async verifyCode(email, token) { const { error } = await sb.auth.verifyOtp({ email, token, type: "email" }); if (error) throw error; },
+    async signOut() { await sb.auth.signOut(); },
+    async deleteAccount(uid) {
+      // photos first (Storage API), then the account; profile + listings + reports cascade in the database
+      const b = sb.storage.from("photos");
+      for (;;) { const { data, error } = await b.list(uid, { limit: 100 }); if (error) throw error; if (!data.length) break;
+        const { error: e2 } = await b.remove(data.map(f => `${uid}/${f.name}`)); if (e2) throw e2; if (data.length < 100) break; }
+      const { error } = await sb.rpc("delete_my_account"); if (error) throw error;
+      await sb.auth.signOut().catch(() => {});
+    },
+    async getProfile(id) { const { data, error } = await sb.from("profiles").select("*").eq("id", id).maybeSingle(); if (error) throw error; return data; },
+    async saveProfile(uid, p) { const { error } = await sb.from("profiles").upsert({ id: uid, ...p }); if (error) throw error; },
+    async search({ q, lang, cond, max, sort, seller, offset = 0, limit = 48 }) {
+      let x = live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`));
+      const sq = searchQuery(q, lang);
+      for (const w of sq.words) x = x.ilike("search_key", `% ${w}%`);
+      if (sq.lang) x = x.eq("lang", sq.lang);
+      if (cond) x = x.in("condition", CONDS.slice(0, CONDS.indexOf(cond) + 1));
+      if (max) x = x.lte("price", max);
+      if (seller) x = x.eq("seller_id", seller);
+      x = sort === "price_asc" ? x.order("price", { ascending: true }) : sort === "price_desc" ? x.order("price", { ascending: false }) : x.order("created_at", { ascending: false });
+      const { data, error } = await x.range(offset, offset + limit - 1); if (error) throw error; return data;
+    },
+    async forKeys(keys) {
+      if (!keys.length) return [];
+      const { data, error } = await live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`)).in("card_key", keys).limit(3000);
+      if (error) throw error; return data;
+    },
+    async mine(uid) { const { data, error } = await sb.from("listings").select("*").eq("seller_id", uid).order("created_at", { ascending: false }).limit(3000); if (error) throw error; return data; },
+    async create(uid, rows) {
+      for (let i = 0; i < rows.length; i += 500) {
+        const { error } = await sb.from("listings").insert(rows.slice(i, i + 500).map(r => ({ ...clean(r), seller_id: uid, expires_at: expiry() })));
+        if (error) throw error;
+      }
+    },
+    async update(id, patch) { const { error } = await sb.from("listings").update(patch).eq("id", id); if (error) throw error; },
+    async renewAll(uid) { const { error } = await sb.from("listings").update({ expires_at: expiry() }).eq("seller_id", uid).eq("status", "active"); if (error) throw error; },
+    async remove(id) { const { error } = await sb.from("listings").delete().eq("id", id); if (error) throw error; },
+    async removeMany(ids) { for (let i = 0; i < ids.length; i += 200) { const { error } = await sb.from("listings").delete().in("id", ids.slice(i, i + 200)); if (error) throw error; } },
+    async report(uid, listingId, reason) { const { error } = await sb.from("reports").insert({ listing_id: listingId, reporter_id: uid, reason }); if (error) throw error; },
+    // --- admin / agent
+    async isAdmin() { const { data } = await sb.rpc("is_admin"); return !!data; },
+    async agentSettings() { const { data, error } = await sb.rpc("agent_settings"); if (error) throw error; return data; },
+    async setAgent(enabled, auto_act) { const { data, error } = await sb.rpc("set_agent", { p_enabled: enabled, p_auto_act: auto_act }); if (error) throw error; return data; },
+    async agentLog(limit = 100) { const { data, error } = await sb.from("agent_log").select("*").order("at", { ascending: false }).limit(limit); if (error) throw error; return data; },
+    async reportsQueue() { const { data, error } = await sb.from("reports").select("*, listings(id, card_name, set_code, set_name, card_number, price, image_url, mod_hold, seller_id, profiles(display_name))").order("created_at", { ascending: false }).limit(200); if (error) throw error; return data; },
+    async held() { const { data, error } = await sb.from("listings").select("id, card_name, set_code, card_number, price, mod_note, seller_id, profiles(display_name)").eq("mod_hold", true).limit(200); if (error) throw error; return data; },
+    async moderate({ reportId, listingId, status, hold, note }) {
+      if (listingId != null && hold != null) { const { error } = await sb.from("listings").update({ mod_hold: hold, mod_note: hold ? (note || "Paused by a moderator.") : null }).eq("id", listingId); if (error) throw error; }
+      if (reportId != null && status) { const { error } = await sb.from("reports").update({ status, handled_at: new Date().toISOString(), handled_by: "admin" }).eq("id", reportId); if (error) throw error; }
+      await sb.from("agent_log").insert({ actor: "admin", kind: "override", report_id: reportId ?? null, listing_id: listingId ?? null, action: [status, hold == null ? "" : hold ? "hold" : "release"].filter(Boolean).join(" + "), summary: "Admin override" });
+    },
+    async upload(uid, blob) {
+      const path = `${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+      const { error } = await sb.storage.from("photos").upload(path, blob, { contentType: "image/jpeg" }); if (error) throw error;
+      return sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
+    },
+  };
+}
+
+function DemoBackend() {
+  const KEY = "jm_demo_v2";
+  let db = store.get(KEY) || seedDemo();
+  const save = () => store.set(KEY, db);
+  const withProfile = l => ({ ...l, profiles: db.profiles[l.seller_id] || null });
+  const isLive = l => l.status === "active" && !l.mod_hold && new Date(l.expires_at) > new Date();
+  let authCb = () => {};
+  return {
+    demo: true,
+    async session() { return db.session; },
+    onAuth(cb) { authCb = cb; },
+    async sendCode(email) { db.pending = email; save(); },
+    async verifyCode(email) { db.session = { id: "demo-" + norm(email).replace(/ /g, "-"), email }; save(); authCb(db.session); },
+    async signOut() { db.session = null; save(); authCb(null); },
+    async deleteAccount(uid) { db.listings = db.listings.filter(l => l.seller_id !== uid); delete db.profiles[uid]; db.session = null; save(); authCb(null); },
+    async getProfile(id) { return db.profiles[id] || null; },
+    async saveProfile(uid, p) { db.profiles[uid] = { id: uid, ...p }; save(); },
+    async search({ q, lang, cond, max, sort, seller, offset = 0, limit = 48 }) {
+      const sq = searchQuery(q, lang);
+      let r = db.listings.filter(isLive).filter(l => { const k = searchKey(l); return sq.words.every(w => k.includes(" " + w)); }).filter(l => (!sq.lang || l.lang === sq.lang)
+        && (!cond || CONDS.indexOf(l.condition) <= CONDS.indexOf(cond)) && (!max || l.price <= max) && (!seller || l.seller_id === seller));
+      r.sort(sort === "price_asc" ? (a, b) => a.price - b.price : sort === "price_desc" ? (a, b) => b.price - a.price : (a, b) => b.id - a.id);
+      return r.slice(offset, offset + limit).map(withProfile);
+    },
+    async forKeys(keys) { const s = new Set(keys); return db.listings.filter(l => isLive(l) && s.has(norm(l.card_name))).map(withProfile); },
+    async mine(uid) { return db.listings.filter(l => l.seller_id === uid).sort((a, b) => b.id - a.id); },
+    async create(uid, rows) { for (const r of rows) db.listings.push({ ...clean(r), id: ++db.seq, seller_id: uid, status: "active", created_at: new Date().toISOString(), expires_at: expiry() }); save(); },
+    async update(id, patch) { const l = db.listings.find(x => x.id === id); if (l) Object.assign(l, patch); save(); },
+    async renewAll(uid) { db.listings.filter(l => l.seller_id === uid && l.status === "active").forEach(l => l.expires_at = expiry()); save(); },
+    async remove(id) { db.listings = db.listings.filter(l => l.id !== id); save(); },
+    async removeMany(ids) { const s = new Set(ids); db.listings = db.listings.filter(l => !s.has(l.id)); save(); },
+    async report(uid, listingId, reason) {
+      db.reports = db.reports || []; db.log = db.log || [];
+      const l = db.listings.find(x => x.id === listingId), id = (db.rseq = (db.rseq || 0) + 1), at = new Date().toISOString();
+      const mine = db.reports.filter(r => r.reporter_id === uid && Date.now() - new Date(r.created_at) < 864e5).length;
+      const spam = mine >= 3 || reason.trim().length < 8, hold = !spam && /fake|proxy|scam|stolen/i.test(reason);
+      const status = spam ? "dismissed" : hold ? "upheld" : "needs_human", action = spam ? "dismiss_report" : hold ? "hold_listing" : "needs_human";
+      const summary = spam ? "Reporter filed several reports today or gave no real reason; treated as spam." : hold ? "Report alleges a fake/scam; listing paused pending review." : "Not clear-cut; left for a human.";
+      db.reports.unshift({ id, listing_id: listingId, reporter_id: uid, reason, created_at: at, status, category: spam ? "spam" : hold ? "fake" : "other", agent_summary: summary, agent_confidence: spam || hold ? 0.9 : 0.5, handled_by: status === "needs_human" ? null : "agent" });
+      if (hold && l) { l.mod_hold = true; l.mod_note = "Paused while a report is reviewed."; }
+      db.log.unshift({ id: (db.lseq = (db.lseq || 0) + 1), at, actor: "demo agent (rules, no AI)", kind: "report", report_id: id, listing_id: listingId, action, confidence: spam || hold ? 0.9 : 0.5, summary });
+      save();
+    },
+    async isAdmin() { return true; },
+    async agentSettings() { return db.agent || (db.agent = { enabled: true, auto_act: true }); },
+    async setAgent(enabled, auto_act) { db.agent = { enabled, auto_act }; (db.log = db.log || []).unshift({ id: (db.lseq = (db.lseq || 0) + 1), at: new Date().toISOString(), actor: "admin", kind: "settings", action: "set_agent", summary: `Agent ${enabled ? "on" : "off"}, acting alone ${auto_act ? "on" : "off"}` }); save(); return db.agent; },
+    async agentLog() { return db.log || []; },
+    async reportsQueue() { return (db.reports || []).map(r => ({ ...r, listings: (l => l && { ...l, profiles: db.profiles[l.seller_id] })(db.listings.find(l => l.id === r.listing_id)) })); },
+    async held() { return db.listings.filter(l => l.mod_hold).map(l => ({ ...l, profiles: db.profiles[l.seller_id] })); },
+    async moderate({ reportId, listingId, status, hold, note }) {
+      const l = db.listings.find(x => x.id === listingId); if (l && hold != null) { l.mod_hold = hold; l.mod_note = hold ? (note || "Paused by a moderator.") : null; }
+      const r = (db.reports || []).find(x => x.id === reportId); if (r && status) { r.status = status; r.handled_by = "admin"; }
+      (db.log = db.log || []).unshift({ id: (db.lseq = (db.lseq || 0) + 1), at: new Date().toISOString(), actor: "admin", kind: "override", report_id: reportId, listing_id: listingId, action: [status, hold == null ? "" : hold ? "hold" : "release"].filter(Boolean).join(" + "), summary: "Admin override" }); save();
+    },
+    async upload(_uid, blob) { return await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); }); },
+  };
+}
+
+function seedDemo() {
+  const sellers = {
+    "demo-s1": { id: "demo-s1", display_name: "PoffinPal (demo)", telegram: "poffinpal_demo", area: "Tampines", delivery: "Mail S$1 (PWE) · meetups at Tampines MRT" },
+    "demo-s2": { id: "demo-s2", display_name: "Bugis Binder (demo)", carousell: "bugisbinder.demo", area: "Bugis", delivery: "Meetup only, weekday evenings" },
+    "demo-s3": { id: "demo-s3", display_name: "JurongJanks (demo)", telegram: "jurongjanks_demo", whatsapp: "6590000000", area: "Jurong East", delivery: "Tracked mail S$3.50, free above S$30" },
+    "demo-s4": { id: "demo-s4", display_name: "Raikou Den (demo)", telegram: "raikouden_demo", area: "Woodlands", delivery: "Toploader + tracked mail S$3.50 · meetups at Woodlands MRT" },
+  };
+  const C = (name, code, num, set, price, qty, cond = "NM", s = "demo-s1", variant = "Normal") => ({ card_name: name, set_code: code, card_number: num, set_name: set, price, qty, condition: cond, seller_id: s, variant, lang: "EN" });
+  const rows = [
+    C("Ralts", "SVI", "84", "Scarlet & Violet", 0.3, 8), C("Kirlia", "SIT", "68", "Silver Tempest", 0.5, 6, "NM", "demo-s2"),
+    C("Gardevoir ex", "SVI", "86", "Scarlet & Violet", 6.5, 2, "NM", "demo-s3"), C("Gardevoir ex", "SVI", "86", "Scarlet & Violet", 5.8, 1, "LP", "demo-s2"),
+    C("Arven", "SVI", "166", "Scarlet & Violet", 0.5, 4), C("Arven", "OBF", "186", "Obsidian Flames", 0.4, 2, "NM", "demo-s3"),
+    C("Iono", "PAL", "185", "Paldea Evolved", 0.8, 4, "NM", "demo-s2"), C("Iono", "PAL", "185", "Paldea Evolved", 0.6, 2, "LP", "demo-s3"),
+    C("Boss's Orders", "PAL", "172", "Paldea Evolved", 0.6, 3), C("Buddy-Buddy Poffin", "TEF", "144", "Temporal Forces", 0.5, 4),
+    C("Buddy-Buddy Poffin", "TEF", "144", "Temporal Forces", 0.4, 4, "LP", "demo-s3"), C("Ultra Ball", "SVI", "196", "Scarlet & Violet", 0.3, 8, "NM", "demo-s2"),
+    C("Nest Ball", "SVI", "181", "Scarlet & Violet", 0.3, 6), C("Earthen Vessel", "PAR", "163", "Paradox Rift", 0.7, 3, "NM", "demo-s3"),
+    C("Super Rod", "PAL", "188", "Paldea Evolved", 0.5, 2, "NM", "demo-s2"), C("Counter Catcher", "PAR", "160", "Paradox Rift", 0.4, 2),
+    C("Night Stretcher", "SFA", "61", "Shrouded Fable", 1.2, 2, "NM", "demo-s3"), C("Rescue Board", "TEF", "159", "Temporal Forces", 0.4, 2, "NM", "demo-s2"),
+    C("Artazon", "PAL", "171", "Paldea Evolved", 0.3, 3), C("Munkidori", "TWM", "95", "Twilight Masquerade", 2.5, 1, "NM", "demo-s3"),
+    C("Scream Tail", "PAR", "86", "Paradox Rift", 0.4, 2, "NM", "demo-s2"), C("Drifloon", "SVI", "89", "Scarlet & Violet", 0.2, 4),
+    C("Professor Turo's Scenario", "PAR", "171", "Paradox Rift", 0.6, 2, "NM", "demo-s3"), C("Nest Ball", "SVI", "181", "Scarlet & Violet", 0.25, 4, "MP", "demo-s3"),
+    C("Pikachu ex", "SSP", "57", "Surging Sparks", 3.5, 2, "NM", "demo-s2", "Holo"), C("Dragapult ex", "TWM", "130", "Twilight Masquerade", 4.0, 2),
+  ];
+  // Raikou collection test set (photos from the owner's sheet) - [name, set, number, lang, variant, price S$, qty, cond, seller, image, market US$]
+  const RAIKOU = [["Raikou","Unseen Forces","114","EN","Gold Star",566,1,"NM","demo-s1","img/rk/2.jpg",459.36],["Raikou","Skyridge","H26","EN","Normal",250,1,"NM","demo-s2","img/rk/3.jpg",211.25],["Raikou","Neo Revelation","13","EN","1st Edition",270,1,"MP","demo-s3","img/rk/4.jpg",210.0],["Raikou","Golden Sky, Silvery Ocean","39","JP","Gold Star",239,1,"NM","demo-s4","img/rk/5.jpg",203.36],["Rocket's Raikou EX","Deoxys","108","EN","Holo",183,1,"NM","demo-s1","img/rk/6.jpg",150.0],["Raikou EX","Dark Explorers","105","EN","Holo",143,1,"NM","demo-s2","img/rk/8.jpg",107.21],["Raikou","Neo Revelation","13","EN","Normal",114,1,"NM","demo-s3","img/rk/9.jpg",88.42],["Raikou EX","Team Magma & Team Aqua","92","EN","Holo",101,1,"NM","demo-s4","img/rk/10.jpg",78.91],["Raikou","Split Earth","39","JP","1st Edition",83,1,"LP","demo-s1","img/rk/11.jpg",70.61],["Raikou & Suicune Legend","Reviving Legends","68","JP","1st Edition",88,1,"NM","demo-s2","img/rk/12.jpg",70.0],["Raikou & Suicune","Unleashed","92","EN","Legend",78,1,"LP","demo-s3","img/rk/13.jpg",60.65],["Raikou & Suicune Legend","Reviving Legends","68","JP","Normal",76,1,"LP","demo-s4","img/rk/14.jpg",59.52],["Raikou","Call of Legends","SL9","EN","Normal",68,1,"LP","demo-s1","img/rk/15.jpg",57.5],["Raikou & Suicune","Unleashed","93","EN","Legend",71,2,"NM","demo-s2","img/rk/16.jpg",54.89],["Raikou","Split Earth","39","JP","Normal",71,2,"NM","demo-s3","img/rk/17.jpg",54.0],["Rocket's Raikou","VS","94","JP","Normal",67,1,"NM","demo-s4","img/rk/18.jpg",54.0],["Entei & Raikou","Unleashed","91","EN","Legend",60,1,"NM","demo-s1","img/rk/19.jpg",46.13],["Raikou EX","Dark Rush","71","JP","Holo",52,2,"LP","demo-s2","img/rk/20.jpg",40.81],["Entei & Raikou","Unleashed","90","EN","Legend",49,1,"MP","demo-s3","img/rk/21.jpg",39.67],["Raikou","Skyridge","28","EN","Reverse Holo",49,1,"NM","demo-s4","img/rk/22.jpg",38.78],["Raikou","Awakening Legends","","JP","Normal",39.5,1,"NM","demo-s1","img/rk/23.jpg",33.36],["Raikou","Best of XY","33","JP","Reverse Holo",41.8,1,"NM","demo-s2","img/rk/24.jpg",30.0],["Raikou","Best of XY","33","JP","Reverse Holo",36.95,2,"NM","demo-s3","img/rk/25.jpg",30.0],["Raikou V","Crown Zenith","GG41","EN","Normal",32.35,1,"NM","demo-s4","img/rk/26.jpg",24.99],["Raikou","Neo Revelation","22","EN","1st Edition",34.05,1,"NM","demo-s1","img/rk/27.jpg",24.5],["Raikou & Suicune Legend","Reviving Legends","67","JP","Normal",23.2,2,"LP","demo-s2","img/rk/28.jpg",20.0],["Raikou","Skyridge","28","EN","Normal",22.1,1,"NM","demo-s3","img/rk/29.jpg",18.13],["Raikou V","VSTAR Universe","218","JP","Normal",20.3,1,"NM","demo-s4","img/rk/30.jpg",17.66],["Raikou V","Brilliant Stars","48","EN","Prize Pack",20.8,1,"NM","demo-s1","img/rk/31.jpg",15.95],["Raikou","Split Earth","38","JP","Normal",20.15,1,"NM","demo-s2","img/rk/32.jpg",14.99],["Raikou","Promo","HGSS19","EN","Normal",18.45,2,"MP","demo-s3","img/rk/33.jpg",14.81],["Raikou","Promo","61/L-P","JP","Normal",16.85,1,"NM","demo-s4","img/rk/34.jpg",14.47],["Raikou EX","Dark Explorers","38","EN","Holo",18.1,1,"LP","demo-s1","img/rk/35.jpg",13.16],["Raikou","Promo","SM150","EN","Normal",15.7,2,"MP","demo-s2","img/rk/36.jpg",11.84],["Raikou","Neo Revelation","22","EN","Normal",15.55,1,"NM","demo-s3","img/rk/37.jpg",11.17],["Raikou","POP Series 2","3","EN","Holo",12.15,1,"LP","demo-s4","img/rk/38.jpg",10.25],["Raikou [1st Edition]","Shining Darkness","","JP","Normal",12.65,1,"NM","demo-s1","img/rk/39.jpg",9.96],["Raikou","Split Earth","38","JP","1st Edition",11.85,1,"NM","demo-s2","img/rk/40.jpg",9.75],["Raikou","Legendary Heartbeat","15","JP","Normal",12.0,1,"NM","demo-s3","img/rk/41.jpg",9.22],["Raikou EX","Dark Rush","25","JP","Holo",11.4,1,"NM","demo-s4","img/rk/42.jpg",8.61],["Raikou","Shining Darkness","","JP","Normal",10.7,2,"LP","demo-s1","img/rk/43.jpg",8.49],["Raikou","2001 Topps Johto Champions","243","EN","Normal",10.4,2,"NM","demo-s2","img/rk/44.jpg",8.32],["Raikou","Secret Wonders","16","EN","Cracked Ice",10.2,1,"NM","demo-s3","img/rk/45.jpg",7.79],["Raikou","POP Series 2","3","EN","Normal",9.75,1,"NM","demo-s4","img/rk/46.jpg",6.95],["Raikou","Secret Wonders","16","EN","Normal",7.4,1,"NM","demo-s1","img/rk/47.jpg",6.0],["Raikou GX","Promo","SM121","EN","Normal",7.6,1,"NM","demo-s2","img/rk/48.jpg",5.9],["Raikou","Secret Wonders","16","EN","Reverse Holo",7.35,1,"NM","demo-s3","img/rk/49.jpg",5.64],["Raikou","Tag All Stars","44","JP","Reverse Holo",6.1,1,"NM","demo-s4","img/rk/50.jpg",4.69],["Raikou V","Start Deck 100","137","JP","Normal",5.55,2,"LP","demo-s1","img/rk/51.jpg",3.99],["Raikou","Shining Legends","32","EN","Reverse Holo",4.15,2,"LP","demo-s2","img/rk/52.jpg",3.51],["Raikou","GX Ultra Shiny","34","JP","Reverse Holo",4.45,1,"NM","demo-s3","img/rk/53.jpg",3.5],["Raikou","Red Flash","26","JP","Normal",4.05,1,"NM","demo-s4","img/rk/54.jpg",3.47],["Raikou","GX Ultra Shiny","34","JP","Normal",4.1,1,"LP","demo-s1","img/rk/55.jpg",3.24],["Raikou","BREAKthrough","55","EN","Reverse Holo",3.8,1,"MP","demo-s2","img/rk/56.jpg",3.16],["Raikou","BREAKthrough","55","EN","Normal",3.7,1,"NM","demo-s3","img/rk/57.jpg",3.15],["Raikou","Vivid Voltage","50","EN","Normal",4.0,1,"NM","demo-s4","img/rk/58.jpg",3.0],["Raikou","Lost Thunder","79","EN","Normal",3.75,1,"NM","demo-s1","img/rk/59.jpg",2.82],["Raikou","Lost Thunder","79","EN","Reverse Holo",3.65,1,"NM","demo-s2","img/rk/60.jpg",2.65],["Raikou","Shining Legends","32","EN","Cracked Ice Holo",3.3,1,"LP","demo-s3","img/rk/61.jpg",2.56],["Raikou","Tag All Stars","44","JP","Normal",3.35,1,"LP","demo-s4","img/rk/62.jpg",2.55],["Raikou","Shining Legends","33","JP","Normal",3.4,1,"LP","demo-s1","img/rk/63.jpg",2.5],["Raikou V","Brilliant Stars","48","EN","Normal",3.0,1,"NM","demo-s2","img/rk/64.jpg",2.5],["Raikou","Shining Legends","32","EN","Normal",2.8,2,"LP","demo-s3","img/rk/65.jpg",1.99],["Raikou","Best of XY","33","JP","Normal",2.3,1,"LP","demo-s4","img/rk/66.jpg",1.89],["Raikou V","VSTAR Universe","38","JP","Normal",2.05,1,"MP","demo-s1","img/rk/67.jpg",1.61],["Raikou","Super-Burst Impact","37","JP","Normal",2.15,1,"NM","demo-s2","img/rk/68.jpg",1.55],["Rocket's Raikou EX","Promo","35/PCG-P","JP","Holo",3.7,1,"NM","demo-s3","img/rk/69.jpg",null],["Raikou","Best of XY","33","JP","Normal",2.4,1,"MP","demo-s4","img/rk/70.jpg",1.89],["Raikou & Suicune Legend","Reviving Legends","67","JP","1st Edition",12.75,1,"NM","demo-s1","img/rk/72.jpg",null],["Raikou","Awakening Legends","243","JP","Neo Premium",4.25,1,"LP","demo-s2","img/rk/73.jpg",null],["Raikou","2001 Topps Johto Champions Sticker","31","EN","Normal",12.7,1,"NM","demo-s3","img/rk/74.jpg",null],["Raikou ex","Double Crisis","014","JP","Holo",19.45,2,"MP","demo-s4",null,16.67]];
+  for (const [n, set, num, lang, variant, price, qty, cond, sid, img, mkt] of RAIKOU)
+    rows.push({ card_name: n, set_name: set, card_number: num, lang, variant, price, qty, condition: cond, seller_id: sid, image_url: img || undefined, market_usd: mkt ?? undefined });
+  const now = Date.now();
+  return { seq: rows.length, session: null, profiles: sellers,
+    listings: rows.map((r, i) => ({ ...r, id: i + 1, status: "active", created_at: new Date(now - i * 36e5).toISOString(), expires_at: new Date(now + 50 * 864e5).toISOString() })) };
+}
+
+/* ==========================================================================
+   App state + boot
+   ========================================================================== */
+const S = { be: null, user: null, profile: null, tray: new Map() };   // tray: sellerId -> {seller, items: Map(listingId -> {l, qty})}
+
+/* ===== theme + donations ===== */
+function setTheme(t) {
+  const light = t === "light";
+  if (light) document.documentElement.dataset.theme = "light"; else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem("jm_theme", light ? "light" : "dark"); } catch {}
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = light ? "#ffffff" : "#000000";
+  const b = $("#themeBtn"); b.textContent = light ? "☾" : "☀"; b.title = b.ariaLabel = light ? "Switch to dark mode" : "Switch to light mode";
+}
+const isLight = () => document.documentElement.dataset.theme === "light";
+const DEMO_DONATE = { KOFI_URL: "https://ko-fi.com/", PAYNOW_MOBILE: "91234567", PAYNOW_NAME: "EXAMPLE NAME",
+  CRYPTO: [{ coin: "USDT", network: "Tron (TRC20)", address: "TExampleAddressOnlyDoNotSend000000" }] };
+function donateCfg() {
+  const d = CONFIG.DONATE || {}, live = !!(d.KOFI_URL || d.PAYNOW_MOBILE || d.PAYNOW_UEN || d.PAYNOW_QR_IMAGE || (d.CRYPTO || []).some(c => c.address));
+  return live ? { ...d, demo: false } : (S.be && S.be.demo ? { ...DEMO_DONATE, demo: true } : null);
+}
+const DEMO_CONTACT = { EMAIL: "hello@example.com", TELEGRAM: "example_jankmarket", INSTAGRAM: "" };
+function contactCfg() {
+  const c = CONFIG.CONTACT || {};
+  return (c.EMAIL || c.TELEGRAM || c.INSTAGRAM) ? { ...c, demo: false } : (S.be && S.be.demo ? { ...DEMO_CONTACT, demo: true } : null);
+}
+function contactLinks(c) {
+  return [c.EMAIL && `<a class="btn" href="mailto:${esc(c.EMAIL)}">✉ ${esc(c.EMAIL)}</a>`,
+    c.TELEGRAM && `<a class="btn" href="https://t.me/${esc(c.TELEGRAM.replace(/^@/, ""))}" target="_blank" rel="noopener">Telegram @${esc(c.TELEGRAM.replace(/^@/, ""))}</a>`,
+    c.INSTAGRAM && `<a class="btn" href="https://instagram.com/${esc(c.INSTAGRAM.replace(/^@/, ""))}" target="_blank" rel="noopener">Instagram @${esc(c.INSTAGRAM.replace(/^@/, ""))}</a>`].filter(Boolean).join("");
+}
+function viewContact() {
+  const c = contactCfg(); if (!c) return;
+  modal("Contact us", `${c.demo ? `<div class="banner" style="margin:0 0 12px">Example details - set yours in <code>CONFIG.CONTACT</code>.</div>` : ""}
+    <p class="small" style="margin-top:0">Questions, bugs, a listing that looks wrong, or want your data removed? Reach us here. For a specific listing, you can also use its ⚑ report button.</p>
+    <div class="cbtns">${contactLinks(c)}</div>`);
+}
+function viewDonate() {
+  const d = donateCfg(); if (!d) return;
+  const crypto = (d.CRYPTO || []).filter(c => c.address);
+  const pnId = d.PAYNOW_UEN || d.PAYNOW_MOBILE;
+  let pnQR = "";
+  if (d.PAYNOW_QR_IMAGE) pnQR = `<img src="${esc(d.PAYNOW_QR_IMAGE)}" alt="PayNow QR code">`;
+  else if (pnId) { try { pnQR = QR.svg(QR.paynow({ mobile: d.PAYNOW_MOBILE, uen: d.PAYNOW_UEN, name: d.PAYNOW_NAME })); } catch {} }
+  const body = modal("Support the site", `
+    ${d.demo ? `<div class="banner" style="margin:0 0 12px">Example details - set yours in <code>CONFIG.DONATE</code> (see README). Don't send anything here.</div>` : ""}
+    <p class="small" style="margin-top:0">${esc(CONFIG.SITE_NAME)} is free, with no fees or ads. Tips help pay for the domain and database. Thank you!</p>
+    ${pnId || d.PAYNOW_QR_IMAGE ? `<div class="don"><b>PayNow</b> <span class="small">· any SG bank app</span>
+      <div class="row" style="align-items:center;gap:14px;margin-top:8px">${pnQR ? `<div class="qr">${pnQR}</div>` : ""}
+      <div>${pnId ? `<div class="addr" id="pnid">${esc(d.PAYNOW_UEN ? d.PAYNOW_UEN : QR.paynowMobile(d.PAYNOW_MOBILE))}</div>
+        <button class="btn sm mt" data-copy="${esc(d.PAYNOW_UEN || QR.paynowMobile(d.PAYNOW_MOBILE))}">Copy ${d.PAYNOW_UEN ? "UEN" : "number"}</button>` : ""}
+        ${d.PAYNOW_NAME ? `<p class="hint">Check your bank shows <b>${esc(d.PAYNOW_NAME)}</b> before you pay. You choose the amount.</p>` : `<p class="hint">Scan in your bank app and enter any amount.</p>`}</div></div></div>` : ""}
+    ${d.KOFI_URL ? `<div class="don"><b>Card, Apple Pay or Google Pay</b>
+      <p class="small" style="margin:6px 0 8px">Through Ko-fi - works from overseas too.</p>
+      <a class="btn pri" href="${esc(d.KOFI_URL)}" target="_blank" rel="noopener">☕ Tip on Ko-fi</a></div>` : ""}
+    ${crypto.map((c, i) => `<div class="don"><b>${esc(c.coin)}</b> <span class="small">· ${esc(c.network || "")}</span>
+      <div class="addr mt">${esc(c.address)}</div>
+      <div class="cbtns mt"><button class="btn sm" data-copy="${esc(c.address)}">Copy address</button><button class="btn sm" data-qr="${i}">Show QR</button></div>
+      <div data-qrbox="${i}" class="mt"></div>
+      <p class="hint">Send only ${esc(c.coin)}${c.network ? ` on ${esc(c.network)}` : ""}. Coins sent on another network are lost.</p></div>`).join("")}`);
+  body.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => toast(await copy(b.dataset.copy) ? "Copied" : "Select it and copy"));
+  body.querySelectorAll("[data-qr]").forEach(b => b.onclick = () => {
+    const box = body.querySelector(`[data-qrbox="${b.dataset.qr}"]`);
+    if (box.innerHTML) { box.innerHTML = ""; b.textContent = "Show QR"; return; }
+    try { box.innerHTML = `<div class="qr">${QR.svg(crypto[+b.dataset.qr].address)}</div>`; b.textContent = "Hide QR"; } catch (e) { toast(e.message); }
+  });
+}
+function initChrome() {
+  setTheme(isLight() ? "light" : "dark");
+  $("#themeBtn").onclick = () => setTheme(isLight() ? "dark" : "light");
+  const d = donateCfg(); $("#donBtn").hidden = !d || !!S.user; $("#donBtn").onclick = viewDonate;
+}
+
+async function boot() {
+  document.title = CONFIG.SITE_NAME;
+  const parts = CONFIG.SITE_NAME.split(" ");
+  $("#brand").innerHTML = parts.length > 1 ? `${esc(parts.slice(0, -1).join(" "))} <span>${esc(parts.at(-1))}</span>` : esc(CONFIG.SITE_NAME);
+  $("#foot").innerHTML = `Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Reference prices: TCGplayer market via pokemontcg.io, converted to SGD.
+    ${CONFIG.REPO_URL ? ` · <a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}
+    <span id="footDon"></span>`;
+  if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
+    try {
+      const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+      S.be = SupabaseBackend(createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true } }));
+    } catch (e) { $("#banner").innerHTML = `<div class="banner">Couldn't connect to the database (${esc(e.message)}). Running in demo mode.</div>`; }
+  }
+  if (!S.be) { S.be = DemoBackend(); if (!$("#banner").innerHTML) $("#banner").innerHTML = `<div class="banner">Demo mode — listings are stored only in this browser. Connect Supabase (see README) to go live.</div>`; }
+  initChrome();
+  if (contactCfg()) { $("#footDon").insertAdjacentHTML("beforebegin", ` · <a href="#" id="footCon">Contact us</a>`); $("#footCon").onclick = e => { e.preventDefault(); viewContact(); }; }
+  if (donateCfg()) { $("#footDon").innerHTML = ` · <a href="#" id="footDonA">Support the site ♥</a>`; $("#footDonA").onclick = e => { e.preventDefault(); viewDonate(); }; }
+  S.be.onAuth(async u => { S.user = u; S.profile = u ? await S.be.getProfile(u.id).catch(() => null) : null; S.isAdmin = u ? await S.be.isAdmin().catch(() => false) : false; renderWho(); route(); });
+  S.user = await S.be.session();
+  S.profile = S.user ? await S.be.getProfile(S.user.id).catch(() => null) : null;
+  S.isAdmin = S.user ? await S.be.isAdmin().catch(() => false) : false;
+  if (/[?&]code=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash);
+  renderWho(); route();
+}
+function renderWho() {
+  const don = donateCfg(), con = contactCfg();
+  $("#who").innerHTML = S.user
+    ? `<div class="acct"><button class="btn sm" id="acctBtn" aria-haspopup="true" aria-expanded="false">${esc(S.profile?.display_name || "Account")} ▾</button>
+      <div class="menu" id="acctMenu" hidden role="menu">
+        <div class="who2">${esc(S.user.email || "")}</div>
+        <a href="#me" role="menuitem">My listings &amp; profile</a>
+        ${S.isAdmin ? `<a href="#admin" role="menuitem">🛡 Moderation &amp; agent log</a>` : ""}
+        <a href="#sell" role="menuitem">List cards</a>
+        ${con ? `<button role="menuitem" id="mCon">✉ Contact us</button>` : ""}
+        <button role="menuitem" id="logout">Log out</button>
+        ${don ? `<hr><button role="menuitem" class="don" id="mDon">♥ Support the site</button>` : ""}
+      </div></div>`
+    : `<a class="btn sm pri" href="#login">Log in</a>`;
+  $("#donBtn").hidden = !don || !!S.user;
+  const lo = $("#logout"); if (lo) lo.onclick = async () => { await S.be.signOut(); S.user = null; S.profile = null; renderWho(); location.hash = "#browse"; };
+  const btn = $("#acctBtn"), menu = $("#acctMenu");
+  if (btn) {
+    const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+    btn.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute("aria-expanded", String(!menu.hidden)); };
+    menu.onclick = e => { if (e.target.closest("a,button")) close(); };
+    document.addEventListener("click", e => { if (!e.target.closest(".acct")) close(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+    if ($("#mDon")) $("#mDon").onclick = viewDonate;
+    if ($("#mCon")) $("#mCon").onclick = viewContact;
+  }
+}
+window.addEventListener("hashchange", route);
+document.addEventListener("click", e => { const c = e.target.closest("[data-contact]"); if (c) { e.preventDefault(); viewContact(); } });
+function route() {
+  const h = location.hash.replace(/^#\/?/, "");
+  const [r, arg] = h.startsWith("seller-") ? ["seller", h.slice(7)] : [h, ""];
+  $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === (r || "browse")));
+  const views = { "": viewBrowse, browse: viewBrowse, deck: viewDeck, sell: viewSell, me: viewMe, about: viewAbout, admin: viewAdmin, login: viewLogin, seller: () => viewSeller(decodeURIComponent(arg || "")) };
+  (views[r] || viewBrowse)();
+  window.scrollTo(0, 0);
+}
+const app = () => $("#app");
+const fail = (el, e) => { el.innerHTML = `<div class="panel" style="color:var(--bad)">Something went wrong: ${esc(e.message || e)}</div>`; };
+
+/* ==========================================================================
+   Admin: moderation queue + agent log
+   ========================================================================== */
+const AST = { tab: "queue" };
+async function viewAdmin() {
+  if (!S.user) { location.hash = "#login"; return; }
+  if (!S.isAdmin) { app().innerHTML = `<div class="empty">Admins only.</div>`; return; }
+  const el = app();
+  el.innerHTML = `<h1>Moderation</h1><p class="sub">Every report goes to the AI agent first. It acts alone on clear cases (confidence ≥ 85%) and leaves the rest here. Everything it does is logged.</p>
+    ${S.be.demo ? `<div class="banner" style="margin:0 0 12px">Demo: a simple rule-based stand-in plays the agent here. On the live site it's Claude.</div>` : ""}
+    <div class="panel" id="agentBox">Loading…</div><div class="stats" id="mstats"></div>
+    <div class="tabs">${[["queue", "Needs you"], ["all", "All reports"], ["held", "Paused listings"], ["log", "Agent log"]].map(([k, t]) => `<button data-t="${k}" class="${AST.tab === k ? "on" : ""}">${t}</button>`).join("")}</div>
+    <div id="mbody"><div class="empty">Loading…</div></div>`;
+  $$(".tabs [data-t]", el).forEach(b => b.onclick = () => { AST.tab = b.dataset.t; viewAdmin(); });
+  try {
+    const [cfg, reps, held, log] = await Promise.all([S.be.agentSettings(), S.be.reportsQueue(), S.be.held(), S.be.agentLog(150)]);
+    $("#agentBox").innerHTML = `<div class="row" style="align-items:center">
+      <div><b>AI agent</b><div class="small">${cfg.enabled ? (cfg.auto_act ? "On, acting alone on clear cases" : "On, suggestions only (you decide everything)") : "Off - reports wait for you"}</div></div>
+      <label style="flex:0 0 auto;display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="agOn" ${cfg.enabled ? "checked" : ""}> Agent on</label>
+      <label style="flex:0 0 auto;display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="agAuto" ${cfg.auto_act ? "checked" : ""}> Acts alone</label></div>`;
+    const save = async () => { try { await S.be.setAgent($("#agOn").checked, $("#agAuto").checked); toast("Agent settings saved"); viewAdmin(); } catch (e) { toast(e.message); } };
+    $("#agOn").onchange = save; $("#agAuto").onchange = save;
+    const day = Date.now() - 864e5, need = reps.filter(r => r.status === "needs_human" || r.status === "open");
+    const recent = log.filter(x => new Date(x.at) > day && x.kind === "report");
+    $("#mstats").innerHTML = [[need.length, "need you"], [held.length, "paused listings"], [recent.length, "agent decisions (24h)"],
+      [recent.filter(x => x.action === "dismiss_report").length, "reports dismissed (24h)"], [log.filter(x => x.kind === "error" && new Date(x.at) > day).length, "agent errors (24h)"]]
+      .map(([n, t]) => `<div class="stat"><b>${n}</b><span>${t}</span></div>`).join("");
+    const pct = c => c == null ? "" : `${Math.round(c * 100)}%`;
+    const when = t => new Date(t).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const repCard = r => { const l = r.listings; return `<div class="panel" data-rid="${esc(r.id)}">
+      <div class="row" style="align-items:flex-start;flex-wrap:nowrap">
+        ${l?.image_url ? `<img src="${esc(l.image_url)}" alt="" style="flex:0 0 64px;width:64px;border-radius:6px">` : ""}
+        <div style="flex:1 1 auto"><b>${l ? esc(l.card_name) : "(listing deleted)"}</b> <span class="small">${l ? `${esc(l.set_code || l.set_name || "")} ${esc(l.card_number || "")} · ${sgd(l.price)} · by ${esc(l.profiles?.display_name || "?")}` : ""}</span>
+          <div class="mt"><span class="chip ${r.status === "upheld" ? "bad" : r.status === "dismissed" ? "" : "warn"}">${esc(r.status.replace("_", " "))}</span> ${r.category ? `<span class="chip">${esc(r.category)}</span>` : ""} <span class="small">${when(r.created_at)} · agent ${pct(r.agent_confidence)}${r.handled_by ? ` · decided by ${esc(r.handled_by)}` : ""}</span></div>
+          <p style="margin:8px 0 4px"><b>Report:</b> ${esc(r.reason)}</p>
+          ${r.agent_summary ? `<p class="small" style="margin:0">🤖 ${esc(r.agent_summary)}</p>` : ""}
+          ${l ? `<div class="cbtns mt">${l.mod_hold ? `<button class="btn sm" data-m="release">Release listing</button>` : `<button class="btn sm" data-m="hold">Pause listing + uphold</button>`}
+            ${r.status !== "dismissed" ? `<button class="btn sm" data-m="dismiss">Dismiss report</button>` : ""}${r.status === "needs_human" || r.status === "open" ? `<button class="btn sm" data-m="uphold">Uphold, keep listed</button>` : ""}</div>` : ""}
+        </div></div></div>`; };
+    const body = $("#mbody");
+    if (AST.tab === "queue") body.innerHTML = need.length ? need.map(repCard).join("") : `<div class="empty">Nothing needs you. The agent has handled everything so far.</div>`;
+    if (AST.tab === "all") body.innerHTML = reps.length ? reps.map(repCard).join("") : `<div class="empty">No reports yet.</div>`;
+    if (AST.tab === "held") body.innerHTML = held.length ? `<div class="panel tbl"><table><tr><th>Listing</th><th>Seller</th><th>Note</th><th></th></tr>${held.map(l => `<tr><td>${esc(l.card_name)} <span class="small">${esc(l.set_code || "")} ${esc(l.card_number || "")} · ${sgd(l.price)}</span></td><td>${esc(l.profiles?.display_name || "")}</td><td class="small">${esc(l.mod_note || "")}</td><td><button class="btn sm" data-rel="${esc(l.id)}">Release</button></td></tr>`).join("")}</table></div>` : `<div class="empty">No paused listings.</div>`;
+    if (AST.tab === "log") body.innerHTML = log.length ? `<div class="panel tbl"><table><tr><th>When</th><th>Who</th><th>Action</th><th>Conf.</th><th>Summary</th></tr>${log.map(x => `<tr><td class="small" style="white-space:nowrap">${when(x.at)}</td><td class="small">${esc(x.actor)}</td><td><span class="chip ${x.kind === "error" ? "bad" : ""}">${esc(x.action || x.kind)}</span></td><td class="n small">${pct(x.confidence)}</td><td class="small">${esc(x.summary || "")}${x.report_id ? ` <span class="small">(report #${esc(x.report_id)})</span>` : ""}</td></tr>`).join("")}</table></div>` : `<div class="empty">The log is empty. Every agent decision and admin override will appear here.</div>`;
+    body.querySelectorAll("[data-rid]").forEach(card => {
+      const r = reps.find(x => String(x.id) === card.dataset.rid), lid = r?.listings?.id;
+      card.querySelectorAll("[data-m]").forEach(b => b.onclick = async () => {
+        const m = b.dataset.m, args = { reportId: r.id, listingId: lid };
+        if (m === "hold") Object.assign(args, { hold: true, status: "upheld" });
+        if (m === "release") Object.assign(args, { hold: false });
+        if (m === "dismiss") Object.assign(args, { status: "dismissed", hold: r.listings?.mod_hold ? false : null });
+        if (m === "uphold") Object.assign(args, { status: "upheld" });
+        try { await S.be.moderate(args); toast("Done - logged"); viewAdmin(); } catch (e) { toast(e.message); }
+      });
+    });
+    body.querySelectorAll("[data-rel]").forEach(b => b.onclick = async () => { try { await S.be.moderate({ listingId: +b.dataset.rel, hold: false }); toast("Released - logged"); viewAdmin(); } catch (e) { toast(e.message); } });
+  } catch (e) { fail($("#mbody"), e); }
+}
+
+/* ==========================================================================
+   Listing card + message tray
+   ========================================================================== */
+function listingCard(l, { showSeller = true } = {}) {
+  const p = l.profiles || {};
+  const mkt = l.market_usd != null ? toSGD(+l.market_usd) : null;
+  const condCls = l.condition === "NM" ? "ok" : l.condition === "LP" ? "" : "warn";
+  const off = mkt ? Math.round((1 - l.price / mkt) * 100) : 0;
+  return `<article class="lcard">
+    <div class="img">${esc(l.card_name)}${l.image_url ? `<img loading="lazy" decoding="async" src="${esc(l.image_url)}" alt="${esc(l.card_name)}">` : ""}
+      <div class="ov"><div class="chips"><span class="chip">${esc(l.lang)}</span><span class="chip ${condCls}">${esc(l.condition)}</span></div>${off >= 10 ? `<span class="deal" title="Below the reference market price">${off}% under</span>` : ""}</div></div>
+    <div class="body">
+      <div class="name">${esc(l.card_name)}</div>
+      <div class="meta">${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""}</div>
+      <div class="price">${sgd(l.price)} <small>× ${esc(l.qty)}</small></div>
+      ${mkt != null ? `<div class="mk">Market ~${sgd(mkt)}</div>` : ""}
+      ${l.notes ? `<div class="small">${esc(l.notes)}</div>` : ""}
+      ${showSeller ? `<div class="seller"><a href="#seller-${encodeURIComponent(l.seller_id)}">${esc(p.display_name || "Seller")}</a>${p.area ? ` · ${esc(p.area)}` : ""}</div>` : ""}
+      <div class="actions"><button class="btn sm pri" data-add="${esc(l.id)}">+ Add</button><button class="btn sm" data-report="${esc(l.id)}" title="Report listing" aria-label="Report listing">⚑</button></div>
+    </div></article>`;
+}
+function wireCards(root, list) {
+  const byId = new Map(list.map(l => [String(l.id), l]));
+  $$("[data-add]", root).forEach(b => b.onclick = () => { const l = byId.get(b.dataset.add); if (l) addToTray(l, 1); });
+  $$("[data-report]", root).forEach(b => b.onclick = () => reportDialog(byId.get(b.dataset.report)));
+}
+function addToTray(l, qty) {
+  let g = S.tray.get(l.seller_id);
+  if (!g) { g = { seller: { id: l.seller_id, ...(l.profiles || {}) }, items: new Map() }; S.tray.set(l.seller_id, g); }
+  const cur = g.items.get(l.id);
+  const n = Math.min(l.qty, (cur?.qty || 0) + qty);
+  g.items.set(l.id, { l, qty: n });
+  renderTray(); toast(`Added ${l.card_name} (${n}/${l.qty})`);
+}
+function renderTray() {
+  let n = 0; S.tray.forEach(g => g.items.forEach(i => n += i.qty));
+  $("#tray").style.display = n ? "block" : "none";
+  $("#trayBtn").textContent = `✉ Message ${S.tray.size} seller${S.tray.size > 1 ? "s" : ""} · ${n} card${n > 1 ? "s" : ""}`;
+}
+$("#trayBtn").onclick = openTray;
+function messageText(seller, items) {
+  const lines = items.map(({ l, qty }) => `• ${qty}x ${l.card_name}${l.set_code ? ` (${l.set_code}${l.card_number ? " " + l.card_number : ""})` : ""}, ${l.condition} – ${sgd(l.price)} each`);
+  const total = items.reduce((t, { l, qty }) => t + l.price * qty, 0);
+  return `Hi ${seller.display_name || ""}! I saw your cards on ${CONFIG.SITE_NAME} and would like:\n${lines.join("\n")}\nTotal: ${sgd(total)}\nAre these still available? Thanks!`;
+}
+function contactButtons(seller, text) {
+  const b = [];
+  if (seller.telegram) b.push(`<a class="btn sm pri" data-c="tg" target="_blank" rel="noopener" href="https://t.me/${esc(seller.telegram)}">Telegram</a>`);
+  if (seller.whatsapp) b.push(`<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${esc(seller.whatsapp)}?text=${encodeURIComponent(text)}">WhatsApp</a>`);
+  if (seller.carousell) b.push(`<a class="btn sm" data-c="car" target="_blank" rel="noopener" href="https://www.carousell.sg/u/${esc(seller.carousell)}/">Carousell</a>`);
+  b.push(`<button class="btn sm" data-c="copy">Copy message</button>`);
+  return `<div class="cbtns">${b.join("")}</div>`;
+}
+function wireContact(root, text) {
+  $$("[data-c]", root).forEach(b => b.onclick = async () => {
+    const ok = await copy(text);
+    if (b.dataset.c === "copy") { toast(ok ? "Message copied" : "Couldn't copy - select the text instead"); return; }
+    toast(ok ? "Message copied - paste it into the chat" : "Use Copy message, then paste it in the chat", 3500);
+  });
+}
+function openTray() {
+  if (!S.tray.size) return;
+  const html = [...S.tray.values()].map(g => {
+    const items = [...g.items.values()];
+    const total = items.reduce((t, i) => t + i.l.price * i.qty, 0);
+    return `<div class="sgroup" data-sid="${esc(g.seller.id)}"><h3>${esc(g.seller.display_name || "Seller")}${g.seller.area ? ` <span class="small">· ${esc(g.seller.area)}</span>` : ""}</h3>
+      ${g.seller.delivery ? `<div class="small">${esc(g.seller.delivery)}</div>` : ""}
+      <table>${items.map(i => `<tr><td>${esc(i.l.card_name)} <span class="small">${esc(i.l.set_code || "")} ${esc(i.l.card_number || "")} · ${esc(i.l.condition)}</span></td>
+        <td class="n"><input class="qtyin" type="number" min="0" max="${esc(i.l.qty)}" value="${esc(i.qty)}" data-q="${esc(i.l.id)}"></td><td class="n">${sgd(i.l.price)}</td></tr>`).join("")}
+        <tr><td><b>Total</b></td><td></td><td class="n"><b>${sgd(total)}</b></td></tr></table>
+      <div class="mt">${contactButtons(g.seller, messageText(g.seller, items))}</div></div>`;
+  }).join("") + `<p class="note">The site doesn't handle payment. Agree price, delivery and payment with the seller directly — see <a href="#about">safety tips</a>.</p>
+    <button class="btn sm" id="clearTray">Clear all</button>`;
+  const body = modal("Message sellers", html);
+  $$(".sgroup", body).forEach(el => { const g = S.tray.get(el.dataset.sid); wireContact(el, messageText(g.seller, [...g.items.values()])); });
+  $$("[data-q]", body).forEach(inp => inp.onchange = () => {
+    for (const [sid, g] of S.tray) { const it = g.items.get(+inp.dataset.q) || g.items.get(inp.dataset.q); if (!it) continue;
+      const v = Math.max(0, Math.min(it.l.qty, +inp.value || 0)); if (v) it.qty = v; else g.items.delete(it.l.id); if (!g.items.size) S.tray.delete(sid); }
+    renderTray(); S.tray.size ? openTray() : $("#modal").close();
+  });
+  $("#clearTray", body).onclick = () => { S.tray.clear(); renderTray(); $("#modal").close(); };
+}
+function ask(question, yes = "Delete") {
+  return new Promise(res => {
+    const body = modal("Are you sure?", `<p>${esc(question)}</p><div class="cbtns"><button class="btn pri" id="aY">${esc(yes)}</button><button class="btn" id="aN">Cancel</button></div>`);
+    const done = v => { $("#modal").close(); res(v); };
+    $("#aY", body).onclick = () => done(true); $("#aN", body).onclick = () => done(false);
+    $("#modal").addEventListener("close", () => res(false), { once: true });
+  });
+}
+function reportDialog(l) {
+  if (!l) return;
+  if (!S.user) { toast("Log in to report a listing"); location.hash = "#login"; return; }
+  const body = modal("Report listing", `<p>${esc(l.card_name)} · ${sgd(l.price)} · ${esc(l.profiles?.display_name || "")}</p>
+    <div class="field"><label for="rr">What's wrong?</label><textarea id="rr" style="min-height:90px" maxlength="300" placeholder="e.g. fake card, scam, wrong photo, spam"></textarea></div>
+    <button class="btn pri" id="rs">Send report</button>`);
+  $("#rs", body).onclick = async () => { const r = $("#rr", body).value.trim(); if (r.length < 3) return toast("Add a short reason");
+    try { await S.be.report(S.user.id, l.id, r); $("#modal").close(); toast("Thanks - report sent"); } catch (e) { toast(e.message); } };
+}
+
+/* ==========================================================================
+   Browse
+   ========================================================================== */
+const ICON_SEARCH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
+const QUICK = ["Iono", "Boss's Orders", "Buddy-Buddy Poffin", "Raikou", "Gardevoir ex", "Dragapult ex", "JP", "Full Art"];
+document.addEventListener("keydown", e => { if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement.tagName)) { const q = $("#fq"); if (q) { e.preventDefault(); q.focus(); } } });
+function filterBar(st) {
+  return `<div class="filters">
+    <label class="searchbox" style="margin:0">${ICON_SEARCH}<input type="search" id="fq" placeholder="Search cards, sets or numbers (e.g. iono pal, raikou 114)" value="${esc(st.q || "")}" aria-label="Search" enterkeyhint="search"><kbd>/</kbd></label>
+    <select id="fl" aria-label="Language"><option value="">Any language</option>${LANGS.map(x => `<option ${st.lang === x ? "selected" : ""}>${x}</option>`).join("")}</select>
+    <select id="fc" aria-label="Condition"><option value="">Any condition</option>${CONDS.slice(0, 4).map(x => `<option value="${x}" ${st.cond === x ? "selected" : ""}>${x} or better</option>`).join("")}</select>
+    <input type="number" id="fm" min="0" step="0.5" placeholder="Max S$" value="${esc(st.max || "")}" aria-label="Max price">
+    <select id="fs" aria-label="Sort"><option value="new">Newest</option><option value="price_asc" ${st.sort === "price_asc" ? "selected" : ""}>Price: low to high</option><option value="price_desc" ${st.sort === "price_desc" ? "selected" : ""}>Price: high to low</option></select>
+  </div>`;
+}
+async function listingsView(el, st) {
+  const grid = $("#grid", el), more = $("#more", el);
+  let offset = 0, all = [];
+  async function load(reset) {
+    if (reset) { offset = 0; all = []; grid.innerHTML = Array(8).fill(`<div class="sk" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i></div>`).join(""); }
+    try {
+      const rows = await S.be.search({ ...st, offset, limit: 48 });
+      all = all.concat(rows); offset += rows.length;
+      grid.innerHTML = all.length ? all.map(l => listingCard(l, { showSeller: !st.seller })).join("") : `<div class="empty">No listings match. ${st.seller ? "" : `Be the first — <a href="#sell">list your cards</a>.`}</div>`;
+      wireCards(grid, all);
+      more.style.display = rows.length === 48 ? "inline-flex" : "none";
+    } catch (e) { fail(grid, e); }
+  }
+  const upd = () => { st.q = $("#fq", el).value; st.lang = $("#fl", el).value; st.cond = $("#fc", el).value; st.max = +$("#fm", el).value || null; st.sort = $("#fs", el).value; load(true); };
+  $("#fq", el).oninput = debounce(upd, 350);
+  ["#fl", "#fc", "#fm", "#fs"].forEach(s => $(s, el).onchange = upd);
+  more.onclick = () => load(false);
+  $$("#quick [data-q]", el).forEach(b => b.onclick = () => { const on = b.classList.contains("on"); $$("#quick [data-q]", el).forEach(x => x.classList.remove("on"));
+    $("#fq", el).value = on ? "" : b.dataset.q; if (!on) b.classList.add("on"); upd(); });
+  load(true);
+}
+const browseState = { q: "", lang: "", cond: "", max: null, sort: "new" };
+function viewBrowse() {
+  app().innerHTML = `<div class="hero"><h1>Singles for sale in Singapore</h1>
+    <p class="sub">Cheap playables, janks and binder cards from local players. Building a deck? <a href="#deck">Paste your list</a> to see who has what.</p></div>
+    ${filterBar(browseState)}<div class="quick" id="quick">${QUICK.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
+  listingsView(app(), browseState);
+}
+async function viewSeller(id) {
+  const el = app(); el.innerHTML = `<div class="empty">Loading…</div>`;
+  try {
+    const p = await S.be.getProfile(id);
+    if (!p) { el.innerHTML = `<div class="empty">Seller not found.</div>`; return; }
+    const st = { q: "", seller: id, sort: "new" };
+    el.innerHTML = `<h1>${esc(p.display_name)}'s binder</h1>
+      <p class="sub">${[p.area && esc(p.area), p.delivery && esc(p.delivery)].filter(Boolean).join(" · ")}</p>
+      <div class="cbtns" style="margin-bottom:14px">${p.telegram ? `<a class="btn sm" target="_blank" rel="noopener" href="https://t.me/${esc(p.telegram)}">Telegram @${esc(p.telegram)}</a>` : ""}
+      ${p.whatsapp ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${esc(p.whatsapp)}">WhatsApp</a>` : ""}
+      ${p.carousell ? `<a class="btn sm" target="_blank" rel="noopener" href="https://www.carousell.sg/u/${esc(p.carousell)}/">Carousell</a>` : ""}
+      <button class="btn sm" id="shareB">Copy binder link</button></div>
+      ${filterBar(st)}<div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
+    $("#shareB").onclick = async () => toast(await copy(location.href) ? "Link copied" : location.href);
+    listingsView(el, st);
+  } catch (e) { fail(el, e); }
+}
+
+/* ==========================================================================
+   Deck import
+   ========================================================================== */
+const EXAMPLE_DECK = `Pokémon: 13
+4 Ralts SVI 84
+3 Kirlia SIT 68
+2 Gardevoir ex SVI 86
+1 Drifloon SVI 89
+1 Scream Tail PAR 86
+1 Munkidori TWM 95
+1 Radiant Greninja ASR 46
+
+Trainer: 36
+4 Arven SVI 166
+3 Iono PAL 185
+2 Boss's Orders PAL 172
+1 Professor Turo's Scenario PAR 171
+4 Buddy-Buddy Poffin TEF 144
+4 Ultra Ball SVI 196
+4 Nest Ball SVI 181
+3 Earthen Vessel PAR 163
+2 Super Rod PAL 188
+2 Counter Catcher PAR 160
+2 Night Stretcher SFA 61
+1 Bravery Charm PAL 173
+1 Rescue Board TEF 159
+3 Artazon PAL 171
+
+Energy: 11
+7 Basic {P} Energy SVE 5
+4 Basic {D} Energy SVE 7`;
+const deckState = { deck: "", have: "", skipEnergy: true, exact: false, lang: "", cond: "", plan: "cheapest" };
+
+function viewDeck() {
+  const d = deckState;
+  app().innerHTML = `<h1>Deck import</h1>
+    <p class="sub">Paste a decklist from Pokémon TCG Live or Limitless. We'll find which local sellers have the cards and build one message per seller.</p>
+    <div class="panel">
+      <div class="row">
+        <div class="field wide"><label for="dk">Decklist <button class="btn sm ghost" id="ex" type="button">use an example</button></label><textarea id="dk" placeholder="4 Buddy-Buddy Poffin TEF 144&#10;4 Ultra Ball SVI 196&#10;…">${esc(d.deck)}</textarea></div>
+        <div class="field wide"><label for="hv">Cards you already own (optional, same format)</label><textarea id="hv" placeholder="2 Iono PAL 185&#10;4 Nest Ball SVI 181">${esc(d.have)}</textarea></div>
+      </div>
+      <div class="row">
+        <div class="field"><label><input type="checkbox" id="se" ${d.skipEnergy ? "checked" : ""}> Skip basic energy</label>
+          <label><input type="checkbox" id="xp" ${d.exact ? "checked" : ""}> Exact printing only</label><div class="hint">Off = any printing with the same name counts.</div></div>
+        <div class="field"><label for="dl">Language</label><select id="dl"><option value="">Any</option>${LANGS.map(x => `<option ${d.lang === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+        <div class="field"><label for="dc">Condition</label><select id="dc"><option value="">Any</option>${CONDS.slice(0, 4).map(x => `<option value="${x}" ${d.cond === x ? "selected" : ""}>${x} or better</option>`).join("")}</select></div>
+        <div class="field" style="flex:0 0 auto"><button class="btn pri" id="go">Find cards</button></div>
+      </div>
+    </div>
+    <div id="out"></div>`;
+  $("#ex").onclick = () => { $("#dk").value = EXAMPLE_DECK; };
+  $("#go").onclick = runDeck;
+}
+
+async function runDeck() {
+  const d = deckState;
+  d.deck = $("#dk").value; d.have = $("#hv").value; d.skipEnergy = $("#se").checked; d.exact = $("#xp").checked; d.lang = $("#dl").value; d.cond = $("#dc").value;
+  const out = $("#out");
+  const { items, bad } = parseList(d.deck);
+  if (!items.length) { out.innerHTML = `<div class="panel">Couldn't read any cards. Each line should look like <code>4 Ultra Ball SVI 196</code>.</div>`; return; }
+  // merge deck lines, subtract owned cards (by name - any printing plays the same)
+  const need = new Map();
+  for (const it of items) {
+    if (d.skipEnergy && isBasicEnergy(it.name)) continue;
+    const key = norm(it.name), k2 = d.exact && it.code ? `${key}|${it.code}|${it.num}` : key;
+    const cur = need.get(k2) || { key, name: it.name, code: it.code, num: it.num, qty: 0 }; cur.qty += it.qty; need.set(k2, cur);
+  }
+  const owned = new Map(); for (const it of parseList(d.have).items) owned.set(norm(it.name), (owned.get(norm(it.name)) || 0) + it.qty);
+  for (const n of need.values()) { const o = owned.get(n.key) || 0; const use = Math.min(o, n.qty); n.owned = use; n.qty -= use; owned.set(n.key, o - use); }
+  const wanted = [...need.values()].filter(n => n.qty > 0);
+  const ownedCount = [...need.values()].reduce((t, n) => t + n.owned, 0);
+  if (!wanted.length) { out.innerHTML = `<div class="panel">You already own everything on this list 🎉</div>`; return; }
+  out.innerHTML = `<div class="empty">Searching local listings…</div>`;
+  let listings;
+  try { listings = await S.be.forKeys([...new Set(wanted.map(n => n.key))]); } catch (e) { return fail(out, e); }
+  const condMax = d.cond ? CONDS.indexOf(d.cond) : 9;
+  listings = listings.filter(l => (!d.lang || l.lang === d.lang) && CONDS.indexOf(l.condition) <= condMax && (!S.user || l.seller_id !== S.user.id));
+  const cands = new Map(wanted.map(n => [n, listings.filter(l => norm(l.card_name) === n.key && (!d.exact || !n.code ||
+    (String(l.set_code || "").toUpperCase() === n.code.toUpperCase() && norm(l.card_number) === norm(n.num)))).sort((a, b) => a.price - b.price)]));
+  d.result = { wanted, cands, bad, ownedCount };
+  renderDeck();
+}
+
+function planDeck(wanted, cands, mode) {
+  const alloc = [], left = new Map(wanted.map(n => [n, n.qty])), stock = new Map();
+  for (const ls of cands.values()) for (const l of ls) stock.set(l.id, l.qty);
+  const take = (n, l, k) => { alloc.push({ n, l, qty: k }); left.set(n, left.get(n) - k); stock.set(l.id, stock.get(l.id) - k); };
+  if (mode === "fewest") {
+    // greedy: keep picking the seller who can cover the most remaining copies (cheaper wins ties)
+    for (;;) {
+      const score = new Map();
+      for (const [n, ls] of cands) { let rem = left.get(n); if (!rem) continue;
+        const bySeller = new Map(); for (const l of ls) bySeller.set(l.seller_id, (bySeller.get(l.seller_id) || []).concat(l));
+        for (const [sid, sl] of bySeller) { let r = rem, c = 0, cost = 0; for (const l of sl) { const k = Math.min(r, stock.get(l.id)); r -= k; c += k; cost += k * l.price; if (!r) break; }
+          const s = score.get(sid) || { c: 0, cost: 0 }; s.c += c; s.cost += cost; score.set(sid, s); } }
+      let best = null; for (const [sid, s] of score) if (s.c && (!best || s.c > best.s.c || (s.c === best.s.c && s.cost < best.s.cost))) best = { sid, s };
+      if (!best) break;
+      for (const [n, ls] of cands) for (const l of ls) { if (l.seller_id !== best.sid) continue; const k = Math.min(left.get(n), stock.get(l.id)); if (k > 0) take(n, l, k); }
+    }
+    // keep the same sellers, but buy the cheapest copies among them
+    const chosen = new Set(alloc.map(a => a.l.seller_id));
+    const cheap = planDeck(wanted, new Map([...cands].map(([n, ls]) => [n, ls.filter(l => chosen.has(l.seller_id))])), "cheapest");
+    const all = planDeck(wanted, cands, "cheapest");
+    // if the overall-cheapest plan needs no more sellers, it wins on both counts
+    return new Set(all.alloc.map(a => a.l.seller_id)).size <= chosen.size ? all : cheap;
+  } else {
+    for (const [n, ls] of cands) for (const l of ls) { const k = Math.min(left.get(n), stock.get(l.id)); if (k > 0) take(n, l, k); if (!left.get(n)) break; }
+  }
+  return { alloc, left };
+}
+
+function renderDeck() {
+  const d = deckState, { wanted, cands, bad, ownedCount } = d.result, out = $("#out");
+  const plans = { cheapest: planDeck(wanted, cands, "cheapest"), fewest: planDeck(wanted, cands, "fewest") };
+  const { alloc, left } = plans[d.plan];
+  const sellers = new Map();
+  for (const a of alloc) { const g = sellers.get(a.l.seller_id) || { seller: { id: a.l.seller_id, ...(a.l.profiles || {}) }, items: [] }; g.items.push({ l: a.l, qty: a.qty }); sellers.set(a.l.seller_id, g); }
+  const needCopies = wanted.reduce((t, n) => t + n.qty, 0), found = alloc.reduce((t, a) => t + a.qty, 0), cost = alloc.reduce((t, a) => t + a.qty * a.l.price, 0);
+  const missing = wanted.filter(n => left.get(n) > 0);
+  const summ = p => { const c = p.alloc.reduce((t, a) => t + a.qty * a.l.price, 0), s = new Set(p.alloc.map(a => a.l.seller_id)).size; return `${sgd(c)} · ${s} seller${s === 1 ? "" : "s"}`; };
+  out.innerHTML = `
+    ${bad.length ? `<div class="panel note">Skipped ${bad.length} line(s) we couldn't read: ${bad.slice(0, 5).map(esc).join(" · ")}</div>` : ""}
+    <div class="stats">
+      <div class="stat"><b>${found} / ${needCopies}</b><span>cards found locally${ownedCount ? ` (${ownedCount} you own already)` : ""}</span></div>
+      <div class="stat"><b>${sgd(cost)}</b><span>for the cards found</span></div>
+      <div class="stat"><b>${sellers.size}</b><span>seller${sellers.size === 1 ? "" : "s"} to message</span></div>
+      <div class="stat"><b>${needCopies - found}</b><span>cards nobody local has listed</span></div>
+    </div>
+    <div class="tabs" role="tablist"><button data-plan="cheapest" class="${d.plan === "cheapest" ? "on" : ""}">Cheapest — ${summ(plans.cheapest)}</button>
+      <button data-plan="fewest" class="${d.plan === "fewest" ? "on" : ""}">Fewest sellers — ${summ(plans.fewest)}</button></div>
+    ${sellers.size ? `<h2>Who to message</h2>` : ""}
+    <div id="sg">${[...sellers.values()].map(g => { const sub = g.items.reduce((t, i) => t + i.qty * i.l.price, 0);
+      return `<div class="sgroup" data-sid="${esc(g.seller.id)}"><h3><a href="#seller-${encodeURIComponent(g.seller.id)}">${esc(g.seller.display_name || "Seller")}</a>
+        <span class="small">${g.seller.area ? "· " + esc(g.seller.area) : ""} · ${g.items.reduce((t, i) => t + i.qty, 0)} cards · ${sgd(sub)}</span></h3>
+        ${g.seller.delivery ? `<div class="small">${esc(g.seller.delivery)}</div>` : ""}
+        <ul>${g.items.map(i => `<li>${i.qty}× ${esc(i.l.card_name)} <span class="small">${esc(i.l.set_code || "")} ${esc(i.l.card_number || "")} · ${esc(i.l.condition)} · ${sgd(i.l.price)} ea</span></li>`).join("")}</ul>
+        ${contactButtons(g.seller, messageText(g.seller, g.items))} <button class="btn sm" data-tray="${esc(g.seller.id)}">Add to message tray</button></div>`; }).join("")}</div>
+    <h2>Card by card</h2>
+    <div class="panel tbl"><table><tr><th>Card</th><th class="right">Need</th><th class="right">Found</th><th>Status</th></tr>
+      ${wanted.map(n => { const f = n.qty - left.get(n), st = f >= n.qty ? `<span class="chip ok">✓ covered</span>` : f ? `<span class="chip warn">partial</span>` : `<span class="chip bad">✕ none listed</span>`;
+        return `<tr><td>${esc(n.name)} <span class="small">${esc(n.code)} ${esc(n.num)}</span></td><td class="n">${n.qty}</td><td class="n">${f}</td><td>${st}</td></tr>`; }).join("")}</table></div>
+    ${missing.length ? `<h2>Not listed locally</h2><div class="panel"><div class="tbl"><table id="mt"><tr><th>Card</th><th class="right">Qty</th><th class="right">Market (TCGplayer)</th></tr>
+      ${missing.map((n, i) => `<tr><td>${esc(n.name)} <span class="small">${esc(n.code)} ${esc(n.num)}</span></td><td class="n">${left.get(n)}</td><td class="n" id="mk${i}">${n.code ? "…" : "–"}</td></tr>`).join("")}</table></div>
+      <p class="note mt">Post a want-to-buy message in local groups:</p><textarea id="wtb" style="min-height:120px">${esc(wtbText(missing, left))}</textarea>
+      <div class="mt"><button class="btn sm" id="cwtb">Copy WTB post</button></div></div>` : ""}`;
+  $$("[data-plan]", out).forEach(b => b.onclick = () => { d.plan = b.dataset.plan; renderDeck(); });
+  $$(".sgroup", out).forEach(el => { const g = sellers.get(el.dataset.sid); wireContact(el, messageText(g.seller, g.items)); });
+  $$("[data-tray]", out).forEach(b => b.onclick = () => { const g = sellers.get(b.dataset.tray); g.items.forEach(i => addToTray(i.l, i.qty)); });
+  const cw = $("#cwtb", out); if (cw) cw.onclick = async () => toast(await copy($("#wtb", out).value) ? "WTB post copied" : "Select the text and copy it");
+  missing.forEach(async (n, i) => { if (!n.code) return; const c = await CardDB.byCode(n.code, n.num); const el = $("#mk" + i); if (!el) return;
+    const usd = c && CardDB.marketUSD(c); el.textContent = usd != null ? `~${sgd(toSGD(usd))} ea` : "–"; });
+}
+function wtbText(missing, left) {
+  return `WTB (Singapore) — ${missing.reduce((t, n) => t + left.get(n), 0)} cards:\n` +
+    missing.map(n => `${left.get(n)}x ${n.name}${n.code ? ` (${n.code} ${n.num})` : ""}`).join("\n") +
+    `\nAny printing is fine${S.profile?.area ? ` · meetup around ${S.profile.area} or mail` : " · mail or meetup"}. DM me!`;
+}
+
+/* ==========================================================================
+   Login + profile
+   ========================================================================== */
+function viewLogin() {
+  if (S.user) { location.hash = S.profile ? "#sell" : "#me"; return; }
+  app().innerHTML = `<h1>Log in</h1><p class="sub">Only needed to sell or report. Browsing and deck import work without an account.</p>
+    <div class="panel" style="max-width:440px">
+      <div class="field"><label for="em">Email</label><input type="email" id="em" autocomplete="email" placeholder="you@example.com"></div>
+      <button class="btn pri" id="send">${S.be.demo ? "Continue (demo)" : "Email me a login code"}</button>
+      <div id="codeBox" style="display:none" class="mt">
+        <div class="field"><label for="cd">Enter the code from the email</label><input type="text" id="cd" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></div>
+        <button class="btn pri" id="ver">Log in</button><p class="hint">Or tap the link in the email on this device.</p></div>
+    </div>`;
+  $("#send").onclick = async () => {
+    const email = $("#em").value.trim(); if (!/^\S+@\S+\.\S+$/.test(email)) return toast("Enter a valid email");
+    try {
+      await S.be.sendCode(email);
+      if (S.be.demo) { await S.be.verifyCode(email, ""); return; }
+      $("#codeBox").style.display = "block"; toast("Check your email");
+      $("#ver").onclick = async () => { try { await S.be.verifyCode(email, $("#cd").value.trim()); } catch (e) { toast(e.message); } };
+    } catch (e) { toast(e.message, 4000); }
+  };
+}
+function profileForm(p = {}) {
+  return `<div class="row">
+    <div class="field"><label for="pn">Display name *</label><input type="text" id="pn" maxlength="40" value="${esc(p.display_name || "")}"></div>
+    <div class="field"><label for="pa">Area / nearest MRT</label><input type="text" id="pa" maxlength="60" value="${esc(p.area || "")}" placeholder="e.g. Tampines"></div></div>
+    <div class="row">
+    <div class="field"><label for="pt">Telegram username</label><input type="text" id="pt" maxlength="33" value="${esc(p.telegram || "")}" placeholder="without @"></div>
+    <div class="field"><label for="pc">Carousell username</label><input type="text" id="pc" maxlength="40" value="${esc(p.carousell || "")}"></div>
+    <div class="field"><label for="pw">WhatsApp number (optional)</label><input type="text" id="pw" maxlength="15" value="${esc(p.whatsapp || "")}" placeholder="65XXXXXXXX - shown publicly"></div></div>
+    <div class="field"><label for="pd">Delivery &amp; payment notes</label><input type="text" id="pd" maxlength="160" value="${esc(p.delivery || "")}" placeholder="e.g. Mail S$1 PWE / S$3.50 tracked · PayNow · meetups at Tampines MRT"></div>
+    <p class="hint">At least one contact is required. Contacts are shown publicly so buyers can reach you.</p>
+    <button class="btn pri" id="ps">Save profile</button>`;
+}
+function readProfile() {
+  const v = id => $(id).value.trim();
+  const p = { display_name: v("#pn"), area: v("#pa") || null, telegram: v("#pt").replace(/^@/, "") || null, carousell: v("#pc") || null,
+    whatsapp: v("#pw").replace(/[^0-9]/g, "") || null, delivery: v("#pd") || null };
+  if (p.display_name.length < 2) throw new Error("Display name needs 2+ characters");
+  if (!p.telegram && !p.carousell && !p.whatsapp) throw new Error("Add at least one contact (Telegram, Carousell or WhatsApp)");
+  if (p.telegram && !TG_RE.test(p.telegram)) throw new Error("Telegram usernames are 5-32 letters, numbers or _");
+  if (p.carousell && !CAR_RE.test(p.carousell)) throw new Error("That Carousell username doesn't look right");
+  if (p.whatsapp && !WA_RE.test(p.whatsapp)) throw new Error("WhatsApp number: include country code, digits only (e.g. 6591234567)");
+  return p;
+}
+function wireProfile(root, after) {
+  $("#ps", root).onclick = async () => {
+    try { const p = readProfile(); await S.be.saveProfile(S.user.id, p); S.profile = { id: S.user.id, ...p }; renderWho(); toast("Profile saved"); after && after(); }
+    catch (e) { toast(e.message, 4000); }
+  };
+}
+
+/* ==========================================================================
+   Sell: one card, or bulk paste
+   ========================================================================== */
+let sellTab = "one";
+function viewSell() {
+  if (!S.user) { app().innerHTML = `<h1>Sell your cards</h1><div class="panel">Log in to list cards. <a class="btn sm pri" href="#login">Log in</a></div>`; return; }
+  if (!S.profile) {
+    app().innerHTML = `<h1>Set up your seller profile</h1><p class="sub">Buyers contact you directly — no fees, no payments through the site.</p><div class="panel">${profileForm()}</div>`;
+    wireProfile(app(), viewSell); return;
+  }
+  app().innerHTML = `<h1>Sell your cards</h1><p class="sub">Listings stay up for ${CONFIG.LISTING_DAYS} days; renew them from <a href="#me">My listings</a>.</p>
+    <div class="tabs"><button data-t="one" class="${sellTab === "one" ? "on" : ""}">One card</button><button data-t="bulk" class="${sellTab === "bulk" ? "on" : ""}">Bulk import (any list or file)</button></div><div id="sv"></div>`;
+  $$("[data-t]").forEach(b => b.onclick = () => { sellTab = b.dataset.t; viewSell(); });
+  sellTab === "one" ? sellOne($("#sv")) : sellBulk($("#sv"));
+}
+
+function sellOne(el) {
+  let picked = null, photo = null;
+  el.innerHTML = `<div class="panel">
+    <div class="field"><label for="cs">Find the card (English database)</label><input type="search" id="cs" placeholder="Type a card name, e.g. buddy-buddy poffin"></div>
+    <div class="results" id="cr"></div>
+    <div class="row">
+      <div class="field"><label for="n">Card name *</label><input type="text" id="n" maxlength="120"></div>
+      <div class="field"><label for="sn">Set</label><input type="text" id="sn" maxlength="80"></div>
+      <div class="field" style="flex:0 1 110px"><label for="sc">Set code</label><input type="text" id="sc" maxlength="12" placeholder="TEF"></div>
+      <div class="field" style="flex:0 1 100px"><label for="no">Number</label><input type="text" id="no" maxlength="16"></div></div>
+    <div class="row">
+      <div class="field"><label for="lg">Language</label><select id="lg">${LANGS.map(x => `<option>${x}</option>`).join("")}</select></div>
+      <div class="field"><label for="co">Condition</label><select id="co">${CONDS.map(x => `<option>${x}</option>`).join("")}</select></div>
+      <div class="field"><label for="va">Version</label><select id="va">${VARIANTS.map(x => `<option>${x}</option>`).join("")}</select></div>
+      <div class="field" style="flex:0 1 90px"><label for="q">Qty *</label><input type="number" id="q" min="1" max="999" value="1"></div>
+      <div class="field"><label for="pr">Price each (S$) *</label><input type="number" id="pr" min="0" step="0.05"><div id="mh" class="hint"></div><div class="qp" id="qp"></div></div></div>
+    <div class="row">
+      <div class="field"><label for="nt">Notes</label><input type="text" id="nt" maxlength="300" placeholder="e.g. pulled straight to sleeve, slight whitening on back"></div>
+      <div class="field"><label for="ph">Your photo (optional, recommended above S$10)</label><input type="file" id="ph" accept="image/*"></div></div>
+    <button class="btn pri" id="sub">List it</button></div>`;
+  const setMarket = () => {
+    const usd = picked ? CardDB.marketUSD(picked, $("#va").value) : null, s = toSGD(usd);
+    $("#mh").textContent = s != null ? `TCGplayer market ~${sgd(s)}` : "";
+    $("#qp").innerHTML = s != null ? [0.5, 0.75, 1].map(f => `<button class="btn sm" type="button" data-f="${f}">${f * 100}% · ${sgd(Math.max(0.05, Math.round(s * f * 20) / 20))}</button>`).join("") : "";
+    $$("[data-f]", el).forEach(b => b.onclick = () => $("#pr").value = Math.max(0.05, Math.round(s * +b.dataset.f * 20) / 20).toFixed(2));
+  };
+  $("#va").onchange = setMarket;
+  $("#cs").oninput = debounce(async e => {
+    const q = e.target.value.trim(); const box = $("#cr");
+    if (q.length < 2) { box.innerHTML = ""; return; }
+    box.innerHTML = `<div class="small">Searching…</div>`;
+    try {
+      const cards = await CardDB.search(q);
+      box.innerHTML = cards.length ? cards.map((c, i) => `<div class="pick" data-i="${i}" tabindex="0"><img loading="lazy" src="${esc(c.images?.small || "")}" alt="">${esc(c.name)}<br><span class="small">${esc(c.set?.ptcgoCode || c.set?.name || "")} ${esc(c.number)}</span></div>`).join("")
+        : `<div class="small">No match — fill in the fields by hand.</div>`;
+      $$(".pick", box).forEach(p => p.onclick = p.onkeydown = ev => {
+        if (ev.type === "keydown" && ev.key !== "Enter") return;
+        picked = cards[+p.dataset.i]; $$(".pick", box).forEach(x => x.classList.toggle("on", x === p));
+        $("#n").value = picked.name; $("#sn").value = picked.set?.name || ""; $("#sc").value = picked.set?.ptcgoCode || ""; $("#no").value = picked.number || ""; $("#lg").value = "EN";
+        setMarket();
+      });
+    } catch (err) { box.innerHTML = `<div class="small">Card search unavailable (${esc(err.message)}) — fill in the fields by hand.</div>`; }
+  }, 400);
+  $("#n").oninput = () => { if (picked && $("#n").value !== picked.name) { picked = null; setMarket(); } };
+  $("#ph").onchange = async e => { const f = e.target.files[0]; photo = f ? await shrink(f).catch(() => { toast("Couldn't read that image"); return null; }) : null; };
+  $("#sub").onclick = async () => {
+    const row = { card_name: $("#n").value.trim(), set_name: $("#sn").value.trim(), set_code: $("#sc").value.trim().toUpperCase(), card_number: $("#no").value.trim(),
+      lang: $("#lg").value, condition: $("#co").value, variant: $("#va").value, qty: Math.round(+$("#q").value), price: Math.round(+$("#pr").value * 100) / 100, notes: $("#nt").value.trim() };
+    if (!row.card_name) return toast("Add the card name");
+    if (!(row.qty >= 1 && row.qty <= 999)) return toast("Quantity must be 1-999");
+    if ($("#pr").value === "" || !(row.price >= 0)) return toast("Add a price");
+    if (row.set_code && !/^[A-Za-z0-9-]{1,12}$/.test(row.set_code)) return toast("Set code: letters/numbers only (e.g. TEF)");
+    if (picked) { row.image_url = picked.images?.small || undefined; row.ext_card_id = picked.id; const m = CardDB.marketUSD(picked, row.variant); if (m != null) row.market_usd = m; }
+    const btn = $("#sub"); btn.disabled = true;
+    try {
+      if (photo) row.image_url = await S.be.upload(S.user.id, photo);
+      await S.be.create(S.user.id, [row]); toast("Listed! 🎉"); sellOne(el);
+    } catch (e) { toast(e.message, 4000); btn.disabled = false; }
+  };
+}
+
+async function shrink(file, max = 1000) {
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+  const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(img.src);
+  return await new Promise(res => c.toBlob(res, "image/jpeg", 0.85));
+}
+
+/* ---------- Bulk import: read anything -> fix columns -> check cards -> review -> list ---------- */
+const IMPST = { text: "", fileName: "", rows: null, map: null, parsed: null, items: [], filter: "all", mode: "add", shown: 200,
+  lang: "EN", cond: "NM", pmode: "pct", pval: 80, pmin: 0.2, skipEnergy: true, merge: true };
+const FORMATS_HELP = `<details class="note mt"><summary>What can I upload?</summary><ul>
+  <li><b>Exports</b> from the TCGplayer app, Collectr, Eyevo, PriceCharting, ManaBox-style apps, or any spreadsheet with column names — we match the columns for you and you can fix them.</li>
+  <li><b>Excel (.xlsx)</b>, CSV, tab-separated text, or cells copied straight out of Google Sheets / Excel and pasted here.</li>
+  <li><b>Plain text</b>, one card per line, the way you'd write a Carousell post: <code>Iono PAL 185 x3 $1 each</code>, <code>2x Boss's Orders (PAL 172) S$0.80</code>, <code>Charizard ex 199/165 NM $85</code>, <code>Mew ex sv2a 151 JP 4sgd</code>.</li>
+  <li><b>Decklists</b> from Pokémon TCG Live or Limitless, and lists grouped under set headings (<code>Paldea Evolved:</code> then <code>3 Iono 185</code>).</li>
+  <li>Want zero guesswork? Use the <a href="#" data-tpl>standard template</a>.</li></ul></details>`;
+
+function fileDialog(title, name, text, mime = "text/csv") {
+  const url = URL.createObjectURL(new Blob([text], { type: mime + ";charset=utf-8" }));
+  const body = modal(title, `<div class="cbtns" style="margin-bottom:10px"><a class="btn sm pri" href="${url}" download="${esc(name)}">Download ${esc(name)}</a><button class="btn sm" id="fdc">Copy</button></div>
+    <textarea readonly style="min-height:220px">${esc(text)}</textarea><p class="hint">Open it in Excel or Google Sheets, fill it in, then upload it (or paste it) on the Bulk import tab.</p>`);
+  $("#fdc", body).onclick = async () => toast(await copy(text) ? "Copied" : "Select the text and copy it");
+}
+const showTemplate = () => fileDialog("Standard bulk template", "jank-market-template.csv", IMP.TEMPLATE);
+
+function sellBulk(el) {
+  const st = IMPST;
+  el.innerHTML = `<div class="panel">
+    <h3>1. Your list</h3>
+    <div class="row">
+      <div class="field wide"><label for="bl">Paste anything — a spreadsheet, an app export, a decklist or a Carousell-style list</label>
+        <textarea id="bl" placeholder="Iono PAL 185 x3 $1 each&#10;2x Boss's Orders (PAL 172) S$0.80&#10;Charizard ex 199/165 NM $85">${esc(st.text)}</textarea></div>
+      <div class="field" style="flex:0 1 260px"><label for="bf">…or upload a file</label><input type="file" id="bf" accept=".csv,.tsv,.txt,.json,.xlsx,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <div class="hint" id="bfn">${st.fileName ? "Loaded: " + esc(st.fileName) : "CSV, Excel (.xlsx), TSV, TXT or JSON"}</div>
+        <div class="mt"><button class="btn sm" type="button" data-tpl>Get the standard template</button></div></div>
+    </div>
+    ${FORMATS_HELP}
+    <h3 class="mt">When the list doesn't say…</h3>
+    <div class="row">
+      <div class="field"><label for="bg">Language</label><select id="bg">${LANGS.map(x => `<option ${st.lang === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+      <div class="field"><label for="bc">Condition</label><select id="bc">${CONDS.map(x => `<option ${st.cond === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+      <div class="field"><label for="bm">Price cards without a price at</label><select id="bm"><option value="pct" ${st.pmode === "pct" ? "selected" : ""}>% of TCGplayer market</option><option value="fix" ${st.pmode === "fix" ? "selected" : ""}>a fixed price (S$)</option></select></div>
+      <div class="field" style="flex:0 1 100px"><label for="bv">Value</label><input type="number" id="bv" value="${esc(st.pval)}" min="0" step="${st.pmode === "pct" ? 1 : 0.05}"></div>
+      <div class="field" style="flex:0 1 110px"><label for="bmin">Minimum S$</label><input type="number" id="bmin" value="${esc(st.pmin)}" min="0" step="0.05"></div>
+    </div>
+    <label><input type="checkbox" id="be" ${st.skipEnergy ? "checked" : ""}> Skip basic energy</label>
+    <label><input type="checkbox" id="bmg" ${st.merge ? "checked" : ""}> Combine identical rows</label>
+    <div class="mt"><button class="btn pri" id="rd">Read list</button></div></div>
+    <div id="bcols"></div><div id="bp"></div>`;
+  $$("[data-tpl]", el).forEach(b => b.onclick = e => { e.preventDefault(); showTemplate(); });
+  $("#bm").onchange = () => { $("#bv").value = $("#bm").value === "pct" ? 80 : 0.5; $("#bv").step = $("#bm").value === "pct" ? 1 : 0.05; };
+  $("#bl").oninput = () => { st.rows = null; st.fileName = ""; $("#bfn").textContent = "CSV, Excel (.xlsx), TSV, TXT or JSON"; };
+  $("#bf").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 5e6) { toast("That file is over 5 MB - split it into smaller files"); return; }
+    try {
+      if (/\.xlsx$/i.test(f.name) || f.type.includes("spreadsheetml")) { st.rows = await IMP.readXlsx(await f.arrayBuffer()); st.text = ""; $("#bl").value = `(${st.rows.length} rows from ${f.name})`; }
+      else if (/\.xls$/i.test(f.name)) { toast("Old .xls files aren't supported - save as .xlsx or CSV", 4000); return; }
+      else { st.rows = null; st.text = await f.text(); $("#bl").value = st.text; }
+      st.fileName = f.name; $("#bfn").textContent = "Loaded: " + f.name; st.map = null; readList();
+    } catch (err) { toast(err.message, 5000); }
+  };
+  $("#rd").onclick = () => { if (!st.rows) st.text = $("#bl").value; st.map = null; readList(); };
+  if (st.parsed) { renderColumns(); renderReview(); }
+
+  function opts() {
+    st.lang = $("#bg").value; st.cond = $("#bc").value; st.pmode = $("#bm").value; st.pval = +$("#bv").value || 0; st.pmin = +$("#bmin").value || 0;
+    st.skipEnergy = $("#be").checked; st.merge = $("#bmg").checked;
+  }
+  async function readList() {
+    opts();
+    if (!st.rows && !st.text.trim()) { toast("Paste a list or choose a file first"); return; }
+    let setNames = null;
+    try { const sets = await CardDB.sets(); IMP.setKnownCodes(sets.map(s => s.ptcgoCode)); setNames = sets.map(s => s.name.toLowerCase()); } catch {}
+    const p = IMP.parseAny(st.text, { rows: st.rows, lang: st.lang, condition: st.cond, setNames, map: st.map });
+    st.parsed = p; st.map = p.table?.map || null;
+    let items = p.items.filter(it => !(st.skipEnergy && isBasicEnergy(it.name)));
+    const energy = p.items.length - items.length;
+    if (st.merge) items = IMP.merge(items);
+    if (items.length > 3000) { toast(`That's ${items.length} rows - please import up to 3,000 at a time`, 5000); items = items.slice(0, 3000); }
+    st.items = items.map((it, i) => ({ ...it, _i: i, card: null }));
+    st.energy = energy; st.filter = "all"; st.shown = 200;
+    renderColumns();
+    await resolveAll();
+  }
+
+  function renderColumns() {
+    const p = st.parsed, box = $("#bcols"); if (!box) return;
+    if (!p) { box.innerHTML = ""; return; }
+    const t = p.table;
+    box.innerHTML = `<div class="panel"><h3>2. How we read it</h3>
+      <p class="note">Detected: <b>${esc(p.source)}</b>${st.fileName ? ` · ${esc(st.fileName)}` : ""} · ${p.items.length} card row${p.items.length === 1 ? "" : "s"}${p.skipped.length ? ` · ${p.skipped.length} line(s) skipped` : ""}${st.energy ? ` · ${st.energy} basic energy skipped` : ""}</p>
+      ${p.warning ? `<p class="note" style="color:var(--warn)">${esc(p.warning)}</p>` : ""}
+      ${t ? `<p class="note">Wrong column? Change it here and press <b>Apply</b>.</p><div class="tbl"><table><tr><th>Column in your file</th><th>Example values</th><th>Use as</th></tr>
+        ${t.headers.map((h, i) => `<tr><td>${esc(h)}</td><td class="small">${t.samples[i].filter(Boolean).map(esc).join(" · ") || "–"}</td>
+          <td><select data-col="${i}">${t.fields.map(f => `<option value="${f}" ${t.map[i] === f ? "selected" : ""}>${esc(t.labels[f])}</option>`).join("")}</select></td></tr>`).join("")}</table></div>
+        <div class="mt"><button class="btn sm" id="apc">Apply columns</button></div>` : ""}
+      ${p.skipped.length ? `<details class="note mt"><summary>Skipped lines</summary><ul>${p.skipped.slice(0, 50).map(s => `<li>${esc(s.raw)} — <i>${esc(s.why)}</i></li>`).join("")}</ul></details>` : ""}</div>`;
+    const ap = $("#apc", box);
+    if (ap) ap.onclick = () => {
+      const map = $$("[data-col]", box).map(s => s.value);
+      const dup = IMP.FIELDS.filter(f => f !== "ignore" && map.filter(x => x === f).length > 1);
+      if (dup.length) return toast(`Each field can only be used once: ${dup.map(f => IMP.LABELS[f]).join(", ")}`, 4000);
+      st.map = map; readList();
+    };
+  }
+
+  // ---- match every row to a real card ----
+  async function resolveAll() {
+    const box = $("#bp"); if (!box) return;
+    const items = st.items;
+    box.innerHTML = `<div class="panel"><h3>3. Checking cards</h3><p class="note" id="prog">Matching ${items.length} rows against the card database…</p></div>`;
+    let dbOk = true;
+    try { await CardDB.sets(); } catch { dbOk = false; }
+    const en = items.filter(it => it.lang === "EN");
+    if (dbOk) {
+      // find each row's set, then fetch each set's card list once
+      for (const it of en) { try { it._set = await CardDB.findSet(it.set_code, it.set_name, it.total); } catch { it._set = null; } }
+      const setIds = [...new Set(en.map(it => it._set?.id).filter(Boolean))];
+      let done = 0;
+      await pool(setIds, 3, async id => { try { await CardDB.setCards(id); } catch {} const pr = $("#prog"); if (pr) pr.textContent = `Loading sets… ${++done}/${setIds.length}`; });
+      const nn = x => { const m = String(x || "").match(/^([A-Za-z]*)-?0*(\d+)([A-Za-z]*)$/); return m ? (m[1] + m[2] + m[3]).toLowerCase() : String(x || "").toLowerCase(); };
+      const loose = n => norm(n).replace(/\b(ex|gx|v|vmax|vstar|lv x|prime|legend|break)\b/g, "").replace(/\s+/g, " ").trim();
+      const solo = en.filter(it => !it._set);
+      await pool(solo, 4, async it => {
+        if (it.card_id) { it.card = await CardDB.byId(it.card_id); return; }
+        if (it.number && it.name) {   // "Charizard ex 199/165" with no set: search by name + number, use the total to pick the set
+          try {
+            const q = `name:"${it.name.replace(/["*\\]/g, "")}" number:${it.number.replace(/[^A-Za-z0-9-]/g, "")}`;
+            const d = (await CardDB.json(`${API}/cards?q=${encodeURIComponent(q)}&select=${SEL}`)).data || [];
+            const sets = await CardDB.sets(), tot = id => sets.find(s => s.id === id)?.printedTotal;
+            const fit = it.total ? d.filter(c => String(tot(c.set.id)) === String(+it.total || it.total)) : d;
+            if (fit.length === 1) it.card = fit[0]; else if (fit.length > 1) it._many = fit.length;
+          } catch {}
+        }
+      });
+      // name-only rows ("Ralts x4"): price them from the cheapest printing of that name
+      const names = [...new Set(en.filter(it => !it.card && !it._set && !it.number && it.name).map(it => it.name))].slice(0, 200);
+      const cheapest = new Map();
+      await pool(names, 4, async nm => { try {
+        const d = (await CardDB.json(`${API}/cards?q=${encodeURIComponent(`name:"${nm.replace(/["*\\]/g, "")}"`)}&pageSize=60&select=${SEL}`)).data || [];
+        const v = d.filter(c => norm(c.name) === norm(nm)).map(c => CardDB.marketUSD(c)).filter(x => x != null);
+        if (v.length) cheapest.set(norm(nm), Math.min(...v)); } catch {} });
+      for (const it of en) if (!it.card && !it.number && cheapest.has(norm(it.name))) it._cheapUSD = cheapest.get(norm(it.name));
+      for (const it of en) {
+        if (!it._set || it.card) continue;
+        const cards = CardDB._setCards.has(it._set.id) ? await CardDB.setCards(it._set.id).catch(() => []) : [];
+        if (it.number) it.card = cards.find(c => nn(c.number) === nn(it.number)) || null;
+        else { const same = cards.filter(c => norm(c.name) === norm(it.name)); if (same.length === 1) it.card = same[0]; else if (same.length > 1) it._many = same.length; }
+        if (it.card && it.name && loose(it.card.name) !== loose(it.name) && !loose(it.card.name).includes(loose(it.name)) && !loose(it.name).includes(loose(it.card.name))) {
+          // name and number disagree: trust the name, look for it in the same set
+          const wrong = it.card, same = cards.filter(c => norm(c.name) === norm(it.name));
+          const where = `${it._set.ptcgoCode || it._set.name} ${it.number}`;
+          if (same.length === 1) { it.card = same[0]; it._mismatch = `${where} is ${wrong.name}, so we used ${same[0].name} ${same[0].number} — check the number`; }
+          else {
+            it.card = null;
+            it._mismatch = same.length ? `${where} is ${wrong.name}; ${same.length} printings of ${it.name} in this set — fix the number` : `${where} is ${wrong.name}, not ${it.name} — check the set and number`;
+            const v = same.map(c => CardDB.marketUSD(c, it.variant)).filter(x => x != null); if (v.length) it._cheapUSD = Math.min(...v);
+          }
+        }
+      }
+    }
+    for (const it of items) price(it);
+    st.dbOk = dbOk;
+    renderReview();
+  }
+  function price(it) {
+    it._mktUSD = it.card ? CardDB.marketUSD(it.card, it.variant) : (it.market != null && it.market_cur === "USD" ? it.market : it._cheapUSD ?? null);
+    it._mkt = it._mktUSD != null ? toSGD(it._mktUSD) : (it.market != null && it.market_cur === "SGD" ? it.market : null);
+    it._price = null; it._pnote = "";
+    if (it.price != null) {
+      if (!it.price_cur || it.price_cur === "SGD" || it.price_cur === "$") it._price = it.price;
+      else if (it.price_cur === "USD") { it._price = toSGD(it.price); it._pnote = `converted from US$${it.price.toFixed(2)}`; }
+      else it._pnote = `price was in ${it.price_cur} — enter it in S$`;
+    }
+    if (it._price == null && !it._pnote) {
+      if (st.pmode === "fix") it._price = st.pval;
+      else if (it._mkt != null) it._price = Math.max(st.pmin, Math.round(it._mkt * st.pval / 100 * 20) / 20);
+    }
+    if (it._price != null) it._price = Math.max(0, Math.round(it._price * 100) / 100);
+  }
+  function status(it) {
+    if (it.error) return ["bad", it.error];
+    if (it._price == null) return ["bad", it._pnote || "Needs a price"];
+    if (!(it.qty >= 1 && it.qty <= 999)) return ["bad", "Quantity must be 1-999"];
+    const why = [...it.issues];
+    if (it._mismatch) why.push(it._mismatch);
+    if (it._pnote) why.push(it._pnote);
+    if (it.lang === "EN" && st.dbOk && !it.card && !it._mismatch) why.push(it._many ? `${it._many} printings match — add the set code and number to pick one` : it.number || it.set_code || it.set_name ? "Couldn't find this exact card — it will be listed as typed" : `No set/number — listed by name only (fine for playables)${it._cheapUSD != null ? "; market = cheapest printing" : ""}`);
+    if (it.lang === "EN" && !st.dbOk) why.push("Card database unavailable — listed as typed");
+    return why.length ? ["warn", why.join(" · ")] : ["ok", it.card ? `${it.card.set.name} · ${it.card.number}` : it.lang !== "EN" ? `${it.lang} card — listed as typed` : ""];
+  }
+
+  let queued = false;
+  const rerender = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; renderReview(); }); };
+  function renderReview() {
+    const box = $("#bp"); if (!box || !st.parsed) return;
+    const items = st.items.filter(it => !it._gone);
+    const S3 = items.map(it => ({ it, s: status(it) }));
+    const n = k => S3.filter(x => x.s[0] === k).length;
+    const view = S3.filter(x => st.filter === "all" || (st.filter === "check" && x.s[0] === "warn") || (st.filter === "bad" && x.s[0] === "bad"));
+    const listable = S3.filter(x => x.s[0] !== "bad");
+    const icon = { ok: `<span class="chip ok">✓</span>`, warn: `<span class="chip warn">check</span>`, bad: `<span class="chip bad">fix</span>` };
+    box.innerHTML = `<div class="panel"><h3>3. Review</h3>
+      <div class="stats"><div class="stat"><b>${n("ok")}</b><span>ready</span></div><div class="stat"><b>${n("warn")}</b><span>worth a look</span></div>
+        <div class="stat"><b>${n("bad")}</b><span>need fixing (won't be listed)</span></div>
+        <div class="stat"><b>${sgd(listable.reduce((t, x) => t + x.it._price * x.it.qty, 0))}</b><span>value of ${listable.reduce((t, x) => t + x.it.qty, 0)} copies</span></div></div>
+      <div class="tabs"><button data-f="all" class="${st.filter === "all" ? "on" : ""}">All (${items.length})</button><button data-f="check" class="${st.filter === "check" ? "on" : ""}">Worth a look (${n("warn")})</button><button data-f="bad" class="${st.filter === "bad" ? "on" : ""}">Need fixing (${n("bad")})</button></div>
+      <div class="tbl"><table class="rv"><tr><th></th><th class="right">Qty</th><th>Card</th><th>Lang</th><th>Cond.</th><th>Printing</th><th class="right">Market</th><th class="right">Price S$</th><th></th></tr>
+      ${view.slice(0, st.shown).map(({ it, s }) => `<tr data-i="${it._i}"><td>${icon[s[0]]}</td>
+        <td class="n"><input class="qtyin" type="number" min="1" max="999" value="${esc(it.qty)}" data-k="qty"></td>
+        <td style="min-width:220px"><input type="text" value="${esc(it.card && !it._mismatch ? it.card.name : it.name)}" data-k="name" maxlength="120">
+          <div class="small">${esc([it.card?.set?.ptcgoCode || it.set_code || it.set_name, it.card?.number || it.number].filter(Boolean).join(" "))}${s[1] ? ` — ${esc(s[1])}` : ""}</div></td>
+        <td><select data-k="lang">${LANGS.map(x => `<option ${it.lang === x ? "selected" : ""}>${x}</option>`).join("")}</select></td>
+        <td><select data-k="condition">${CONDS.map(x => `<option ${it.condition === x ? "selected" : ""}>${x}</option>`).join("")}</select></td>
+        <td><select data-k="variant">${(VARIANTS.includes(it.variant) ? VARIANTS : VARIANTS.concat(it.variant)).map(x => `<option ${it.variant === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></td>
+        <td class="n">${it._mkt != null ? sgd(it._mkt) : "–"}</td>
+        <td class="n"><input class="qtyin" style="width:84px!important" type="number" min="0" step="0.05" value="${it._price != null ? it._price.toFixed(2) : ""}" data-k="price"></td>
+        <td><button class="btn sm ghost" data-x aria-label="Remove row">✕</button></td></tr>`).join("")}</table></div>
+      ${view.length > st.shown ? `<div class="mt"><button class="btn sm" id="more">Show ${Math.min(500, view.length - st.shown)} more</button></div>` : ""}
+      <div class="mt cbtns"><button class="btn sm" id="rck">Re-check cards</button>${n("bad") ? `<button class="btn sm" id="dropbad">Remove rows that need fixing</button>` : ""}</div>
+      <h3 class="mt">4. List them</h3>
+      <label><input type="radio" name="md" value="add" ${st.mode === "add" ? "checked" : ""}> Add to my listings</label>
+      <label><input type="radio" name="md" value="replace" ${st.mode === "replace" ? "checked" : ""}> Replace all my active listings with this list <span class="hint">(handy for re-uploading an edited export)</span></label>
+      <div class="mt"><button class="btn pri" id="ls" ${listable.length ? "" : "disabled"}>List ${listable.length} card${listable.length === 1 ? "" : "s"} (${listable.reduce((t, x) => t + x.it.qty, 0)} copies)</button>
+      ${n("bad") ? `<span class="hint"> ${n("bad")} row(s) that need fixing will be left out.</span>` : ""}</div></div>`;
+    $$("[data-f]", box).forEach(b => b.onclick = () => { st.filter = b.dataset.f; st.shown = 200; renderReview(); });
+    $$("input[name=md]", box).forEach(r => r.onchange = () => st.mode = r.value);
+    const more = $("#more", box); if (more) more.onclick = () => { st.shown += 500; renderReview(); };
+    $("#rck", box).onclick = () => { for (const it of st.items) { it.card = null; it._mismatch = null; it._many = null; } resolveAll(); };
+    const db = $("#dropbad", box); if (db) db.onclick = () => { S3.filter(x => x.s[0] === "bad").forEach(x => x.it._gone = true); renderReview(); };
+    $$("tr[data-i]", box).forEach(tr => {
+      const it = st.items[+tr.dataset.i];
+      $$("[data-k]", tr).forEach(inp => inp.onchange = () => {
+        const k = inp.dataset.k, v = inp.value;
+        if (k === "qty") it.qty = Math.round(+v);
+        else if (k === "price") { it.price = v === "" ? null : Math.round(+v * 100) / 100; it.price_cur = "SGD"; }
+        else if (k === "name") { if (it.card && v.trim() !== it.card.name) { it.card = null; it._mismatch = null; } it.name = v.trim(); it.error = it.name ? null : "No card name"; }
+        else { it[k] = v; }
+        price(it); rerender();
+      });
+      $("[data-x]", tr).onclick = () => { it._gone = true; rerender(); };
+    });
+    $("#ls", box).onclick = () => listAll(listable.map(x => x.it));
+  }
+
+  async function listAll(items) {
+    const okCode = c => /^[A-Za-z0-9-]{1,12}$/.test(c || "") ? c : undefined;
+    const rows = items.map(it => {
+      const c = it.card;
+      return { card_name: (c?.name || it.name).slice(0, 120), set_name: (c?.set?.name || it.set_name || "").slice(0, 80) || undefined,
+        set_code: okCode(c ? (c.set.ptcgoCode || it.set_code) : it.set_code), card_number: String(c?.number || it.number || "").slice(0, 16) || undefined,
+        lang: it.lang, condition: it.condition, variant: (it.variant || "Normal").slice(0, 30), qty: it.qty, price: it._price,
+        image_url: c?.images?.small, ext_card_id: c?.id, market_usd: it._mktUSD != null ? Math.round(it._mktUSD * 100) / 100 : undefined,
+        notes: (it.notes || "").slice(0, 300) || undefined };
+    });
+    let old = [];
+    if (st.mode === "replace") {
+      old = (await S.be.mine(S.user.id)).filter(l => l.status === "active").map(l => l.id);
+      if (old.length && !(await ask(`This lists ${rows.length} cards and then removes your ${old.length} current active listings. Continue?`, "Replace"))) return;
+    }
+    const btn = $("#ls"); if (btn) { btn.disabled = true; btn.textContent = "Listing…"; }
+    try {
+      await S.be.create(S.user.id, rows);            // new rows first, so nothing is lost if this fails
+      if (old.length) await S.be.removeMany(old);
+      toast(`Listed ${rows.length} cards 🎉${old.length ? ` · replaced ${old.length}` : ""}`, 4000);
+      Object.assign(IMPST, { text: "", rows: null, fileName: "", parsed: null, items: [], map: null, mode: "add" });
+      location.hash = "#me";
+    } catch (e) { toast(e.message, 5000); if (btn) { btn.disabled = false; btn.textContent = "Try again"; } }
+  }
+}
+
+/* ==========================================================================
+   My listings
+   ========================================================================== */
+async function viewMe() {
+  if (!S.user) { location.hash = "#login"; return; }
+  const el = app();
+  el.innerHTML = `<h1>My listings</h1>
+    <details class="panel" ${S.profile ? "" : "open"}><summary><b>Seller profile</b>${S.profile ? ` — ${esc(S.profile.display_name)}` : " (required to sell)"}</summary><div class="mt">${profileForm(S.profile || {})}</div></details>
+    ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm pri" href="#sell">+ List cards</a><button class="btn sm" id="share">Copy my binder link</button><button class="btn sm" id="renew">Renew all for ${CONFIG.LISTING_DAYS} days</button><button class="btn sm" id="exp">Export my listings (CSV)</button></div>` : ""}
+    <div id="ml"><div class="empty">Loading…</div></div>
+    <details class="panel danger" style="margin-top:18px"><summary><b>Delete account</b></summary>
+      <p>Deletes your profile, every listing and every photo you uploaded, then logs you out. This can't be undone.</p>
+      <div class="field" style="max-width:320px"><label for="delc">Type <b>DELETE</b> to confirm</label><input type="text" id="delc" autocomplete="off"></div>
+      <button class="btn bad mt" id="delacct" disabled>Delete my account</button></details>`;
+  $("#delc").oninput = e => { $("#delacct").disabled = e.target.value.trim() !== "DELETE"; };
+  $("#delacct").onclick = async () => {
+    const b = $("#delacct"); b.disabled = true; b.textContent = "Deleting…";
+    try { await S.be.deleteAccount(S.user.id); S.user = null; S.profile = null; S.tray.clear?.(); renderWho(); toast("Your account and listings have been deleted", 4000); location.hash = "#browse"; }
+    catch (e) { b.disabled = false; b.textContent = "Delete my account"; toast("Couldn't delete: " + (e.message || e), 5000); }
+  };
+  wireProfile(el, viewMe);
+  if (!S.profile) { $("#ml").innerHTML = ""; return; }
+  $("#share").onclick = async () => { const url = location.origin + location.pathname + "#seller-" + encodeURIComponent(S.user.id); toast(await copy(url) ? "Binder link copied - share it anywhere" : url, 4000); };
+  $("#exp").onclick = async () => { try { const rows = (await S.be.mine(S.user.id)).filter(l => l.status === "active");
+    fileDialog(`Your ${rows.length} active listings`, "my-listings.csv", IMP.toCSV(rows)); } catch (e) { toast(e.message); } };
+  $("#renew").onclick = async () => { try { await S.be.renewAll(S.user.id); toast("Renewed"); viewMe(); } catch (e) { toast(e.message); } };
+  try {
+    const rows = await S.be.mine(S.user.id), now = Date.now();
+    if (!rows.length) { $("#ml").innerHTML = `<div class="empty">No listings yet. <a href="#sell">List your first cards</a>.</div>`; return; }
+    const live = rows.filter(r => r.status === "active" && new Date(r.expires_at) > now);
+    $("#ml").innerHTML = `<p class="note">${live.length} live · ${rows.length - live.length} sold, hidden or expired · value listed ${sgd(live.reduce((t, r) => t + r.price * r.qty, 0))}</p>
+      <div class="panel tbl"><table><tr><th>Card</th><th class="right">Qty</th><th class="right">Price S$</th><th>Status</th><th></th></tr>
+      ${rows.map(r => { const exp = new Date(r.expires_at) <= now, days = Math.max(0, Math.ceil((new Date(r.expires_at) - now) / 864e5));
+        return `<tr data-id="${esc(r.id)}"><td>${esc(r.card_name)} <span class="small">${esc(r.set_code || "")} ${esc(r.card_number || "")} · ${esc(r.lang)} · ${esc(r.condition)}${r.status === "active" ? (exp ? " · <b>expired</b>" : ` · ${days}d left`) : ""}</span>${r.mod_hold ? `<div class="small" style="color:var(--warn)">⏸ Paused by moderation: ${esc(r.mod_note || "under review")} <a href="#" data-contact>Contact us</a></div>` : ""}</td>
+          <td class="n"><input class="qtyin" type="number" min="1" max="999" value="${esc(r.qty)}" data-k="qty"></td>
+          <td class="n"><input class="qtyin" type="number" min="0" step="0.05" value="${Number(r.price).toFixed(2)}" data-k="price"></td>
+          <td><select data-k="status">${["active", "sold", "hidden"].map(s => `<option ${r.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></td>
+          <td><button class="btn sm ghost" data-del aria-label="Delete">🗑</button></td></tr>`; }).join("")}</table></div>`;
+    $$("#ml tr[data-id]").forEach(tr => {
+      const id = isNaN(+tr.dataset.id) ? tr.dataset.id : +tr.dataset.id;
+      $$("[data-k]", tr).forEach(inp => inp.onchange = async () => {
+        const k = inp.dataset.k; let v = inp.value;
+        if (k === "qty") { v = Math.round(+v); if (!(v >= 1 && v <= 999)) return toast("Quantity must be 1-999"); }
+        if (k === "price") { v = Math.round(+v * 100) / 100; if (!(v >= 0)) return toast("Invalid price"); }
+        const patch = { [k]: v }; if (k === "status" && v === "active") patch.expires_at = expiry();
+        try { await S.be.update(id, patch); toast("Saved"); } catch (e) { toast(e.message); }
+      });
+      $("[data-del]", tr).onclick = async () => { if (!(await ask(`Delete ${tr.querySelector("td").firstChild.textContent.trim()}?`))) return; try { await S.be.remove(id); tr.remove(); toast("Deleted"); } catch (e) { toast(e.message); } };
+    });
+  } catch (e) { fail($("#ml"), e); }
+}
+
+/* ==========================================================================
+   About / safety / privacy
+   ========================================================================== */
+function viewAbout() {
+  app().innerHTML = `<h1>About ${esc(CONFIG.SITE_NAME)}</h1>
+  <div class="panel"><h2 style="margin-top:0">How it works</h2>
+    <p>Anyone in Singapore can list Pokémon TCG singles for free. Buyers browse, or paste a decklist, then message sellers directly on Telegram, WhatsApp or Carousell.
+    The site never holds money or cards — you deal with each other directly.</p>
+    <p>Reference prices are TCGplayer market prices (US) from pokemontcg.io, converted to SGD at today's rate. They're a guide, not the local price.</p></div>
+  <div class="panel"><h2 style="margin-top:0">Stay safe</h2><ul>
+    <li>Prefer meetups in public places, or tracked mail for anything over ~S$20.</li>
+    <li>For mailed orders, pay with something that gives you buyer protection, or deal with sellers who have reviews elsewhere (e.g. Carousell).</li>
+    <li>Ask for a photo with today's date or your name for higher-value cards.</li>
+    <li>Be wary of prices far below market and of anyone pushing you to pay quickly.</li>
+    <li>Use the ⚑ button to report fake cards, scams or spam.</li></ul></div>
+  <div class="panel"><h2 style="margin-top:0">Privacy</h2>
+    <p>To sell, you log in with your email. Your email is used only for logging in and is never shown. Your display name, area, delivery notes and the contacts you choose
+    (Telegram, Carousell, WhatsApp) are public so buyers can reach you. You can edit them, or delete your listings, at any time from My listings.
+    To delete your account and everything you listed, go to <a href="#me">My listings</a> and use <b>Delete account</b> at the bottom.</p></div>`;
+  const con = contactCfg();
+  if (con) app().insertAdjacentHTML("beforeend", `<div class="panel"><h2 style="margin-top:0">Contact us</h2>
+    <p>Questions, bugs, a dodgy listing, or a data request - message us.${con.demo ? " <i>(Example details in the demo.)</i>" : ""}</p><div class="cbtns">${contactLinks(con)}</div></div>`);
+  if (donateCfg()) { app().insertAdjacentHTML("beforeend", `<div class="panel"><h2 style="margin-top:0">Support the site</h2>
+    <p>It's free to list and free to buy - no fees, no ads. If it saved you a trip or a few dollars, a small tip keeps it running.</p>
+    <button class="btn pri" id="aboutDon">♥ Support</button></div>`); $("#aboutDon").onclick = viewDonate; }
+}
+
+boot();
+</script>
+</body>
+</html>
