@@ -232,6 +232,75 @@ footer{border-top:1px solid var(--line);padding-top:18px}
   .lcard .seller .sa{display:none}
   .filters>select,.filters>input[type=number]{flex:1 1 calc(50% - 4px)}
 }
+
+/* ===== listing layouts: cards (default) / list / binder ===== */
+.qrow{display:flex;align-items:center;gap:10px;margin:-4px 0 14px}
+.qrow .quick{flex:1 1 auto;margin:0;min-width:0}
+.lay{display:inline-flex;flex:none;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.lay button{all:unset;cursor:pointer;padding:6px 10px;font-size:12.5px;font-weight:700;color:var(--mut);white-space:nowrap}
+.lay button+button{border-left:1px solid var(--line)}
+.lay button.on{background:var(--acc2);color:var(--acc)}
+.lay button:focus-visible{box-shadow:var(--ring)}
+.lcard .img{position:relative}
+.pp,.qa,.lc{display:none}
+.admo{position:absolute;right:8px;bottom:8px;display:flex;gap:4px;z-index:2}
+.admo button{all:unset;cursor:pointer;width:28px;height:28px;display:grid;place-items:center;border-radius:8px;font-size:13px;color:#fff;background:rgba(0,0,0,.6);backdrop-filter:blur(6px)}
+.admo button:hover{background:var(--bad)}
+/* list */
+:root[data-lay=list] #grid{grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:8px}
+:root[data-lay=list] .lcard{flex-direction:row;border-radius:12px}
+:root[data-lay=list] .lcard:hover{transform:none}
+:root[data-lay=list] .lcard .img{flex:0 0 78px;aspect-ratio:auto;padding:6px;font-size:0;background:var(--card2)}
+:root[data-lay=list] .lcard .img img{padding:0;position:static;width:100%;height:auto;max-height:108px;object-fit:contain}
+:root[data-lay=list] .lcard:hover .img img{transform:none}
+:root[data-lay=list] .ov{display:none}
+:root[data-lay=list] .admo{right:auto;left:4px;bottom:4px}
+:root[data-lay=list] .admo button{width:22px;height:22px;font-size:11px}
+:root[data-lay=list] .lc{display:inline}
+:root[data-lay=list] .lcard .body{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name price" "meta mk" "note note" "foot foot";column-gap:12px;row-gap:1px;align-content:center;padding:8px 12px}
+:root[data-lay=list] .lcard .name{grid-area:name;min-height:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root[data-lay=list] .lcard .meta{grid-area:meta}
+:root[data-lay=list] .lcard .price{grid-area:price;margin:0;text-align:right;font-size:17px}
+:root[data-lay=list] .lcard .mk{grid-area:mk;text-align:right}
+:root[data-lay=list] .lcard .note{grid-area:note}
+:root[data-lay=list] .lcard .foot{grid-area:foot;flex-direction:row;align-items:center;padding-top:6px;margin:0}
+:root[data-lay=list] .lcard .foot .seller{flex:1 1 auto;padding-top:3px;padding-bottom:3px}
+:root[data-lay=list] .lcard .foot .actions{flex:none;width:auto}
+:root[data-lay=list] .lcard .foot .actions .btn.pri{padding:6px 14px}
+/* binder */
+:root[data-lay=binder] #grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+:root[data-lay=binder] .lcard{border-radius:12px}
+:root[data-lay=binder] .lcard .img{padding:6px}
+:root[data-lay=binder] .lcard .img img{padding:2px}
+:root[data-lay=binder] .pp{display:block;position:absolute;left:8px;bottom:8px;z-index:1;font-weight:800;font-size:14px;letter-spacing:-.01em;padding:4px 9px;border-radius:99px;background:rgba(0,0,0,.72);color:#fff;backdrop-filter:blur(6px);font-variant-numeric:tabular-nums}
+:root[data-lay=binder] .qa{display:grid;place-items:center;position:absolute;right:8px;bottom:8px;z-index:1;width:32px;height:32px;border-radius:50%;border:none;cursor:pointer;background:var(--acc);color:#04130d;font:800 20px/1 system-ui;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+:root[data-theme=light][data-lay=binder] .qa{color:#fff}
+:root[data-lay=binder] .admo{right:auto;left:8px;bottom:auto;top:36px}
+:root[data-lay=binder] .ov .chip{font-size:10.5px;padding:1px 6px}
+:root[data-lay=binder] .lcard .body{padding:7px 9px 9px;gap:0}
+:root[data-lay=binder] .lcard .name{font-size:13px;min-height:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root[data-lay=binder] .lcard .meta{font-size:11.5px}
+:root[data-lay=binder] .lcard .price,:root[data-lay=binder] .lcard .mk,:root[data-lay=binder] .lcard .note,:root[data-lay=binder] .lcard .actions{display:none}
+:root[data-lay=binder] .lcard .foot{padding-top:6px}
+:root[data-lay=binder] .lcard .seller{padding:3px 7px 3px 3px;font-size:11.5px}
+:root[data-lay=binder] .lcard .seller .sa{display:none}
+@media (max-width:640px){
+  .qrow{flex-wrap:wrap}
+  .qrow .quick{flex-basis:100%}
+  .lay{margin-left:auto}
+  :root[data-lay=list] #grid{grid-template-columns:1fr}
+  :root[data-lay=list] .lcard .img{flex-basis:64px}
+  :root[data-lay=binder] #grid{grid-template-columns:repeat(3,1fr);gap:6px}
+  :root[data-lay=binder] .lcard .img{padding:4px}
+  :root[data-lay=binder] .pp{font-size:12px;padding:3px 7px;left:5px;bottom:5px}
+  :root[data-lay=binder] .qa{width:26px;height:26px;font-size:17px;right:5px;bottom:5px}
+  :root[data-lay=binder] .ov{display:none}
+  :root[data-lay=binder] .lcard .body{padding:5px 6px 6px}
+  :root[data-lay=binder] .lcard .name{font-size:12px}
+  :root[data-lay=binder] .lcard .meta{font-size:10.5px}
+  :root[data-lay=binder] .lcard .seller .sn{font-size:10.5px}
+  :root[data-lay=binder] .lcard .seller .chev{display:none}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -983,8 +1052,6 @@ function SupabaseBackend(sb) {
     onAuth(cb) { sb.auth.onAuthStateChange((_e, s) => cb(s ? { id: s.user.id, email: s.user.email } : null)); },
     async sendCode(email) { const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } }); if (error) throw error; },
     async verifyCode(email, token) { const { error } = await sb.auth.verifyOtp({ email, token, type: "email" }); if (error) throw error; },
-    async signInPassword(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw error; },
-    async setPassword(password) { const { error } = await sb.auth.updateUser({ password }); if (error) throw error; },
     async signOut() { await sb.auth.signOut(); },
     async deleteAccount(uid) {
       // photos first (Storage API), then the account; profile + listings + reports cascade in the database
@@ -1032,6 +1099,7 @@ function SupabaseBackend(sb) {
     async appeal(uid, sanctionId, message) { const { error } = await sb.from("appeals").insert({ sanction_id: sanctionId, user_id: uid, message }); if (error) throw error; },
     // --- admin / agent
     async isAdmin() { const { data } = await sb.rpc("is_admin"); return !!data; },
+    async accounts() { const { data, error } = await sb.rpc("admin_accounts"); if (error) throw error; return data; },
     async toCheck() {
       const [a, b] = await Promise.all([
         sb.from("listings").select("id, card_name, set_name, set_code, card_number, price, image_url, notes, review_state, review_reason, mod_hold, seller_id, profiles(display_name)").neq("review_state", "ok").order("created_at", { ascending: false }).limit(200),
@@ -1089,8 +1157,6 @@ function DemoBackend() {
     onAuth(cb) { authCb = cb; },
     async sendCode(email) { db.pending = email; save(); },
     async verifyCode(email) { db.session = { id: "demo-" + norm(email).replace(/ /g, "-"), email }; save(); authCb(db.session); },
-    async signInPassword(email) { db.session = { id: "demo-" + norm(email).replace(/ /g, "-"), email }; save(); authCb(db.session); },
-    async setPassword() {},
     async signOut() { db.session = null; save(); authCb(null); },
     async deleteAccount(uid) { db.listings = db.listings.filter(l => l.seller_id !== uid); delete db.profiles[uid]; db.session = null; save(); authCb(null); },
     async getProfile(id) { return db.profiles[id] || null; },
@@ -1124,6 +1190,7 @@ function DemoBackend() {
     async isAdmin() { return true; },
     async mySanction(uid) { const n = new Date(); const x = (db.sanctions || []).find(z => z.user_id === uid && !z.lifted_at && (!z.until || new Date(z.until) > n)); return x ? { ...x, appeals: (db.appeals || []).filter(a => a.sanction_id === x.id) } : null; },
     async appeal(uid, sanctionId, message) { db.appeals = db.appeals || []; if (db.appeals.some(a => a.sanction_id === sanctionId && a.status === "open")) throw new Error("You already have an open appeal"); db.appeals.unshift({ id: (db.aseq = (db.aseq || 0) + 1), sanction_id: sanctionId, user_id: uid, message, status: "open", created_at: new Date().toISOString() }); save(); },
+    async accounts() { return Object.values(db.profiles).map(p => ({ id: p.id, email: p.id.startsWith("demo-s") ? "(demo seller)" : (db.session?.id === p.id ? db.session.email : "?"), created_at: p.created_at || null, last_sign_in_at: null, display_name: p.display_name, listings: db.listings.filter(l => l.seller_id === p.id).length })); },
     async toCheck() { return { listings: db.listings.filter(l => l.review_state && l.review_state !== "ok").map(l => ({ ...l, profiles: db.profiles[l.seller_id] })), avatars: Object.values(db.profiles).filter(p => p.avatar_review === "pending") }; },
     async reviewListing(id, verdict) { const i = db.listings.findIndex(l => l.id === id); if (i < 0) return; if (verdict === "remove") db.listings.splice(i, 1); else Object.assign(db.listings[i], verdict === "approve" ? { review_state: "ok", mod_hold: false, mod_note: null } : { review_state: "held", mod_hold: true, mod_note: "Paused by a moderator." }); save(); },
     async reviewAvatar(id, ok) { const p = db.profiles[id]; if (p) Object.assign(p, ok ? { avatar_review: "ok" } : { avatar_review: "removed", avatar_url: null }); save(); },
@@ -1335,7 +1402,7 @@ async function viewAdmin() {
   el.innerHTML = `<h1>Moderation</h1><p class="sub">Every report goes to the AI agent first. It acts alone on clear cases (confidence ≥ 85%) and leaves the rest here. Everything it does is logged.</p>
     ${S.be.demo ? `<div class="banner" style="margin:0 0 12px">Demo: a simple rule-based stand-in plays the agent here. On the live site it's Claude.</div>` : ""}
     <div class="panel" id="agentBox">Loading…</div><div class="stats" id="mstats"></div>
-    <div class="tabs">${[["queue", "Needs you"], ["check", "To check"], ["users", "Users"], ["appeals", "Appeals"], ["all", "All reports"], ["held", "Paused listings"], ["log", "Agent log"]].map(([k, t]) => `<button data-t="${k}" class="${AST.tab === k ? "on" : ""}">${t}</button>`).join("")}</div>
+    <div class="tabs">${[["queue", "Needs you"], ["check", "To check"], ["activity", "Activity"], ["users", "Users"], ["appeals", "Appeals"], ["all", "All reports"], ["held", "Paused listings"], ["log", "Agent log"]].map(([k, t]) => `<button data-t="${k}" class="${AST.tab === k ? "on" : ""}">${t}</button>`).join("")}</div>
     <div id="mbody"><div class="empty">Loading…</div></div>`;
   $$(".tabs [data-t]", el).forEach(b => b.onclick = () => { AST.tab = b.dataset.t; viewAdmin(); });
   try {
@@ -1379,6 +1446,17 @@ async function viewAdmin() {
       ${chk.avatars.length ? `<h2>New profile photos</h2><div class="grid">${chk.avatars.map(p => `<div class="panel" style="text-align:center">${avatar(p, true)}<div class="mt"><b>${esc(p.display_name)}</b></div>${p.bio ? `<div class="small">${esc(p.bio)}</div>` : ""}
         <div class="cbtns mt" style="justify-content:center"><button class="btn sm" data-av="1" data-id="${esc(p.id)}">OK</button><button class="btn sm" data-av="0" data-id="${esc(p.id)}">Remove</button></div></div>`).join("")}</div>` : ""}`
       : `<div class="empty">Nothing to check.</div>`;
+    if (AST.tab === "activity") {
+      const acc = await S.be.accounts(), ev = log.filter(x => x.kind === "account"), d7 = Date.now() - 7 * 864e5;
+      const ago = t => { if (!t) return "never"; const m = (Date.now() - new Date(t)) / 6e4; return m < 60 ? `${Math.max(1, Math.round(m))}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
+      body.innerHTML = `<div class="stats">${[[acc.length, "accounts"], [acc.filter(a => a.display_name).length, "with a seller profile"], [acc.filter(a => a.created_at && new Date(a.created_at) > d7).length, "joined this week"],
+          [acc.filter(a => a.last_sign_in_at && new Date(a.last_sign_in_at) > d7).length, "active this week"]].map(([n, t]) => `<div class="stat"><b>${n}</b><span>${t}</span></div>`).join("")}</div>
+        <h2>Accounts</h2><div class="panel tbl"><table><tr><th>Email</th><th>Name</th><th>Joined</th><th>Last login</th><th class="n">Listings</th></tr>
+        ${acc.map(a => `<tr><td class="small">${esc(a.email || "")}</td><td>${a.display_name ? `<a href="#seller-${encodeURIComponent(a.id)}">${esc(a.display_name)}</a>` : `<span class="small">no profile yet</span>`}</td>
+          <td class="small">${a.created_at ? when(a.created_at) : ""}</td><td class="small">${ago(a.last_sign_in_at)}</td><td class="n">${a.listings}</td></tr>`).join("")}</table></div>
+        <h2>Recent account events</h2>${ev.length ? `<div class="panel tbl"><table>${ev.slice(0, 60).map(x => `<tr><td class="small" style="white-space:nowrap">${when(x.at)}</td><td><span class="chip">${esc(x.action)}</span></td><td class="small">${esc(x.summary || "")}</td></tr>`).join("")}</table></div>` : `<div class="empty">No account events yet.</div>`}
+        <p class="small">Sign-ups, first logins, new seller profiles and deleted accounts are logged automatically. Full login history is in Supabase → Authentication → Logs.</p>`;
+    }
     if (AST.tab === "users") {
       const us = await S.be.users(AST.q || "");
       body.innerHTML = `<div class="filters"><input type="search" id="uq" placeholder="Search display names" value="${esc(AST.q || "")}"></div>
@@ -1437,16 +1515,17 @@ function listingCard(l, { showSeller = true } = {}) {
   const off = mkt ? Math.round((1 - l.price / mkt) * 100) : 0;
   return `<article class="lcard">
     <div class="img">${esc(l.card_name)}${l.image_url ? `<img loading="lazy" decoding="async" src="${esc(l.image_url)}" alt="${esc(l.card_name)}">` : ""}
-      <div class="ov"><div class="chips"><span class="chip">${esc(l.lang)}</span><span class="chip ${condCls}">${esc(l.condition)}</span></div>${off >= 10 ? `<span class="deal" title="Below the reference market price">${off}% under</span>` : ""}</div></div>
+      <div class="ov"><div class="chips"><span class="chip">${esc(l.lang)}</span><span class="chip ${condCls}">${esc(l.condition)}</span></div>${off >= 10 ? `<span class="deal" title="Below the reference market price">${off}% under</span>` : ""}</div>
+      <span class="pp">${sgd(l.price)}</span><button class="qa" data-add="${esc(l.id)}" title="Add to message" aria-label="Add ${esc(l.card_name)} to message">+</button>
+      ${S.isAdmin ? `<div class="admo"><button data-adm="hold" data-id="${esc(l.id)}" title="Pause listing (admin)" aria-label="Pause listing">⏸</button><button data-adm="remove" data-id="${esc(l.id)}" title="Delete listing (admin)" aria-label="Delete listing">✕</button></div>` : ""}</div>
     <div class="body">
       <div class="name">${esc(l.card_name)}</div>
-      <div class="meta">${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""}</div>
+      <div class="meta"><span class="lc">${esc(l.lang)} · ${esc(l.condition)} · </span>${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""}</div>
       <div class="price">${sgd(l.price)} <small>× ${esc(l.qty)}</small></div>
       ${mkt != null ? `<div class="mk">Market ~${sgd(mkt)}</div>` : ""}
       ${l.notes ? `<div class="note" title="${esc(l.notes)}">${esc(l.notes)}</div>` : ""}
       <div class="foot">
       ${showSeller ? `<a class="seller" href="#seller-${encodeURIComponent(l.seller_id)}" title="View ${esc(p.display_name || "seller")}'s profile">${avatar(p)}<span class="sn">${esc(p.display_name || "Seller")}</span><span class="sa">${esc(p.area || "")}</span><span class="chev" aria-hidden="true">›</span></a>` : ""}
-      ${S.isAdmin ? `<div class="adminbar"><button class="btn sm" data-adm="hold" data-id="${esc(l.id)}" title="Pause listing (admin)">⏸ Pause</button><button class="btn sm" data-adm="remove" data-id="${esc(l.id)}" title="Delete listing (admin)">✕ Remove</button></div>` : ""}
       <div class="actions"><button class="btn sm pri" data-add="${esc(l.id)}">+ Add</button><button class="btn sm" data-report="${esc(l.id)}" title="Report listing" aria-label="Report listing">⚑</button></div>
     </div></div></article>`;
 }
@@ -1533,6 +1612,15 @@ function reportDialog(l) {
    Browse
    ========================================================================== */
 const ICON_SEARCH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
+const LAYOUTS = [["cards", "Cards", "▦"], ["list", "List", "☰"], ["binder", "Binder", "⊞"]];
+let LAY = "cards"; try { LAY = localStorage.getItem("jm_layout") || "cards"; } catch {}
+document.documentElement.dataset.lay = LAY;
+function layoutSwitch() {
+  return `<div class="lay" role="group" aria-label="Layout">${LAYOUTS.map(([k, t, i]) => `<button type="button" data-lay="${k}" class="${LAY === k ? "on" : ""}" aria-pressed="${LAY === k}" title="${t} view"><span aria-hidden="true">${i}</span> ${t}</button>`).join("")}</div>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-lay]"); if (!b) return;
+  LAY = b.dataset.lay; document.documentElement.dataset.lay = LAY; try { localStorage.setItem("jm_layout", LAY); } catch {}
+  $$("[data-lay]").forEach(x => { x.classList.toggle("on", x.dataset.lay === LAY); x.setAttribute("aria-pressed", x.dataset.lay === LAY); }); });
 const QUICK = ["Iono", "Boss's Orders", "Buddy-Buddy Poffin", "Raikou", "Gardevoir ex", "Dragapult ex", "JP", "Full Art"];
 document.addEventListener("keydown", e => { if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement.tagName)) { const q = $("#fq"); if (q) { e.preventDefault(); q.focus(); } } });
 function filterBar(st) {
@@ -1569,7 +1657,7 @@ const browseState = { q: "", lang: "", cond: "", max: null, sort: "new" };
 function viewBrowse() {
   app().innerHTML = `<div class="hero"><h1>Pokémon cards from local players</h1>
     <p class="sub">Playables, janks and binder pulls from collectors around Singapore. Building a deck? <a href="#deck">Paste your list</a> to see who has what.</p></div>
-    ${filterBar(browseState)}<div class="quick" id="quick">${QUICK.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
+    ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick">${QUICK.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>${layoutSwitch()}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
 }
 async function viewSeller(id) {
@@ -1588,7 +1676,7 @@ async function viewSeller(id) {
       ${p.carousell ? `<a class="btn sm" target="_blank" rel="noopener" href="https://www.carousell.sg/u/${esc(p.carousell)}/">Carousell</a>` : ""}
       <button class="btn sm" id="shareB">Copy profile link</button>${S.user?.id === id ? `<a class="btn sm" href="#me">Edit my profile</a>` : ""}</div>
       <h2 style="margin:18px 0 8px">Cards for sale</h2>
-      ${filterBar(st)}<div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
+      ${filterBar(st)}<div class="qrow"><span></span>${layoutSwitch()}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
     $("#shareB").onclick = async () => toast(await copy(location.href) ? "Link copied" : location.href);
     $$("[data-sanc]", el).forEach(b => b.onclick = () => sanctionDialog({ id, display_name: p.display_name }, b.dataset.sanc, +b.dataset.days || 0));
     listingsView(el, st);
@@ -1774,10 +1862,8 @@ function viewLogin() {
     <div class="panel" style="max-width:440px" id="lp">
       <div id="s1" ${step2 ? "hidden" : ""}>
         <div class="field"><label for="em">Email</label><input type="email" id="em" autocomplete="email" placeholder="you@example.com" value="${esc(email)}"></div>
-        <div class="field" id="pwf" hidden><label for="pwd">Password</label><input type="password" id="pwd" autocomplete="current-password"></div>
         <button class="btn pri" id="send">${S.be.demo ? "Continue (demo)" : "Email me a login code"}</button>
-        <button class="btn pri" id="pwgo" hidden>Log in</button>
-        <p class="hint"><a href="#" id="pwtog">Log in with a password instead</a> <span class="small">(set one under My listings after your first login)</span></p>
+        <p class="hint">No passwords here - we email you a one-time code each time.</p>
       </div>
       <div id="s2" ${step2 ? "" : "hidden"}>
         <p style="margin-top:0">We emailed a code to <b id="em2">${esc(email)}</b>.</p>
@@ -1812,18 +1898,7 @@ function viewLogin() {
     finally { busy = false; if ($("#ver")) { v.disabled = false; v.textContent = "Log in"; } }
   };
   $("#send").onclick = send;
-  const pwMode = on => { $("#pwf").hidden = !on; $("#pwgo").hidden = !on; $("#send").hidden = on; $("#pwtog").textContent = on ? "Email me a code instead" : "Log in with a password instead"; if (on) $("#pwd").focus(); };
-  $("#pwtog").onclick = e => { e.preventDefault(); pwMode($("#pwf").hidden); };
-  const pwLogin = async () => {
-    const em = $("#em").value.trim().toLowerCase(), pw = $("#pwd").value;
-    if (!/^\S+@\S+\.\S+$/.test(em) || !pw) return toast("Enter your email and password");
-    const b = $("#pwgo"); b.disabled = true; b.textContent = "Checking…";
-    try { await S.be.signInPassword(em, pw); }
-    catch (e) { toast(/invalid login|credentials/i.test(e.message) ? "Wrong email or password - or no password set yet (use a code, then set one under My listings)." : loginError(e), 6000); }
-    finally { if ($("#pwgo")) { b.disabled = false; b.textContent = "Log in"; } }
-  };
-  $("#pwgo").onclick = pwLogin; $("#pwd").onkeydown = e => { if (e.key === "Enter") pwLogin(); };
-  $("#em").onkeydown = e => { if (e.key === "Enter") ($("#pwf").hidden ? send() : $("#pwd").focus()); };
+  $("#em").onkeydown = e => { if (e.key === "Enter") send(); };
   $("#ver").onclick = verify;
   $("#cd").onkeydown = e => { if (e.key === "Enter") verify(); };
   // pasted or autofilled codes log in straight away
@@ -2258,22 +2333,11 @@ async function viewMe() {
     <details class="panel" ${S.profile ? "" : "open"}><summary><b>Seller profile</b>${S.profile ? ` — ${esc(S.profile.display_name)}` : " (required to sell)"}</summary><div class="mt">${profileForm(S.profile || {})}</div></details>
     ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm pri" href="#sell">+ List cards</a><a class="btn sm" href="#seller-${encodeURIComponent(S.user.id)}">👤 View my public profile</a><button class="btn sm" id="share">Copy my profile link</button><button class="btn sm" id="renew">Renew all for ${CONFIG.LISTING_DAYS} days</button><button class="btn sm" id="exp">Export my listings (CSV)</button></div>` : ""}
     <div id="ml"><div class="empty">Loading…</div></div>
-    <details class="panel" style="margin-top:18px"><summary><b>Password login (optional)</b></summary>
-      <p class="small">Set a password to log in without waiting for an email code. Use at least 10 characters, and not one you use elsewhere.</p>
-      <div class="row" style="max-width:520px"><div class="field"><label for="np1">New password</label><input type="password" id="np1" autocomplete="new-password" minlength="10"></div>
-      <div class="field"><label for="np2">Repeat it</label><input type="password" id="np2" autocomplete="new-password"></div></div>
-      <button class="btn" id="npsave">Save password</button></details>
     <details class="panel danger" style="margin-top:18px"><summary><b>Delete account</b></summary>
       <p>Deletes your profile, every listing and every photo you uploaded, then logs you out. This can't be undone.</p>
       <div class="field" style="max-width:320px"><label for="delc">Type <b>DELETE</b> to confirm</label><input type="text" id="delc" autocomplete="off"></div>
       <button class="btn bad mt" id="delacct" disabled>Delete my account</button></details>`;
   wireAppeal(el, viewMe);
-  $("#npsave").onclick = async () => {
-    const a = $("#np1").value, b = $("#np2").value;
-    if (a.length < 10) return toast("Use at least 10 characters"); if (a !== b) return toast("The two passwords don't match");
-    try { await S.be.setPassword(a); $("#np1").value = $("#np2").value = ""; toast("Password saved - you can now log in with it"); }
-    catch (e) { toast(/same/i.test(e.message) ? "That's already your password" : e.message, 5000); }
-  };
   $("#delc").oninput = e => { $("#delacct").disabled = e.target.value.trim() !== "DELETE"; };
   $("#delacct").onclick = async () => {
     const b = $("#delacct"); b.disabled = true; b.textContent = "Deleting…";

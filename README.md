@@ -149,3 +149,9 @@ Setup: run `supabase/agent.sql` after `schema.sql`, add yourself to `public.admi
 - People see the reason on My listings / Sell and can send **one appeal** per decision. Admins answer under **Moderation → Appeals**; accepting lifts it. Everything is logged.
 - Admins can pause or delete any listing straight from its card, and mute/ban from a seller's page or **Moderation → Users**.
 - Content checks (non-Pokémon listings, obscene photos/bios) are done by the AI agent (`agent-scan` function) when it's on; listings that don't match the card database wait under **To check** until then.
+
+## Logins, activity and layouts
+
+- **No passwords.** Login is by one-time email code only; `supabase/activity.sql` clears any stored password hashes and blanks them on every save.
+- **Activity** (Moderation → Activity): every account with email, join date, last login and listing count, plus a timeline of sign-ups, first logins, new seller profiles and deletions.
+- **Layouts:** buyers can switch between **Cards**, **List** (compact rows) and **Binder** (photo grid with price and quick-add on the card); the choice is remembered per device.
