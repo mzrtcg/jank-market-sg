@@ -1083,8 +1083,7 @@ function DemoBackend() {
     async signOut() { db.session = null; save(); authCb(null); },
     async deleteAccount(uid) { db.listings = db.listings.filter(l => l.seller_id !== uid); delete db.profiles[uid]; db.session = null; save(); authCb(null); },
     async getProfile(id) { return db.profiles[id] || null; },
-    async saveProfile(uid, p) { if (DEMO_RULE.test(`${p.display_name} ${p.bio || ""}`)) throw new Error("Your name or bio contains words that aren't allowed here. Please change it.");
-      const old = db.profiles[uid] || {}; db.profiles[uid] = { id: uid, ...old, ...p, avatar_review: p.avatar_url && p.avatar_url !== old.avatar_url ? "pending" : (old.avatar_review || "ok") }; save(); },
+    async saveProfile(uid, p) { const old = db.profiles[uid] || {}; db.profiles[uid] = { id: uid, ...old, ...p, avatar_review: p.avatar_url && p.avatar_url !== old.avatar_url ? "pending" : (old.avatar_review || "ok") }; save(); },
     async search({ q, lang, cond, max, sort, seller, offset = 0, limit = 48 }) {
       const sq = searchQuery(q, lang);
       let r = db.listings.filter(isLive).filter(l => { const k = searchKey(l); return sq.words.every(w => k.includes(" " + w)); }).filter(l => (!sq.lang || l.lang === sq.lang)
@@ -1818,7 +1817,6 @@ function viewLogin() {
   $("#chg").onclick = () => { try { sessionStorage.removeItem("jm_login_email"); } catch {} viewLogin(); };
   if (step2) $("#cd").focus(); else $("#em").focus();
 }
-const DEMO_RULE = /\b(porn|nsfw|nudes?|sex|fuck\w*|iphone|ps5|loans?|crypto|cocaine|weed|vapes?)\b/i;
 function avatar(p, lg) {
   const ok = p && p.avatar_url && p.avatar_review !== "removed";
   return ok ? `<img class="av${lg ? " lg" : ""}" src="${esc(p.avatar_url)}" alt="" loading="lazy">` : `<span class="av ph${lg ? " lg" : ""}" aria-hidden="true">${esc((p?.display_name || "?").trim().charAt(0).toUpperCase())}</span>`;
