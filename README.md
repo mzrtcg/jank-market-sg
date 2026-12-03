@@ -140,4 +140,4 @@ Every new report is sent (by a database trigger) to the `agent-report` Supabase 
 - writes every decision, with its evidence and confidence, to `agent_log`.
 
 Admins see the queue, paused listings and the full log under **Account → Moderation & agent log**, can override any decision (overrides are logged too) and can switch the agent off or to "suggestions only".
-Setup: run `supabase/agent.sql` after `schema.sql`, add yourself to `public.admins`, deploy `supabase/functions/agent-report` (JWT verification off - it checks its own secret), and set the function secret `ANTHROPIC_API_KEY`. Optional: `AGENT_MODEL` to change the model.
+Setup: run `supabase/agent.sql` after `schema.sql`, add yourself to `public.admins`, deploy `supabase/functions/agent-report` (JWT verification off - it checks its own secret), and set the function secret `ANTHROPIC_API_KEY`. Default model: Claude Haiku 5.5 (about US$0.0005 per report). Optional: set `AGENT_MODEL` to use another model.

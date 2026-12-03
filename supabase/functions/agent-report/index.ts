@@ -4,7 +4,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const MODEL = Deno.env.get("AGENT_MODEL") ?? "claude-sonnet-5-5";
+const MODEL = Deno.env.get("AGENT_MODEL") ?? "claude-haiku-5-5"; // cheapest current model; set the AGENT_MODEL secret to switch
 const ACT_AT = 0.85; // confidence needed to act without a human
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
