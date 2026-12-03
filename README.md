@@ -1,6 +1,6 @@
 # Jank Market SG
 
-An open-source marketplace for Pokémon TCG singles in Singapore.
+An open-source marketplace for Pokémon TCG cards in Singapore.
 
 - **Anyone can list cards**: one at a time, or paste a whole binder or bulk list (prices can be set automatically as a % of TCGplayer market).
 - **Deck import**: paste a decklist from Pokémon TCG Live or Limitless. It finds which local sellers have the cards, plans the cheapest buy or the fewest sellers, and writes one ready-to-send message per seller. For cards nobody has listed, it writes a want-to-buy (WTB) post you can copy into local groups.

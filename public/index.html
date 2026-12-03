@@ -7,7 +7,7 @@
 <script>try{if(localStorage.getItem("jm_theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jank Market SG</title>
-<meta name="description" content="Buy and sell Pokémon TCG singles in Singapore. Paste a decklist, see who has the cards locally.">
+<meta name="description" content="Buy and sell Pokémon TCG cards in Singapore. Paste a decklist, see who has the cards locally.">
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#0c0c0c;--ink:#f2f2f2;--ink2:#bdbdbd;--mut:#8a8a8a;--line:#262626;
  --acc:#34d399;--acc2:#0b2a20;--ok:#5fc47e;--okbg:#0f2416;--warn:#e7b34a;--warnbg:#2a210b;--bad:#ff8a80;--badbg:#2e1412;--r:12px}
@@ -1443,8 +1443,8 @@ async function listingsView(el, st) {
 }
 const browseState = { q: "", lang: "", cond: "", max: null, sort: "new" };
 function viewBrowse() {
-  app().innerHTML = `<div class="hero"><h1>Singles for sale in Singapore</h1>
-    <p class="sub">Cheap playables, janks and binder cards from local players. Building a deck? <a href="#deck">Paste your list</a> to see who has what.</p></div>
+  app().innerHTML = `<div class="hero"><h1>Pokémon cards from local players</h1>
+    <p class="sub">Playables, janks and binder pulls from collectors around Singapore. Building a deck? <a href="#deck">Paste your list</a> to see who has what.</p></div>
     ${filterBar(browseState)}<div class="quick" id="quick">${QUICK.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
 }
@@ -2086,7 +2086,7 @@ async function viewMe() {
 function viewAbout() {
   app().innerHTML = `<h1>About ${esc(CONFIG.SITE_NAME)}</h1>
   <div class="panel"><h2 style="margin-top:0">How it works</h2>
-    <p>Anyone in Singapore can list Pokémon TCG singles for free. Buyers browse, or paste a decklist, then message sellers directly on Telegram, WhatsApp or Carousell.
+    <p>Anyone in Singapore can list Pokémon TCG cards for free. Buyers browse, or paste a decklist, then message sellers directly on Telegram, WhatsApp or Carousell.
     The site never holds money or cards — you deal with each other directly.</p>
     <p>Reference prices are TCGplayer market prices (US) from pokemontcg.io, converted to SGD at today's rate. They're a guide, not the local price.</p></div>
   <div class="panel"><h2 style="margin-top:0">Stay safe</h2><ul>
