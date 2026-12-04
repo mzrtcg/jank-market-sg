@@ -19,13 +19,27 @@
 .qr{background:#fff;padding:10px;border-radius:10px;display:inline-block;line-height:0;flex:none;width:max-content}
 .row>.qr{flex:0 0 auto}
 .acct{position:relative}
-.menu{position:absolute;right:0;top:calc(100% + 6px);min-width:220px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.35);z-index:40;display:flex;flex-direction:column}
+.acctbtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 4px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:13.5px;font-weight:700;color:var(--ink);max-width:190px}
+.acctbtn:hover,.acctbtn[aria-expanded=true]{border-color:var(--acc)}
+.acctbtn .av{margin:0;width:26px;height:26px}
+.acctbtn .an{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acctbtn .caret{color:var(--mut);font-size:11px}
+.menu{position:absolute;right:0;top:calc(100% + 8px);width:min(280px,calc(100vw - 24px));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px;
+  box-shadow:0 18px 50px rgba(0,0,0,.45);z-index:40;display:flex;flex-direction:column;animation:pop .14s ease-out}
 .menu[hidden]{display:none}
-.menu a,.menu button{all:unset;cursor:pointer;padding:9px 11px;border-radius:8px;font-size:14px;color:var(--ink)}
+.mhead{display:flex;gap:12px;align-items:center;padding:8px 8px 12px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.mhead .av.lg{width:44px;height:44px;font-size:18px}
+.mhead b{display:block;font-size:15px;line-height:1.2}
+.mhead span{display:block;font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
+.mgrp{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:10px 10px 4px}
+.menu a,.menu button{all:unset;cursor:pointer;display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:10px;font-size:14px;font-weight:600;color:var(--ink)}
+.menu a svg,.menu button svg{width:18px;height:18px;flex:none;color:var(--mut)}
 .menu a:hover,.menu button:hover,.menu a:focus-visible,.menu button:focus-visible{background:var(--acc2)}
-.menu hr{border:none;border-top:1px solid var(--line);margin:5px 4px}
-.menu .don{color:var(--acc);font-weight:700;border-top:none;padding:9px 11px}
-.menu .who2{padding:6px 11px 8px;font-size:12.5px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
+.menu a:hover svg,.menu button:hover svg{color:var(--acc)}
+.menu .mdon,.menu .mdon svg{color:var(--acc)}
+.menu .mout{color:var(--ink2)}
+.menu hr{border:none;border-top:1px solid var(--line);margin:6px 2px}
+@media (max-width:640px){.acctbtn .an{display:none}.acctbtn{padding:3px 8px 3px 3px}}
 .danger{border-color:var(--bad)}
 .av{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:-6px;margin-right:6px;border:1px solid var(--line);background:var(--card2)}
 .av.lg{width:72px;height:72px;margin:0;vertical-align:middle}
@@ -301,6 +315,93 @@ footer{border-top:1px solid var(--line);padding-top:18px}
   :root[data-lay=binder] .lcard .seller .sn{font-size:10.5px}
   :root[data-lay=binder] .lcard .seller .chev{display:none}
 }
+
+/* ===== selection, STD badge ===== */
+.chip.std{background:var(--acc);color:#04130d;border-color:transparent;letter-spacing:.04em}
+:root[data-theme=light] .chip.std{color:#fff}
+.stdt{color:var(--acc)}
+.lpick{display:none;position:absolute;top:8px;right:8px;z-index:3;width:26px;height:26px;border-radius:8px;background:rgba(0,0,0,.55);place-items:center}
+.lpick input{width:18px;height:18px;accent-color:var(--acc);margin:0}
+#grid.selecting .lpick{display:grid}
+#grid.selecting .lcard{cursor:pointer}
+#grid.selecting .lcard:has([data-pick]:checked){border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+#grid.selecting .lcard.nopick{opacity:.35;pointer-events:none}
+#grid.selecting .ov .deal,#grid.selecting .admo{display:none}
+#selBtn.on{border-color:var(--acc);color:var(--acc)}
+.selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:8px;padding:8px 10px 8px 16px;border-radius:99px;
+  background:var(--card);border:1px solid var(--line);box-shadow:0 14px 40px rgba(0,0,0,.5);font-size:13.5px;font-weight:700;white-space:nowrap;animation:pop .15s ease-out}
+.bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}
+.bulk label{display:flex;gap:6px;align-items:center;font-weight:700;margin:0}
+.tbl input[type=checkbox],.bulk input[type=checkbox]{width:17px;height:17px;accent-color:var(--acc)}
+/* ===== extra layouts ===== */
+/* compact: small tiles, many per row */
+:root[data-lay=compact] #grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+:root[data-lay=compact] .lcard{border-radius:12px}
+:root[data-lay=compact] .lcard .img{padding:5px}
+:root[data-lay=compact] .ov .chip{font-size:10px;padding:1px 5px}
+:root[data-lay=compact] .lcard .body{padding:6px 8px 8px;gap:0}
+:root[data-lay=compact] .lcard .name{font-size:12.5px;min-height:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root[data-lay=compact] .lcard .meta{font-size:11px}
+:root[data-lay=compact] .lcard .price{font-size:15px;margin-top:3px}
+:root[data-lay=compact] .lcard .mk,:root[data-lay=compact] .lcard .note,:root[data-lay=compact] .seller .sa,:root[data-lay=compact] .seller .chev,:root[data-lay=compact] [data-report]{display:none}
+:root[data-lay=compact] .lcard .foot{padding-top:5px;gap:5px}
+:root[data-lay=compact] .lcard .seller{background:none;border:none;padding:0;font-size:11px}
+:root[data-lay=compact] .lcard .seller .av{width:18px;height:18px;font-size:9px}
+:root[data-lay=compact] .lcard .actions .btn.pri{padding:5px 8px;font-size:12px}
+/* showcase: big photo beside the details */
+:root[data-lay=showcase] #grid{grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:14px}
+:root[data-lay=showcase] .lcard{flex-direction:row;border-radius:18px}
+:root[data-lay=showcase] .lcard:hover{transform:translateY(-2px)}
+:root[data-lay=showcase] .lcard .img{flex:0 0 44%;padding:12px}
+:root[data-lay=showcase] .lcard .body{padding:16px 18px;gap:4px}
+:root[data-lay=showcase] .lcard .name{font-size:19px;min-height:0;letter-spacing:-.015em}
+:root[data-lay=showcase] .lcard .meta{font-size:13px;white-space:normal}
+:root[data-lay=showcase] .lcard .price{font-size:28px;margin-top:10px}
+:root[data-lay=showcase] .lcard .note{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;font-size:13px;margin-top:4px}
+:root[data-lay=showcase] .lcard .actions .btn.pri{padding:10px 16px;font-size:14px}
+/* table: spreadsheet rows */
+:root[data-lay=table] #grid{grid-template-columns:1fr;gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+:root[data-lay=table] .lcard{display:grid;grid-template-columns:38px minmax(0,2.2fr) minmax(0,1.8fr) 84px 92px minmax(0,1.3fr) 104px;align-items:center;column-gap:12px;
+  border:none;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:5px 10px;background:transparent}
+:root[data-lay=table] .lcard:last-child{border-bottom:none}
+:root[data-lay=table] .lcard:hover{transform:none;background:var(--card2)}
+:root[data-lay=table] .lcard:nth-child(even){background:color-mix(in srgb,var(--card2) 45%,transparent)}
+:root[data-lay=table] .lcard .img{grid-column:1;padding:0;font-size:0;background:none;aspect-ratio:auto;overflow:visible}
+:root[data-lay=table] .lcard .img img{position:static;width:30px;height:42px;padding:0;object-fit:cover;border-radius:3px}
+:root[data-lay=table] .lcard:hover .img img{transform:scale(2.6);transform-origin:left center;position:relative;z-index:5;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+:root[data-lay=table] .ov,:root[data-lay=table] .admo,:root[data-lay=table] .lcard .note{display:none}
+:root[data-lay=table] .lpick{top:50%;right:auto;left:2px;transform:translateY(-50%)}
+:root[data-lay=table] .lcard .body,:root[data-lay=table] .lcard .foot{display:contents}
+:root[data-lay=table] .lcard .name{grid-column:2;min-height:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+:root[data-lay=table] .lc{display:inline}
+:root[data-lay=table] .lcard .meta{grid-column:3}
+:root[data-lay=table] .lcard .price{grid-column:4;margin:0;font-size:15px;text-align:right}
+:root[data-lay=table] .lcard .price small{display:block;font-size:11px}
+:root[data-lay=table] .lcard .mk{grid-column:5;text-align:right}
+:root[data-lay=table] .lcard .seller{grid-column:6;background:none;border:none;padding:0}
+:root[data-lay=table] .lcard .seller .sa,:root[data-lay=table] .lcard .seller .chev{display:none}
+:root[data-lay=table] .lcard .actions{grid-column:7;justify-content:flex-end}
+:root[data-lay=table] .lcard .actions .btn.pri{padding:5px 10px}
+@media (max-width:900px){
+  :root[data-lay=showcase] #grid{grid-template-columns:1fr}
+  :root[data-lay=table] .lcard{grid-template-columns:34px minmax(0,1fr) auto auto;grid-template-areas:"img name price act" "img meta price act";row-gap:0;padding:6px 8px}
+  :root[data-lay=table] .lcard .img{grid-area:img}:root[data-lay=table] .lcard .name{grid-area:name;font-size:13px}
+  :root[data-lay=table] .lcard .meta{grid-area:meta;font-size:11px}:root[data-lay=table] .lcard .price{grid-area:price;font-size:14px}
+  :root[data-lay=table] .lcard .actions{grid-area:act}:root[data-lay=table] .lcard .mk,:root[data-lay=table] .lcard .seller,:root[data-lay=table] [data-report]{display:none}
+  :root[data-lay=table] .lcard:hover .img img{transform:none}
+}
+@media (max-width:640px){
+  .lay{overflow-x:auto;max-width:100%;scrollbar-width:none}.lay::-webkit-scrollbar{display:none}
+  .lay button{padding:6px 9px}
+  :root[data-lay=compact] #grid{grid-template-columns:repeat(3,1fr);gap:6px}
+  :root[data-lay=compact] .lcard .seller{display:none}
+  :root[data-lay=showcase] .lcard .img{flex-basis:42%;padding:8px}
+  :root[data-lay=showcase] .lcard .body{padding:10px 12px}
+  :root[data-lay=showcase] .lcard .name{font-size:15px}:root[data-lay=showcase] .lcard .price{font-size:21px;margin-top:4px}
+  :root[data-lay=showcase] .lcard .seller .sa{display:none}
+  .selbar{left:10px;right:10px;transform:none;bottom:calc(78px + env(safe-area-inset-bottom));justify-content:space-between;padding-left:12px}
+  .selbar #selAll{display:none}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -336,6 +437,7 @@ const CONFIG = {
   REPO_URL: "",                // your GitHub repo link, shown in the footer
   USD_TO_SGD_FALLBACK: 1.30,   // used if the live exchange rate can't be loaded
   LISTING_DAYS: 60,            // listings auto-hide after this many days unless renewed
+  STANDARD_MARKS: ["H", "I", "J"], // regulation marks legal in the current Standard format (2026-27); update after each rotation
   // Contact details shown under "Contact us" (About page, footer, account menu). Leave "" to hide.
   CONTACT: {
     EMAIL: "",                 // e.g. "hello@yourdomain.com"
@@ -968,7 +1070,7 @@ const isBasicEnergy = n => /^basic\b.*\benergy$/i.test(n) || /^(grass|fire|water
    Card database (pokemontcg.io - English cards with TCGplayer prices)
    ========================================================================== */
 const API = "https://api.pokemontcg.io/v2";
-const SEL = "id,name,number,set,images,tcgplayer,rarity";
+const SEL = "id,name,number,set,images,tcgplayer,rarity,supertype,subtypes,regulationMark";
 const CardDB = {
   _sets: null, _byCode: new Map(),
   async json(url) { const r = await fetch(url); if (!r.ok) throw new Error("card database: " + r.status); return r.json(); },
@@ -1040,7 +1142,25 @@ const toSGD = usd => usd == null ? null : Math.round(usd * FX * 100) / 100;
    Backends: Supabase (real) and Demo (this browser only)
    ========================================================================== */
 const PROFILE_COLS = "display_name,telegram,carousell,whatsapp,area,delivery,avatar_url,avatar_review";
-const LISTING_FIELDS = ["card_name", "set_name", "set_code", "card_number", "lang", "condition", "variant", "price", "qty", "image_url", "ext_card_id", "market_usd", "notes"];
+const LISTING_FIELDS = ["card_name", "set_name", "set_code", "card_number", "lang", "condition", "variant", "price", "qty", "image_url", "ext_card_id", "market_usd", "notes", "supertype", "regulation_mark", "playable"];
+// Standard-format facts for a card from the card database. Basic Energy is always legal; a Trainer/Energy
+// printing with an old mark is still legal if the same card has a legal reprint (checked in markReprints).
+function cardFacts(c) {
+  if (!c) return {};
+  const st = ["Pokémon", "Trainer", "Energy"].includes(c.supertype) ? c.supertype : undefined, mark = /^[A-Z]$/.test(c.regulationMark || "") ? c.regulationMark : undefined;
+  const basicEnergy = st === "Energy" && (c.subtypes || []).includes("Basic");
+  return { supertype: st, regulation_mark: mark, playable: basicEnergy || (!!mark && CONFIG.STANDARD_MARKS.includes(mark)) };
+}
+const REPRINT = new Map();
+async function markReprints(rows) {
+  const need = [...new Set(rows.filter(r => !r.playable && (r.supertype === "Trainer" || r.supertype === "Energy")).map(r => r.card_name))].filter(n => !REPRINT.has(n));
+  for (const n of need.slice(0, 80)) {
+    try { const q = `name:"${n.replace(/["*\\]/g, "")}" (${CONFIG.STANDARD_MARKS.map(m => `regulationMark:${m}`).join(" OR ")})`;
+      REPRINT.set(n, !!((await CardDB.json(`${API}/cards?q=${encodeURIComponent(q)}&pageSize=1&select=id`)).data || []).length); } catch { REPRINT.set(n, false); }
+  }
+  rows.forEach(r => { if (!r.playable && REPRINT.get(r.card_name)) r.playable = true; });
+  return rows;
+}
 const clean = l => Object.fromEntries(LISTING_FIELDS.filter(k => l[k] !== undefined && l[k] !== "").map(k => [k, l[k]]));
 const expiry = () => new Date(Date.now() + CONFIG.LISTING_DAYS * 864e5).toISOString();
 
@@ -1063,7 +1183,7 @@ function SupabaseBackend(sb) {
     },
     async getProfile(id) { const { data, error } = await sb.from("profiles").select("*").eq("id", id).maybeSingle(); if (error) throw error; return data; },
     async saveProfile(uid, p) { const { error } = await sb.from("profiles").upsert({ id: uid, ...p }); if (error) throw error; },
-    async search({ q, lang, cond, max, sort, seller, offset = 0, limit = 48 }) {
+    async search({ q, lang, cond, max, sort, seller, play, type, offset = 0, limit = 48 }) {
       let x = live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`));
       const sq = searchQuery(q, lang);
       for (const w of sq.words) x = x.ilike("search_key", `% ${w}%`);
@@ -1071,6 +1191,8 @@ function SupabaseBackend(sb) {
       if (cond) x = x.in("condition", CONDS.slice(0, CONDS.indexOf(cond) + 1));
       if (max) x = x.lte("price", max);
       if (seller) x = x.eq("seller_id", seller);
+      if (play) x = x.eq("playable", true);
+      if (type) x = x.eq("supertype", type);
       x = sort === "price_asc" ? x.order("price", { ascending: true }) : sort === "price_desc" ? x.order("price", { ascending: false }) : x.order("created_at", { ascending: false });
       const { data, error } = await x.range(offset, offset + limit - 1); if (error) throw error; return data;
     },
@@ -1090,6 +1212,7 @@ function SupabaseBackend(sb) {
     async renewAll(uid) { const { error } = await sb.from("listings").update({ expires_at: expiry() }).eq("seller_id", uid).eq("status", "active"); if (error) throw error; },
     async remove(id) { const { error } = await sb.from("listings").delete().eq("id", id); if (error) throw error; },
     async removeMany(ids) { for (let i = 0; i < ids.length; i += 200) { const { error } = await sb.from("listings").delete().in("id", ids.slice(i, i + 200)); if (error) throw error; } },
+    async logAdmin(action, summary) { await sb.from("agent_log").insert({ actor: "admin", kind: "listing", action, summary }); },
     async report(uid, listingId, reason) { const { error } = await sb.from("reports").insert({ listing_id: listingId, reporter_id: uid, reason }); if (error) throw error; },
     // --- mute / ban + appeals (own)
     async mySanction(uid) {
@@ -1145,7 +1268,7 @@ function SupabaseBackend(sb) {
 }
 
 function DemoBackend() {
-  const KEY = "jm_demo_v2";
+  const KEY = "jm_demo_v3";
   let db = store.get(KEY) || seedDemo();
   const save = () => store.set(KEY, db);
   const withProfile = l => ({ ...l, profiles: db.profiles[l.seller_id] || null });
@@ -1161,10 +1284,11 @@ function DemoBackend() {
     async deleteAccount(uid) { db.listings = db.listings.filter(l => l.seller_id !== uid); delete db.profiles[uid]; db.session = null; save(); authCb(null); },
     async getProfile(id) { return db.profiles[id] || null; },
     async saveProfile(uid, p) { const old = db.profiles[uid] || {}; db.profiles[uid] = { id: uid, ...old, ...p, avatar_review: p.avatar_url && p.avatar_url !== old.avatar_url ? "pending" : (old.avatar_review || "ok") }; save(); },
-    async search({ q, lang, cond, max, sort, seller, offset = 0, limit = 48 }) {
+    async search({ q, lang, cond, max, sort, seller, play, type, offset = 0, limit = 48 }) {
       const sq = searchQuery(q, lang);
       let r = db.listings.filter(isLive).filter(l => { const k = searchKey(l); return sq.words.every(w => k.includes(" " + w)); }).filter(l => (!sq.lang || l.lang === sq.lang)
-        && (!cond || CONDS.indexOf(l.condition) <= CONDS.indexOf(cond)) && (!max || l.price <= max) && (!seller || l.seller_id === seller));
+        && (!cond || CONDS.indexOf(l.condition) <= CONDS.indexOf(cond)) && (!max || l.price <= max) && (!seller || l.seller_id === seller)
+        && (!play || l.playable) && (!type || l.supertype === type));
       r.sort(sort === "price_asc" ? (a, b) => a.price - b.price : sort === "price_desc" ? (a, b) => b.price - a.price : (a, b) => b.id - a.id);
       return r.slice(offset, offset + limit).map(withProfile);
     },
@@ -1222,6 +1346,8 @@ function seedDemo() {
     "demo-s4": { id: "demo-s4", display_name: "Raikou Den (demo)", telegram: "raikouden_demo", area: "Woodlands", delivery: "Toploader + tracked mail S$3.50 · meetups at Woodlands MRT" },
   };
   const C = (name, code, num, set, price, qty, cond = "NM", s = "demo-s1", variant = "Normal") => ({ card_name: name, set_code: code, card_number: num, set_name: set, price, qty, condition: cond, seller_id: s, variant, lang: "EN" });
+  const TRAINERS = /^(Arven|Iono|Boss's Orders|Buddy-Buddy Poffin|Ultra Ball|Nest Ball|Earthen Vessel|Super Rod|Counter Catcher|Night Stretcher|Rescue Board|Artazon|Professor Turo's Scenario)$/;
+  const H_SETS = ["TEF", "TWM", "SFA", "SCR", "SSP", "PRE", "JTG", "DRI", "MEG", "PFL", "ASC", "POR"], REPRINTED = ["Ultra Ball", "Nest Ball"];
   const rows = [
     C("Ralts", "SVI", "84", "Scarlet & Violet", 0.3, 8), C("Kirlia", "SIT", "68", "Silver Tempest", 0.5, 6, "NM", "demo-s2"),
     C("Gardevoir ex", "SVI", "86", "Scarlet & Violet", 6.5, 2, "NM", "demo-s3"), C("Gardevoir ex", "SVI", "86", "Scarlet & Violet", 5.8, 1, "LP", "demo-s2"),
@@ -1237,6 +1363,7 @@ function seedDemo() {
     C("Professor Turo's Scenario", "PAR", "171", "Paradox Rift", 0.6, 2, "NM", "demo-s3"), C("Nest Ball", "SVI", "181", "Scarlet & Violet", 0.25, 4, "MP", "demo-s3"),
     C("Pikachu ex", "SSP", "57", "Surging Sparks", 3.5, 2, "NM", "demo-s2", "Holo"), C("Dragapult ex", "TWM", "130", "Twilight Masquerade", 4.0, 2),
   ];
+  rows.forEach(r => { r.supertype = TRAINERS.test(r.card_name) ? "Trainer" : "Pokémon"; r.playable = H_SETS.includes(r.set_code) || REPRINTED.includes(r.card_name); });
   // Raikou collection test set (photos from the owner's sheet) - [name, set, number, lang, variant, price S$, qty, cond, seller, image, market US$]
   const RAIKOU = [["Raikou","Unseen Forces","114","EN","Gold Star",566,1,"NM","demo-s1","img/rk/2.jpg",459.36],["Raikou","Skyridge","H26","EN","Normal",250,1,"NM","demo-s2","img/rk/3.jpg",211.25],["Raikou","Neo Revelation","13","EN","1st Edition",270,1,"MP","demo-s3","img/rk/4.jpg",210.0],["Raikou","Golden Sky, Silvery Ocean","39","JP","Gold Star",239,1,"NM","demo-s4","img/rk/5.jpg",203.36],["Rocket's Raikou EX","Deoxys","108","EN","Holo",183,1,"NM","demo-s1","img/rk/6.jpg",150.0],["Raikou EX","Dark Explorers","105","EN","Holo",143,1,"NM","demo-s2","img/rk/8.jpg",107.21],["Raikou","Neo Revelation","13","EN","Normal",114,1,"NM","demo-s3","img/rk/9.jpg",88.42],["Raikou EX","Team Magma & Team Aqua","92","EN","Holo",101,1,"NM","demo-s4","img/rk/10.jpg",78.91],["Raikou","Split Earth","39","JP","1st Edition",83,1,"LP","demo-s1","img/rk/11.jpg",70.61],["Raikou & Suicune Legend","Reviving Legends","68","JP","1st Edition",88,1,"NM","demo-s2","img/rk/12.jpg",70.0],["Raikou & Suicune","Unleashed","92","EN","Legend",78,1,"LP","demo-s3","img/rk/13.jpg",60.65],["Raikou & Suicune Legend","Reviving Legends","68","JP","Normal",76,1,"LP","demo-s4","img/rk/14.jpg",59.52],["Raikou","Call of Legends","SL9","EN","Normal",68,1,"LP","demo-s1","img/rk/15.jpg",57.5],["Raikou & Suicune","Unleashed","93","EN","Legend",71,2,"NM","demo-s2","img/rk/16.jpg",54.89],["Raikou","Split Earth","39","JP","Normal",71,2,"NM","demo-s3","img/rk/17.jpg",54.0],["Rocket's Raikou","VS","94","JP","Normal",67,1,"NM","demo-s4","img/rk/18.jpg",54.0],["Entei & Raikou","Unleashed","91","EN","Legend",60,1,"NM","demo-s1","img/rk/19.jpg",46.13],["Raikou EX","Dark Rush","71","JP","Holo",52,2,"LP","demo-s2","img/rk/20.jpg",40.81],["Entei & Raikou","Unleashed","90","EN","Legend",49,1,"MP","demo-s3","img/rk/21.jpg",39.67],["Raikou","Skyridge","28","EN","Reverse Holo",49,1,"NM","demo-s4","img/rk/22.jpg",38.78],["Raikou","Awakening Legends","","JP","Normal",39.5,1,"NM","demo-s1","img/rk/23.jpg",33.36],["Raikou","Best of XY","33","JP","Reverse Holo",41.8,1,"NM","demo-s2","img/rk/24.jpg",30.0],["Raikou","Best of XY","33","JP","Reverse Holo",36.95,2,"NM","demo-s3","img/rk/25.jpg",30.0],["Raikou V","Crown Zenith","GG41","EN","Normal",32.35,1,"NM","demo-s4","img/rk/26.jpg",24.99],["Raikou","Neo Revelation","22","EN","1st Edition",34.05,1,"NM","demo-s1","img/rk/27.jpg",24.5],["Raikou & Suicune Legend","Reviving Legends","67","JP","Normal",23.2,2,"LP","demo-s2","img/rk/28.jpg",20.0],["Raikou","Skyridge","28","EN","Normal",22.1,1,"NM","demo-s3","img/rk/29.jpg",18.13],["Raikou V","VSTAR Universe","218","JP","Normal",20.3,1,"NM","demo-s4","img/rk/30.jpg",17.66],["Raikou V","Brilliant Stars","48","EN","Prize Pack",20.8,1,"NM","demo-s1","img/rk/31.jpg",15.95],["Raikou","Split Earth","38","JP","Normal",20.15,1,"NM","demo-s2","img/rk/32.jpg",14.99],["Raikou","Promo","HGSS19","EN","Normal",18.45,2,"MP","demo-s3","img/rk/33.jpg",14.81],["Raikou","Promo","61/L-P","JP","Normal",16.85,1,"NM","demo-s4","img/rk/34.jpg",14.47],["Raikou EX","Dark Explorers","38","EN","Holo",18.1,1,"LP","demo-s1","img/rk/35.jpg",13.16],["Raikou","Promo","SM150","EN","Normal",15.7,2,"MP","demo-s2","img/rk/36.jpg",11.84],["Raikou","Neo Revelation","22","EN","Normal",15.55,1,"NM","demo-s3","img/rk/37.jpg",11.17],["Raikou","POP Series 2","3","EN","Holo",12.15,1,"LP","demo-s4","img/rk/38.jpg",10.25],["Raikou [1st Edition]","Shining Darkness","","JP","Normal",12.65,1,"NM","demo-s1","img/rk/39.jpg",9.96],["Raikou","Split Earth","38","JP","1st Edition",11.85,1,"NM","demo-s2","img/rk/40.jpg",9.75],["Raikou","Legendary Heartbeat","15","JP","Normal",12.0,1,"NM","demo-s3","img/rk/41.jpg",9.22],["Raikou EX","Dark Rush","25","JP","Holo",11.4,1,"NM","demo-s4","img/rk/42.jpg",8.61],["Raikou","Shining Darkness","","JP","Normal",10.7,2,"LP","demo-s1","img/rk/43.jpg",8.49],["Raikou","2001 Topps Johto Champions","243","EN","Normal",10.4,2,"NM","demo-s2","img/rk/44.jpg",8.32],["Raikou","Secret Wonders","16","EN","Cracked Ice",10.2,1,"NM","demo-s3","img/rk/45.jpg",7.79],["Raikou","POP Series 2","3","EN","Normal",9.75,1,"NM","demo-s4","img/rk/46.jpg",6.95],["Raikou","Secret Wonders","16","EN","Normal",7.4,1,"NM","demo-s1","img/rk/47.jpg",6.0],["Raikou GX","Promo","SM121","EN","Normal",7.6,1,"NM","demo-s2","img/rk/48.jpg",5.9],["Raikou","Secret Wonders","16","EN","Reverse Holo",7.35,1,"NM","demo-s3","img/rk/49.jpg",5.64],["Raikou","Tag All Stars","44","JP","Reverse Holo",6.1,1,"NM","demo-s4","img/rk/50.jpg",4.69],["Raikou V","Start Deck 100","137","JP","Normal",5.55,2,"LP","demo-s1","img/rk/51.jpg",3.99],["Raikou","Shining Legends","32","EN","Reverse Holo",4.15,2,"LP","demo-s2","img/rk/52.jpg",3.51],["Raikou","GX Ultra Shiny","34","JP","Reverse Holo",4.45,1,"NM","demo-s3","img/rk/53.jpg",3.5],["Raikou","Red Flash","26","JP","Normal",4.05,1,"NM","demo-s4","img/rk/54.jpg",3.47],["Raikou","GX Ultra Shiny","34","JP","Normal",4.1,1,"LP","demo-s1","img/rk/55.jpg",3.24],["Raikou","BREAKthrough","55","EN","Reverse Holo",3.8,1,"MP","demo-s2","img/rk/56.jpg",3.16],["Raikou","BREAKthrough","55","EN","Normal",3.7,1,"NM","demo-s3","img/rk/57.jpg",3.15],["Raikou","Vivid Voltage","50","EN","Normal",4.0,1,"NM","demo-s4","img/rk/58.jpg",3.0],["Raikou","Lost Thunder","79","EN","Normal",3.75,1,"NM","demo-s1","img/rk/59.jpg",2.82],["Raikou","Lost Thunder","79","EN","Reverse Holo",3.65,1,"NM","demo-s2","img/rk/60.jpg",2.65],["Raikou","Shining Legends","32","EN","Cracked Ice Holo",3.3,1,"LP","demo-s3","img/rk/61.jpg",2.56],["Raikou","Tag All Stars","44","JP","Normal",3.35,1,"LP","demo-s4","img/rk/62.jpg",2.55],["Raikou","Shining Legends","33","JP","Normal",3.4,1,"LP","demo-s1","img/rk/63.jpg",2.5],["Raikou V","Brilliant Stars","48","EN","Normal",3.0,1,"NM","demo-s2","img/rk/64.jpg",2.5],["Raikou","Shining Legends","32","EN","Normal",2.8,2,"LP","demo-s3","img/rk/65.jpg",1.99],["Raikou","Best of XY","33","JP","Normal",2.3,1,"LP","demo-s4","img/rk/66.jpg",1.89],["Raikou V","VSTAR Universe","38","JP","Normal",2.05,1,"MP","demo-s1","img/rk/67.jpg",1.61],["Raikou","Super-Burst Impact","37","JP","Normal",2.15,1,"NM","demo-s2","img/rk/68.jpg",1.55],["Rocket's Raikou EX","Promo","35/PCG-P","JP","Holo",3.7,1,"NM","demo-s3","img/rk/69.jpg",null],["Raikou","Best of XY","33","JP","Normal",2.4,1,"MP","demo-s4","img/rk/70.jpg",1.89],["Raikou & Suicune Legend","Reviving Legends","67","JP","1st Edition",12.75,1,"NM","demo-s1","img/rk/72.jpg",null],["Raikou","Awakening Legends","243","JP","Neo Premium",4.25,1,"LP","demo-s2","img/rk/73.jpg",null],["Raikou","2001 Topps Johto Champions Sticker","31","EN","Normal",12.7,1,"NM","demo-s3","img/rk/74.jpg",null],["Raikou ex","Double Crisis","014","JP","Holo",19.45,2,"MP","demo-s4",null,16.67]];
   for (const [n, set, num, lang, variant, price, qty, cond, sid, img, mkt] of RAIKOU)
@@ -1347,16 +1474,18 @@ async function boot() {
 function renderWho() {
   const don = donateCfg(), con = contactCfg();
   $("#who").innerHTML = S.user
-    ? `<div class="acct"><button class="btn sm" id="acctBtn" aria-haspopup="true" aria-expanded="false">${esc(S.profile?.display_name || "Account")} ▾</button>
+    ? `<div class="acct"><button class="acctbtn" id="acctBtn" aria-haspopup="true" aria-expanded="false">${avatar(S.profile || { display_name: S.user.email })}<span class="an">${esc(S.profile?.display_name || "Account")}</span><span class="caret" aria-hidden="true">▾</span></button>
       <div class="menu" id="acctMenu" hidden role="menu">
-        <div class="who2">${esc(S.user.email || "")}</div>
-        <a href="#me" role="menuitem">My listings &amp; profile</a>
-        <a href="#seller-${encodeURIComponent(S.user.id)}" role="menuitem">👤 My public profile</a>
-        ${S.isAdmin ? `<a href="#admin" role="menuitem">🛡 Moderation &amp; agent log</a>` : ""}
-        <a href="#sell" role="menuitem">List cards</a>
-        ${con ? `<button role="menuitem" id="mCon">✉ Contact us</button>` : ""}
-        <button role="menuitem" id="logout">Log out</button>
-        ${don ? `<hr><button role="menuitem" class="don" id="mDon">♥ Support the site</button>` : ""}
+        <div class="mhead">${avatar(S.profile || { display_name: S.user.email }, true)}<div><b>${esc(S.profile?.display_name || "Set up your profile")}</b><span>${esc(S.user.email || "")}</span></div></div>
+        <div class="mgrp">Selling</div>
+        <a href="#me" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>My listings &amp; profile</span></a>
+        <a href="#sell" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>List cards</span></a>
+        <a href="#seller-${encodeURIComponent(S.user.id)}" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>My public profile</span></a>
+        ${S.isAdmin ? `<div class="mgrp">Admin</div><a href="#admin" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg><span>Moderation</span></a>` : ""}
+        <div class="mgrp">Help</div>
+        ${con ? `<button role="menuitem" id="mCon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Contact us</span></button>` : ""}
+        <hr><button role="menuitem" class="mout" id="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg><span>Log out</span></button>
+        ${don ? `<button role="menuitem" class="mdon" id="mDon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg><span>Support the site</span></button>` : ""}
       </div></div>`
     : `<a class="btn sm pri" href="#login">Log in</a>`;
   $("#donBtn").hidden = !don || !!S.user;
@@ -1513,14 +1642,15 @@ function listingCard(l, { showSeller = true } = {}) {
   const mkt = l.market_usd != null ? toSGD(+l.market_usd) : null;
   const condCls = l.condition === "NM" ? "ok" : l.condition === "LP" ? "" : "warn";
   const off = mkt ? Math.round((1 - l.price / mkt) * 100) : 0;
-  return `<article class="lcard">
+  return `<article class="lcard" data-lid="${esc(l.id)}" data-own="${l.seller_id === S.user?.id ? 1 : ""}">
     <div class="img">${esc(l.card_name)}${l.image_url ? `<img loading="lazy" decoding="async" src="${esc(l.image_url)}" alt="${esc(l.card_name)}">` : ""}
-      <div class="ov"><div class="chips"><span class="chip">${esc(l.lang)}</span><span class="chip ${condCls}">${esc(l.condition)}</span></div>${off >= 10 ? `<span class="deal" title="Below the reference market price">${off}% under</span>` : ""}</div>
+      <label class="lpick" title="Select"><input type="checkbox" data-pick="${esc(l.id)}" aria-label="Select ${esc(l.card_name)}"></label>
+      <div class="ov"><div class="chips"><span class="chip">${esc(l.lang)}</span><span class="chip ${condCls}">${esc(l.condition)}</span>${l.playable ? `<span class="chip std" title="Standard-legal">STD</span>` : ""}</div>${off >= 10 ? `<span class="deal" title="Below the reference market price">${off}% under</span>` : ""}</div>
       <span class="pp">${sgd(l.price)}</span><button class="qa" data-add="${esc(l.id)}" title="Add to message" aria-label="Add ${esc(l.card_name)} to message">+</button>
       ${S.isAdmin ? `<div class="admo"><button data-adm="hold" data-id="${esc(l.id)}" title="Pause listing (admin)" aria-label="Pause listing">⏸</button><button data-adm="remove" data-id="${esc(l.id)}" title="Delete listing (admin)" aria-label="Delete listing">✕</button></div>` : ""}</div>
     <div class="body">
       <div class="name">${esc(l.card_name)}</div>
-      <div class="meta"><span class="lc">${esc(l.lang)} · ${esc(l.condition)} · </span>${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""}</div>
+      <div class="meta"><span class="lc">${l.playable ? `<b class="stdt">STD</b> · ` : ""}${esc(l.lang)} · ${esc(l.condition)} · </span>${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""}</div>
       <div class="price">${sgd(l.price)} <small>× ${esc(l.qty)}</small></div>
       ${mkt != null ? `<div class="mk">Market ~${sgd(mkt)}</div>` : ""}
       ${l.notes ? `<div class="note" title="${esc(l.notes)}">${esc(l.notes)}</div>` : ""}
@@ -1612,16 +1742,48 @@ function reportDialog(l) {
    Browse
    ========================================================================== */
 const ICON_SEARCH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
-const LAYOUTS = [["cards", "Cards", "▦"], ["list", "List", "☰"], ["binder", "Binder", "⊞"]];
+const LAYOUTS = [["cards", "Cards", "▦"], ["compact", "Compact", "▪"], ["binder", "Binder", "⊞"], ["showcase", "Showcase", "◧"], ["list", "List", "☰"], ["table", "Table", "▤"]];
 let LAY = "cards"; try { LAY = localStorage.getItem("jm_layout") || "cards"; } catch {}
 document.documentElement.dataset.lay = LAY;
+function selectButton(ownOnly) { return S.user && (S.isAdmin || ownOnly) ? `<button type="button" class="btn sm" id="selBtn">☑ Select</button>` : ""; }
+function wireSelect(el, reload) {
+  const btn = $("#selBtn", el), grid = $("#grid", el); if (!btn || !grid) return;
+  let bar = null;
+  const picked = () => $$("[data-pick]:checked", grid).map(c => isNaN(+c.dataset.pick) ? c.dataset.pick : +c.dataset.pick);
+  const allowed = card => S.isAdmin || card.dataset.own === "1";
+  const update = () => { if (bar) { const n = picked().length; $("#selN", bar).textContent = n ? `${n} selected` : "Tap cards to select"; $("#selDel", bar).disabled = !n; } };
+  const stop = () => { grid.classList.remove("selecting"); $$("[data-pick]", grid).forEach(c => c.checked = false); bar?.remove(); bar = null; btn.classList.remove("on"); };
+  btn.onclick = () => {
+    if (bar) return stop();
+    grid.classList.add("selecting"); btn.classList.add("on");
+    $$(".lcard", grid).forEach(c => c.classList.toggle("nopick", !allowed(c)));
+    bar = document.createElement("div"); bar.className = "selbar";
+    bar.innerHTML = `<span id="selN">Tap cards to select</span><button class="btn sm" id="selAll">Select all shown</button><button class="btn sm bad" id="selDel" disabled>Delete</button><button class="btn sm ghost" id="selX">Done</button>`;
+    document.body.appendChild(bar);
+    $("#selAll", bar).onclick = () => { $$(".lcard:not(.nopick) [data-pick]", grid).forEach(c => c.checked = true); update(); };
+    $("#selX", bar).onclick = stop;
+    $("#selDel", bar).onclick = async () => { const ids = picked(); if (!ids.length) return;
+      if (!(await ask(`Delete ${ids.length} listing${ids.length > 1 ? "s" : ""} for good?${S.isAdmin ? " This is logged." : ""}`, "Delete"))) return;
+      try { await S.be.removeMany(ids); if (S.isAdmin) await S.be.logAdmin?.("delete_many", `Deleted ${ids.length} listings`); toast(`Deleted ${ids.length}`); stop(); reload(); } catch (e) { toast(e.message, 5000); } };
+    update();
+  };
+  grid.addEventListener("click", e => {
+    if (!grid.classList.contains("selecting")) return;
+    const card = e.target.closest(".lcard"); if (!card || card.classList.contains("nopick")) return;
+    if (e.target.closest("a,button") ) { e.preventDefault(); e.stopPropagation(); }
+    const cb = $("[data-pick]", card); if (e.target !== cb) cb.checked = !cb.checked; update();
+  }, true);
+  window.addEventListener("hashchange", stop, { once: true });
+}
 function layoutSwitch() {
   return `<div class="lay" role="group" aria-label="Layout">${LAYOUTS.map(([k, t, i]) => `<button type="button" data-lay="${k}" class="${LAY === k ? "on" : ""}" aria-pressed="${LAY === k}" title="${t} view"><span aria-hidden="true">${i}</span> ${t}</button>`).join("")}</div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-lay]"); if (!b) return;
   LAY = b.dataset.lay; document.documentElement.dataset.lay = LAY; try { localStorage.setItem("jm_layout", LAY); } catch {}
   $$("[data-lay]").forEach(x => { x.classList.toggle("on", x.dataset.lay === LAY); x.setAttribute("aria-pressed", x.dataset.lay === LAY); }); });
-const QUICK = ["Iono", "Boss's Orders", "Buddy-Buddy Poffin", "Raikou", "Gardevoir ex", "Dragapult ex", "JP", "Full Art"];
+// quick filter chips: [label, state patch]
+const QUICK = [["⚔ Playables", { play: "1" }, "Standard-legal (regulation H, I, J + basic Energy)"], ["Trainers", { type: "Trainer" }], ["Pokémon", { type: "Pokémon" }], ["Energy", { type: "Energy" }],
+  ["Under S$1", { max: "1" }], ["Japanese", { lang: "JP" }], ["NM", { cond: "NM" }]];
 document.addEventListener("keydown", e => { if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement.tagName)) { const q = $("#fq"); if (q) { e.preventDefault(); q.focus(); } } });
 function filterBar(st) {
   return `<div class="filters">
@@ -1629,6 +1791,8 @@ function filterBar(st) {
     <select id="fl" aria-label="Language"><option value="">Any language</option>${LANGS.map(x => `<option ${st.lang === x ? "selected" : ""}>${x}</option>`).join("")}</select>
     <select id="fc" aria-label="Condition"><option value="">Any condition</option>${CONDS.slice(0, 4).map(x => `<option value="${x}" ${st.cond === x ? "selected" : ""}>${x} or better</option>`).join("")}</select>
     <input type="number" id="fm" min="0" step="0.5" placeholder="Max S$" value="${esc(st.max || "")}" aria-label="Max price">
+    <select id="fp" aria-label="Format"><option value="">Any format</option><option value="1" ${st.play ? "selected" : ""}>⚔ Standard playables</option></select>
+    <select id="ft" aria-label="Card type"><option value="">Any type</option>${["Pokémon", "Trainer", "Energy"].map(t => `<option ${st.type === t ? "selected" : ""}>${t}</option>`).join("")}</select>
     <select id="fs" aria-label="Sort"><option value="new">Newest</option><option value="price_asc" ${st.sort === "price_asc" ? "selected" : ""}>Price: low to high</option><option value="price_desc" ${st.sort === "price_desc" ? "selected" : ""}>Price: high to low</option></select>
   </div>`;
 }
@@ -1645,19 +1809,23 @@ async function listingsView(el, st) {
       more.style.display = rows.length === 48 ? "inline-flex" : "none";
     } catch (e) { fail(grid, e); }
   }
-  const upd = () => { st.q = $("#fq", el).value; st.lang = $("#fl", el).value; st.cond = $("#fc", el).value; st.max = +$("#fm", el).value || null; st.sort = $("#fs", el).value; load(true); };
+  const upd = () => { st.q = $("#fq", el).value; st.lang = $("#fl", el).value; st.cond = $("#fc", el).value; st.max = +$("#fm", el).value || null; st.sort = $("#fs", el).value; st.play = $("#fp", el).value; st.type = $("#ft", el).value; load(true); };
   $("#fq", el).oninput = debounce(upd, 350);
-  ["#fl", "#fc", "#fm", "#fs"].forEach(s => $(s, el).onchange = upd);
+  ["#fl", "#fc", "#fm", "#fs", "#fp", "#ft"].forEach(s => $(s, el).onchange = upd);
   more.onclick = () => load(false);
-  $$("#quick [data-q]", el).forEach(b => b.onclick = () => { const on = b.classList.contains("on"); $$("#quick [data-q]", el).forEach(x => x.classList.remove("on"));
-    $("#fq", el).value = on ? "" : b.dataset.q; if (!on) b.classList.add("on"); upd(); });
+  wireSelect(el, () => load(true));
+  const ids = { play: "#fp", type: "#ft", max: "#fm", lang: "#fl", cond: "#fc" };
+  const syncChips = () => $$("#quick [data-qi]", el).forEach(b => { const [, f] = QUICK[+b.dataset.qi]; b.classList.toggle("on", Object.entries(f).every(([k, v]) => $(ids[k], el).value === v)); });
+  $$("#quick [data-qi]", el).forEach(b => b.onclick = () => { const [, f] = QUICK[+b.dataset.qi], on = b.classList.contains("on");
+    Object.entries(f).forEach(([k, v]) => { $(ids[k], el).value = on ? "" : v; }); syncChips(); upd(); });
+  $$(".filters select, .filters input", el).forEach(i => i.addEventListener("change", syncChips)); syncChips();
   load(true);
 }
 const browseState = { q: "", lang: "", cond: "", max: null, sort: "new" };
 function viewBrowse() {
   app().innerHTML = `<div class="hero"><h1>Pokémon cards from local players</h1>
     <p class="sub">Playables, janks and binder pulls from collectors around Singapore. Building a deck? <a href="#deck">Paste your list</a> to see who has what.</p></div>
-    ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick">${QUICK.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>${layoutSwitch()}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
+    ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick">${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div>${selectButton(false)}${layoutSwitch()}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
 }
 async function viewSeller(id) {
@@ -1676,7 +1844,7 @@ async function viewSeller(id) {
       ${p.carousell ? `<a class="btn sm" target="_blank" rel="noopener" href="https://www.carousell.sg/u/${esc(p.carousell)}/">Carousell</a>` : ""}
       <button class="btn sm" id="shareB">Copy profile link</button>${S.user?.id === id ? `<a class="btn sm" href="#me">Edit my profile</a>` : ""}</div>
       <h2 style="margin:18px 0 8px">Cards for sale</h2>
-      ${filterBar(st)}<div class="qrow"><span></span>${layoutSwitch()}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
+      ${filterBar(st)}<div class="qrow"><span style="flex:1"></span>${selectButton(S.user?.id === id)}${layoutSwitch()}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
     $("#shareB").onclick = async () => toast(await copy(location.href) ? "Link copied" : location.href);
     $$("[data-sanc]", el).forEach(b => b.onclick = () => sanctionDialog({ id, display_name: p.display_name }, b.dataset.sanc, +b.dataset.days || 0));
     listingsView(el, st);
@@ -2027,7 +2195,8 @@ function sellOne(el) {
     if (!(row.qty >= 1 && row.qty <= 999)) return toast("Quantity must be 1-999");
     if ($("#pr").value === "" || !(row.price >= 0)) return toast("Add a price");
     if (row.set_code && !/^[A-Za-z0-9-]{1,12}$/.test(row.set_code)) return toast("Set code: letters/numbers only (e.g. TEF)");
-    if (picked) { row.image_url = picked.images?.small || undefined; row.ext_card_id = picked.id; const m = CardDB.marketUSD(picked, row.variant); if (m != null) row.market_usd = m; }
+    if (picked) { row.image_url = picked.images?.small || undefined; row.ext_card_id = picked.id; const m = CardDB.marketUSD(picked, row.variant); if (m != null) row.market_usd = m;
+      Object.assign(row, cardFacts(picked)); await markReprints([row]); }
     const btn = $("#sub"); btn.disabled = true;
     try {
       if (photo) row.image_url = await S.be.upload(S.user.id, photo);
@@ -2291,8 +2460,9 @@ function sellBulk(el) {
         set_code: okCode(c ? (c.set.ptcgoCode || it.set_code) : it.set_code), card_number: String(c?.number || it.number || "").slice(0, 16) || undefined,
         lang: it.lang, condition: it.condition, variant: (it.variant || "Normal").slice(0, 30), qty: it.qty, price: it._price,
         image_url: c?.images?.small, ext_card_id: c?.id, market_usd: it._mktUSD != null ? Math.round(it._mktUSD * 100) / 100 : undefined,
-        notes: (it.notes || "").slice(0, 300) || undefined };
+        notes: (it.notes || "").slice(0, 300) || undefined, ...cardFacts(c) };
     });
+    await markReprints(rows);
     let old = [];
     if (st.mode === "replace") {
       old = (await S.be.mine(S.user.id)).filter(l => l.status === "active").map(l => l.id);
@@ -2355,9 +2525,11 @@ async function viewMe() {
     if (!rows.length) { $("#ml").innerHTML = `<div class="empty">No listings yet. <a href="#sell">List your first cards</a>.</div>`; return; }
     const live = rows.filter(r => r.status === "active" && new Date(r.expires_at) > now);
     $("#ml").innerHTML = `<p class="note">${live.length} live · ${rows.length - live.length} sold, hidden or expired · value listed ${sgd(live.reduce((t, r) => t + r.price * r.qty, 0))}</p>
-      <div class="panel tbl"><table><tr><th>Card</th><th class="right">Qty</th><th class="right">Price S$</th><th>Status</th><th></th></tr>
+      <div class="bulk" id="bulk"><label><input type="checkbox" id="mAll"> All</label><span id="mN" class="small">None selected</span>
+        <button class="btn sm" data-bulk="sold" disabled>Mark sold</button><button class="btn sm" data-bulk="hidden" disabled>Hide</button><button class="btn sm" data-bulk="active" disabled>Relist</button><button class="btn sm bad" data-bulk="delete" disabled>Delete</button></div>
+      <div class="panel tbl"><table><tr><th style="width:28px"></th><th>Card</th><th class="right">Qty</th><th class="right">Price S$</th><th>Status</th><th></th></tr>
       ${rows.map(r => { const exp = new Date(r.expires_at) <= now, days = Math.max(0, Math.ceil((new Date(r.expires_at) - now) / 864e5));
-        return `<tr data-id="${esc(r.id)}"><td>${esc(r.card_name)} <span class="small">${esc(r.set_code || "")} ${esc(r.card_number || "")} · ${esc(r.lang)} · ${esc(r.condition)}${r.status === "active" ? (exp ? " · <b>expired</b>" : ` · ${days}d left`) : ""}</span>${r.mod_hold ? `<div class="small" style="color:var(--warn)">⏸ Paused by moderation: ${esc(r.mod_note || "under review")} <a href="#" data-contact>Contact us</a></div>` : ""}</td>
+        return `<tr data-id="${esc(r.id)}"><td><input type="checkbox" data-m aria-label="Select ${esc(r.card_name)}"></td><td>${esc(r.card_name)} <span class="small">${esc(r.set_code || "")} ${esc(r.card_number || "")} · ${esc(r.lang)} · ${esc(r.condition)}${r.status === "active" ? (exp ? " · <b>expired</b>" : ` · ${days}d left`) : ""}</span>${r.mod_hold ? `<div class="small" style="color:var(--warn)">⏸ Paused by moderation: ${esc(r.mod_note || "under review")} <a href="#" data-contact>Contact us</a></div>` : ""}</td>
           <td class="n"><input class="qtyin" type="number" min="1" max="999" value="${esc(r.qty)}" data-k="qty"></td>
           <td class="n"><input class="qtyin" type="number" min="0" step="0.05" value="${Number(r.price).toFixed(2)}" data-k="price"></td>
           <td><select data-k="status">${["active", "sold", "hidden"].map(s => `<option ${r.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></td>
@@ -2371,7 +2543,17 @@ async function viewMe() {
         const patch = { [k]: v }; if (k === "status" && v === "active") patch.expires_at = expiry();
         try { await S.be.update(id, patch); toast("Saved"); } catch (e) { toast(e.message); }
       });
-      $("[data-del]", tr).onclick = async () => { if (!(await ask(`Delete ${tr.querySelector("td").firstChild.textContent.trim()}?`))) return; try { await S.be.remove(id); tr.remove(); toast("Deleted"); } catch (e) { toast(e.message); } };
+      $("[data-del]", tr).onclick = async () => { if (!(await ask(`Delete ${tr.children[1].firstChild.textContent.trim()}?`))) return; try { await S.be.remove(id); tr.remove(); toast("Deleted"); } catch (e) { toast(e.message); } };
+    });
+    const sel = () => $$("#ml [data-m]:checked").map(c => { const id = c.closest("tr").dataset.id; return isNaN(+id) ? id : +id; });
+    const upd = () => { const n = sel().length; $("#mN").textContent = n ? `${n} selected` : "None selected"; $$("#bulk [data-bulk]").forEach(b => b.disabled = !n); $("#mAll").checked = n && n === $$("#ml [data-m]").length; };
+    $$("#ml [data-m]").forEach(c => c.onchange = upd);
+    $("#mAll").onchange = e => { $$("#ml [data-m]").forEach(c => c.checked = e.target.checked); upd(); };
+    $$("#bulk [data-bulk]").forEach(b => b.onclick = async () => {
+      const ids = sel(), what = b.dataset.bulk; if (!ids.length) return;
+      if (what === "delete" && !(await ask(`Delete ${ids.length} listing${ids.length > 1 ? "s" : ""}?`, "Delete"))) return;
+      try { if (what === "delete") await S.be.removeMany(ids); else for (const id of ids) await S.be.update(id, what === "active" ? { status: "active", expires_at: expiry() } : { status: what });
+        toast(`${what === "delete" ? "Deleted" : "Updated"} ${ids.length}`); viewMe(); } catch (e) { toast(e.message, 5000); }
     });
   } catch (e) { fail($("#ml"), e); }
 }

@@ -54,3 +54,10 @@ drop trigger if exists auth_no_passwords on auth.users;
 create trigger auth_no_passwords before insert or update of encrypted_password on auth.users for each row execute function private.no_passwords();
 
 revoke execute on function private.log_auth_event(), private.log_account_delete(), private.log_profile(), private.no_passwords() from public, anon, authenticated;
+
+-- Standard playables (card type + regulation mark recorded when listing)
+alter table public.listings add column if not exists supertype text check (supertype in ('Pokémon','Trainer','Energy'));
+alter table public.listings add column if not exists regulation_mark text check (regulation_mark ~ '^[A-Z]$');
+alter table public.listings add column if not exists playable boolean not null default false;
+create index if not exists listings_playable_idx on public.listings (playable) where playable;
+create index if not exists listings_supertype_idx on public.listings (supertype);
