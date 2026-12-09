@@ -1990,12 +1990,13 @@ const DexDB = {
   _cards: new Map(),
   async json(path) { const r = await fetch(`${TCGDEX}/${path}`); if (!r.ok) throw new Error("card database: " + r.status); return r.json(); },
   async sets(lang) {   // newest series first; inside a series, highest set number first
-    const k = `jm_dex_${lang}`; let s = store.get(k, 24 * 7); if (s) return s;
+    const k = `jm_dex2_${lang}`; let s = store.get(k, 24 * 7); if (s) return s;
     const series = await this.json(`${lang}/series`);
     const full = await Promise.all(series.map((x, i) => this.json(`${lang}/series/${encodeURIComponent(x.id)}`).then(d => ({ ...d, i })).catch(() => ({ ...x, i, sets: [] }))));
     const rank = id => { const i = SERIES_RANK.findIndex(r => r.toLowerCase() === String(id).toLowerCase()); return i < 0 ? 99 : i; };
     s = full.sort((a, b) => rank(a.id) - rank(b.id) || b.i - a.i).flatMap(x => (x.sets || []).slice()
-      .sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true, sensitivity: "base" }))
+      .sort((a, b) => { const n = x => { const m = String(x.id).match(/^[A-Za-z]+(\d+)/); return m ? +m[1] : -1; };   // main sets (SV8, SV8a) before decks/promos (SVK, SV-P)
+        return n(b) - n(a) || b.id.localeCompare(a.id, undefined, { numeric: true, sensitivity: "base" }); })
       .map(t => ({ id: t.id, name: t.name, series: x.name || x.id, total: t.cardCount?.total || 0 })));
     if (s.length) store.set(k, s); return s;
   },
