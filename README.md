@@ -113,9 +113,9 @@ Fill in `CONFIG.DONATE` near the top of `index.html`. Anything left `""` is hidd
 - **Ko-fi (cards, Apple Pay, Google Pay):** Ko-fi pays out through PayPal *or* Stripe. Connect Stripe as an individual with your Singapore bank account; no PayPal needed. Put your page link in `KOFI_URL`.
 - **Crypto:** add one line per coin to `CRYPTO`, always with the network, e.g. `{ coin: "USDT", network: "Tron (TRC20)", address: "T..." }`. Each gets a Copy button, a QR code and a "send only on this network" warning. Double-check every address character by character; a wrong one can't be reversed.
 
-## Light / dark mode
+## Themes
 
-Dark (black) is the default. The ☀/☾ button in the header switches modes and remembers the choice on that device.
+Dark (black) is the default. The ball button in the header opens a theme menu: **Dark**, **Light**, **Poké Ball**, **Master Ball** and **Dream Ball**. The choice is remembered on that device.
 
 ## Contact us
 
@@ -154,13 +154,13 @@ Setup: run `supabase/agent.sql` after `schema.sql`, add yourself to `public.admi
 
 - **No passwords.** Login is by one-time email code only; `supabase/activity.sql` clears any stored password hashes and blanks them on every save.
 - **Activity** (Moderation → Activity): every account with email, join date, last login and listing count, plus a timeline of sign-ups, first logins, new seller profiles and deletions.
-- **Layouts:** buyers can switch between **Cards**, **List** (compact rows) and **Binder** (photo grid with price and quick-add on the card); the choice is remembered per device.
+- **Layouts:** buyers can switch between **Cards**, **Compact** and **List**; the choice is remembered per device.
 
 ## Playables, selecting and more layouts
 
 - **Standard playables:** listings record the card's type (Pokémon/Trainer/Energy) and regulation mark from the card database. A listing is "playable" if its mark is in `CONFIG.STANDARD_MARKS` (H, I, J for 2026-27), it's basic Energy, or it's a Trainer/Energy with a legal reprint. Buyers filter with **⚔ Playables** and the type chips; playable cards carry a **STD** badge. Update `STANDARD_MARKS` after each rotation.
 - **Select & delete:** admins can select any listings on browse pages; sellers can select their own on their profile page. My listings has checkboxes with Mark sold / Hide / Relist / Delete.
-- **Layouts:** Cards, Compact, Binder, Showcase, List and Table.
+- **Layouts:** Cards, Compact and List.
 
 ## Meetups, offers, vacation mode, alerts, card designs
 

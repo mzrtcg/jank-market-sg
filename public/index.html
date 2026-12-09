@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark light">
-<script>try{var t=localStorage.getItem("jm_theme");if(t==="light"||t==="pokeball")document.documentElement.dataset.theme="light";if(t==="pokeball")document.documentElement.dataset.skin="pokeball"}catch(e){}</script>
+<script>try{var t=localStorage.getItem("jm_theme"),d=document.documentElement,b=/^(pokeball|masterball|dreamball)$/.test(t);if(t==="light"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jank Market SG</title>
 <meta name="description" content="Buy and sell Pokémon TCG cards in Singapore. Paste a decklist, see who has the cards locally.">
@@ -15,22 +15,31 @@
  --ok:#1c7c3c;--okbg:#e6f4ea;--warn:#8a5a00;--warnbg:#fff4d6;--bad:#b3261e;--badbg:#fde8e7}
 :root[data-theme=light] .btn.pri{color:#fff}
 :root[data-theme=light] .btn.on,:root[data-theme=light] .sstep .num{color:#fff}
-/* ===== Pokéball skin: red top, black band, white body ===== */
-:root[data-skin=pokeball]{--bg:#f3f3f3;--card:#fff;--card2:#f2f2f2;--ink:#111;--ink2:#333;--mut:#666;--line:#d9d9d9;--acc:#e3350d;--acc2:#fde7e2;
- --ok:#1c7c3c;--okbg:#e6f4ea;--bad:#b3261e;--badbg:#fde8e7}
-:root[data-skin=pokeball] header{background:#e3350d!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-bottom:6px solid #111;color:#fff;position:sticky}
-:root[data-skin=pokeball] header::after{content:"";position:absolute;left:50%;bottom:-17px;width:20px;height:20px;transform:translateX(-50%);border-radius:50%;background:#fff;border:6px solid #111;box-shadow:0 0 0 3px #fff inset;pointer-events:none;z-index:1}
-:root[data-skin=pokeball] .brand,:root[data-skin=pokeball] .brand span{color:#fff}
-:root[data-skin=pokeball] .brand svg rect{fill:#fff}:root[data-skin=pokeball] .brand svg path{fill:#e3350d}
-:root[data-skin=pokeball] header .btn.ghost{color:#fff}
-:root[data-skin=pokeball] header .btn:not(.ghost){background:#fff;color:#111;border-color:#111}
-@media (min-width:641px){:root[data-skin=pokeball] nav a{color:rgba(255,255,255,.88)}:root[data-skin=pokeball] nav a:hover{color:#fff}
- :root[data-skin=pokeball] nav a.on{background:#fff;color:#e3350d}}
-@media (max-width:640px){:root[data-skin=pokeball] nav{border-top:5px solid #111;background:#fff}:root[data-skin=pokeball] nav a.on{color:#e3350d}
- :root[data-skin=pokeball] header::after{display:none}}
-:root[data-skin=pokeball] .panel,:root[data-skin=pokeball] .lcard{border-color:#cfcfcf}
-:root[data-skin=pokeball] .eyebrow,:root[data-skin=pokeball] .shero h1 .acc{color:#e3350d}
-:root[data-skin=pokeball] .sside{border:2px solid #111;box-shadow:0 4px 0 #111}
+/* ===== Poké Ball skins: coloured top, black band with the button, white body ===== */
+:root[data-ball][data-skin=pokeball]{--bg:#f3f3f3;--card2:#f2f2f2;--ink:#111;--ink2:#333;--mut:#666;--line:#d9d9d9;--acc:#e3350d;--acc2:#fde7e2;--top:#e3350d;--topbg:#e3350d}
+:root[data-ball][data-skin=masterball]{--bg:#f5f2f9;--card2:#f1edf7;--ink:#17111f;--ink2:#3a3045;--mut:#6c6377;--line:#ddd5e8;--acc:#7b3fb5;--acc2:#efe4fa;--top:#6b2fa0;
+ --topbg:radial-gradient(circle at 14% 135%,#e0408f 0 44px,transparent 45px),radial-gradient(circle at 86% 135%,#e0408f 0 44px,transparent 45px),#6b2fa0}
+:root[data-ball][data-skin=dreamball]{--bg:#fff6fa;--card2:#fdeef5;--ink:#221420;--ink2:#4a3446;--mut:#7a6475;--line:#f0d6e3;--acc:#c72c7a;--acc2:#fde3ef;--top:#e0569b;
+ --topbg:radial-gradient(ellipse 150px 26px at 30% 118%,rgba(156,42,138,.75) 0 98%,transparent),radial-gradient(ellipse 150px 26px at 72% -18%,rgba(156,42,138,.75) 0 98%,transparent),radial-gradient(ellipse 70px 14px at 50% 118%,rgba(91,143,214,.7) 0 98%,transparent),#e0569b}
+:root[data-ball]{--card:#fff;--ok:#1c7c3c;--okbg:#e6f4ea;--bad:#b3261e;--badbg:#fde8e7}
+:root[data-ball] header{background:var(--topbg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-bottom:6px solid #111;color:#fff}
+:root[data-ball] header::after{content:"";position:absolute;left:50%;bottom:-17px;width:20px;height:20px;transform:translateX(-50%);border-radius:50%;background:#fff;border:6px solid #111;box-shadow:0 0 0 3px #fff inset;pointer-events:none;z-index:1}
+:root[data-ball] .brand,:root[data-ball] .brand span{color:#fff}
+:root[data-ball] .brand svg rect{fill:#fff}:root[data-ball] .brand svg path{fill:var(--top)}
+:root[data-ball] header .btn.ghost{color:#fff}
+:root[data-ball] header .btn:not(.ghost){background:#fff;color:#111;border-color:#111}
+@media (min-width:641px){:root[data-ball] nav a{color:rgba(255,255,255,.9)}:root[data-ball] nav a:hover{color:#fff;background:rgba(255,255,255,.14)}
+ :root[data-ball] nav a.on{background:#fff;color:var(--acc)}}
+@media (max-width:640px){:root[data-ball] nav{border-top:5px solid #111;background:#fff}:root[data-ball] nav a.on{color:var(--acc)}:root[data-ball] header::after{display:none}}
+:root[data-ball] .panel,:root[data-ball] .lcard{border-color:color-mix(in srgb,var(--line) 70%,#999)}
+:root[data-ball] .eyebrow,:root[data-ball] .shero h1 .acc{color:var(--acc)}
+:root[data-ball] .sside{border:2px solid #111;box-shadow:0 4px 0 #111}
+/* theme menu */
+.hbtns{position:relative}
+.tsw{display:inline-block;width:20px;height:20px;border-radius:50%;flex:none;border:2px solid #111;background:linear-gradient(to bottom,var(--t1) 0 42%,#111 42% 58%,var(--t2) 58%);box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+#themeMenu{position:absolute;right:0;top:calc(100% + 8px);z-index:40;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);padding:6px;min-width:180px;display:flex;flex-direction:column}
+#themeMenu button{all:unset;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px}
+#themeMenu button:hover,#themeMenu button:focus-visible{background:var(--card2)}
 .hbtns{display:flex;gap:4px;align-items:center}
 .hbtns .btn{padding:5px 8px}
 .qr{background:#fff;padding:10px;border-radius:10px;display:inline-block;line-height:0;flex:none;width:max-content}
@@ -267,7 +276,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
   .filters>select,.filters>input[type=number]{flex:1 1 calc(50% - 4px)}
 }
 
-/* ===== listing layouts: cards (default) / list / binder ===== */
+/* ===== listing layouts: cards (default) / compact / list ===== */
 .qrow{display:flex;align-items:center;gap:10px;margin:-4px 0 14px}
 .qrow .quick{flex:1 1 auto;margin:0;min-width:0}
 .lay{display:inline-flex;flex:none;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
@@ -301,39 +310,12 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 :root[data-lay=list] .lcard .foot .seller{flex:1 1 auto;padding-top:3px;padding-bottom:3px}
 :root[data-lay=list] .lcard .foot .actions{flex:none;width:auto}
 :root[data-lay=list] .lcard .foot .actions .btn.pri{padding:6px 14px}
-/* binder */
-:root[data-lay=binder] #grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-:root[data-lay=binder] .lcard{border-radius:12px}
-:root[data-lay=binder] .lcard .img{padding:6px}
-:root[data-lay=binder] .lcard .img img{padding:2px}
-:root[data-lay=binder] .pp{display:block;position:absolute;left:8px;bottom:8px;z-index:1;font-weight:800;font-size:14px;letter-spacing:-.01em;padding:4px 9px;border-radius:99px;background:rgba(0,0,0,.72);color:#fff;backdrop-filter:blur(6px);font-variant-numeric:tabular-nums}
-:root[data-lay=binder] .qa{display:grid;place-items:center;position:absolute;right:8px;bottom:8px;z-index:1;width:32px;height:32px;border-radius:50%;border:none;cursor:pointer;background:var(--acc);color:#04130d;font:800 20px/1 system-ui;box-shadow:0 4px 12px rgba(0,0,0,.35)}
-:root[data-theme=light][data-lay=binder] .qa{color:#fff}
-:root[data-lay=binder] .admo{right:auto;left:8px;bottom:auto;top:36px}
-:root[data-lay=binder] .ov .chip{font-size:10.5px;padding:1px 6px}
-:root[data-lay=binder] .lcard .body{padding:7px 9px 9px;gap:0}
-:root[data-lay=binder] .lcard .name{font-size:13px;min-height:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-:root[data-lay=binder] .lcard .meta{font-size:11.5px}
-:root[data-lay=binder] .lcard .price,:root[data-lay=binder] .lcard .mk,:root[data-lay=binder] .lcard .note,:root[data-lay=binder] .lcard .actions{display:none}
-:root[data-lay=binder] .lcard .foot{padding-top:6px}
-:root[data-lay=binder] .lcard .seller{padding:3px 7px 3px 3px;font-size:11.5px}
-:root[data-lay=binder] .lcard .seller .sa{display:none}
 @media (max-width:640px){
   .qrow{flex-wrap:wrap}
   .qrow .quick{flex-basis:100%}
   .lay{margin-left:auto}
   :root[data-lay=list] #grid{grid-template-columns:1fr}
   :root[data-lay=list] .lcard .img{flex-basis:64px}
-  :root[data-lay=binder] #grid{grid-template-columns:repeat(3,1fr);gap:6px}
-  :root[data-lay=binder] .lcard .img{padding:4px}
-  :root[data-lay=binder] .pp{font-size:12px;padding:3px 7px;left:5px;bottom:5px}
-  :root[data-lay=binder] .qa{width:26px;height:26px;font-size:17px;right:5px;bottom:5px}
-  :root[data-lay=binder] .ov{display:none}
-  :root[data-lay=binder] .lcard .body{padding:5px 6px 6px}
-  :root[data-lay=binder] .lcard .name{font-size:12px}
-  :root[data-lay=binder] .lcard .meta{font-size:10.5px}
-  :root[data-lay=binder] .lcard .seller .sn{font-size:10.5px}
-  :root[data-lay=binder] .lcard .seller .chev{display:none}
 }
 
 /* ===== selection, STD badge ===== */
@@ -368,57 +350,11 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 :root[data-lay=compact] .lcard .seller{background:none;border:none;padding:0;font-size:11px}
 :root[data-lay=compact] .lcard .seller .av{width:18px;height:18px;font-size:9px}
 :root[data-lay=compact] .lcard .actions .btn.pri{padding:5px 8px;font-size:12px}
-/* showcase: big photo beside the details */
-:root[data-lay=showcase] #grid{grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:14px}
-:root[data-lay=showcase] .lcard{flex-direction:row;border-radius:18px}
-:root[data-lay=showcase] .lcard:hover{transform:translateY(-2px)}
-:root[data-lay=showcase] .lcard .img{flex:0 0 44%;padding:12px}
-:root[data-lay=showcase] .lcard .body{padding:16px 18px;gap:4px}
-:root[data-lay=showcase] .lcard .name{font-size:19px;min-height:0;letter-spacing:-.015em}
-:root[data-lay=showcase] .lcard .meta{font-size:13px;white-space:normal}
-:root[data-lay=showcase] .lcard .price{font-size:28px;margin-top:10px}
-:root[data-lay=showcase] .lcard .note{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;font-size:13px;margin-top:4px}
-:root[data-lay=showcase] .lcard .actions .btn.pri{padding:10px 16px;font-size:14px}
-/* table: spreadsheet rows */
-:root[data-lay=table] #grid{grid-template-columns:1fr;gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
-:root[data-lay=table] .lcard{display:grid;grid-template-columns:38px minmax(0,2.2fr) minmax(0,1.8fr) 84px 92px minmax(0,1.3fr) 104px;align-items:center;column-gap:12px;
-  border:none;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:5px 10px;background:transparent}
-:root[data-lay=table] .lcard:last-child{border-bottom:none}
-:root[data-lay=table] .lcard:hover{transform:none;background:var(--card2)}
-:root[data-lay=table] .lcard:nth-child(even){background:color-mix(in srgb,var(--card2) 45%,transparent)}
-:root[data-lay=table] .lcard .img{grid-column:1;padding:0;font-size:0;background:none;aspect-ratio:auto;overflow:visible}
-:root[data-lay=table] .lcard .img img{position:static;width:30px;height:42px;padding:0;object-fit:cover;border-radius:3px}
-:root[data-lay=table] .lcard:hover .img img{transform:scale(2.6);transform-origin:left center;position:relative;z-index:5;box-shadow:0 6px 20px rgba(0,0,0,.5)}
-:root[data-lay=table] .ov,:root[data-lay=table] .admo,:root[data-lay=table] .lcard .note{display:none}
-:root[data-lay=table] .lpick{top:50%;right:auto;left:2px;transform:translateY(-50%)}
-:root[data-lay=table] .lcard .body,:root[data-lay=table] .lcard .foot{display:contents}
-:root[data-lay=table] .lcard .name{grid-column:2;min-height:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
-:root[data-lay=table] .lc{display:inline}
-:root[data-lay=table] .lcard .meta{grid-column:3}
-:root[data-lay=table] .lcard .price{grid-column:4;margin:0;font-size:15px;text-align:right}
-:root[data-lay=table] .lcard .price small{display:block;font-size:11px}
-:root[data-lay=table] .lcard .mk{grid-column:5;text-align:right}
-:root[data-lay=table] .lcard .seller{grid-column:6;background:none;border:none;padding:0}
-:root[data-lay=table] .lcard .seller .sa,:root[data-lay=table] .lcard .seller .chev{display:none}
-:root[data-lay=table] .lcard .actions{grid-column:7;justify-content:flex-end}
-:root[data-lay=table] .lcard .actions .btn.pri{padding:5px 10px}
-@media (max-width:900px){
-  :root[data-lay=showcase] #grid{grid-template-columns:1fr}
-  :root[data-lay=table] .lcard{grid-template-columns:34px minmax(0,1fr) auto auto;grid-template-areas:"img name price act" "img meta price act";row-gap:0;padding:6px 8px}
-  :root[data-lay=table] .lcard .img{grid-area:img}:root[data-lay=table] .lcard .name{grid-area:name;font-size:13px}
-  :root[data-lay=table] .lcard .meta{grid-area:meta;font-size:11px}:root[data-lay=table] .lcard .price{grid-area:price;font-size:14px}
-  :root[data-lay=table] .lcard .actions{grid-area:act}:root[data-lay=table] .lcard .mk,:root[data-lay=table] .lcard .seller,:root[data-lay=table] [data-report]{display:none}
-  :root[data-lay=table] .lcard:hover .img img{transform:none}
-}
 @media (max-width:640px){
   .lay{overflow-x:auto;max-width:100%;scrollbar-width:none}.lay::-webkit-scrollbar{display:none}
   .lay button{padding:6px 9px}
   :root[data-lay=compact] #grid{grid-template-columns:repeat(3,1fr);gap:6px}
   :root[data-lay=compact] .lcard .seller{display:none}
-  :root[data-lay=showcase] .lcard .img{flex-basis:42%;padding:8px}
-  :root[data-lay=showcase] .lcard .body{padding:10px 12px}
-  :root[data-lay=showcase] .lcard .name{font-size:15px}:root[data-lay=showcase] .lcard .price{font-size:21px;margin-top:4px}
-  :root[data-lay=showcase] .lcard .seller .sa{display:none}
   .selbar{left:10px;right:10px;transform:none;bottom:calc(78px + env(safe-area-inset-bottom));justify-content:space-between;padding-left:12px}
   .selbar #selAll{display:none}
 }
@@ -443,7 +379,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .lcard .actions .btn{white-space:nowrap}
 .lcard .actions [data-offer]{flex:0 0 auto;padding-left:9px;padding-right:9px}
 .lcard .actions [data-report]{flex:0 0 28px!important;padding-left:0;padding-right:0}
-:root[data-lay=compact] [data-offer],:root[data-lay=table] [data-offer]{display:none}
+:root[data-lay=compact] [data-offer]{display:none}
 .oprice{margin:6px 0 2px}
 .chip.ost-open,.chip.ost-countered{background:var(--warnbg);color:var(--warn)}
 .chip.ost-accepted{background:var(--okbg);color:var(--ok)}
@@ -1640,18 +1576,27 @@ function seedDemo() {
 const S = { be: null, user: null, profile: null, tray: new Map() };   // tray: sellerId -> {seller, items: Map(listingId -> {l, qty})}
 
 /* ===== theme + donations ===== */
-// three themes, cycled by the header button: dark -> light -> Pokéball (red / white / black) -> dark
-const THEMES = { dark: ["☀", "Switch to light mode"], light: ["◓", "Switch to Pokéball theme"], pokeball: ["☾", "Switch to dark mode"] };
+// themes: dark, light, and three Poké Ball skins (light base + coloured header). Picked from the header menu.
+const THEMES = [["dark", "Dark", "#000", "#000"], ["light", "Light", "#fff", "#fff"], ["pokeball", "Poké Ball", "#e3350d", "#fff"], ["masterball", "Master Ball", "#6b2fa0", "#fff"], ["dreamball", "Dream Ball", "#e0569b", "#ffe3f0"]];
+const BALLS = ["pokeball", "masterball", "dreamball"];
 function setTheme(t) {
-  if (!THEMES[t]) t = "dark";
-  const de = document.documentElement;
+  if (!THEMES.some(x => x[0] === t)) t = "dark";
+  const de = document.documentElement, ball = BALLS.includes(t);
   if (t === "dark") delete de.dataset.theme; else de.dataset.theme = "light";
-  if (t === "pokeball") de.dataset.skin = "pokeball"; else delete de.dataset.skin;
+  if (ball) { de.dataset.skin = t; de.dataset.ball = ""; } else { delete de.dataset.skin; delete de.dataset.ball; }
   try { localStorage.setItem("jm_theme", t); } catch {}
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "dark" ? "#000000" : t === "pokeball" ? "#e3350d" : "#ffffff";
-  const b = $("#themeBtn"); b.textContent = THEMES[t][0]; b.title = b.ariaLabel = THEMES[t][1];
+  const th = THEMES.find(x => x[0] === t), m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = th[2];
+  const btn = $("#themeBtn"); btn.innerHTML = `<span class="tsw" style="--t1:${th[2]};--t2:${th[3]}"></span>`; btn.title = btn.ariaLabel = `Theme: ${th[1]} (change)`;
 }
-const curTheme = () => document.documentElement.dataset.skin === "pokeball" ? "pokeball" : document.documentElement.dataset.theme === "light" ? "light" : "dark";
+const curTheme = () => document.documentElement.dataset.skin || (document.documentElement.dataset.theme === "light" ? "light" : "dark");
+function themeMenu() {
+  let m = $("#themeMenu"); if (m) { m.remove(); return; }
+  m = document.createElement("div"); m.id = "themeMenu"; m.setAttribute("role", "menu");
+  m.innerHTML = THEMES.map(([k, t, a, b]) => `<button type="button" role="menuitemradio" aria-checked="${curTheme() === k}" data-th="${k}"><span class="tsw" style="--t1:${a};--t2:${b}"></span>${t}${curTheme() === k ? " ✓" : ""}</button>`).join("");
+  $("#themeBtn").parentElement.append(m);
+  m.onclick = e => { const b = e.target.closest("[data-th]"); if (b) { setTheme(b.dataset.th); m.remove(); } };
+  setTimeout(() => document.addEventListener("click", function off(e) { if (!e.target.closest("#themeMenu,#themeBtn")) { $("#themeMenu")?.remove(); document.removeEventListener("click", off); } }));
+}
 const isLight = () => document.documentElement.dataset.theme === "light";
 const DEMO_DONATE = { KOFI_URL: "https://ko-fi.com/", PAYNOW_MOBILE: "91234567", PAYNOW_NAME: "EXAMPLE NAME",
   CRYPTO: [{ coin: "USDT", network: "Tron (TRC20)", address: "TExampleAddressOnlyDoNotSend000000" }] };
@@ -1707,7 +1652,7 @@ function viewDonate() {
 }
 function initChrome() {
   setTheme(curTheme());
-  $("#themeBtn").onclick = () => setTheme({ dark: "light", light: "pokeball", pokeball: "dark" }[curTheme()]);
+  $("#themeBtn").onclick = themeMenu;
   const d = donateCfg(); $("#donBtn").hidden = !d || !!S.user; $("#donBtn").onclick = viewDonate;
 }
 
@@ -2467,8 +2412,9 @@ function reportDialog(l) {
    Browse
    ========================================================================== */
 const ICON_SEARCH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
-const LAYOUTS = [["cards", "Cards", "▦"], ["compact", "Compact", "▪"], ["binder", "Binder", "⊞"], ["showcase", "Showcase", "◧"], ["list", "List", "☰"], ["table", "Table", "▤"]];
+const LAYOUTS = [["cards", "Cards", "▦"], ["compact", "Compact", "▪"], ["list", "List", "☰"]];
 let LAY = "cards"; try { LAY = localStorage.getItem("jm_layout") || "cards"; } catch {}
+if (!LAYOUTS.some(x => x[0] === LAY)) LAY = "cards";
 document.documentElement.dataset.lay = LAY;
 function selectButton(ownOnly) { return S.user && (S.isAdmin || ownOnly) ? `<button type="button" class="btn sm" id="selBtn">☑ Select</button>` : ""; }
 function wireSelect(el, reload) {
@@ -2507,7 +2453,7 @@ document.addEventListener("click", e => { if (!e.target.closest("#minBtn")) retu
 function layoutSwitch() {
   return `<div class="lay" role="group" aria-label="Layout">${LAYOUTS.map(([k, t, i]) => `<button type="button" data-lay="${k}" class="${LAY === k ? "on" : ""}" aria-pressed="${LAY === k}" title="${t} view"><span aria-hidden="true">${i}</span> ${t}</button>`).join("")}</div>`;
 }
-document.addEventListener("click", e => { const b = e.target.closest("[data-lay]"); if (!b) return;
+document.addEventListener("click", e => { const b = e.target.closest("button[data-lay]"); if (!b) return;   // not the <html data-lay> root!
   LAY = b.dataset.lay; document.documentElement.dataset.lay = LAY; try { localStorage.setItem("jm_layout", LAY); } catch {}
   if (LAY !== "cards" && CSTYLE !== "classic") setCardStyle("classic");
   if (location.hash.replace(/^#\/?/, "") === "" || /^(browse|seller-)/.test(location.hash.slice(1))) route();
