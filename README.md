@@ -161,3 +161,13 @@ Setup: run `supabase/agent.sql` after `schema.sql`, add yourself to `public.admi
 - **Standard playables:** listings record the card's type (Pokémon/Trainer/Energy) and regulation mark from the card database. A listing is "playable" if its mark is in `CONFIG.STANDARD_MARKS` (H, I, J for 2026-27), it's basic Energy, or it's a Trainer/Energy with a legal reprint. Buyers filter with **⚔ Playables** and the type chips; playable cards carry a **STD** badge. Update `STANDARD_MARKS` after each rotation.
 - **Select & delete:** admins can select any listings on browse pages; sellers can select their own on their profile page. My listings has checkboxes with Mark sold / Hide / Relist / Delete.
 - **Layouts:** Cards, Compact, Binder, Showcase, List and Table.
+
+## Meetups, offers, vacation mode, alerts, card designs
+
+Run `supabase/marketplace.sql` after `activity.sql`.
+
+- **Meetups:** sellers tick the MRT lines they can meet on, pick a region and list usual spots. Buyers filter by line or region; lines show as coloured dots on listings.
+- **Offers:** buyers tap **Offer** on a listing (price, qty, message). Sellers accept, counter or decline under **Offers**; buyers can accept a counter or withdraw. Once accepted, both see each other's contact buttons. One open offer per buyer per listing, 30 offers a day.
+- **Vacation mode:** in the seller profile, with a return date. Listings drop out of search (enforced in the database) and the profile shows a banner.
+- **Alerts:** **🔔 Alert me** saves the current search and filters; **Alerts** also turns a pasted want list into one alert per card. New matching listings ping the 🔔 bell.
+- **Card designs:** **🎨 Designs** compares Classic, Marketplace, Overlay, Slab, Price tag and Minimal on real listings; choosing one applies it to the Cards layout on that device.
