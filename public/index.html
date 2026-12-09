@@ -114,13 +114,25 @@ h1{font-size:24px;margin:4px 0 4px} h2{font-size:18px;margin:18px 0 8px} h3{font
 .btn.on{background:var(--acc);border-color:var(--acc);color:#04130d}
 .galb{position:absolute;left:6px;bottom:6px;z-index:3;border:0;border-radius:99px;background:rgba(0,0,0,.68);color:#fff;font-size:11px;font-weight:700;padding:3px 8px;cursor:pointer;line-height:1.2}
 .galb:hover{background:rgba(0,0,0,.85)}
-.gal{position:relative}.galmain{display:grid;place-items:center;background:var(--card2);border-radius:12px;min-height:280px}
-.galmain img{max-width:100%;max-height:70vh;object-fit:contain;border-radius:10px}
-.galnav{position:absolute;top:calc(50% - 40px);width:38px;height:38px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:24px;line-height:1;cursor:pointer}
-.galnav.prev{left:6px}.galnav.next{right:6px}
-.galthumbs{display:flex;gap:6px;justify-content:center;margin-top:8px;flex-wrap:wrap}
-.galthumbs button{border:2px solid transparent;border-radius:8px;padding:0;background:none;cursor:pointer;width:52px;height:72px;overflow:hidden}
-.galthumbs button.on{border-color:var(--acc)}.galthumbs img{width:100%;height:100%;object-fit:cover}
+dialog.qvmode{max-width:780px}
+.qv{display:grid;grid-template-columns:auto minmax(220px,1fr);gap:22px;align-items:start}
+.qvframe{position:relative;aspect-ratio:5/7;height:min(58vh,520px);width:auto;max-width:100%;margin:0 auto;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 35%,var(--card2),var(--bg));display:grid;place-items:center}
+.qvframe img{width:100%;height:100%;object-fit:contain}
+.qvnav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:20px;line-height:1;cursor:pointer;opacity:.85}
+.qvnav:hover{opacity:1}.qvnav.prev{left:8px}.qvnav.next{right:8px}
+.qvcount{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.6);color:#fff;font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 8px}
+.qvthumbs{display:flex;gap:6px;justify-content:center;margin-top:10px}
+.qvthumbs button{border:2px solid transparent;border-radius:7px;padding:0;background:var(--card2);cursor:pointer;width:46px;aspect-ratio:5/7;overflow:hidden;opacity:.7}
+.qvthumbs button.on{border-color:var(--acc);opacity:1}.qvthumbs img{width:100%;height:100%;object-fit:cover}
+.qvinfo{display:flex;flex-direction:column;gap:10px;padding-top:2px}
+.qvchips{display:flex;gap:5px;flex-wrap:wrap}
+.qvprice{font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.qvnotes{margin:0;white-space:pre-wrap}
+.qvseller{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:inherit}
+.qvseller:hover{border-color:var(--acc)}.qvseller>span{display:flex;flex-direction:column}
+.qvbtns{display:flex;gap:8px;flex-wrap:wrap}.qvbtns .btn{flex:1 1 auto;padding:9px 14px;font-size:14px}
+.qvfull{color:var(--mut)}
+@media (max-width:640px){.qv{grid-template-columns:1fr;gap:12px}.qvframe{height:min(44vh,400px)}.qvprice{font-size:26px}}
 .pgrid{display:flex;gap:8px;flex-wrap:wrap}
 .pthumb{position:relative;width:76px;height:104px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.pthumb img{width:100%;height:100%;object-fit:cover}
 .pthumb button{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:11px;cursor:pointer}
@@ -2477,16 +2489,33 @@ function galBadge(l) {
   LSEEN.set(String(l.id), l); const n = photosOf(l).length; if (!n) return "";
   return `<button type="button" class="galb" data-gal="${esc(l.id)}" title="${n > 1 ? `See all ${n} photos` : "Zoom in"}" aria-label="${n > 1 ? `See all ${n} photos` : "Zoom in"}">${n > 1 ? `📷 ${n}` : "🔍"}</button>`;
 }
-function gallery(l, start = 0) {
+function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the listing's details
   const pics = photosOf(l); if (!pics.length) return; let i = Math.min(start, pics.length - 1);
-  const body = modal(`${l.card_name}${l.set_code ? ` · ${l.set_code}` : ""}${l.card_number ? ` ${l.card_number}` : ""}`, `<div class="gal"><div class="galmain"><img id="galImg" alt=""></div>
-    ${pics.length > 1 ? `<button class="galnav prev" id="galP" aria-label="Previous photo">‹</button><button class="galnav next" id="galN" aria-label="Next photo">›</button>
-    <div class="galthumbs">${pics.map((u, k) => `<button type="button" data-gi="${k}" aria-label="Photo ${k + 1}"><img src="${esc(u)}" alt=""></button>`).join("")}</div>` : ""}
-    <p class="small" style="text-align:center;margin:6px 0 0"><a id="galOpen" target="_blank" rel="noopener">Open full size ↗</a></p></div>`);
-  const show = k => { i = (k + pics.length) % pics.length; $("#galImg", body).src = pics[i]; $("#galOpen", body).href = pics[i]; $$("[data-gi]", body).forEach(b => b.classList.toggle("on", +b.dataset.gi === i)); };
+  const p = l.profiles || {}, own = l.seller_id === S.user?.id, many = pics.length > 1;
+  const set = [l.set_name || l.set_code, l.card_number && `#${l.card_number}`].filter(Boolean).join(" · ");
+  const dlg = $("#modal"); dlg.classList.add("qvmode"); dlg.addEventListener("close", () => dlg.classList.remove("qvmode"), { once: true });
+  const body = modal(l.card_name, `<div class="qv">
+    <div class="qvleft">
+      <div class="qvframe"><img id="qvImg" alt="">${many ? `<button class="qvnav prev" id="qvP" aria-label="Previous photo">‹</button><button class="qvnav next" id="qvN" aria-label="Next photo">›</button><span class="qvcount" id="qvC"></span>` : ""}</div>
+      ${many ? `<div class="qvthumbs">${pics.map((u, k) => `<button type="button" data-gi="${k}" aria-label="Photo ${k + 1}"><img src="${esc(u)}" alt=""></button>`).join("")}</div>` : ""}
+    </div>
+    <div class="qvinfo">
+      ${set ? `<div class="small">${esc(set)}</div>` : ""}
+      <div class="qvchips"><span class="chip">${esc(l.lang || "EN")}</span><span class="chip">${esc(l.condition || "NM")}</span>${l.variant && l.variant !== "Normal" ? `<span class="chip">${esc(l.variant)}</span>` : ""}${l.playable ? `<span class="chip std">STD</span>` : ""}</div>
+      <div class="qvprice">${sgd(l.price)}<span class="small">${l.qty > 1 ? ` · ${l.qty} available` : ""}</span></div>
+      ${l.notes ? `<p class="small qvnotes">${esc(l.notes)}</p>` : ""}
+      ${p.display_name ? `<a class="qvseller" href="#seller-${encodeURIComponent(l.seller_id)}">${avatar(p)}<span><b>${esc(p.display_name)}</b><span class="small">See their binder →</span></span></a>` : ""}
+      <div class="qvbtns"><button class="btn pri" id="qvAdd">+ Add to message</button>${own ? "" : `<button class="btn" id="qvOffer">Make an offer</button>`}</div>
+      <a class="small qvfull" id="qvFull" target="_blank" rel="noopener">Open photo full size ↗</a>
+    </div></div>`);
+  const show = k => { i = (k + pics.length) % pics.length; $("#qvImg", body).src = pics[i]; $("#qvFull", body).href = pics[i];
+    if (many) { $("#qvC", body).textContent = `${i + 1} / ${pics.length}`; $$("[data-gi]", body).forEach(b => b.classList.toggle("on", +b.dataset.gi === i)); } };
   $$("[data-gi]", body).forEach(b => b.onclick = () => show(+b.dataset.gi));
-  if ($("#galP", body)) { $("#galP", body).onclick = () => show(i - 1); $("#galN", body).onclick = () => show(i + 1); }
-  body.onkeydown = e => { if (e.key === "ArrowLeft") show(i - 1); if (e.key === "ArrowRight") show(i + 1); };
+  if (many) { $("#qvP", body).onclick = () => show(i - 1); $("#qvN", body).onclick = () => show(i + 1);
+    let x0 = null; const f = $(".qvframe", body); f.ontouchstart = e => x0 = e.touches[0].clientX; f.ontouchend = e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); x0 = null; }; }
+  dlg.onkeydown = e => { if (!dlg.classList.contains("qvmode")) return; if (e.key === "ArrowLeft") show(i - 1); if (e.key === "ArrowRight") show(i + 1); };
+  $("#qvAdd", body).onclick = () => { addToTray(l, 1); toast(`Added ${l.card_name} to your message`); dlg.close(); };
+  const ob = $("#qvOffer", body); if (ob) ob.onclick = () => { dlg.close(); offerDialog(l); };
   show(i);
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-gal]"); if (!b) return; e.preventDefault(); e.stopPropagation(); const l = LSEEN.get(b.dataset.gal); if (l) gallery(l); }, true);
