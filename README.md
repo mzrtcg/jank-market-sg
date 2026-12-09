@@ -170,7 +170,7 @@ Run `supabase/marketplace.sql` after `activity.sql`.
 - **Offers:** buyers tap **Offer** on a listing (price, qty, message). Sellers accept, counter or decline under **Offers**; buyers can accept a counter or withdraw. Once accepted, both see each other's contact buttons. One open offer per buyer per listing, 30 offers a day.
 - **Vacation mode:** in the seller profile, with a return date. Listings drop out of search (enforced in the database) and the profile shows a banner.
 - **Alerts:** **🔔 Alert me** saves the current search and filters; **Alerts** also turns a pasted want list into one alert per card. New matching listings ping the 🔔 bell.
-- **Card designs:** users get one switch, **Minimal** (photo, name, price). The admin-only **Card designs** page (account menu) compares Classic, Marketplace, Overlay, Slab, Price tag and Minimal on real listings.
+- **Card designs:** a chosen design applies to every layout (Cards, Compact, List). Users get one switch, **Minimal** (photo, name, price). The admin-only **Card designs** page (account menu) compares Classic, Marketplace, Overlay, Slab, Price tag and Minimal on real listings.
 
 ## Set completer
 
@@ -181,3 +181,7 @@ Run `supabase/marketplace.sql` after `activity.sql`.
 - **`cardsrc` edge function** (`supabase/functions/cardsrc`, table in `supabase/cardsrc.sql`): browsers can't read Limitless directly, so this fetches its public Japanese set list and set pages, parses them and caches them for a week. Deploy it with JWT verification off (it only reads public pages). Every set is listed, newest first, with how many local listings each has; tick **Only sets with local listings** to narrow it.
 - **Japanese/Chinese matching:** listings match a set by its set code (e.g. `SV8`, `SV2a`) and card number, so sellers should fill in the set code.
 - **No market prices:** the total is what local sellers are asking; cards nobody lists have no price.
+
+## Guest mode (for testing)
+
+Admins can switch **Guest mode** on under **Moderation**. The login page then shows **Continue as a guest**: a throwaway Supabase anonymous account with no email, which can list, make offers, set alerts and tick Sets. Turning it off stops guests posting; **Delete all guest accounts** removes them and everything they posted. One-time setup: Supabase → Authentication → Sign In / Providers → **Allow anonymous sign-ins** (schema in `supabase/guest.sql`).
