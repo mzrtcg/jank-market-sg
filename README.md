@@ -98,7 +98,7 @@ All of this is enforced by the database, not the website, so it holds even if so
 - Prices, quantities, contact formats and image links are all validated.
 
 ## Data sources
-- Card search, images and reference prices: [pokemontcg.io](https://pokemontcg.io) (TCGplayer market prices, English cards).
+- Card search and images: [pokemontcg.io](https://pokemontcg.io) (English) and [TCGdex](https://tcgdex.dev) (Japanese and Chinese sets in the Set completer). Buyers never see US market prices; sellers see a US reference only while pricing.
 - USD→SGD rate: [open.er-api.com](https://www.exchangerate-api.com/docs/free), falling back to the rate in the settings.
 
 ## Licence
@@ -170,8 +170,12 @@ Run `supabase/marketplace.sql` after `activity.sql`.
 - **Offers:** buyers tap **Offer** on a listing (price, qty, message). Sellers accept, counter or decline under **Offers**; buyers can accept a counter or withdraw. Once accepted, both see each other's contact buttons. One open offer per buyer per listing, 30 offers a day.
 - **Vacation mode:** in the seller profile, with a return date. Listings drop out of search (enforced in the database) and the profile shows a banner.
 - **Alerts:** **🔔 Alert me** saves the current search and filters; **Alerts** also turns a pasted want list into one alert per card. New matching listings ping the 🔔 bell.
-- **Card designs:** **🎨 Designs** compares Classic, Marketplace, Overlay, Slab, Price tag and Minimal on real listings; choosing one applies it to the Cards layout on that device.
+- **Card designs:** users get one switch, **Minimal** (photo, name, price). The admin-only **Card designs** page (account menu) compares Classic, Marketplace, Overlay, Slab, Price tag and Minimal on real listings.
 
 ## Set completer
 
 **Sets** (bottom nav) loads a whole set, or every printing of a Pokémon/card, from the card database - including reverse holos. Tap what you own (saved to your account, or this device if logged out). The summary shows what's **available locally** (cheapest live listing per missing card, one tap to add them all to a message, grouped by seller) and what isn't (market estimate, one tap to set alerts). Owned cards live in `public.owned_cards`.
+
+- **Languages:** English (pokemontcg.io), Japanese, Traditional and Simplified Chinese (TCGdex). Every set is listed, newest first, with how many local listings each has; tick **Only sets with local listings** to narrow it.
+- **Japanese/Chinese matching:** listings match a set by its set code (e.g. `SV8`, `SV2a`) and card number, so sellers should fill in the set code.
+- **No market prices:** the total is what local sellers are asking; cards nobody lists have no price.

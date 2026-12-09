@@ -79,6 +79,7 @@ h1{font-size:24px;margin:4px 0 4px} h2{font-size:18px;margin:18px 0 8px} h3{font
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#0d1322}
 .btn.sm{padding:5px 9px;font-size:13px}
 .btn.ghost{border-color:transparent;background:transparent}
+.btn.on{background:var(--acc);border-color:var(--acc);color:#04130d}
 .btn:disabled{opacity:.5;cursor:default}
 input[type=text],input[type=email],input[type=number],input[type=search],select,textarea{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px;width:100%}
 textarea{min-height:180px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
@@ -528,9 +529,24 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 }
 
 /* ===== set completer ===== */
-.ssum .sprog{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
-.ssum .pbar{height:10px;border-radius:99px;background:var(--card2);overflow:hidden}
-.ssum .pbar i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .3s}
+.shero{margin:4px 0 14px}.shero h1{font-size:clamp(28px,5vw,40px);margin:2px 0 4px;letter-spacing:-.02em}.shero h1 .acc{color:var(--acc)}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
+.sgrid2{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-areas:"pick side" "body side";gap:14px;align-items:start}
+.spick{grid-area:pick;margin:0;display:flex;flex-direction:column;gap:10px}.spr{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.spr .pill{border-radius:99px;flex:0 1 auto;font-weight:700}.spr label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+#sbody{grid-area:body;min-width:0}
+.sside{grid-area:side;margin:0;position:sticky;top:72px;display:flex;flex-direction:column;gap:10px;border-color:color-mix(in srgb,var(--acc) 35%,var(--line))}
+.sbig{font-size:34px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
+.sprog{display:flex;flex-direction:column;gap:5px}
+.pbar{height:10px;border-radius:99px;background:var(--card2);overflow:hidden}.pbar i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .3s}
+.sopt{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card2)}
+.sopt>div{display:flex;flex-direction:column;gap:2px;min-width:0}.sopt span{font-size:12.5px;color:var(--mut)}.sopt.off{opacity:.55}.sopt .btn{white-space:nowrap;flex:none}
+.sside .cbtns{display:flex;flex-wrap:wrap;gap:4px}
+.ssteps-wrap h2{margin:0 0 2px}.ssteps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.sstep{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card2)}
+.sstep .num{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--acc);color:#04130d;margin-bottom:4px}
+.shead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:2px 0 10px}.shead h2{margin:0;font-size:18px}
+@media (max-width:900px){.sgrid2{grid-template-columns:minmax(0,1fr);grid-template-areas:"pick" "side" "body"}.sside{position:static}.ssteps{grid-template-columns:1fr}}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
 .ctile{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:12px;padding:6px;background:var(--card);transition:border-color .15s,opacity .15s}
 .ctile:hover{border-color:var(--acc)}
@@ -1230,8 +1246,8 @@ const CardDB = {
   async json(url) { const r = await fetch(url); if (!r.ok) throw new Error("card database: " + r.status); return r.json(); },
   async sets() {
     if (this._sets) return this._sets;
-    let s = store.get("jm_sets2", 24 * 7);
-    if (!s) { s = (await this.json(`${API}/sets?pageSize=250&select=id,name,ptcgoCode,releaseDate,printedTotal`)).data; store.set("jm_sets2", s); }
+    let s = store.get("jm_sets3", 24 * 7);
+    if (!s) { s = (await this.json(`${API}/sets?pageSize=250&select=id,name,series,ptcgoCode,releaseDate,printedTotal,total`)).data; store.set("jm_sets3", s); }
     return (this._sets = s);
   },
   async setByCode(code) {
@@ -1352,6 +1368,8 @@ function SupabaseBackend(sb) {
       x = sort === "price_asc" ? x.order("price", { ascending: true }) : sort === "price_desc" ? x.order("price", { ascending: false }) : x.order("created_at", { ascending: false });
       const { data, error } = await x.range(offset, offset + limit - 1); if (error) throw error; return data;
     },
+    async setIndex() { const { data, error } = await live(sb.from("listings").select("id,lang,set_code,set_name,ext_card_id")).limit(5000); if (error) throw error; return data; },
+    async byIds(ids) { if (!ids.length) return []; const { data, error } = await live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`)).in("id", ids.slice(0, 500)); if (error) throw error; return data; },
     async forKeys(keys) {
       if (!keys.length) return [];
       const { data, error } = await live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`)).in("card_key", keys).limit(3000);
@@ -1478,6 +1496,8 @@ function DemoBackend() {
       r.sort(sort === "price_asc" ? (a, b) => a.price - b.price : sort === "price_desc" ? (a, b) => b.price - a.price : (a, b) => b.id - a.id);
       return r.slice(offset, offset + limit).map(withProfile);
     },
+    async setIndex() { return db.listings.filter(isLive).map(l => ({ id: l.id, lang: l.lang, set_code: l.set_code, set_name: l.set_name, ext_card_id: l.ext_card_id })); },
+    async byIds(ids) { const s = new Set(ids.map(String)); return db.listings.filter(l => isLive(l) && s.has(String(l.id))).map(withProfile); },
     async forKeys(keys) { const s = new Set(keys); return db.listings.filter(l => isLive(l) && s.has(norm(l.card_name))).map(withProfile); },
     async mine(uid) { return db.listings.filter(l => l.seller_id === uid).sort((a, b) => b.id - a.id); },
     async create(uid, rows) { for (const r of rows) { const l = { ...clean(r), id: ++db.seq, seller_id: uid, status: "active", created_at: new Date().toISOString(), expires_at: expiry() }; db.listings.push(l); demoAlerts(l); } save(); },
@@ -1654,7 +1674,7 @@ async function boot() {
   document.title = CONFIG.SITE_NAME;
   const parts = CONFIG.SITE_NAME.split(" ");
   $("#brand").innerHTML = parts.length > 1 ? `${esc(parts.slice(0, -1).join(" "))} <span>${esc(parts.at(-1))}</span>` : esc(CONFIG.SITE_NAME);
-  $("#foot").innerHTML = `Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Reference prices: TCGplayer market via pokemontcg.io, converted to SGD.
+  $("#foot").innerHTML = `Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data: pokemontcg.io and TCGdex.
     ${CONFIG.REPO_URL ? ` · <a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}
     <span id="footDon"></span>`;
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
@@ -1689,7 +1709,7 @@ function renderWho() {
         <a href="#offers" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Offers</span></a>
         <a href="#alerts" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 21a2 2 0 0 0 4 0"/></svg><span>Alerts</span></a>
         <a href="#seller-${encodeURIComponent(S.user.id)}" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>My public profile</span></a>
-        ${S.isAdmin ? `<div class="mgrp">Admin</div><a href="#admin" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg><span>Moderation</span></a>` : ""}
+        ${S.isAdmin ? `<div class="mgrp">Admin</div><a href="#admin" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg><span>Moderation</span></a><a href="#styles" role="menuitem"><span aria-hidden="true">🎨</span><span>Card designs</span></a>` : ""}
         <div class="mgrp">Help</div>
         ${con ? `<button role="menuitem" id="mCon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Contact us</span></button>` : ""}
         <hr><button role="menuitem" class="mout" id="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg><span>Log out</span></button>
@@ -1958,14 +1978,55 @@ function wireBell() {
 /* ==========================================================================
    Set completer: tick what you own, find the rest locally
    ========================================================================== */
-const PRINT_LABEL = { normal: "Normal", holofoil: "Holo", reverseHolofoil: "Reverse Holo", "1stEditionHolofoil": "1st Ed Holo", "1stEditionNormal": "1st Edition", unlimitedHolofoil: "Unlimited Holo", "1stEdition": "1st Edition", unlimited: "Unlimited" };
-const SST = { mode: "set", setId: "", q: "", show: "all", ...(store.get("jm_sets_state") || {}) };
-const saveSST = () => store.set("jm_sets_state", { mode: SST.mode, setId: SST.setId, q: SST.q });
+const SET_LANGS = [["en", "English", "EN"], ["ja", "Japanese", "JP"], ["zh-tw", "Chinese (Traditional)", "CN"], ["zh-cn", "Chinese (Simplified)", "CN"]];
+const SST = { lang: "en", mode: "set", setId: "", q: "", show: "all", onlyListed: false, ...(store.get("jm_sets_state") || {}) };
+const saveSST = () => store.set("jm_sets_state", { lang: SST.lang, mode: SST.mode, setId: SST.setId, q: SST.q, onlyListed: SST.onlyListed });
 const numKey = n => { const m = String(n || "").match(/^(\D*)(\d+)(.*)$/); return m ? [m[1], +m[2], m[3]] : [String(n), 0, ""]; };
 const byNum = (a, b) => { const x = numKey(a.number), y = numKey(b.number); return x[0].localeCompare(y[0]) || x[1] - y[1] || x[2].localeCompare(y[2]); };
+/* JP / Chinese sets come from TCGdex (free, open source, CORS-enabled). English stays on pokemontcg.io. */
+const TCGDEX = "https://api.tcgdex.net/v2";
+const SERIES_RANK = ["M", "SV", "S", "SM", "XY", "BW", "LEGEND", "DPt", "DP", "PCG", "ADV", "VS", "web", "E", "neo", "PMCG"];
+const DexDB = {
+  _cards: new Map(),
+  async json(path) { const r = await fetch(`${TCGDEX}/${path}`); if (!r.ok) throw new Error("card database: " + r.status); return r.json(); },
+  async sets(lang) {   // newest series first; inside a series, highest set number first
+    const k = `jm_dex_${lang}`; let s = store.get(k, 24 * 7); if (s) return s;
+    const series = await this.json(`${lang}/series`);
+    const full = await Promise.all(series.map((x, i) => this.json(`${lang}/series/${encodeURIComponent(x.id)}`).then(d => ({ ...d, i })).catch(() => ({ ...x, i, sets: [] }))));
+    const rank = id => { const i = SERIES_RANK.findIndex(r => r.toLowerCase() === String(id).toLowerCase()); return i < 0 ? 99 : i; };
+    s = full.sort((a, b) => rank(a.id) - rank(b.id) || b.i - a.i).flatMap(x => (x.sets || []).slice()
+      .sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true, sensitivity: "base" }))
+      .map(t => ({ id: t.id, name: t.name, series: x.name || x.id, total: t.cardCount?.total || 0 })));
+    if (s.length) store.set(k, s); return s;
+  },
+  setCards(lang, set) {
+    const k = `${lang}/${set.id}`; if (this._cards.has(k)) return this._cards.get(k);
+    const p = this.json(`${lang}/sets/${encodeURIComponent(set.id)}`).then(d => (d.cards || []).map(c => ({ id: `${lang}/${c.id}`, name: c.name, number: c.localId,
+      images: { small: c.image ? `${c.image}/low.webp` : "" }, set: { id: set.id, name: set.name, ptcgoCode: set.id }, dex: true })));
+    this._cards.set(k, p); p.catch(() => this._cards.delete(k)); return p;
+  }
+};
+async function setsFor(lang) {   // [{id, name, code, series, year, total}] newest first
+  if (lang !== "en") return (await DexDB.sets(lang)).map(x => ({ ...x, code: x.id, year: "" }));
+  return (await CardDB.sets()).slice().sort((a, b) => (b.releaseDate || "").localeCompare(a.releaseDate || ""))
+    .map(x => ({ id: x.id, name: x.name, code: x.ptcgoCode || "", series: x.series || "Other", year: (x.releaseDate || "").slice(0, 4), total: x.total || x.printedTotal || 0 }));
+}
+function listingSetMap(lang, sets, rows) {   // live listing -> set id, for this language
+  const L = SET_LANGS.find(x => x[0] === lang)[2], byCode = new Map(), byName = new Map(), byId = new Set(sets.map(s => s.id));
+  for (const s of sets) { if (s.code) byCode.set(s.code.toUpperCase(), s.id); byName.set(norm(s.name), s.id); }
+  const out = new Map();
+  for (const r of rows) {
+    if (String(r.lang || "").toUpperCase() !== L) continue;
+    const pre = lang === "en" && r.ext_card_id ? String(r.ext_card_id).split("-")[0] : "";
+    const id = (pre && byId.has(pre) && pre) || (r.set_code && byCode.get(String(r.set_code).toUpperCase())) || (r.set_name && byName.get(norm(r.set_name)));
+    if (id) out.set(r.id, id);
+  }
+  return out;
+}
+const PRINT_LABEL = { normal: "Normal", holofoil: "Holo", reverseHolofoil: "Reverse Holo", "1stEditionHolofoil": "1st Ed Holo", "1stEditionNormal": "1st Edition", unlimitedHolofoil: "Unlimited Holo", "1stEdition": "1st Edition", unlimited: "Unlimited" };
 function printings(c) {
-  const pr = c.tcgplayer?.prices || {}, keys = Object.keys(pr);
-  const list = (keys.length ? keys : ["normal"]).map(k => ({ key: `${c.id}|${k}`, variant: k, label: PRINT_LABEL[k] || k, usd: pr[k]?.market ?? pr[k]?.mid ?? null, card: c }));
+  const keys = Object.keys(c.tcgplayer?.prices || {});
+  const list = (keys.length ? keys : ["normal"]).map(k => ({ key: `${c.id}|${k}`, variant: k, label: c.dex ? "" : PRINT_LABEL[k] || k, card: c }));
   return list.sort((a, b) => (a.variant === "reverseHolofoil") - (b.variant === "reverseHolofoil"));
 }
 const guestOwned = () => new Set(store.get("jm_owned_guest") || []);
@@ -1986,7 +2047,7 @@ function matchLocal(prints, listings) {
   const best = new Map(), want = v => /reverse/i.test(v) ? "reverseHolofoil" : /1st/i.test(v) ? "1st" : "";
   for (const l of listings) {
     for (const pz of prints) {
-      const c = pz.card, sameCard = l.ext_card_id ? l.ext_card_id === c.id
+      const c = pz.card, sameCard = l.ext_card_id && !c.dex ? l.ext_card_id === c.id
         : String(l.card_number || "").replace(/^0+/, "").split("/")[0] === String(c.number).replace(/^0+/, "") && ((l.set_code && l.set_code.toUpperCase() === (c.set.ptcgoCode || "").toUpperCase()) || (l.set_name && norm(l.set_name) === norm(c.set.name)));
       if (!sameCard) continue;
       const lw = want(l.variant || ""), sib = prints.filter(x => x.card.id === c.id);
@@ -1997,21 +2058,53 @@ function matchLocal(prints, listings) {
   }
   return best;
 }
+let SETCTX = null;   // { lang, sets, map: listingId -> setId, count: setId -> n }
+function sideIdle(msg) {
+  return `<div class="eyebrow">Cheapest way to finish · locally</div><div class="sbig">S$0.00</div><div class="small">${esc(msg)}</div>
+    <div class="sopt off"><b>Available from local sellers</b><span>0 cards</span></div><div class="sopt off"><b>Not listed yet</b><span>0 cards</span></div>
+    <p class="small mt">Totals use what Singapore sellers are asking. No US "market prices" - they don't reflect local supply and demand.</p>`;
+}
 async function viewSets() {
-  const el = app();
-  el.innerHTML = `<div class="hero"><h1>Set completer</h1><p class="sub">Pick a set, or every printing of a Pokémon, then tap the cards you own. We find the rest from local sellers - no overseas shipping on a S$0.50 card - and ping you when missing ones get listed.</p></div>
-    <div class="tabs"><button data-m="set" class="${SST.mode === "set" ? "on" : ""}">By set</button><button data-m="name" class="${SST.mode === "name" ? "on" : ""}">By Pokémon / card</button></div>
-    <div class="filters" id="spick">${SST.mode === "set"
-      ? `<select id="sset" aria-label="Set" style="flex:3 1 300px"><option value="">Loading sets…</option></select>`
-      : `<label class="searchbox" style="margin:0">${ICON_SEARCH}<input type="search" id="sq" placeholder="e.g. Raikou, Pikachu, Iono" value="${esc(SST.q)}" enterkeyhint="search"></label><button class="btn pri" id="sgo">Show every printing</button>`}</div>
-    ${S.user ? "" : `<div class="banner" style="margin:0 0 12px">Not logged in - your ticks are saved on this device only. <a href="#login">Log in</a> to keep them on every device.</div>`}
-    <div id="sbody"><div class="empty">${SST.mode === "set" ? "Choose a set to start." : "Type a Pokémon or card name."}</div></div>`;
+  const el = app(), en = SST.lang === "en";
+  if (!en) SST.mode = "set";
+  el.innerHTML = `<div class="shero"><div class="eyebrow">Set completer</div><h1>Master set <span class="acc">finder</span></h1>
+    <p class="sub">Tick what you own. We'll find the rest from local sellers - and ping you when missing ones get listed.</p></div>
+    <div class="sgrid2">
+      <div class="panel spick" id="spickp">
+        <div class="spr">
+          <select id="slang" class="pill" aria-label="Card language">${SET_LANGS.map(([k, t]) => `<option value="${k}" ${SST.lang === k ? "selected" : ""}>🌐 ${t} sets</option>`).join("")}</select>
+          ${en ? `<div class="tabs" style="margin:0"><button data-m="set" class="${SST.mode === "set" ? "on" : ""}">By set</button><button data-m="name" class="${SST.mode === "name" ? "on" : ""}">By Pokémon</button></div>` : ""}
+        </div>
+        <div class="spr">${SST.mode === "set"
+          ? `<select id="sset" aria-label="Set" style="flex:1 1 260px"><option value="">Loading sets…</option></select>`
+          : `<label class="searchbox" style="margin:0;flex:1 1 220px">${ICON_SEARCH}<input type="search" id="sq" placeholder="e.g. Raikou, Pikachu, Iono" value="${esc(SST.q)}" enterkeyhint="search"></label><button class="btn pri" id="sgo">Show every printing</button>`}</div>
+        <div class="spr small">${SST.mode === "set" ? `<label><input type="checkbox" id="sonly" ${SST.onlyListed ? "checked" : ""}> Only sets with local listings</label><span id="scount"></span>` : ""}
+          ${S.user ? "" : `<span>Ticks are saved on this device. <a href="#login">Log in</a> to keep them everywhere.</span>`}</div>
+      </div>
+      <aside class="panel sside" id="sside">${sideIdle("Pick a set to start")}</aside>
+      <div id="sbody"><div class="panel ssteps-wrap"><h2>Finish your master set, locally</h2><p class="small">Three steps. Log in to keep your ticks on every device.</p>
+        <div class="ssteps">${[["Pick a set", "English, Japanese or Chinese. Every card is listed, including reverse holos on English sets."], ["Tap the cards you own", "Everything else goes on your “still need” list."], ["See what's local", "Missing cards that Singapore sellers have listed, the total, and one tap to message them."]]
+          .map(([t, d], i) => `<div class="sstep"><span class="num">${i + 1}</span><b>${t}</b><span class="small">${d}</span></div>`).join("")}</div></div></div>
+    </div>`;
+  $("#slang").onchange = e => { SST.lang = e.target.value; SST.setId = ""; saveSST(); viewSets(); };
   $$(".tabs [data-m]", el).forEach(b => b.onclick = () => { SST.mode = b.dataset.m; saveSST(); viewSets(); });
   if (SST.mode === "set") {
-    try { const sets = (await CardDB.sets()).slice().sort((a, b) => (b.releaseDate || "").localeCompare(a.releaseDate || ""));
-      const sel = $("#sset"); sel.innerHTML = `<option value="">Choose a set…</option>` + sets.map(x => `<option value="${esc(x.id)}" ${SST.setId === x.id ? "selected" : ""}>${esc(x.name)}${x.ptcgoCode ? ` (${esc(x.ptcgoCode)})` : ""} · ${esc((x.releaseDate || "").slice(0, 4))}</option>`).join("");
+    try {
+      const [sets, rows] = await Promise.all([setsFor(SST.lang), S.be.setIndex().catch(() => [])]);
+      const map = listingSetMap(SST.lang, sets, rows), count = new Map();
+      for (const id of map.values()) count.set(id, (count.get(id) || 0) + 1);
+      SETCTX = { lang: SST.lang, sets, map, count };
+      const sel = $("#sset"), fill = () => {
+        const list = SST.onlyListed ? sets.filter(x => count.get(x.id)) : sets, groups = new Map();
+        for (const x of list) { if (!groups.has(x.series)) groups.set(x.series, []); groups.get(x.series).push(x); }
+        sel.innerHTML = `<option value="">${list.length ? `Choose a set… (${list.length})` : "No sets with local listings yet"}</option>` + [...groups].map(([g, xs]) => `<optgroup label="${esc(g)}">${xs.map(x =>
+          `<option value="${esc(x.id)}" ${SST.setId === x.id ? "selected" : ""}>${esc(x.name)}${x.code ? ` (${esc(x.code)})` : ""}${x.year ? ` · ${x.year}` : ""}${count.get(x.id) ? ` — ${count.get(x.id)} listed` : ""}</option>`).join("")}</optgroup>`).join("");
+        $("#scount").textContent = ` · ${sets.length} sets, ${count.size} with local listings`;
+      };
+      fill();
+      $("#sonly").onchange = e => { SST.onlyListed = e.target.checked; saveSST(); fill(); };
       sel.onchange = () => { SST.setId = sel.value; if (SST.setId) loadChecklist(); };
-      if (SST.setId) loadChecklist();
+      if (SST.setId && sets.some(x => x.id === SST.setId)) loadChecklist();
     } catch (e) { fail($("#sbody"), e); }
   } else {
     const go = () => { SST.q = $("#sq").value.trim(); if (SST.q.length >= 2) loadChecklist(); };
@@ -2021,32 +2114,38 @@ async function viewSets() {
 }
 async function loadChecklist() {
   saveSST();
-  const body = $("#sbody"); body.innerHTML = `<div class="empty">Loading every card…</div>`;
+  const body = $("#sbody"), side = $("#sside"); body.innerHTML = `<div class="empty">Loading every card…</div>`;
   try {
-    let cards;
-    if (SST.mode === "set") { cards = (await CardDB.setCards(SST.setId)).slice().sort(byNum); }
+    let cards, listings;
+    const dex = SST.lang !== "en" && SST.mode === "set", set = SST.mode === "set" ? SETCTX?.sets.find(x => x.id === SST.setId) : null;
+    if (dex) cards = (await DexDB.setCards(SST.lang, set)).slice().sort(byNum);
+    else if (SST.mode === "set") cards = (await CardDB.setCards(SST.setId)).slice().sort(byNum);
     else { cards = await cardsByName(SST.q); const k = norm(SST.q); cards = cards.filter(c => norm(c.name).split(" ").some((w, i, a) => a.slice(i).join(" ").startsWith(k)) || norm(c.name).includes(k)); }
-    if (!cards.length) { body.innerHTML = `<div class="empty">No cards found.</div>`; return; }
+    if (!cards.length) { body.innerHTML = `<div class="empty">No cards found${dex ? " - this set's card list isn't in the database yet" : ""}.</div>`; return; }
     const prints = cards.flatMap(printings);
-    const [owned, listings] = await Promise.all([loadOwned(), S.be.forKeys([...new Set(cards.map(c => norm(c.name)))]).catch(() => [])]);
-    const local = matchLocal(prints, listings);
+    const inSet = SETCTX && SST.mode === "set" ? [...SETCTX.map].filter(([, s]) => s === SST.setId).map(([id]) => id) : [];
+    const [owned, byName, bySet] = await Promise.all([loadOwned(), dex ? [] : S.be.forKeys([...new Set(cards.map(c => norm(c.name)))]).catch(() => []), S.be.byIds(inSet).catch(() => [])]);
+    const seen = new Set(); listings = [...bySet, ...byName].filter(l => !seen.has(l.id) && seen.add(l.id));
+    const local = matchLocal(prints, listings), title = set ? `${set.name}${set.code ? ` (${set.code})` : ""}` : `Every “${SST.q}” printing`;
+    const tag = c => `${c.name} ${c.set.ptcgoCode || c.set.name} ${c.number}`;
     const render = () => {
       const miss = prints.filter(x => !owned.has(x.key)), have = prints.length - miss.length;
       const missLocal = miss.filter(x => local.has(x.key)), missFar = miss.filter(x => !local.has(x.key));
-      const localSum = missLocal.reduce((t, x) => t + +local.get(x.key).price, 0), farSum = missFar.reduce((t, x) => t + (x.usd ? toSGD(x.usd) : 0), 0), farPriced = missFar.filter(x => x.usd).length;
-      const show = { all: prints, missing: miss, owned: prints.filter(x => owned.has(x.key)), local: missLocal }[SST.show];
-      body.innerHTML = `<div class="panel ssum">
-        <div class="sprog"><div><b>${have}</b> of ${prints.length} printings owned <span class="small">(${Math.round(have / prints.length * 100)}%)</span></div><div class="pbar"><i style="width:${have / prints.length * 100}%"></i></div></div>
-        <div class="stats">${[[missLocal.length, `available locally · ${sgd(localSum)}`], [missFar.length, `not listed locally${farPriced ? ` · ~${sgd(farSum)} at market` : ""}`]].map(([n, t]) => `<div class="stat"><b>${n}</b><span>${t}</span></div>`).join("")}</div>
-        <div class="cbtns">${missLocal.length ? `<button class="btn pri" id="sAdd">Add ${missLocal.length} local card${missLocal.length > 1 ? "s" : ""} to message</button>` : ""}
-          ${missFar.length ? `<button class="btn" id="sAlert">🔔 Alert me for ${missFar.length > 40 ? "40 of " : ""}${missFar.length} not listed</button>` : ""}
-          ${miss.length ? `<button class="btn ghost" id="sCopy">Copy missing list</button>` : ""}<button class="btn ghost" id="sAllOwn">${miss.length ? "Mark all owned" : "Clear all ticks"}</button></div></div>
-        <div class="quick" style="margin:4px 0 12px">${[["all", "All"], ["missing", "Missing"], ["local", "Missing + local"], ["owned", "Owned"]].map(([k, t]) => `<button type="button" data-sh="${k}" class="${SST.show === k ? "on" : ""}">${t}</button>`).join("")}</div>
+      const localSum = missLocal.reduce((t, x) => t + +local.get(x.key).price, 0);
+      const show = { all: prints, missing: miss, owned: prints.filter(x => owned.has(x.key)), local: missLocal }[SST.show] || prints;
+      side.innerHTML = `<div class="eyebrow">Cheapest way to finish · locally</div><div class="sbig">${sgd(localSum)}</div>
+        <div class="small">${miss.length} printing${miss.length === 1 ? "" : "s"} still needed · ${missLocal.length} available locally</div>
+        <div class="sprog"><div class="pbar"><i style="width:${have / prints.length * 100}%"></i></div><span class="small"><b>${have}</b> of ${prints.length} owned (${Math.round(have / prints.length * 100)}%)</span></div>
+        <div class="sopt ${missLocal.length ? "" : "off"}"><div><b>Available from local sellers</b><span>${missLocal.length} card${missLocal.length === 1 ? "" : "s"} · ${sgd(localSum)}</span></div>${missLocal.length ? `<button class="btn sm pri" id="sAdd">Add to message</button>` : ""}</div>
+        <div class="sopt ${missFar.length ? "" : "off"}"><div><b>Not listed yet</b><span>${missFar.length} card${missFar.length === 1 ? "" : "s"}</span></div>${missFar.length ? `<button class="btn sm" id="sAlert">🔔 Alert me</button>` : ""}</div>
+        <div class="cbtns">${miss.length ? `<button class="btn sm ghost" id="sCopy">⧉ Copy missing list</button>` : ""}<button class="btn sm ghost" id="sAllOwn">${miss.length ? "Mark all owned" : "Clear all ticks"}</button></div>
+        <p class="small">Totals use what Singapore sellers are asking. No US "market prices" - they don't reflect local supply and demand.</p>`;
+      body.innerHTML = `<div class="shead"><h2>${esc(title)}</h2><div class="quick">${[["all", "All"], ["missing", "Missing"], ["local", "Missing + local"], ["owned", "Owned"]].map(([k, t]) => `<button type="button" data-sh="${k}" class="${SST.show === k ? "on" : ""}">${t}</button>`).join("")}</div></div>
         <div class="cgrid">${show.map(x => { const l = local.get(x.key), own = owned.has(x.key), c = x.card;
           return `<button type="button" class="ctile ${own ? "own" : ""}" data-k="${esc(x.key)}" aria-pressed="${own}" title="${own ? "Owned - tap to untick" : "Tap if you own it"}">
             <span class="cimg">${c.images?.small ? `<img loading="lazy" src="${esc(c.images.small)}" alt="">` : ""}<span class="ck">✓</span>${x.variant === "reverseHolofoil" ? `<span class="rh">Reverse</span>` : ""}</span>
-            <span class="cn">${esc(c.name)}</span><span class="cm">${SST.mode === "name" ? esc((c.set.ptcgoCode || c.set.name) + " · ") : ""}#${esc(c.number)} · ${esc(x.label)}</span>
-            <span class="cp">${l && !own ? `<b class="loc" data-lid="${esc(l.id)}">Local ${sgd(l.price)}</b>` : ""}${x.usd ? `<span class="mk">mkt ${sgd(toSGD(x.usd))}</span>` : ""}</span></button>`; }).join("") || `<div class="empty">Nothing here.</div>`}</div>`;
+            <span class="cn">${esc(c.name)}</span><span class="cm">${SST.mode === "name" ? esc((c.set.ptcgoCode || c.set.name) + " · ") : ""}#${esc(c.number)}${x.label ? ` · ${esc(x.label)}` : ""}</span>
+            <span class="cp">${l && !own ? `<b class="loc" data-lid="${esc(l.id)}">Local ${sgd(l.price)}</b>` : ""}</span></button>`; }).join("") || `<div class="empty">Nothing here.</div>`}</div>`;
       $$("[data-sh]", body).forEach(b => b.onclick = () => { SST.show = b.dataset.sh; render(); });
       $$(".ctile", body).forEach(t => t.onclick = async e => {
         if (e.target.closest(".loc")) { const l = listings.find(z => String(z.id) === e.target.closest(".loc").dataset.lid); if (l) { addToTray(l, 1); toast(`Added ${l.card_name} to your message`); } return; }
@@ -2054,17 +2153,17 @@ async function loadChecklist() {
         try { await saveOwned([k], on); } catch (er) { on ? owned.delete(k) : owned.add(k); render(); toast(er.message); } });
       const b1 = $("#sAdd"); if (b1) b1.onclick = () => { missLocal.forEach(x => addToTray(local.get(x.key), 1)); toast(`Added ${missLocal.length} cards - grouped by seller in your message tray`, 4000); };
       const b2 = $("#sAlert"); if (b2) b2.onclick = async () => { if (needLogin("#sets")) return;
-        const seen = new Set(), rows = missFar.filter(x => !seen.has(x.card.id) && seen.add(x.card.id)).slice(0, 40)
-          .map(x => ({ label: `${x.card.name} ${x.card.set.ptcgoCode || x.card.set.name} ${x.card.number}`.slice(0, 80), words: searchQuery(`${x.card.name} ${x.card.number}`, "").words }));
-        try { await S.be.addAlerts(S.user.id, rows); toast(`🔔 ${rows.length} alerts set - you'll be pinged when they're listed`, 4500); } catch (er) { toast(er.message, 5000); } };
-      const b3 = $("#sCopy"); if (b3) b3.onclick = async () => { const txt = miss.map(x => `1 ${x.card.name} ${x.card.set.ptcgoCode || ""} ${x.card.number}${x.variant === "reverseHolofoil" ? " (Reverse Holo)" : ""}`.replace(/\s+/g, " ").trim()).join("\n");
+        const seen2 = new Set(), rows = missFar.filter(x => !seen2.has(x.card.id) && seen2.add(x.card.id)).slice(0, 40)
+          .map(x => ({ label: tag(x.card).slice(0, 80), words: searchQuery(x.card.dex ? `${x.card.set.id} ${x.card.number}` : `${x.card.name} ${x.card.number}`, "").words }));
+        try { await S.be.addAlerts(S.user.id, rows); toast(`🔔 ${rows.length} alerts set${missFar.length > 40 ? " (the first 40)" : ""} - you'll be pinged when they're listed`, 4500); } catch (er) { toast(er.message, 5000); } };
+      const b3 = $("#sCopy"); if (b3) b3.onclick = async () => { const txt = miss.map(x => `1 ${tag(x.card)}${x.variant === "reverseHolofoil" ? " (Reverse Holo)" : ""}`.replace(/\s+/g, " ").trim()).join("\n");
         toast(await copy(txt) ? `Copied ${miss.length} cards - paste into Deck import or Alerts` : "Couldn't copy"); };
       $("#sAllOwn").onclick = async () => { const keys = miss.length ? miss.map(x => x.key) : prints.map(x => x.key), on = !!miss.length;
         if (!(await ask(on ? `Mark all ${keys.length} as owned?` : `Untick all ${keys.length}?`, on ? "Mark owned" : "Untick"))) return;
         keys.forEach(k => on ? owned.add(k) : owned.delete(k)); render(); try { await saveOwned(keys, on); } catch (er) { toast(er.message); } };
     };
     render();
-  } catch (e) { fail(body, e); }
+  } catch (e) { fail(body, e); side.innerHTML = sideIdle("Couldn't load this set"); }
 }
 /* ==========================================================================
    Listing card + message tray
@@ -2083,7 +2182,7 @@ function setCardStyle(k) { CSTYLE = k; document.documentElement.dataset.cstyle =
   if (k !== "classic") { LAY = "cards"; document.documentElement.dataset.lay = "cards"; try { localStorage.setItem("jm_layout", "cards"); } catch {} } }
 const ago = t => { const m = (Date.now() - new Date(t)) / 6e4; return !t ? "" : m < 60 ? `${Math.max(1, Math.round(m))}m` : m < 1440 ? `${Math.round(m / 60)}h` : m < 43200 ? `${Math.round(m / 1440)}d` : new Date(t).toLocaleDateString("en-SG", { day: "numeric", month: "short" }); };
 function cardVariant(l, showSeller, style) {
-  const p = l.profiles || {}, mkt = l.market_usd != null ? toSGD(+l.market_usd) : null, off = mkt ? Math.round((1 - l.price / mkt) * 100) : 0;
+  const p = l.profiles || {}, mkt = null, off = 0;   // market prices hidden: no reliable SG price source
   const own = l.seller_id === S.user?.id, id = esc(l.id), set = esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "));
   const img = l.image_url ? `<img loading="lazy" decoding="async" src="${esc(l.image_url)}" alt="${esc(l.card_name)}">` : `<span class="noimg">${esc(l.card_name)}</span>`;
   const pick = `<label class="lpick" title="Select"><input type="checkbox" data-pick="${id}" aria-label="Select ${esc(l.card_name)}"></label>`;
@@ -2114,7 +2213,7 @@ function cardVariant(l, showSeller, style) {
     return `${head}
     <div class="vimg">${img}${pick}${adm}<span class="vtag">${sgd(l.price)}</span>${std ? `<span class="vstd">${std}</span>` : ""}</div>
     <div class="vb"><div class="vname">${esc(l.card_name)}</div><div class="vmeta">${set} · ${esc(l.condition)} · ${esc(l.lang)}</div>
-      ${pct != null ? `<div class="vbar" title="Price vs market"><i style="width:${pct}%" class="${pct <= 90 ? "good" : pct > 110 ? "high" : ""}"></i></div><div class="vbl"><span>${off >= 0 ? `${off}% under` : `${-off}% over`} market</span><span>mkt ${sgd(mkt)}</span></div>` : `<div class="vbl"><span>No market price yet</span></div>`}
+      ${pct != null ? `<div class="vbar" title="Price vs market"><i style="width:${pct}%" class="${pct <= 90 ? "good" : pct > 110 ? "high" : ""}"></i></div><div class="vbl"><span>${off >= 0 ? `${off}% under` : `${-off}% over`} market</span><span>mkt ${sgd(mkt)}</span></div>` : ""}
       ${sellerA("vseller")}<div class="vact">${btns()}</div></div></article>`; }
   // minimal
   return `${head}
@@ -2124,6 +2223,7 @@ function cardVariant(l, showSeller, style) {
 }
 async function viewStyles() {
   const el = app();
+  if (!S.isAdmin) { el.innerHTML = `<div class="empty">Card design trials are for the site admin. <a href="#browse">Back to browse</a></div>`; return; }
   document.documentElement.dataset.lay = "cards"; window.addEventListener("hashchange", () => { document.documentElement.dataset.lay = LAY; }, { once: true });
   el.innerHTML = `<h1>Card designs</h1><p class="sub">The same listings shown six different ways. Tap <b>Use this design</b> to try one across the site (it applies to the Cards layout on this device). You can switch back here anytime.</p><div id="styl"><div class="empty">Loading…</div></div>`;
   try {
@@ -2144,7 +2244,7 @@ function listingCard(l, opts = {}) {
 }
 function listingCardClassic(l, { showSeller = true } = {}) {
   const p = l.profiles || {};
-  const mkt = l.market_usd != null ? toSGD(+l.market_usd) : null;
+  const mkt = null;   // market prices hidden: no reliable SG price source
   const condCls = l.condition === "NM" ? "ok" : l.condition === "LP" ? "" : "warn";
   const off = mkt ? Math.round((1 - l.price / mkt) * 100) : 0;
   return `<article class="lcard" data-lid="${esc(l.id)}" data-own="${l.seller_id === S.user?.id ? 1 : ""}">
@@ -2281,6 +2381,10 @@ function wireSelect(el, reload) {
   }, true);
   window.addEventListener("hashchange", stop, { once: true });
 }
+// users get one design switch: Minimal on/off (the other designs are admin-only trials on #styles)
+const minToggle = () => `<button type="button" class="btn sm ${CSTYLE === "minimal" ? "on" : "ghost"}" id="minBtn" aria-pressed="${CSTYLE === "minimal"}" title="Photo, name and price only">${CSTYLE === "minimal" ? "✓ " : ""}Minimal</button>`;
+document.addEventListener("click", e => { if (!e.target.closest("#minBtn")) return;
+  setCardStyle(CSTYLE === "minimal" ? "classic" : "minimal"); route(); });
 function layoutSwitch() {
   return `<div class="lay" role="group" aria-label="Layout">${LAYOUTS.map(([k, t, i]) => `<button type="button" data-lay="${k}" class="${LAY === k ? "on" : ""}" aria-pressed="${LAY === k}" title="${t} view"><span aria-hidden="true">${i}</span> ${t}</button>`).join("")}</div>`;
 }
@@ -2336,7 +2440,7 @@ const browseState = { q: "", lang: "", cond: "", max: null, sort: "new" };
 function viewBrowse() {
   app().innerHTML = `<div class="hero"><h1>Pokémon cards from local players</h1>
     <p class="sub">Playables, janks and binder pulls from collectors around Singapore. Building a deck? <a href="#deck">Paste your list</a> to see who has what.</p></div>
-    ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick">${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}<a class="btn sm ghost" href="#styles" title="Compare card designs">🎨 Designs</a></div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
+    ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick">${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="#styles" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
 }
 async function viewSeller(id) {
@@ -2506,16 +2610,14 @@ function renderDeck() {
     <div class="panel tbl"><table><tr><th>Card</th><th class="right">Need</th><th class="right">Found</th><th>Status</th></tr>
       ${wanted.map(n => { const f = n.qty - left.get(n), st = f >= n.qty ? `<span class="chip ok">✓ covered</span>` : f ? `<span class="chip warn">partial</span>` : `<span class="chip bad">✕ none listed</span>`;
         return `<tr><td>${esc(n.name)} <span class="small">${esc(n.code)} ${esc(n.num)}</span></td><td class="n">${n.qty}</td><td class="n">${f}</td><td>${st}</td></tr>`; }).join("")}</table></div>
-    ${missing.length ? `<h2>Not listed locally</h2><div class="panel"><div class="tbl"><table id="mt"><tr><th>Card</th><th class="right">Qty</th><th class="right">Market (TCGplayer)</th></tr>
-      ${missing.map((n, i) => `<tr><td>${esc(n.name)} <span class="small">${esc(n.code)} ${esc(n.num)}</span></td><td class="n">${left.get(n)}</td><td class="n" id="mk${i}">${n.code ? "…" : "–"}</td></tr>`).join("")}</table></div>
+    ${missing.length ? `<h2>Not listed locally</h2><div class="panel"><div class="tbl"><table id="mt"><tr><th>Card</th><th class="right">Qty</th></tr>
+      ${missing.map((n, i) => `<tr><td>${esc(n.name)} <span class="small">${esc(n.code)} ${esc(n.num)}</span></td><td class="n">${left.get(n)}</td></tr>`).join("")}</table></div>
       <p class="note mt">Post a want-to-buy message in local groups:</p><textarea id="wtb" style="min-height:120px">${esc(wtbText(missing, left))}</textarea>
       <div class="mt"><button class="btn sm" id="cwtb">Copy WTB post</button></div></div>` : ""}`;
   $$("[data-plan]", out).forEach(b => b.onclick = () => { d.plan = b.dataset.plan; renderDeck(); });
   $$(".sgroup", out).forEach(el => { const g = sellers.get(el.dataset.sid); wireContact(el, messageText(g.seller, g.items)); });
   $$("[data-tray]", out).forEach(b => b.onclick = () => { const g = sellers.get(b.dataset.tray); g.items.forEach(i => addToTray(i.l, i.qty)); });
   const cw = $("#cwtb", out); if (cw) cw.onclick = async () => toast(await copy($("#wtb", out).value) ? "WTB post copied" : "Select the text and copy it");
-  missing.forEach(async (n, i) => { if (!n.code) return; const c = await CardDB.byCode(n.code, n.num); const el = $("#mk" + i); if (!el) return;
-    const usd = c && CardDB.marketUSD(c); el.textContent = usd != null ? `~${sgd(toSGD(usd))} ea` : "–"; });
 }
 function wtbText(missing, left) {
   return `WTB (Singapore) — ${missing.reduce((t, n) => t + left.get(n), 0)} cards:\n` +
@@ -2690,7 +2792,7 @@ function sellOne(el) {
     <button class="btn pri" id="sub">List it</button></div>`;
   const setMarket = () => {
     const usd = picked ? CardDB.marketUSD(picked, $("#va").value) : null, s = toSGD(usd);
-    $("#mh").textContent = s != null ? `TCGplayer market ~${sgd(s)}` : "";
+    $("#mh").textContent = s != null ? `US TCGplayer reference ~${sgd(s)} (not shown to buyers)` : "";
     $("#qp").innerHTML = s != null ? [0.5, 0.75, 1].map(f => `<button class="btn sm" type="button" data-f="${f}">${f * 100}% · ${sgd(Math.max(0.05, Math.round(s * f * 20) / 20))}</button>`).join("") : "";
     $$("[data-f]", el).forEach(b => b.onclick = () => $("#pr").value = Math.max(0.05, Math.round(s * +b.dataset.f * 20) / 20).toFixed(2));
   };
@@ -3091,12 +3193,12 @@ function viewAbout() {
   <div class="panel"><h2 style="margin-top:0">How it works</h2>
     <p>Anyone in Singapore can list Pokémon TCG cards for free. Buyers browse, or paste a decklist, then message sellers directly on Telegram, WhatsApp or Carousell.
     The site never holds money or cards — you deal with each other directly.</p>
-    <p>Reference prices are TCGplayer market prices (US) from pokemontcg.io, converted to SGD at today's rate. They're a guide, not the local price.</p></div>
+    <p>There are no "market prices" here: US prices don't reflect supply and demand in Singapore, so sellers set their own and buyers compare local listings.</p></div>
   <div class="panel"><h2 style="margin-top:0">Stay safe</h2><ul>
     <li>Prefer meetups in public places, or tracked mail for anything over ~S$20.</li>
     <li>For mailed orders, pay with something that gives you buyer protection, or deal with sellers who have reviews elsewhere (e.g. Carousell).</li>
     <li>Ask for a photo with today's date or your name for higher-value cards.</li>
-    <li>Be wary of prices far below market and of anyone pushing you to pay quickly.</li>
+    <li>Be wary of prices that look too good to be true and of anyone pushing you to pay quickly.</li>
     <li>Use the ⚑ button to report fake cards, scams or spam.</li></ul></div>
   <div class="panel"><h2 style="margin-top:0">Privacy</h2>
     <p>To sell, you log in with your email. Your email is used only for logging in and is never shown. Your display name, area, delivery notes and the contacts you choose
