@@ -1,7 +1,9 @@
 // Read-only card-data proxy for the Set completer. Browsers can't read limitlesstcg.com directly (no CORS),
-// so this fetches two kinds of public pages, parses them, and caches the result for a week:
+// so this fetches a few kinds of public pages, parses them, and caches the result for a week:
 //   ?jpindex=1      -> every Japanese set Limitless knows: [{ code, name (English), date, count }]
 //   ?jpset=SV2a     -> one Japanese set's card list:       [{ num, name }]
+//   ?twindex=1      -> every Traditional Chinese set on the official asia.pokemon-card.com/tw card search: [{ code, name, era }]
+//   ?twset=M6a      -> that set's card pictures from the official site, in card-number order: [{ img }]
 // Nothing else is fetched; responses are small JSON and cached in public.src_cache (RLS on, no policies).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -13,8 +15,8 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const unesc = (s: string) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
 const MON: Record<string, string> = { Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06", Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12" };
 
-async function page(path: string) {
-  const r = await fetch(`https://limitlesstcg.com${path}`, { headers: { "User-Agent": "JankMarketSG set completer (open source; caches weekly)" } });
+async function page(path: string, host = "https://limitlesstcg.com") {
+  const r = await fetch(`${host}${path}`, { headers: { "User-Agent": "JankMarketSG set completer (open source; caches weekly)" } });
   if (!r.ok) throw new Error(`source ${r.status}`);
   return r.text();
 }
@@ -35,15 +37,40 @@ function parseSet(html: string, code: string) {
   for (const m of html.matchAll(re)) { if (seen.has(m[1])) continue; seen.add(m[1]); out.push({ num: m[1], name: unesc(m[3]) }); }
   return out;
 }
+const TW = "https://asia.pokemon-card.com";
+const ERA: Record<string, string> = { "超級進化": "MEGA", "朱＆紫": "Scarlet & Violet", "劍＆盾": "Sword & Shield", "太陽＆月亮": "Sun & Moon" };
+function parseTwIndex(html: string) {
+  const out: { code: string; name: string; era: string }[] = [], seen = new Set<string>();
+  for (const row of html.split('class="conditionRow"').slice(1)) {
+    const lab = row.match(/class="conditionLabel">\s*([^<]+?)\s*</); const era = lab ? (ERA[lab[1].trim()] ?? lab[1].trim()) : "";
+    for (const m of row.matchAll(/class="expansionCode" value="([^"]+)"[^>]*>\s*<label[^>]*>([^<]+)<\/label>/g)) {
+      if (seen.has(m[1])) continue; seen.add(m[1]); out.push({ code: m[1], name: unesc(m[2]), era });
+    }
+  }
+  return out;
+}
+async function twSet(code: string) {
+  const path = (n: number) => `/tw/card-search/list/?pageNo=${n}&expansionCodes=${encodeURIComponent(code)}`;
+  const imgs = (h: string) => [...h.matchAll(/data-original="(https:\/\/asia\.pokemon-card\.com\/tw\/card-img\/[^"]+)"/g)].map(m => ({ img: m[1] }));
+  const out: { img: string }[] = [];
+  // the pager only links a few pages ahead, so read 4 pages at a time until one comes back short (20 cards per page)
+  for (let n = 1; n <= 40; n += 4) {
+    const pages = await Promise.all([n, n + 1, n + 2, n + 3].map(k => page(path(k), TW).then(imgs).catch(() => [])));
+    for (const pg of pages) { const fresh = pg.filter(c => !out.some(o => o.img === c.img)); out.push(...fresh); if (pg.length < 20 || !fresh.length) return out; }
+  }
+  return out;
+}
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
-  const u = new URL(req.url), set = u.searchParams.get("jpset"), idx = u.searchParams.get("jpindex");
-  if (!idx && !(set && /^[A-Za-z0-9.+-]{1,12}$/.test(set))) return json({ error: "bad request" }, 400);
-  const key = idx ? "jp:index" : `jp:set:${set}`;
+  const u = new URL(req.url), set = u.searchParams.get("jpset"), idx = u.searchParams.get("jpindex"), twi = u.searchParams.get("twindex"), tws = u.searchParams.get("twset");
+  const okCode = (c: string | null) => !!c && /^[A-Za-z0-9.+-]{1,12}$/.test(c);
+  if (!idx && !twi && !okCode(set) && !okCode(tws)) return json({ error: "bad request" }, 400);
+  const key = idx ? "jp:index" : twi ? "tw:index" : tws ? `tw:set:${tws}` : `jp:set:${set}`;
   const { data: hit } = await sb.from("src_cache").select("body, at").eq("key", key).maybeSingle();
   if (hit && Date.now() - new Date(hit.at).getTime() < TTL_MS) return json(hit.body);
   try {
-    const body = idx ? parseIndex(await page("/cards/jp")) : parseSet(await page(`/cards/jp/${encodeURIComponent(set!)}?display=list`), set!);
+    const body = idx ? parseIndex(await page("/cards/jp")) : twi ? parseTwIndex(await page("/tw/card-search/", TW)) : tws ? await twSet(tws)
+      : parseSet(await page(`/cards/jp/${encodeURIComponent(set!)}?display=list`), set!);
     if (!body.length && hit) return json(hit.body);
     await sb.from("src_cache").upsert({ key, body, at: new Date().toISOString() });
     return json(body);

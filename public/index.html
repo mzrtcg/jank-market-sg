@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
 <meta name="color-scheme" content="dark light">
 <script>try{var t=localStorage.getItem("jm_theme"),d=document.documentElement,b=/^(pokeball|masterball|dreamball)$/.test(t);if(t==="light"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -107,6 +109,8 @@ h1{font-size:24px;margin:4px 0 4px} h2{font-size:18px;margin:18px 0 8px} h3{font
 .btn.sm{padding:5px 9px;font-size:13px}
 .btn.ghost{border-color:transparent;background:transparent}
 .btn.on{background:var(--acc);border-color:var(--acc);color:#04130d}
+.modrow,[data-rid]{transition:opacity .2s,transform .2s}.modrow.gone,[data-rid].gone{opacity:0;transform:translateX(12px)}
+.bulkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:sticky;top:64px;z-index:5}.bulkbar label{display:inline-flex;gap:6px;align-items:center;font-weight:600;cursor:pointer}
 .qrow .btn{white-space:nowrap;flex:none}
 .btn:disabled{opacity:.5;cursor:default}
 input[type=text],input[type=email],input[type=number],input[type=search],select,textarea{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px;width:100%}
@@ -189,7 +193,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 14px 30px;color:var(--mut);font-
 /* ===== design refresh: layered surfaces, motion, mobile tab bar ===== */
 :root{--card2:#141414;--sh:0 1px 0 rgba(255,255,255,.04) inset,0 8px 24px rgba(0,0,0,.45);--ring:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent)}
 :root[data-theme=light]{--card2:#f3f2ee;--sh:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.06)}
-body{font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{font:15px/1.5 "Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 h1{font-size:clamp(22px,3.2vw,30px);letter-spacing:-.02em;line-height:1.15}
 h2{letter-spacing:-.01em}
 header{background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px)}
@@ -1703,7 +1707,7 @@ async function boot() {
   document.title = CONFIG.SITE_NAME;
   const parts = CONFIG.SITE_NAME.split(" ");
   $("#brand").innerHTML = parts.length > 1 ? `${esc(parts.slice(0, -1).join(" "))} <span>${esc(parts.at(-1))}</span>` : esc(CONFIG.SITE_NAME);
-  $("#foot").innerHTML = `Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data: pokemontcg.io, TCGdex and Limitless TCG.
+  $("#foot").innerHTML = `Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data: pokemontcg.io, TCGdex, Limitless TCG and asia.pokemon-card.com.
     ${CONFIG.REPO_URL ? ` · <a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}
     <span id="footDon"></span>`;
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
@@ -1837,13 +1841,15 @@ async function viewAdmin() {
     if (AST.tab === "held") body.innerHTML = held.length ? `<div class="panel tbl"><table><tr><th>Listing</th><th>Seller</th><th>Note</th><th></th></tr>${held.map(l => `<tr><td>${esc(l.card_name)} <span class="small">${esc(l.set_code || "")} ${esc(l.card_number || "")} · ${sgd(l.price)}</span></td><td>${esc(l.profiles?.display_name || "")}</td><td class="small">${esc(l.mod_note || "")}</td><td><button class="btn sm" data-rel="${esc(l.id)}">Release</button></td></tr>`).join("")}</table></div>` : `<div class="empty">No paused listings.</div>`;
     if (AST.tab === "check") body.innerHTML = (unv.length || chk.avatars.length || chk.listings.length) ? `
       <p class="small">Listings whose card name isn't in the Pokémon card database, plus anything the rules or AI paused. ${cfg.enabled ? "The AI agent checks new ones automatically." : "The AI agent is off, so these wait for you."}</p>
-      ${chk.listings.map(l => `<div class="panel" style="display:flex;gap:12px;align-items:flex-start">${l.image_url ? `<img src="${esc(l.image_url)}" alt="" style="width:56px;border-radius:6px">` : ""}
+      ${chk.listings.length > 1 ? `<div class="panel bulkbar" id="bulkbar"><label><input type="checkbox" id="bkAll"> Select all</label><span class="small" id="bkN">0 selected</span>
+        <span style="flex:1"></span><button class="btn sm pri" data-bk="approve" disabled>Looks fine</button><button class="btn sm" data-bk="hold" disabled>Pause</button><button class="btn sm" data-bk="remove" disabled>Delete</button></div>` : ""}
+      ${chk.listings.map(l => `<div class="panel modrow" data-cid="${esc(l.id)}" style="display:flex;gap:12px;align-items:flex-start"><input type="checkbox" class="bk" data-bid="${esc(l.id)}" aria-label="Select ${esc(l.card_name)}" style="margin-top:4px">${l.image_url ? `<img src="${esc(l.image_url)}" alt="" style="width:56px;border-radius:6px">` : ""}
         <div style="flex:1"><b>${esc(l.card_name)}</b> <span class="small">${esc(l.set_code || l.set_name || "")} ${esc(l.card_number || "")} · ${sgd(l.price)} · by ${esc(l.profiles?.display_name || "?")}</span>
         <div class="mt"><span class="chip ${l.review_state === "held" ? "bad" : "warn"}">${esc(l.review_state)}</span> <span class="small">${esc(l.review_reason || "")}</span></div>
         ${l.notes ? `<div class="small mt">Notes: ${esc(l.notes)}</div>` : ""}
         <div class="cbtns mt"><button class="btn sm" data-rv="approve" data-id="${esc(l.id)}">Looks fine</button>${l.review_state !== "held" ? `<button class="btn sm" data-rv="hold" data-id="${esc(l.id)}">Pause</button>` : ""}<button class="btn sm" data-rv="remove" data-id="${esc(l.id)}">Delete</button>
         <button class="btn sm ghost" data-mute="${esc(l.seller_id)}" data-name="${esc(l.profiles?.display_name || "")}">Mute seller…</button></div></div></div>`).join("")}
-      ${chk.avatars.length ? `<h2>New profile photos</h2><div class="grid">${chk.avatars.map(p => `<div class="panel" style="text-align:center">${avatar(p, true)}<div class="mt"><b>${esc(p.display_name)}</b></div>${p.bio ? `<div class="small">${esc(p.bio)}</div>` : ""}
+      ${chk.avatars.length ? `<h2>New profile photos</h2><div class="grid">${chk.avatars.map(p => `<div class="panel modrow" data-aid="${esc(p.id)}" style="text-align:center">${avatar(p, true)}<div class="mt"><b>${esc(p.display_name)}</b></div>${p.bio ? `<div class="small">${esc(p.bio)}</div>` : ""}
         <div class="cbtns mt" style="justify-content:center"><button class="btn sm" data-av="1" data-id="${esc(p.id)}">OK</button><button class="btn sm" data-av="0" data-id="${esc(p.id)}">Remove</button></div></div>`).join("")}</div>` : ""}`
       : `<div class="empty">Nothing to check.</div>`;
     if (AST.tab === "activity") {
@@ -1880,13 +1886,25 @@ async function viewAdmin() {
         if (m === "release") Object.assign(args, { hold: false });
         if (m === "dismiss") Object.assign(args, { status: "dismissed", hold: r.listings?.mod_hold ? false : null });
         if (m === "uphold") Object.assign(args, { status: "upheld" });
-        try { await S.be.moderate(args); toast("Done - logged"); viewAdmin(); } catch (e) { toast(e.message); }
+        try { await S.be.moderate(args); toast("Done - logged", 1500); if (AST.tab === "queue") gone(card); else card.querySelector(".cbtns")?.replaceChildren(Object.assign(document.createElement("span"), { className: "chip ok", textContent: "done" })); } catch (e) { toast(e.message); }
       });
     });
     const again = m => { toast(m); viewAdmin(); };
+    const gone = el => { if (!el) return; el.classList.add("gone"); setTimeout(() => { el.remove(); if (!body.querySelector(".modrow, [data-rid]")) { $("#bulkbar")?.remove(); body.insertAdjacentHTML("beforeend", `<div class="empty">All done 🎉</div>`); } }, 220); };
     body.querySelectorAll("[data-rv]").forEach(b => b.onclick = async () => { if (b.dataset.rv === "remove" && !(await ask("Delete this listing for good?", "Delete"))) return;
-      try { await S.be.reviewListing(+b.dataset.id, b.dataset.rv); again("Done - logged"); } catch (e) { toast(e.message); } });
-    body.querySelectorAll("[data-av]").forEach(b => b.onclick = async () => { try { await S.be.reviewAvatar(b.dataset.id, b.dataset.av === "1"); again("Done - logged"); } catch (e) { toast(e.message); } });
+      b.disabled = true; try { await S.be.reviewListing(+b.dataset.id, b.dataset.rv); toast("Done - logged", 1500); gone(b.closest(".modrow")); } catch (e) { b.disabled = false; toast(e.message); } });
+    body.querySelectorAll("[data-av]").forEach(b => b.onclick = async () => { b.disabled = true; try { await S.be.reviewAvatar(b.dataset.id, b.dataset.av === "1"); toast("Done - logged", 1500); gone(b.closest(".modrow")); } catch (e) { b.disabled = false; toast(e.message); } });
+    // bulk actions on "To check"
+    const bkSync = () => { const n = body.querySelectorAll(".bk:checked").length, t = $("#bkN"); if (!t) return; t.textContent = `${n} selected`;
+      body.querySelectorAll("[data-bk]").forEach(x => x.disabled = !n); $("#bkAll").checked = !!n && n === body.querySelectorAll(".bk").length; };
+    body.querySelectorAll(".bk").forEach(c => c.onchange = bkSync);
+    const ba = $("#bkAll"); if (ba) ba.onchange = () => { body.querySelectorAll(".bk").forEach(c => c.checked = ba.checked); bkSync(); };
+    body.querySelectorAll("[data-bk]").forEach(b => b.onclick = async () => {
+      const ids = [...body.querySelectorAll(".bk:checked")].map(c => +c.dataset.bid), act = b.dataset.bk; if (!ids.length) return;
+      if (act === "remove" && !(await ask(`Delete ${ids.length} listing${ids.length > 1 ? "s" : ""} for good?`, "Delete"))) return;
+      body.querySelectorAll("[data-bk]").forEach(x => x.disabled = true); let ok = 0;
+      for (let i = 0; i < ids.length; i += 5) await Promise.all(ids.slice(i, i + 5).map(id => S.be.reviewListing(id, act).then(() => { ok++; gone(body.querySelector(`[data-cid="${id}"]`)); }).catch(() => {})));
+      toast(`${ok} of ${ids.length} done - logged`); setTimeout(bkSync, 260); });
     body.querySelectorAll("[data-mute]").forEach(b => b.onclick = () => sanctionDialog({ id: b.dataset.mute, display_name: b.dataset.name }, "mute", 7));
     body.querySelectorAll("[data-ban]").forEach(b => b.onclick = () => sanctionDialog({ id: b.dataset.ban, display_name: b.dataset.name }, "ban", 0));
     body.querySelectorAll("[data-lift]").forEach(b => b.onclick = async () => { try { await S.be.lift(+b.dataset.lift); again("Lifted - logged"); } catch (e) { toast(e.message); } });
@@ -2113,6 +2131,8 @@ const LtcDB = {
   async get(q) { const u = this.url(); if (!u) throw new Error("no card proxy"); const r = await fetch(`${u}?${q}`); if (!r.ok) throw new Error("card source: " + r.status); return r.json(); },
   async index() { let s = store.get("jm_ltc_idx", 24 * 3); if (s) return s; s = await this.get("jpindex=1"); if (Array.isArray(s) && s.length) store.set("jm_ltc_idx", s); return s; },
   _sets: new Map(),
+  async twIndex() { let s = store.get("jm_tw_idx", 24 * 3); if (s) return s; s = await this.get("twindex=1"); if (Array.isArray(s) && s.length) store.set("jm_tw_idx", s); return s; },
+  twSet(code) { const k = "tw:" + code; if (!this._sets.has(k)) { const p = this.get(`twset=${encodeURIComponent(code)}`); this._sets.set(k, p); p.catch(() => this._sets.delete(k)); } return this._sets.get(k); },
   set(code) { if (!this._sets.has(code)) { const p = this.get(`jpset=${encodeURIComponent(code)}`); this._sets.set(code, p); p.catch(() => this._sets.delete(code)); } return this._sets.get(code); }
 };
 const ltcImg = (code, n) => `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${encodeURIComponent(code)}/${encodeURIComponent(code)}_${String(n).replace(/^0+(?=\d)/, "")}_R_JP_SM.png`;
@@ -2134,6 +2154,15 @@ async function setsFor(lang) {   // [{id, name, code, series, year, total, src}]
       return all.sort((a, b) => r(a.x) - r(b.x) || (b.x.year && a.x.year ? 0 : 0) || a.i - b.i).map(o => o.x);
     }
     if (lang === "zh-cn") return dexSets.filter(x => /^(cs|cbb)/i.test(x.id));
+    if (lang === "zh-tw") {   // the official Traditional Chinese card search lists every set (same codes as Japan)
+      const [tw, jp] = await Promise.all([LtcDB.twIndex().catch(() => []), LtcDB.index().catch(() => [])]);
+      if (!tw.length) return dexSets;
+      const dexBy = new Map(dexSets.map(x => [x.id.toLowerCase(), x])), jpBy = new Map(jp.map(x => [x.code.toLowerCase(), x])), have = new Set();
+      const main = tw.map(x => { const k = x.code.toLowerCase(), d = dexBy.get(k), j = jpBy.get(k); have.add(k);
+        return { id: x.code, code: x.code, name: x.name.replace(/^擴充包\s*「(.*)」$/, "$1"), en: enName(x.code) || j?.name || d?.en || "", series: x.era || "Other",
+          year: (j?.date || "").slice(0, 4), total: j?.count || d?.total || 0, src: "tw", dexHas: !!d, serieId: d?.serieId }; });
+      return [...main, ...dexSets.filter(x => !have.has(x.id.toLowerCase()))];
+    }
     return dexSets;
   }
   return (await CardDB.sets()).slice().sort((a, b) => (b.releaseDate || "").localeCompare(a.releaseDate || ""))
@@ -2313,7 +2342,13 @@ async function loadChecklist() {
     const fromLtc = async code => (await LtcDB.set(code)).map(c => ({ id: `${SST.lang}/${code}-${pad3(c.num)}`, name: c.name, number: pad3(c.num), images: { small: ltcImg(code, c.num) },
       set: { id: code, name: set.en || set.name, ptcgoCode: code }, dex: true, L }));
     if (dex) {
-      cards = set.src === "ltc" ? await fromLtc(set.id) : await DexDB.setCards(SST.lang, set).catch(() => []);
+      cards = set.src === "ltc" ? await fromLtc(set.id) : set.src === "tw" && !set.dexHas ? [] : await DexDB.setCards(SST.lang, set).catch(() => []);
+      if (!cards.length && set.src === "tw") {   // official pictures, in card order; names/numbers from the matching Japanese set when the counts line up
+        const [imgs, jp] = await Promise.all([LtcDB.twSet(set.id).catch(() => []), LtcDB.set(set.id).catch(() => [])]), useJp = jp.length === imgs.length;
+        cards = imgs.map((x, i) => { const j = useJp ? jp[i] : null, num = j ? j.num : String(i + 1);
+          return { id: `zh-tw/${set.id}-${pad3(num)}`, name: j ? j.name : `Card ${i + 1}`, number: pad3(num), images: { small: x.img }, imgAlt: [ltcImg(set.id, num)],
+            set: { id: set.id, name: set.en || set.name, ptcgoCode: set.id }, dex: true, L }; });
+      }
       if (!cards.length && set.src !== "ltc" && SST.lang !== "zh-cn") cards = await fromLtc(set.dexId || set.id).catch(() => []);
       cards = cards.map(c => ({ ...c, L })).slice().sort(byNum);
     }
