@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<script>(function(){var F=window.__FONTS={nunito:["Nunito","Nunito:wght@400..800"],outfit:["Outfit","Outfit:wght@400..800"],fredoka:["Fredoka","Fredoka:wght@400..700"],jakarta:["Plus Jakarta Sans","Plus+Jakarta+Sans:wght@400..800"],grotesk:["Space Grotesk","Space+Grotesk:wght@400..700"],system:["",""]};
+window.__setFont=function(k){var f=F[k]||F.nunito,l=document.getElementById("fontLink");if(f[1]){if(!l){l=document.createElement("link");l.rel="stylesheet";l.id="fontLink";document.head.appendChild(l)}l.href="https://fonts.googleapis.com/css2?family="+f[1]+"&display=swap"}else if(l)l.remove();document.documentElement.style.setProperty("--font",f[0]?'"'+f[0]+'",':" ")};
+var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunito")})()</script>
 <meta name="color-scheme" content="dark light">
 <script>try{var t=localStorage.getItem("jm_theme"),d=document.documentElement,b=/^(pokeball|masterball|dreamball)$/.test(t);if(t==="light"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -40,6 +42,7 @@
 .hbtns{position:relative}
 .tsw{display:inline-block;width:20px;height:20px;border-radius:50%;flex:none;border:2px solid #111;background:linear-gradient(to bottom,var(--t1) 0 42%,#111 42% 58%,var(--t2) 58%);box-shadow:0 0 0 1px rgba(255,255,255,.5)}
 #themeMenu{position:absolute;right:0;top:calc(100% + 8px);z-index:40;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);padding:6px;min-width:180px;display:flex;flex-direction:column}
+#themeMenu .mgrp{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:8px 10px 2px}
 #themeMenu button{all:unset;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px}
 #themeMenu button:hover,#themeMenu button:focus-visible{background:var(--card2)}
 .hbtns{display:flex;gap:4px;align-items:center}
@@ -193,7 +196,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 14px 30px;color:var(--mut);font-
 /* ===== design refresh: layered surfaces, motion, mobile tab bar ===== */
 :root{--card2:#141414;--sh:0 1px 0 rgba(255,255,255,.04) inset,0 8px 24px rgba(0,0,0,.45);--ring:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent)}
 :root[data-theme=light]{--card2:#f3f2ee;--sh:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.06)}
-body{font:15px/1.5 "Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{font:15px/1.5 var(--font,) ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 h1{font-size:clamp(22px,3.2vw,30px);letter-spacing:-.02em;line-height:1.15}
 h2{letter-spacing:-.01em}
 header{background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px)}
@@ -1251,7 +1254,16 @@ const CardDB = {
   async sets() {
     if (this._sets) return this._sets;
     let s = store.get("jm_sets3", 24 * 7);
-    if (!s) { s = (await this.json(`${API}/sets?pageSize=250&select=id,name,series,ptcgoCode,releaseDate,printedTotal,total`)).data; store.set("jm_sets3", s); }
+    if (!s) {
+      try { s = (await this.json(`${API}/sets?pageSize=250&select=id,name,series,ptcgoCode,releaseDate,printedTotal,total`)).data; store.set("jm_sets3", s); }
+      catch (e) {   // pokemontcg.io down: same sets from TCGdex, with ids translated to pokemontcg.io's so ticks and listings still line up
+        s = store.get("jm_sets_dex", 6);
+        if (!s) { const r = await fetch("https://api.tcgdex.net/v2/graphql", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: "{ sets { id name releaseDate serie { name } cardCount { total official } } }" }) });
+          if (!r.ok) throw e;
+          s = ((await r.json()).data?.sets || []).filter(x => !/^(A\d|B\d|P-A)/.test(x.id)).map(x => ({ id: ptcgSetId(x.id), name: x.name, series: x.serie?.name || "Other", ptcgoCode: "", releaseDate: (x.releaseDate || "").replace(/-/g, "/"), printedTotal: x.cardCount?.official, total: x.cardCount?.total }));
+          if (!s.length) throw e; store.set("jm_sets_dex", s); }
+      }
+    }
     return (this._sets = s);
   },
   async setByCode(code) {
@@ -1632,9 +1644,15 @@ const curTheme = () => document.documentElement.dataset.skin || (document.docume
 function themeMenu() {
   let m = $("#themeMenu"); if (m) { m.remove(); return; }
   m = document.createElement("div"); m.id = "themeMenu"; m.setAttribute("role", "menu");
-  m.innerHTML = THEMES.map(([k, t, a, b]) => `<button type="button" role="menuitemradio" aria-checked="${curTheme() === k}" data-th="${k}"><span class="tsw" style="--t1:${a};--t2:${b}"></span>${t}${curTheme() === k ? " ✓" : ""}</button>`).join("");
+  let fk = "nunito"; try { fk = localStorage.getItem("jm_font") || "nunito"; } catch {}
+  const FONT_NAMES = [["nunito", "Nunito"], ["fredoka", "Fredoka"], ["outfit", "Outfit"], ["jakarta", "Plus Jakarta Sans"], ["grotesk", "Space Grotesk"], ["system", "System default"]];
+  m.innerHTML = `<div class="mgrp">Theme</div>` + THEMES.map(([k, t, a, b]) => `<button type="button" role="menuitemradio" aria-checked="${curTheme() === k}" data-th="${k}"><span class="tsw" style="--t1:${a};--t2:${b}"></span>${t}${curTheme() === k ? " ✓" : ""}</button>`).join("")
+    + `<div class="mgrp">Font</div>` + FONT_NAMES.map(([k, t]) => `<button type="button" role="menuitemradio" aria-checked="${fk === k}" data-fn="${k}" style="font-family:${window.__FONTS[k][0] ? `'${window.__FONTS[k][0]}',` : ""}system-ui">${t}${fk === k ? " ✓" : ""}</button>`).join("");
+  // preview every font in the menu itself (only while it's open)
+  if (!document.getElementById("fontPreview")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.id = "fontPreview"; l.href = "https://fonts.googleapis.com/css2?" + FONT_NAMES.filter(([k]) => window.__FONTS[k][1]).map(([k]) => "family=" + window.__FONTS[k][1].split(":")[0] + ":wght@600").join("&") + "&display=swap"; document.head.appendChild(l); }
   $("#themeBtn").parentElement.append(m);
-  m.onclick = e => { const b = e.target.closest("[data-th]"); if (b) { setTheme(b.dataset.th); m.remove(); } };
+  m.onclick = e => { const b = e.target.closest("[data-th]"); if (b) { setTheme(b.dataset.th); m.remove(); }
+    const f = e.target.closest("[data-fn]"); if (f) { window.__setFont(f.dataset.fn); try { localStorage.setItem("jm_font", f.dataset.fn); } catch {} m.remove(); } };
   setTimeout(() => document.addEventListener("click", function off(e) { if (!e.target.closest("#themeMenu,#themeBtn")) { $("#themeMenu")?.remove(); document.removeEventListener("click", off); } }));
 }
 const isLight = () => document.documentElement.dataset.theme === "light";
@@ -2192,9 +2210,12 @@ window.__imgFail = img => { const alts = (img.dataset.alt || "").split("|").filt
 const tileImg = c => c.images?.small ? `<img loading="lazy" decoding="async" src="${esc(c.images.small)}" data-alt="${esc(altImg(c))}" alt="${esc(`${c.name} #${c.number}`)}" onerror="__imgFail(this)">`
   : `<span class="noimg2">${esc(c.name)}<small>#${esc(c.number)}</small></span>`;
 const PRINT_LABEL = { normal: "Normal", holofoil: "Holo", reverseHolofoil: "Reverse Holo", "1stEditionHolofoil": "1st Ed Holo", "1stEditionNormal": "1st Edition", unlimitedHolofoil: "Unlimited Holo", "1stEdition": "1st Edition", unlimited: "Unlimited" };
+const SAME_PRINT = { normal: ["holofoil", "unlimited", "unlimitedHolofoil"], holofoil: ["normal", "unlimitedHolofoil", "unlimited"], unlimited: ["normal", "holofoil"], unlimitedHolofoil: ["holofoil", "normal"],
+  "1stEditionNormal": ["1stEditionHolofoil", "1stEdition"], "1stEditionHolofoil": ["1stEditionNormal", "1stEdition"], "1stEdition": ["1stEditionNormal", "1stEditionHolofoil"] };
 function printings(c) {
   const keys = Object.keys(c.tcgplayer?.prices || {});
-  const list = (keys.length ? keys : ["normal"]).map(k => ({ key: `${c.id}|${k}`, variant: k, label: c.dex ? "" : PRINT_LABEL[k] || k, card: c }));
+  const list = (keys.length ? keys : ["normal"]).map(k => ({ key: `${c.id}|${k}`, variant: k, label: c.dex ? "" : PRINT_LABEL[k] || k, card: c,
+    alts: (SAME_PRINT[k] || []).filter(a => !keys.includes(a)).map(a => `${c.id}|${a}`) }));
   return list.sort((a, b) => (a.variant === "reverseHolofoil") - (b.variant === "reverseHolofoil"));
 }
 const guestOwned = () => new Set(store.get("jm_owned_guest") || []);
@@ -2250,7 +2271,16 @@ async function cardsAnyLang(q, langs) {
   }
   return out;
 }
-function dexEnSetId(id) {   // pokemontcg.io set id -> TCGdex id (sv8 -> sv08, sv3pt5 -> sv03.5, swsh12pt5 -> swsh12.5)
+// set ids differ between pokemontcg.io and TCGdex (sv8 / sv08, sv3pt5 / sv03.5, swsh45 / swsh4.5, zsv10pt5 / sv10.5b)
+const ID_SPECIAL = { "sv10.5b": "zsv10pt5", "sv10.5w": "rsv10pt5", "swsh4.5": "swsh45", "swsh3.5": "swsh35", "sm3.5": "sm35", "sm7.5": "sm75", "swsh10.5": "pgo", "swsh4.5sv": "swsh45sv" };
+const ID_SPECIAL_R = Object.fromEntries(Object.entries(ID_SPECIAL).map(([a, b]) => [b, a]));
+function ptcgSetId(id) {   // TCGdex -> pokemontcg.io
+  if (ID_SPECIAL[id]) return ID_SPECIAL[id];
+  const m = String(id).match(/^(sv|me|swsh|sm|xy|bw)0*(\d+)(\.5)?$/); if (!m) return id;
+  return m[1] + m[2] + (m[3] ? "pt5" : "");
+}
+function dexEnSetId(id) {   // pokemontcg.io -> TCGdex
+  if (ID_SPECIAL_R[id]) return ID_SPECIAL_R[id];
   const m = String(id).match(/^([a-z]+)(\d+)(pt5)?$/); if (!m) return id;
   return m[1] + (m[1] === "sv" || m[1] === "me" ? m[2].padStart(2, "0") : m[2]) + (m[3] ? ".5" : "");
 }
@@ -2258,6 +2288,80 @@ async function enSetFromDex(set) {
   const d = await DexDB.json(`en/sets/${encodeURIComponent(dexEnSetId(set.id))}`);
   return (d.cards || []).map(c => ({ id: set.id + "-" + String(c.localId).replace(/^0+(?=\d)/, ""), name: c.name, number: String(c.localId).replace(/^0+(?=\d)/, ""),
     images: { small: c.image ? `${c.image}/low.webp` : "" }, set: { id: set.id, name: set.name, ptcgoCode: set.code } }));
+}
+/* ---------- collection import / export (Dex app CSV, or our own export) ---------- */
+async function readTextFile(file) {
+  const buf = await file.arrayBuffer(), u = new Uint8Array(buf);
+  const enc = u[0] === 0xFF && u[1] === 0xFE ? "utf-16le" : u[0] === 0xFE && u[1] === 0xFF ? "utf-16be" : "utf-8";
+  return new TextDecoder(enc).decode(buf).replace(/^\uFEFF/, "");
+}
+function tableOf(text) {
+  const first = text.split(/\r?\n/)[0] || "", n = c => first.split(c).length;
+  const d = n("\t") > n(";") && n("\t") > n(",") ? "\t" : n(";") > n(",") ? ";" : ",";
+  const rows = IMP.parseCSV(text, d).filter(r => r.some(c => String(c).trim()));
+  const head = (rows.shift() || []).map(h => String(h).trim().toLowerCase());
+  return rows.map(r => Object.fromEntries(head.map((h, i) => [h, String(r[i] ?? "").trim()])));
+}
+const VARIANT_IN = { "normal": "normal", "holo": "holofoil", "reverse holo": "reverseHolofoil", "1st edition": "1stEditionNormal", "1st edition (holo)": "1stEditionHolofoil", "unlimited": "unlimited", "": "normal" };
+const LOC_LANG = loc => /japan/i.test(loc) ? "ja" : /simpl/i.test(loc) ? "zh-cn" : /chinese|tradit/i.test(loc) ? "zh-tw" : "en";
+async function collectionKeys(rows) {
+  const out = new Set(), skipped = new Map(), note = (why, set) => { const k = `${why}${set ? `: ${set}` : ""}`; skipped.set(k, (skipped.get(k) || 0) + 1); };
+  const lookups = {}, look = async lang => lookups[lang] ||= (async () => {
+    const m = new Map(), add = (k, id) => { if (k) m.set(String(k).toLowerCase(), id); };
+    if (lang === "en") (await CardDB.sets().catch(() => [])).forEach(x => { add(x.id, x.id); add(norm(x.name), x.id); add(x.ptcgoCode, x.id); });
+    else (await setsFor(lang).catch(() => [])).forEach(x => { add(x.id, x.id); add(x.dexId, x.id); add(norm(x.name), x.id); if (x.en) add(norm(x.en), x.id); });
+    return m; })();
+  let ownedRows = 0;
+  for (const r of rows) {
+    if (r.key) { out.add(r.key); ownedRows++; continue; }   // our own export
+    const qty = r.quantity === undefined || r.quantity === "" ? 1 : +r.quantity; if (!(qty > 0)) continue; ownedRows++;
+    const lang = LOC_LANG(r.locale || r.language || ""), num = String(r.number || "").split("/")[0].trim(), id = r.id || "";
+    const m = await look(lang); if (!num) { note("no card number", r.set); continue; }
+    if (lang === "en") {
+      const pre = id.includes("-") ? id.slice(0, id.lastIndexOf("-")).toLowerCase() : "", dexToPtcg = pre.replace(/^sv(\d)5$/, "sv$1pt5").replace(/^swsh(\d+)5$/, "swsh$1pt5");
+      const sid = m.get(norm(r.set || "")) || m.get(pre) || m.get(dexToPtcg) || m.get(String(r["set code"] || "").toLowerCase());
+      if (!sid) { note("set not found", r.set); continue; }
+      const v = VARIANT_IN[String(r.variant || "").toLowerCase()]; if (!v) { note("special printing not tracked", r.variant); continue; }
+      out.add(`${sid}-${num.replace(/^0+(?=\d)/, "")}|${v}`);
+    } else {
+      const code = id.replace(/^(jpn|scn|tcn|chn)_/i, "").replace(/-[^-]*$/, "").replace(/\+$/, "p");
+      const sid = m.get(code.toLowerCase()) || m.get(norm(r.set || "")) || m.get(String(r["set code"] || "").toLowerCase());
+      if (!sid) { note("set not found", `${r.set} (${r.locale})`); continue; }
+      out.add(`${lang}/${sid}-${pad3(num)}|normal`);
+    }
+  }
+  return { keys: [...out], ownedRows, skipped };
+}
+function importCollection() {
+  const body = modal("Import your collection", `<p class="small" style="margin-top:0">Upload a collection export - the <b>Dex</b> app's CSV works as is, or a file you exported here. Cards with quantity 0 are skipped; everything else gets ticked in Sets. Nothing is unticked.</p>
+    <div class="field"><input type="file" id="ciF" accept=".csv,.txt,.tsv,text/csv"></div><div id="ciOut"></div>`);
+  $("#ciF", body).onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; const o = $("#ciOut", body); o.innerHTML = `<div class="empty">Reading ${esc(f.name)}…</div>`;
+    try {
+      const rows = tableOf(await readTextFile(f)); if (!rows.length) throw new Error("No rows found in that file");
+      const { keys, ownedRows, skipped } = await collectionKeys(rows), skipN = [...skipped.values()].reduce((a, b) => a + b, 0);
+      o.innerHTML = `<div class="stats"><div class="stat"><b>${ownedRows}</b><span>owned rows in the file</span></div><div class="stat"><b>${keys.length}</b><span>ready to tick</span></div><div class="stat"><b>${skipN}</b><span>can't be matched</span></div></div>
+        ${skipN ? `<details class="mt"><summary class="small">What couldn't be matched</summary><ul class="small">${[...skipped].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => `<li>${esc(k)} - ${n}</li>`).join("")}</ul>
+          <p class="small">Special printings (Poké Ball / Master Ball patterns, stamped promos) aren't separate tiles here yet.</p></details>` : ""}
+        <div class="cbtns mt"><button class="btn pri" id="ciGo" ${keys.length ? "" : "disabled"}>Tick ${keys.length} cards</button></div>
+        ${S.user ? "" : `<p class="small">Not logged in - ticks are saved on this device only.</p>`}`;
+      $("#ciGo", body).onclick = async () => { $("#ciGo", body).disabled = true;
+        try { await saveOwned(keys, true); $("#modal").close(); toast(`Ticked ${keys.length} cards`, 4000); if (location.hash.startsWith("#sets")) viewSets(); } catch (er) { $("#ciGo", body).disabled = false; toast(er.message, 6000); } };
+    } catch (er) { o.innerHTML = `<div class="empty">${esc(er.message)}</div>`; }
+  };
+}
+async function exportCollection() {
+  const owned = [...(await loadOwned())]; if (!owned.length) { toast("Nothing ticked yet"); return; }
+  const names = {}, nameOf = async (lang, id) => { names[lang] ||= new Map((lang === "en" ? await CardDB.sets().catch(() => []) : await setsFor(lang).catch(() => [])).map(x => [x.id, x.en || x.name])); return names[lang].get(id) || ""; };
+  const LOC = { en: "International", ja: "Japanese", "zh-tw": "Traditional Chinese", "zh-cn": "Simplified Chinese" };
+  const rows = [];
+  for (const key of owned.sort()) {
+    const [card, v] = key.split("|"), m = card.match(/^(ja|zh-tw|zh-cn)\/(.+)$/), lang = m ? m[1] : "en", rest = m ? m[2] : card, i = rest.lastIndexOf("-");
+    const sid = rest.slice(0, i), num = rest.slice(i + 1);
+    rows.push([LOC[lang], await nameOf(lang, sid), sid, num, PRINT_LABEL[v] || v, 1, key]);
+  }
+  const csv = [["Locale", "Set", "Set code", "Number", "Variant", "Quantity", "Key"], ...rows].map(r => r.map(c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(",")).join("\n") + "\n";
+  fileDialog(`Your collection (${rows.length} cards)`, "jank-market-collection.csv", csv, "text/csv", "Import it here again on another device or account, or open it in Excel / Google Sheets.");
 }
 let SETCTX = null;   // { lang, sets, map: listingId -> setId, count: setId -> n }
 function sideIdle(msg) {
@@ -2274,6 +2378,7 @@ async function viewSets() {
       <div class="panel spick" id="spickp">
         <div class="spr">
           <div class="tabs" style="margin:0"><button data-m="set" class="${SST.mode === "set" ? "on" : ""}">By set</button><button data-m="name" class="${SST.mode === "name" ? "on" : ""}">By Pokémon</button></div>
+          <span style="flex:1"></span><button type="button" class="btn sm ghost" id="sImp" title="Import a collection export (Dex app CSV, or one from here)">⇪ Import</button><button type="button" class="btn sm ghost" id="sExp" title="Download every card you've ticked">⇩ Export</button>
           ${SST.mode === "set" ? `<select id="slang" class="pill" aria-label="Card language" style="width:auto">${SET_LANGS.map(([k, t]) => `<option value="${k}" ${SST.lang === k ? "selected" : ""}>🌐 ${t} sets</option>`).join("")}</select>`
             : `<div class="quick lchips" role="group" aria-label="Languages to include"><span class="small">Show:</span>${SET_LANGS.map(([k, t, c]) => `<button type="button" data-ml="${k}" class="${SST.langs.includes(k) ? "on" : ""}" aria-pressed="${SST.langs.includes(k)}">${k === "en" ? "English" : k === "ja" ? "Japanese" : k === "zh-tw" ? "Chinese (Trad.)" : "Chinese (Simpl.)"}</button>`).join("")}</div>`}
         </div>
@@ -2289,6 +2394,7 @@ async function viewSets() {
         <div class="ssteps">${[["Pick a set", "English, Japanese or Chinese. Every card is listed, including reverse holos on English sets."], ["Tap the cards you own", "Everything else goes on your “still need” list."], ["See what's local", "Missing cards that Singapore sellers have listed, the total, and one tap to message them."]]
           .map(([t, d], i) => `<div class="sstep"><span class="num">${i + 1}</span><b>${t}</b><span class="small">${d}</span></div>`).join("")}</div></div></div>
     </div>`;
+  $("#sImp").onclick = importCollection; $("#sExp").onclick = exportCollection;
   $$("[data-ml]", el).forEach(b => b.onclick = () => { const k = b.dataset.ml, on = !SST.langs.includes(k);
     SST.langs = on ? [...SST.langs, k] : SST.langs.filter(x => x !== k); if (!SST.langs.length) SST.langs = [k];
     saveSST(); $$("[data-ml]", el).forEach(x => { const o = SST.langs.includes(x.dataset.ml); x.classList.toggle("on", o); x.setAttribute("aria-pressed", o); }); if (SST.q) loadChecklist(); });
@@ -2363,11 +2469,12 @@ async function loadChecklist() {
     const seen = new Set(); listings = [...bySet, ...byName, ...byQ].filter(l => !seen.has(l.id) && seen.add(l.id));
     const local = matchLocal(prints, listings), title = set ? `${set.name}${set.code ? ` (${set.code})` : ""}${set.en && set.en !== set.name ? ` · ${set.en}` : ""}${set.viaJp ? " - card list from the Japanese release" : ""}` : `Every “${SST.q}” printing · ${(SST.langs || ["en"]).map(k => SET_LANGS.find(x => x[0] === k)[2] + (k === "zh-tw" ? " trad." : k === "zh-cn" ? " simpl." : "")).join(" + ")}`;
     const tag = c => `${c.name} ${c.set.ptcgoCode || c.set.name} ${c.number}`;
+    const has = x => owned.has(x.key) || (x.alts || []).some(a => owned.has(a));
     const render = () => {
-      const miss = prints.filter(x => !owned.has(x.key)), have = prints.length - miss.length;
+      const miss = prints.filter(x => !has(x)), have = prints.length - miss.length;
       const missLocal = miss.filter(x => local.has(x.key)), missFar = miss.filter(x => !local.has(x.key));
       const localSum = missLocal.reduce((t, x) => t + +local.get(x.key).price, 0);
-      const show = { all: prints, missing: miss, owned: prints.filter(x => owned.has(x.key)), local: missLocal }[SST.show] || prints;
+      const show = { all: prints, missing: miss, owned: prints.filter(has), local: missLocal }[SST.show] || prints;
       side.innerHTML = `<div class="eyebrow">Cheapest way to finish · locally</div><div class="sbig">${sgd(localSum)}</div>
         <div class="small">${miss.length} printing${miss.length === 1 ? "" : "s"} still needed · ${missLocal.length} available locally</div>
         <div class="sprog"><div class="pbar"><i style="width:${have / prints.length * 100}%"></i></div><span class="small"><b>${have}</b> of ${prints.length} owned (${Math.round(have / prints.length * 100)}%)</span></div>
@@ -2376,7 +2483,7 @@ async function loadChecklist() {
         <div class="cbtns">${miss.length ? `<button class="btn sm ghost" id="sCopy">⧉ Copy missing list</button>` : ""}<button class="btn sm ghost" id="sAllOwn">${miss.length ? "Mark all owned" : "Clear all ticks"}</button></div>
         <p class="small">Totals use what Singapore sellers are asking. No US "market prices" - they don't reflect local supply and demand.</p>`;
       body.innerHTML = `<div class="shead"><h2>${esc(title)}</h2><div class="quick">${[["all", "All"], ["missing", "Missing"], ["local", "Missing + local"], ["owned", "Owned"]].map(([k, t]) => `<button type="button" data-sh="${k}" class="${SST.show === k ? "on" : ""}">${t}</button>`).join("")}</div></div>
-        <div class="cgrid">${show.map(x => { const l = local.get(x.key), own = owned.has(x.key), c = x.card;
+        <div class="cgrid">${show.map(x => { const l = local.get(x.key), own = has(x), c = x.card;
           return `<button type="button" class="ctile ${own ? "own" : ""}" data-k="${esc(x.key)}" aria-pressed="${own}" title="${own ? "Owned - tap to untick" : "Tap if you own it"}">
             <span class="cimg">${tileImg(c)}<span class="ck">✓</span>${SST.mode === "name" && c.L ? `<span class="lb">${c.L}</span>` : ""}${x.variant === "reverseHolofoil" ? `<span class="rh">Reverse</span>` : ""}</span>
             <span class="cn">${esc(c.name)}</span><span class="cm">${SST.mode === "name" ? esc((c.set.ptcgoCode || c.set.name) + " · ") : ""}#${esc(c.number)}${x.label ? ` · ${esc(x.label)}` : ""}</span>
@@ -2384,8 +2491,9 @@ async function loadChecklist() {
       $$("[data-sh]", body).forEach(b => b.onclick = () => { SST.show = b.dataset.sh; render(); });
       $$(".ctile", body).forEach(t => t.onclick = async e => {
         if (e.target.closest(".loc")) { const l = listings.find(z => String(z.id) === e.target.closest(".loc").dataset.lid); if (l) { addToTray(l, 1); toast(`Added ${l.card_name} to your message`); } return; }
-        const k = t.dataset.k, on = !owned.has(k); on ? owned.add(k) : owned.delete(k); render();
-        try { await saveOwned([k], on); } catch (er) { on ? owned.delete(k) : owned.add(k); render(); toast(er.message); } });
+        const k = t.dataset.k, x = prints.find(z => z.key === k), on = !has(x), ks = on ? [k] : [k, ...(x.alts || []).filter(a => owned.has(a))];
+        ks.forEach(q => on ? owned.add(q) : owned.delete(q)); render();
+        try { await saveOwned(ks, on); } catch (er) { ks.forEach(q => on ? owned.delete(q) : owned.add(q)); render(); toast(er.message); } });
       const b1 = $("#sAdd"); if (b1) b1.onclick = () => { missLocal.forEach(x => addToTray(local.get(x.key), 1)); toast(`Added ${missLocal.length} cards - grouped by seller in your message tray`, 4000); };
       const b2 = $("#sAlert"); if (b2) b2.onclick = async () => { if (needLogin("#sets")) return;
         const seen2 = new Set(), rows = missFar.filter(x => !seen2.has(x.card.id) && seen2.add(x.card.id)).slice(0, 40)
@@ -3089,10 +3197,10 @@ const FORMATS_HELP = `<details class="note mt"><summary>What can I upload?</summ
   <li><b>Decklists</b> from Pokémon TCG Live or Limitless, and lists grouped under set headings (<code>Paldea Evolved:</code> then <code>3 Iono 185</code>).</li>
   <li>Want zero guesswork? Use the <a href="#" data-tpl>standard template</a>.</li></ul></details>`;
 
-function fileDialog(title, name, text, mime = "text/csv") {
+function fileDialog(title, name, text, mime = "text/csv", hint = "Open it in Excel or Google Sheets, fill it in, then upload it (or paste it) on the Bulk import tab.") {
   const url = URL.createObjectURL(new Blob([text], { type: mime + ";charset=utf-8" }));
   const body = modal(title, `<div class="cbtns" style="margin-bottom:10px"><a class="btn sm pri" href="${url}" download="${esc(name)}">Download ${esc(name)}</a><button class="btn sm" id="fdc">Copy</button></div>
-    <textarea readonly style="min-height:220px">${esc(text)}</textarea><p class="hint">Open it in Excel or Google Sheets, fill it in, then upload it (or paste it) on the Bulk import tab.</p>`);
+    <textarea readonly style="min-height:220px">${esc(text)}</textarea><p class="hint">${esc(hint)}</p>`);
   $("#fdc", body).onclick = async () => toast(await copy(text) ? "Copied" : "Select the text and copy it");
 }
 const showTemplate = () => fileDialog("Standard bulk template", "jank-market-template.csv", IMP.TEMPLATE);

@@ -113,9 +113,9 @@ Fill in `CONFIG.DONATE` near the top of `index.html`. Anything left `""` is hidd
 - **Ko-fi (cards, Apple Pay, Google Pay):** Ko-fi pays out through PayPal *or* Stripe. Connect Stripe as an individual with your Singapore bank account; no PayPal needed. Put your page link in `KOFI_URL`.
 - **Crypto:** add one line per coin to `CRYPTO`, always with the network, e.g. `{ coin: "USDT", network: "Tron (TRC20)", address: "T..." }`. Each gets a Copy button, a QR code and a "send only on this network" warning. Double-check every address character by character; a wrong one can't be reversed.
 
-## Themes
+## Themes and fonts
 
-Dark (black) is the default. The ball button in the header opens a theme menu: **Dark**, **Light**, **Poké Ball**, **Master Ball** and **Dream Ball**. The choice is remembered on that device.
+Dark (black) is the default. The ball button in the header opens a menu: themes (**Dark**, **Light**, **Poké Ball**, **Master Ball**, **Dream Ball**) and fonts (**Nunito** default, Fredoka, Outfit, Plus Jakarta Sans, Space Grotesk, system). Only the chosen font is downloaded. Both are remembered on that device.
 
 ## Contact us
 
@@ -180,6 +180,7 @@ Run `supabase/marketplace.sql` after `activity.sql`.
 - **By Pokémon, any mix of languages:** tick English, Japanese and/or Chinese and search a name. Japanese/Chinese printings are found by Pokédex number, so typing "Raikou" also finds ライコウ and 雷公.
 - **`cardsrc` edge function** (`supabase/functions/cardsrc`, table in `supabase/cardsrc.sql`): browsers can't read Limitless directly, so this fetches its public Japanese set list and set pages (plus the official Traditional Chinese card search), parses them and caches them for a week. Deploy it with JWT verification off (it only reads public pages). Every set is listed, newest first, with how many local listings each has; tick **Only sets with local listings** to narrow it.
 - **Japanese/Chinese matching:** listings match a set by its set code (e.g. `SV8`, `SV2a`) and card number, so sellers should fill in the set code.
+- **Import / export:** **⇪ Import** takes a collection CSV - the Dex app's export works as is (UTF-16, semicolons) - and ticks every owned card it can match (English by set name + number, Japanese/Chinese by set code). **⇩ Export** downloads every tick as a CSV you can re-import anywhere.
 - **No market prices:** the total is what local sellers are asking; cards nobody lists have no price.
 
 ## Moderation shortcuts
