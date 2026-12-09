@@ -112,6 +112,21 @@ h1{font-size:24px;margin:4px 0 4px} h2{font-size:18px;margin:18px 0 8px} h3{font
 .btn.sm{padding:4px 9px;font-size:12.5px;border-radius:8px}
 .btn.ghost{border-color:transparent;background:transparent}
 .btn.on{background:var(--acc);border-color:var(--acc);color:#04130d}
+.galb{position:absolute;left:6px;bottom:6px;z-index:3;border:0;border-radius:99px;background:rgba(0,0,0,.68);color:#fff;font-size:11px;font-weight:700;padding:3px 8px;cursor:pointer;line-height:1.2}
+.galb:hover{background:rgba(0,0,0,.85)}
+.gal{position:relative}.galmain{display:grid;place-items:center;background:var(--card2);border-radius:12px;min-height:280px}
+.galmain img{max-width:100%;max-height:70vh;object-fit:contain;border-radius:10px}
+.galnav{position:absolute;top:calc(50% - 40px);width:38px;height:38px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:24px;line-height:1;cursor:pointer}
+.galnav.prev{left:6px}.galnav.next{right:6px}
+.galthumbs{display:flex;gap:6px;justify-content:center;margin-top:8px;flex-wrap:wrap}
+.galthumbs button{border:2px solid transparent;border-radius:8px;padding:0;background:none;cursor:pointer;width:52px;height:72px;overflow:hidden}
+.galthumbs button.on{border-color:var(--acc)}.galthumbs img{width:100%;height:100%;object-fit:cover}
+.pgrid{display:flex;gap:8px;flex-wrap:wrap}
+.pthumb{position:relative;width:76px;height:104px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.pthumb img{width:100%;height:100%;object-fit:cover}
+.pthumb button{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:11px;cursor:pointer}
+.pmain{position:absolute;left:3px;bottom:3px;font-size:9.5px;font-weight:800;background:var(--acc);color:#04130d;border-radius:99px;padding:1px 6px}
+.padd{width:132px;height:104px;border:1.5px dashed var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;text-align:center;padding:6px;font-weight:650;font-size:13px}
+.padd small{font-size:10.5px;color:var(--mut);font-weight:500}.padd:hover{border-color:var(--acc)}
 .modrow,[data-rid]{transition:opacity .2s,transform .2s}.modrow.gone,[data-rid].gone{opacity:0;transform:translateX(12px)}
 .bulkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:sticky;top:64px;z-index:5}.bulkbar label{display:inline-flex;gap:6px;align-items:center;font-weight:600;cursor:pointer}
 .qrow .btn{white-space:nowrap;flex:none}
@@ -539,6 +554,11 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .noimg2 small{font-weight:600;color:var(--mut)}.spr label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
 #sbody{grid-area:body;min-width:0}
 .sside{grid-area:side;margin:0;position:sticky;top:72px;display:flex;flex-direction:column;gap:10px;border-color:color-mix(in srgb,var(--acc) 35%,var(--line))}
+.sof{font-size:20px;color:var(--mut);font-weight:700;margin-left:2px}.smid{font-size:20px;font-weight:800}
+.skinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px}
+.skind{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;border:1px solid var(--line);border-radius:10px;padding:7px 9px;cursor:pointer;background:var(--card2)}
+.skind span{font-size:11.5px;color:var(--mut);font-weight:700}.skind b{font-size:16px;font-variant-numeric:tabular-nums}.skind small{font-size:11px;color:var(--mut)}
+.skind:hover,.skind.on{border-color:var(--acc)}.skind.on{background:var(--acc2)}
 .sbig{font-size:34px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
 .sprog{display:flex;flex-direction:column;gap:5px}
 .pbar{height:10px;border-radius:99px;background:var(--card2);overflow:hidden}.pbar i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .3s}
@@ -1329,7 +1349,7 @@ const toSGD = usd => usd == null ? null : Math.round(usd * FX * 100) / 100;
    Backends: Supabase (real) and Demo (this browser only)
    ========================================================================== */
 const PROFILE_COLS = "display_name,telegram,carousell,whatsapp,area,delivery,avatar_url,avatar_review,mrt_lines,region,meet_spots,away_until";
-const LISTING_FIELDS = ["card_name", "set_name", "set_code", "card_number", "lang", "condition", "variant", "price", "qty", "image_url", "ext_card_id", "market_usd", "notes", "supertype", "regulation_mark", "playable"];
+const LISTING_FIELDS = ["card_name", "set_name", "set_code", "card_number", "lang", "condition", "variant", "price", "qty", "image_url", "photos", "ext_card_id", "market_usd", "notes", "supertype", "regulation_mark", "playable"];
 // Standard-format facts for a card from the card database. Basic Energy is always legal; a Trainer/Energy
 // printing with an old mark is still legal if the same card has a legal reprint (checked in markReprints).
 function cardFacts(c) {
@@ -1479,6 +1499,10 @@ function SupabaseBackend(sb) {
       if (reportId != null && status) { const { error } = await sb.from("reports").update({ status, handled_at: new Date().toISOString(), handled_by: "admin" }).eq("id", reportId); if (error) throw error; }
       await sb.from("agent_log").insert({ actor: "admin", kind: "override", report_id: reportId ?? null, listing_id: listingId ?? null, action: [status, hold == null ? "" : hold ? "hold" : "release"].filter(Boolean).join(" + "), summary: "Admin override" });
     },
+    async sendFeedback(row) { const { error } = await sb.from("feedback").insert(row); if (error) throw error; },
+    async feedbackList() { const { data, error } = await sb.from("feedback").select("*").order("created_at", { ascending: false }).limit(300); if (error) throw error; return data; },
+    async setFeedback(id, patch) { const { error } = await sb.from("feedback").update(patch).eq("id", id); if (error) throw error; },
+    async deleteFeedback(id) { const { error } = await sb.from("feedback").delete().eq("id", id); if (error) throw error; },
     async upload(uid, blob) {
       const path = `${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
       const { error } = await sb.storage.from("photos").upload(path, blob, { contentType: "image/jpeg" }); if (error) throw error;
@@ -1531,6 +1555,11 @@ function DemoBackend() {
     async update(id, patch) { const l = db.listings.find(x => x.id === id); if (l) Object.assign(l, patch); save(); },
     async owned(uid) { return new Set((db.owned || {})[uid] || []); },
     async clearOwned(uid) { db.owned = db.owned || {}; db.owned[uid] = []; save(); },
+    async sendFeedback(row) { if (String(row.message || "").length < 5) throw new Error("Tell us a bit more (5+ characters)"); db.feedback = db.feedback || []; db.feedback.unshift({ id: Date.now(), created_at: new Date().toISOString(), status: "new", user_id: db.session?.id || null, ...row }); save(); },
+    async feedbackList() { return db.feedback || []; },
+    async setFeedback(id, patch) { const f = (db.feedback || []).find(x => x.id === id); if (f) Object.assign(f, patch); save(); },
+    async deleteFeedback(id) { db.feedback = (db.feedback || []).filter(x => x.id !== id); save(); },
+    async upload(uid, blob) { return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); }); },
     async removeAlerts(ids) { const s = new Set(ids.map(String)); db.alerts = (db.alerts || []).filter(a => !s.has(String(a.id))); save(); },
     async setOwned(uid, keys, on) { db.owned = db.owned || {}; const cur = new Set(db.owned[uid] || []); keys.forEach(k => on ? cur.add(k) : cur.delete(k)); db.owned[uid] = [...cur]; save(); },
     async renewAll(uid) { db.listings.filter(l => l.seller_id === uid && l.status === "active").forEach(l => l.expires_at = expiry()); save(); },
@@ -1732,7 +1761,7 @@ async function boot() {
   $("#brand").innerHTML = parts.length > 1 ? `${esc(parts.slice(0, -1).join(" "))} <span>${esc(parts.at(-1))}</span>` : esc(CONFIG.SITE_NAME);
   $("#foot").innerHTML = `Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data: pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector.
     ${CONFIG.REPO_URL ? ` · <a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}
-    <span id="footDon"></span>`;
+    · <a href="#feedback">Report a bug / feedback</a><span id="footDon"></span>`;
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
     try {
       const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
@@ -1769,6 +1798,7 @@ function renderWho() {
         ${S.isAdmin ? `<div class="mgrp">Admin</div><a href="#admin" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg><span>Moderation</span></a><a href="#styles" role="menuitem"><span aria-hidden="true">🎨</span><span>Card designs</span></a>` : ""}
         <div class="mgrp">Help</div>
         ${con ? `<button role="menuitem" id="mCon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Contact us</span></button>` : ""}
+        <a href="#feedback" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4M16 2v4M5 9h14v6a7 7 0 0 1-14 0z"/><path d="M12 13v3"/></svg><span>Report a bug / feedback</span></a>
         <hr><button role="menuitem" class="mout" id="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg><span>Log out</span></button>
         ${don ? `<button role="menuitem" class="mdon" id="mDon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg><span>Support the site</span></button>` : ""}
       </div></div>`
@@ -1799,7 +1829,7 @@ function route() {
   const h = location.hash.replace(/^#\/?/, "");
   const [r, arg] = h.startsWith("seller-") ? ["seller", h.slice(7)] : [h, ""];
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === (r || "browse")));
-  const views = { "": viewBrowse, browse: viewBrowse, deck: viewDeck, sell: viewSell, me: viewMe, about: viewAbout, admin: viewAdmin, offers: viewOffers, alerts: viewAlerts, styles: viewStyles, sets: viewSets, login: viewLogin, seller: () => viewSeller(decodeURIComponent(arg || "")) };
+  const views = { "": viewBrowse, browse: viewBrowse, deck: viewDeck, sell: viewSell, me: viewMe, about: viewAbout, admin: viewAdmin, offers: viewOffers, alerts: viewAlerts, styles: viewStyles, sets: viewSets, feedback: viewFeedback, login: viewLogin, seller: () => viewSeller(decodeURIComponent(arg || "")) };
   (views[r] || viewBrowse)();
   window.scrollTo(0, 0);
 }
@@ -1810,6 +1840,48 @@ const fail = (el, e) => { el.innerHTML = `<div class="panel" style="color:var(--
    Admin: moderation queue + agent log
    ========================================================================== */
 const AST = { tab: "queue" };
+/* ---------- bug reports / feedback ---------- */
+function viewFeedback() {
+  const el = app(), from = sessionStorage.getItem("jm_lastpage") || "";
+  el.innerHTML = `<h1>Report a bug / feedback</h1><p class="sub">Something broken, confusing or missing? Tell us - every message is read. No account needed.</p>
+    <div class="panel" style="max-width:640px">
+      <div class="field"><label>What is it?</label><div class="quick" id="fbK">${[["bug", "🐞 Bug"], ["idea", "💡 Idea"], ["other", "💬 Other"]].map(([k, t], i) => `<button type="button" data-fk="${k}" class="${i ? "" : "on"}">${t}</button>`).join("")}</div></div>
+      <div class="field"><label for="fbM">What happened? *</label><textarea id="fbM" rows="5" maxlength="2000" placeholder="e.g. On Sets, choosing Surging Sparks shows no pictures on my phone (Safari)…"></textarea><div class="hint" id="fbC">0 / 2000</div></div>
+      <div class="field"><label for="fbP">Which page? (optional)</label><input type="text" id="fbP" maxlength="300" value="${esc(from)}" placeholder="e.g. Sets, or a link"></div>
+      <div class="field"><label for="fbT">How can we reach you? (optional)</label><input type="text" id="fbT" maxlength="200" placeholder="Telegram @handle or email - only if you want a reply"></div>
+      <p class="small">We also send your browser type (e.g. "Safari on iPhone") so bugs are easier to reproduce. Nothing else.</p>
+      <button class="btn pri" id="fbGo">Send</button></div>`;
+  let kind = "bug";
+  $$("[data-fk]", el).forEach(b => b.onclick = () => { kind = b.dataset.fk; $$("[data-fk]", el).forEach(x => x.classList.toggle("on", x === b)); });
+  $("#fbM").oninput = e => $("#fbC").textContent = `${e.target.value.length} / 2000`;
+  $("#fbGo").onclick = async () => {
+    const message = $("#fbM").value.trim(); if (message.length < 5) return toast("Tell us a bit more (5+ characters)");
+    const ua = navigator.userAgent, device = `${/iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "Other"} · ${/Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : /Firefox\//.test(ua) ? "Firefox" : "Browser"} · ${innerWidth}px`;
+    const b = $("#fbGo"); b.disabled = true;
+    try { await S.be.sendFeedback({ kind, message, page: $("#fbP").value.trim() || null, contact: $("#fbT").value.trim() || null, device });
+      el.innerHTML = `<h1>Thanks! 🙏</h1><p class="sub">Got it - your ${kind === "bug" ? "bug report" : kind === "idea" ? "idea" : "message"} is with the admin.</p><a class="btn" href="#browse">Back to browsing</a>`; }
+    catch (e) { b.disabled = false; toast(e.message, 6000); }
+  };
+}
+window.addEventListener("hashchange", e => { try { const h = new URL(e.oldURL).hash.replace(/^#/, ""); if (h && !h.startsWith("feedback")) sessionStorage.setItem("jm_lastpage", h.split("-")[0]); } catch {} });
+async function renderFeedbackAdmin(body) {
+  body.innerHTML = `<div class="empty">Loading…</div>`;
+  try {
+    const list = await S.be.feedbackList(), icon = { bug: "🐞", idea: "💡", other: "💬" };
+    const draw = () => { body.innerHTML = list.length ? list.map(f => `<div class="panel modrow" data-fid="${esc(f.id)}" style="${f.status === "done" ? "opacity:.55" : ""}">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${icon[f.kind] || "💬"} ${esc(f.kind)}${f.page ? ` · <span class="small">${esc(f.page)}</span>` : ""}</b>
+          <span class="small">${new Date(f.created_at).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${f.status === "done" ? ` · <span class="chip ok">done</span>` : ""}</span></div>
+        <p style="white-space:pre-wrap;margin:6px 0">${esc(f.message)}</p>
+        <div class="small">${f.contact ? `Reply to: <b>${esc(f.contact)}</b> · ` : ""}${esc(f.device || "")}${f.user_id ? " · logged in" : ""}</div>
+        <div class="cbtns mt"><button class="btn sm" data-fd="${esc(f.id)}">${f.status === "done" ? "Reopen" : "Mark done"}</button><button class="btn sm ghost" data-fx="${esc(f.id)}">Delete</button></div></div>`).join("")
+        : `<div class="empty">No feedback yet. The form is at <a href="#feedback">#feedback</a> (footer and account menu).</div>`;
+      $$("[data-fd]", body).forEach(b => b.onclick = async () => { const f = list.find(x => String(x.id) === b.dataset.fd), st = f.status === "done" ? "new" : "done";
+        try { await S.be.setFeedback(f.id, { status: st }); f.status = st; draw(); } catch (e) { toast(e.message); } });
+      $$("[data-fx]", body).forEach(b => b.onclick = async () => { if (!(await ask("Delete this message?", "Delete"))) return; const k = list.findIndex(x => String(x.id) === b.dataset.fx);
+        try { await S.be.deleteFeedback(list[k].id); list.splice(k, 1); draw(); } catch (e) { toast(e.message); } }); };
+    draw();
+  } catch (e) { fail(body, e); }
+}
 function renderGuestBox() {
   const b = $("#guestBox"); if (!b) return; const on = !!S.settings?.guest_mode;
   b.innerHTML = `<div class="sthead" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><h2 style="margin:0">Guest mode <span class="chip ${on ? "ok" : ""}">${on ? "on" : "off"}</span></h2>
@@ -1828,10 +1900,11 @@ async function viewAdmin() {
     ${S.be.demo ? `<div class="banner" style="margin:0 0 12px">Demo: a simple rule-based stand-in plays the agent here. On the live site it's Claude.</div>` : ""}
     <div class="panel" id="guestBox"></div>
     <div class="panel" id="agentBox">Loading…</div><div class="stats" id="mstats"></div>
-    <div class="tabs">${[["queue", "Needs you"], ["check", "To check"], ["activity", "Activity"], ["users", "Users"], ["appeals", "Appeals"], ["all", "All reports"], ["held", "Paused listings"], ["log", "Agent log"]].map(([k, t]) => `<button data-t="${k}" class="${AST.tab === k ? "on" : ""}">${t}</button>`).join("")}</div>
+    <div class="tabs">${[["queue", "Needs you"], ["check", "To check"], ["activity", "Activity"], ["users", "Users"], ["appeals", "Appeals"], ["all", "All reports"], ["held", "Paused listings"], ["log", "Agent log"], ["feedback", "Feedback"]].map(([k, t]) => `<button data-t="${k}" class="${AST.tab === k ? "on" : ""}">${t}</button>`).join("")}</div>
     <div id="mbody"><div class="empty">Loading…</div></div>`;
   $$(".tabs [data-t]", el).forEach(b => b.onclick = () => { AST.tab = b.dataset.t; viewAdmin(); });
   renderGuestBox();
+  if (AST.tab === "feedback") { renderFeedbackAdmin($("#mbody")); return; }
   try {
     const [cfg, reps, held, log, chk, apps] = await Promise.all([S.be.agentSettings(), S.be.reportsQueue(), S.be.held(), S.be.agentLog(150), S.be.toCheck(), S.be.appealsQueue()]);
     const openApps = apps.filter(a => a.status === "open"), unv = chk.listings.filter(l => l.review_state === "unverified");
@@ -2397,6 +2470,40 @@ async function exportCollection() {
   const csv = [["Locale", "Set", "Set code", "Number", "Variant", "Quantity", "Key"], ...rows].map(r => r.map(c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(",")).join("\n") + "\n";
   fileDialog(`Your collection (${rows.length} cards)`, "jank-market-collection.csv", csv, "text/csv", "Import it here again on another device or account, or open it in Excel / Google Sheets.");
 }
+/* ---------- listing photos: up to 4 per listing, viewed in a gallery ---------- */
+const LSEEN = new Map();   // listings drawn on screen, for the gallery
+const photosOf = l => [...new Set([...(l.photos || []), l.image_url].filter(Boolean))];
+function galBadge(l) {
+  LSEEN.set(String(l.id), l); const n = photosOf(l).length; if (!n) return "";
+  return `<button type="button" class="galb" data-gal="${esc(l.id)}" title="${n > 1 ? `See all ${n} photos` : "Zoom in"}" aria-label="${n > 1 ? `See all ${n} photos` : "Zoom in"}">${n > 1 ? `📷 ${n}` : "🔍"}</button>`;
+}
+function gallery(l, start = 0) {
+  const pics = photosOf(l); if (!pics.length) return; let i = Math.min(start, pics.length - 1);
+  const body = modal(`${l.card_name}${l.set_code ? ` · ${l.set_code}` : ""}${l.card_number ? ` ${l.card_number}` : ""}`, `<div class="gal"><div class="galmain"><img id="galImg" alt=""></div>
+    ${pics.length > 1 ? `<button class="galnav prev" id="galP" aria-label="Previous photo">‹</button><button class="galnav next" id="galN" aria-label="Next photo">›</button>
+    <div class="galthumbs">${pics.map((u, k) => `<button type="button" data-gi="${k}" aria-label="Photo ${k + 1}"><img src="${esc(u)}" alt=""></button>`).join("")}</div>` : ""}
+    <p class="small" style="text-align:center;margin:6px 0 0"><a id="galOpen" target="_blank" rel="noopener">Open full size ↗</a></p></div>`);
+  const show = k => { i = (k + pics.length) % pics.length; $("#galImg", body).src = pics[i]; $("#galOpen", body).href = pics[i]; $$("[data-gi]", body).forEach(b => b.classList.toggle("on", +b.dataset.gi === i)); };
+  $$("[data-gi]", body).forEach(b => b.onclick = () => show(+b.dataset.gi));
+  if ($("#galP", body)) { $("#galP", body).onclick = () => show(i - 1); $("#galN", body).onclick = () => show(i + 1); }
+  body.onkeydown = e => { if (e.key === "ArrowLeft") show(i - 1); if (e.key === "ArrowRight") show(i + 1); };
+  show(i);
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-gal]"); if (!b) return; e.preventDefault(); e.stopPropagation(); const l = LSEEN.get(b.dataset.gal); if (l) gallery(l); }, true);
+// photo picker used by Sell and by My listings: shrinks to 1600px (sharp enough for scans of the back), up to 4
+function photoPicker(host, existing = []) {
+  let items = existing.map(u => ({ url: u }));
+  const draw = () => {
+    host.innerHTML = `<div class="pgrid">${items.map((x, k) => `<div class="pthumb"><img src="${esc(x.url || x.preview)}" alt="">${k === 0 ? `<span class="pmain">Main</span>` : ""}<button type="button" data-prm="${k}" aria-label="Remove photo">✕</button></div>`).join("")}
+      ${items.length < 4 ? `<label class="padd"><input type="file" accept="image/*" multiple hidden><span>＋ Add photo${items.length ? "" : "s"}</span><small>${4 - items.length} left · front, back, close-ups</small></label>` : ""}</div>`;
+    $$("[data-prm]", host).forEach(b => b.onclick = () => { items.splice(+b.dataset.prm, 1); draw(); });
+    const inp = $("input[type=file]", host); if (inp) inp.onchange = async e => {
+      for (const f of [...e.target.files].slice(0, 4 - items.length)) { try { const blob = await shrink(f, 1600); items.push({ blob, preview: URL.createObjectURL(blob) }); } catch { toast("Couldn't read that image"); } }
+      draw(); };
+  };
+  draw();
+  return { count: () => items.length, async urls(uid) { const out = []; for (const x of items) out.push(x.url || await S.be.upload(uid, x.blob)); return out; } };
+}
 let SETCTX = null;   // { lang, sets, map: listingId -> setId, count: setId -> n }
 function sideIdle(msg) {
   return `<div class="eyebrow">Cheapest way to finish · locally</div><div class="sbig">S$0.00</div><div class="small">${esc(msg)}</div>
@@ -2509,21 +2616,30 @@ async function loadChecklist() {
       const miss = prints.filter(x => !has(x)), have = prints.length - miss.length;
       const missLocal = miss.filter(x => local.has(x.key)), missFar = miss.filter(x => !local.has(x.key));
       const localSum = missLocal.reduce((t, x) => t + +local.get(x.key).price, 0);
-      const show = { all: prints, missing: miss, owned: prints.filter(has), local: missLocal }[SST.show] || prints;
-      side.innerHTML = `<div class="eyebrow">Cheapest way to finish · locally</div><div class="sbig">${sgd(localSum)}</div>
-        <div class="small">${miss.length} printing${miss.length === 1 ? "" : "s"} still needed · ${missLocal.length} available locally</div>
-        <div class="sprog"><div class="pbar"><i style="width:${have / prints.length * 100}%"></i></div><span class="small"><b>${have}</b> of ${prints.length} owned (${Math.round(have / prints.length * 100)}%)</span></div>
+      // completion by printing type: Normal / Holo / Reverse holo (single-printing JP/CN lists count as "Cards")
+      const kindOf = x => x.card.dex ? "Cards" : /reverse/i.test(x.variant) ? "Reverse holo" : /holo/i.test(x.variant) ? "Holo" : "Normal";
+      const kinds = ["Normal", "Holo", "Reverse holo", "Cards"].map(k => { const all = prints.filter(x => kindOf(x) === k); return { k, all: all.length, have: all.filter(has).length }; }).filter(k => k.all);
+      if (SST.show.startsWith("miss:") && !kinds.some(k => "miss:" + k.k === SST.show)) SST.show = "all";
+      const show = SST.show.startsWith("miss:") ? miss.filter(x => kindOf(x) === SST.show.slice(5)) : ({ all: prints, missing: miss, owned: prints.filter(has), local: missLocal }[SST.show] || prints);
+      const pct = Math.round(have / prints.length * 100);
+      side.innerHTML = `<div class="eyebrow">Your progress</div>
+        <div class="sbig">${have}<span class="sof">/${prints.length}</span></div>
+        <div class="sprog"><div class="pbar"><i style="width:${have / prints.length * 100}%"></i></div><span class="small">${miss.length ? `<b>${miss.length}</b> printing${miss.length === 1 ? "" : "s"} still needed · ${pct}%` : "🎉 Master set complete!"}</span></div>
+        ${kinds.length > 1 ? `<div class="skinds">${kinds.map(k => `<button type="button" class="skind ${SST.show === "miss:" + k.k ? "on" : ""}" data-sk="${esc(k.k)}" title="Show missing ${esc(k.k.toLowerCase())}s">
+          <span>${esc(k.k)}</span><b>${k.have}/${k.all}</b><small>${k.all - k.have ? `${k.all - k.have} missing` : "✓ done"}</small></button>`).join("")}</div>` : ""}
+        <div class="eyebrow mt">Cheapest way to finish · locally</div><div class="smid">${sgd(localSum)} <span class="small">for ${missLocal.length} available locally</span></div>
         <div class="sopt ${missLocal.length ? "" : "off"}"><div><b>Available from local sellers</b><span>${missLocal.length} card${missLocal.length === 1 ? "" : "s"} · ${sgd(localSum)}</span></div>${missLocal.length ? `<button class="btn sm pri" id="sAdd">Add to message</button>` : ""}</div>
         <div class="sopt ${missFar.length ? "" : "off"}"><div><b>Not listed yet</b><span>${missFar.length} card${missFar.length === 1 ? "" : "s"}</span></div>${missFar.length ? `<button class="btn sm" id="sAlert">🔔 Alert me</button>` : ""}</div>
         <div class="cbtns">${miss.length ? `<button class="btn sm ghost" id="sCopy">⧉ Copy missing list</button>` : ""}<button class="btn sm ghost" id="sAllOwn">${miss.length ? "Mark all owned" : "Clear all ticks"}</button></div>
         <p class="small">Totals use what Singapore sellers are asking. No US "market prices" - they don't reflect local supply and demand.</p>`;
-      body.innerHTML = `<div class="shead"><h2>${esc(title)}</h2><div class="quick">${[["all", "All"], ["missing", "Missing"], ["local", "Missing + local"], ["owned", "Owned"]].map(([k, t]) => `<button type="button" data-sh="${k}" class="${SST.show === k ? "on" : ""}">${t}</button>`).join("")}</div></div>
+      body.innerHTML = `<div class="shead"><h2>${esc(title)}</h2><div class="quick">${[["all", "All"], ["missing", "Missing"], ["local", "Missing + local"], ["owned", "Owned"], ...(kinds.length > 1 ? kinds.map(k => ["miss:" + k.k, `Missing ${k.k.toLowerCase()}s (${k.all - k.have})`]) : [])].map(([k, t]) => `<button type="button" data-sh="${esc(k)}" class="${SST.show === k ? "on" : ""}">${t}</button>`).join("")}</div></div>
         <div class="cgrid">${show.map(x => { const l = local.get(x.key), own = has(x), c = x.card;
           return `<button type="button" class="ctile ${own ? "own" : ""}" data-k="${esc(x.key)}" aria-pressed="${own}" title="${own ? "Owned - tap to untick" : "Tap if you own it"}">
             <span class="cimg">${tileImg(c)}<span class="ck">✓</span>${SST.mode === "name" && c.L ? `<span class="lb">${c.L}</span>` : ""}${x.variant === "reverseHolofoil" ? `<span class="rh">Reverse</span>` : ""}</span>
             <span class="cn">${esc(c.name)}</span><span class="cm">${SST.mode === "name" ? esc((c.set.ptcgoCode || c.set.name) + " · ") : ""}#${esc(c.number)}${x.label ? ` · ${esc(x.label)}` : ""}</span>
             <span class="cp">${l && !own ? `<b class="loc" data-lid="${esc(l.id)}">Local ${sgd(l.price)}</b>` : ""}</span></button>`; }).join("") || `<div class="empty">Nothing here.</div>`}</div>`;
       $$("[data-sh]", body).forEach(b => b.onclick = () => { SST.show = b.dataset.sh; render(); });
+      $$("[data-sk]", side).forEach(b => b.onclick = () => { SST.show = SST.show === "miss:" + b.dataset.sk ? "all" : "miss:" + b.dataset.sk; render(); });
       $$(".ctile", body).forEach(t => t.onclick = async e => {
         if (e.target.closest(".loc")) { const l = listings.find(z => String(z.id) === e.target.closest(".loc").dataset.lid); if (l) { addToTray(l, 1); toast(`Added ${l.card_name} to your message`); } return; }
         const k = t.dataset.k, x = prints.find(z => z.key === k), on = !has(x), ks = on ? [k] : [k, ...(x.alts || []).filter(a => owned.has(a))];
@@ -2563,6 +2679,7 @@ function cardVariant(l, showSeller, style) {
   const p = l.profiles || {}, mkt = null, off = 0;   // market prices hidden: no reliable SG price source
   const own = l.seller_id === S.user?.id, id = esc(l.id), set = esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "));
   const img = l.image_url ? `<img loading="lazy" decoding="async" src="${esc(l.image_url)}" alt="${esc(l.card_name)}">` : `<span class="noimg">${esc(l.card_name)}</span>`;
+  const gal = galBadge(l);
   const pick = `<label class="lpick" title="Select"><input type="checkbox" data-pick="${id}" aria-label="Select ${esc(l.card_name)}"></label>`;
   const adm = S.isAdmin ? `<div class="admo"><button data-adm="hold" data-id="${id}" title="Pause listing (admin)" aria-label="Pause listing">⏸</button><button data-adm="remove" data-id="${id}" title="Delete listing (admin)" aria-label="Delete listing">✕</button></div>` : "";
   const std = l.playable ? `<span class="chip std" title="Standard-legal">STD</span>` : "";
@@ -2571,12 +2688,12 @@ function cardVariant(l, showSeller, style) {
   const head = `<article class="lcard v v-${style}" data-lid="${id}" data-own="${own ? 1 : ""}">`;
   if (style === "market") return `${head}
     ${showSeller ? `<div class="vtop">${sellerA("vseller")}<span class="vago">${ago(l.created_at)}</span></div>` : ""}
-    <div class="vimg">${img}${pick}${adm}${off >= 10 ? `<span class="deal">${off}% under</span>` : ""}</div>
+    <div class="vimg">${img}${gal}${pick}${adm}${off >= 10 ? `<span class="deal">${off}% under</span>` : ""}</div>
     <div class="vb"><div class="vprice">${sgd(l.price)}${l.qty > 1 ? `<small> · ${esc(l.qty)} left</small>` : ""}</div><div class="vname">${esc(l.card_name)}</div>
       <div class="vmeta">${set}</div><div class="vtags"><span>${esc(l.condition)}</span><span>${esc(l.lang)}</span>${l.variant && l.variant !== "Normal" ? `<span>${esc(l.variant)}</span>` : ""}${std}</div>
       <div class="vact">${btns("+ Add", "Offer")}</div></div></article>`;
   if (style === "overlay") return `${head}
-    <div class="vimg">${img}${pick}${adm}<div class="vchips"><span class="chip">${esc(l.lang)}</span><span class="chip">${esc(l.condition)}</span>${std}</div>
+    <div class="vimg">${img}${gal}${pick}${adm}<div class="vchips"><span class="chip">${esc(l.lang)}</span><span class="chip">${esc(l.condition)}</span>${std}</div>
       ${showSeller ? `<a class="vav" href="#seller-${encodeURIComponent(l.seller_id)}" title="${esc(p.display_name || "Seller")}">${avatar(p)}</a>` : ""}
       <div class="vfade"><div class="vname">${esc(l.card_name)}</div><div class="vmeta">${set}</div>
         <div class="vrow"><span class="vprice">${sgd(l.price)}</span>${off >= 10 ? `<span class="deal">${off}% under</span>` : ""}<span class="vgap"></span>
@@ -2584,18 +2701,18 @@ function cardVariant(l, showSeller, style) {
   if (style === "slab") return `${head}
     <div class="vlabel"><div class="vl1"><span class="vname">${esc(l.card_name)}</span><span class="vgrade">${esc(l.condition)}</span></div>
       <div class="vl2">${set}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""} · ${esc(l.lang)} ${std}</div></div>
-    <div class="vimg">${img}${pick}${adm}</div>
+    <div class="vimg">${img}${gal}${pick}${adm}</div>
     <div class="vb"><div class="vrow"><span class="vprice">${sgd(l.price)}</span>${mkt != null ? `<span class="vmk">mkt ${sgd(mkt)}</span>` : ""}</div>
       ${sellerA("vseller")}<div class="vact">${btns()}</div></div></article>`;
   if (style === "tag") { const pct = mkt ? Math.max(4, Math.min(100, Math.round(l.price / mkt * 100))) : null;
     return `${head}
-    <div class="vimg">${img}${pick}${adm}<span class="vtag">${sgd(l.price)}</span>${std ? `<span class="vstd">${std}</span>` : ""}</div>
+    <div class="vimg">${img}${gal}${pick}${adm}<span class="vtag">${sgd(l.price)}</span>${std ? `<span class="vstd">${std}</span>` : ""}</div>
     <div class="vb"><div class="vname">${esc(l.card_name)}</div><div class="vmeta">${set} · ${esc(l.condition)} · ${esc(l.lang)}</div>
       ${pct != null ? `<div class="vbar" title="Price vs market"><i style="width:${pct}%" class="${pct <= 90 ? "good" : pct > 110 ? "high" : ""}"></i></div><div class="vbl"><span>${off >= 0 ? `${off}% under` : `${-off}% over`} market</span><span>mkt ${sgd(mkt)}</span></div>` : ""}
       ${sellerA("vseller")}<div class="vact">${btns()}</div></div></article>`; }
   // minimal
   return `${head}
-    <div class="vimg">${img}${pick}${adm}</div>
+    <div class="vimg">${img}${gal}${pick}${adm}</div>
     <div class="vb"><div class="vrow"><span class="vname">${esc(l.card_name)}</span><span class="vprice">${sgd(l.price)}</span></div>
       <div class="vhide">${showSeller ? `<div class="vmeta">${set} · ${esc(l.condition)} · ${sellerA("vseller")}</div>` : `<div class="vmeta">${set} · ${esc(l.condition)}</div>`}<div class="vact">${btns()}</div></div></div></article>`;
 }
@@ -2626,7 +2743,7 @@ function listingCardClassic(l, { showSeller = true } = {}) {
   const condCls = l.condition === "NM" ? "ok" : l.condition === "LP" ? "" : "warn";
   const off = mkt ? Math.round((1 - l.price / mkt) * 100) : 0;
   return `<article class="lcard" data-lid="${esc(l.id)}" data-own="${l.seller_id === S.user?.id ? 1 : ""}">
-    <div class="img">${esc(l.card_name)}${l.image_url ? `<img loading="lazy" decoding="async" src="${esc(l.image_url)}" alt="${esc(l.card_name)}">` : ""}
+    <div class="img">${esc(l.card_name)}${l.image_url ? `<img loading="lazy" decoding="async" src="${esc(l.image_url)}" alt="${esc(l.card_name)}">` : ""}${galBadge(l)}
       <label class="lpick" title="Select"><input type="checkbox" data-pick="${esc(l.id)}" aria-label="Select ${esc(l.card_name)}"></label>
       <div class="ov"><div class="chips"><span class="chip">${esc(l.lang)}</span><span class="chip ${condCls}">${esc(l.condition)}</span>${l.playable ? `<span class="chip std" title="Standard-legal">STD</span>` : ""}</div>${off >= 10 ? `<span class="deal" title="Below the reference market price">${off}% under</span>` : ""}</div>
       <span class="pp">${sgd(l.price)}</span><button class="qa" data-add="${esc(l.id)}" title="Add to message" aria-label="Add ${esc(l.card_name)} to message">+</button>
@@ -3153,7 +3270,7 @@ function viewSell() {
 }
 
 function sellOne(el) {
-  let picked = null, photo = null;
+  let picked = null, pp = null;
   el.innerHTML = `<div class="panel">
     <div class="field"><label for="cs">Find the card (English database)</label><input type="search" id="cs" placeholder="Type a card name, e.g. buddy-buddy poffin"></div>
     <div class="results" id="cr"></div>
@@ -3170,7 +3287,7 @@ function sellOne(el) {
       <div class="field"><label for="pr">Price each (S$) *</label><input type="number" id="pr" min="0" step="0.05"><div id="mh" class="hint"></div><div class="qp" id="qp"></div></div></div>
     <div class="row">
       <div class="field"><label for="nt">Notes</label><input type="text" id="nt" maxlength="300" placeholder="e.g. pulled straight to sleeve, slight whitening on back"></div>
-      <div class="field"><label for="ph">Your photo (optional, recommended above S$10)</label><input type="file" id="ph" accept="image/*"></div></div>
+      <div class="field"><label>Your photos (optional, up to 4 - recommended above S$10)</label><div id="phs"></div></div></div>
     <button class="btn pri" id="sub">List it</button></div>`;
   const setMarket = () => {
     const usd = picked ? CardDB.marketUSD(picked, $("#va").value) : null, s = toSGD(usd);
@@ -3196,7 +3313,7 @@ function sellOne(el) {
     } catch (err) { box.innerHTML = `<div class="small">Card search unavailable (${esc(err.message)}) — fill in the fields by hand.</div>`; }
   }, 400);
   $("#n").oninput = () => { if (picked && $("#n").value !== picked.name) { picked = null; setMarket(); } };
-  $("#ph").onchange = async e => { const f = e.target.files[0]; photo = f ? await shrink(f).catch(() => { toast("Couldn't read that image"); return null; }) : null; };
+  pp = photoPicker($("#phs"));
   $("#sub").onclick = async () => {
     const row = { card_name: $("#n").value.trim(), set_name: $("#sn").value.trim(), set_code: $("#sc").value.trim().toUpperCase(), card_number: $("#no").value.trim(),
       lang: $("#lg").value, condition: $("#co").value, variant: $("#va").value, qty: Math.round(+$("#q").value), price: Math.round(+$("#pr").value * 100) / 100, notes: $("#nt").value.trim() };
@@ -3208,7 +3325,7 @@ function sellOne(el) {
       Object.assign(row, cardFacts(picked)); await markReprints([row]); }
     const btn = $("#sub"); btn.disabled = true;
     try {
-      if (photo) row.image_url = await S.be.upload(S.user.id, photo);
+      if (pp.count()) { toast("Uploading photos…"); row.photos = await pp.urls(S.user.id); row.image_url = row.photos[0]; }
       await S.be.create(S.user.id, [row]); toast("Listed! 🎉"); sellOne(el);
     } catch (e) { toast(e.message, 4000); btn.disabled = false; }
   };
@@ -3542,7 +3659,7 @@ async function viewMe() {
           <td class="n"><input class="qtyin" type="number" min="1" max="999" value="${esc(r.qty)}" data-k="qty"></td>
           <td class="n"><input class="qtyin" type="number" min="0" step="0.05" value="${Number(r.price).toFixed(2)}" data-k="price"></td>
           <td><select data-k="status">${["active", "sold", "hidden"].map(s => `<option ${r.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></td>
-          <td><button class="btn sm ghost" data-del aria-label="Delete">🗑</button></td></tr>`; }).join("")}</table></div>`;
+          <td style="white-space:nowrap"><button class="btn sm ghost" data-ph title="Photos" aria-label="Photos">📷${(r.photos || []).length ? ` ${(r.photos || []).length}` : ""}</button><button class="btn sm ghost" data-del aria-label="Delete">🗑</button></td></tr>`; }).join("")}</table></div>`;
     $$("#ml tr[data-id]").forEach(tr => {
       const id = isNaN(+tr.dataset.id) ? tr.dataset.id : +tr.dataset.id;
       $$("[data-k]", tr).forEach(inp => inp.onchange = async () => {
@@ -3552,6 +3669,12 @@ async function viewMe() {
         const patch = { [k]: v }; if (k === "status" && v === "active") patch.expires_at = expiry();
         try { await S.be.update(id, patch); toast("Saved"); } catch (e) { toast(e.message); }
       });
+      $("[data-ph]", tr).onclick = () => { const r = rows.find(x => String(x.id) === String(id));
+        const body = modal(`Photos · ${r.card_name}`, `<p class="small" style="margin-top:0">Up to 4. The first one is the main picture buyers see; tap 📷 on a listing to flip through them.</p><div id="mph"></div><div class="cbtns mt"><button class="btn pri" id="mphSave">Save photos</button></div>`);
+        const own = (r.photos || []).length ? r.photos : [], picker = photoPicker($("#mph", body), own);
+        $("#mphSave", body).onclick = async () => { const b = $("#mphSave", body); b.disabled = true;
+          try { const urls = await picker.urls(S.user.id), patch = { photos: urls }; if (urls.length) patch.image_url = urls[0]; else if (own.includes(r.image_url)) patch.image_url = null;
+            await S.be.update(id, patch); Object.assign(r, patch); $("#modal").close(); toast("Photos saved"); viewMe(); } catch (e) { b.disabled = false; toast(e.message, 5000); } }; };
       $("[data-del]", tr).onclick = async () => { if (!(await ask(`Delete ${tr.children[1].firstChild.textContent.trim()}?`))) return; try { await S.be.remove(id); tr.remove(); toast("Deleted"); } catch (e) { toast(e.message); } };
     });
     const sel = () => $$("#ml [data-m]:checked").map(c => { const id = c.closest("tr").dataset.id; return isNaN(+id) ? id : +id; });
