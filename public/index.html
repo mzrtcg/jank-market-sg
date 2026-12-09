@@ -1725,7 +1725,7 @@ async function boot() {
   document.title = CONFIG.SITE_NAME;
   const parts = CONFIG.SITE_NAME.split(" ");
   $("#brand").innerHTML = parts.length > 1 ? `${esc(parts.slice(0, -1).join(" "))} <span>${esc(parts.at(-1))}</span>` : esc(CONFIG.SITE_NAME);
-  $("#foot").innerHTML = `Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data: pokemontcg.io, TCGdex, Limitless TCG and asia.pokemon-card.com.
+  $("#foot").innerHTML = `Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data: pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector.
     ${CONFIG.REPO_URL ? ` · <a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}
     <span id="footDon"></span>`;
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
@@ -2121,7 +2121,7 @@ const DexDB = {
   _cards: new Map(),
   async json(path) { const r = await fetch(`${TCGDEX}/${path}`); if (!r.ok) throw new Error("card database: " + r.status); return r.json(); },
   async sets(lang) {   // newest series first; inside a series, highest set number first
-    const k = `jm_dex4_${lang}`; let s = store.get(k, 24 * 7); if (s) return s;
+    const k = `jm_dex5_${lang}`; let s = store.get(k, 24 * 7); if (s) return s;
     const series = await this.json(`${lang}/series`);
     const full = await Promise.all(series.map((x, i) => this.json(`${lang}/series/${encodeURIComponent(x.id)}`).then(d => ({ ...d, i })).catch(() => ({ ...x, i, sets: [] }))));
     const rank = id => { const i = SERIES_RANK.findIndex(r => r.toLowerCase() === String(id).toLowerCase()); return i < 0 ? 99 : i; };
@@ -2150,6 +2150,8 @@ const LtcDB = {
   async index() { let s = store.get("jm_ltc_idx", 24 * 3); if (s) return s; s = await this.get("jpindex=1"); if (Array.isArray(s) && s.length) store.set("jm_ltc_idx", s); return s; },
   _sets: new Map(),
   async twIndex() { let s = store.get("jm_tw_idx", 24 * 3); if (s) return s; s = await this.get("twindex=1"); if (Array.isArray(s) && s.length) store.set("jm_tw_idx", s); return s; },
+  async cnIndex() { let s = store.get("jm_cn_idx", 24 * 3); if (s) return s; s = await this.get("cnindex=1"); if (Array.isArray(s) && s.length) store.set("jm_cn_idx", s); return s; },
+  cnSet(tid, slug) { const k = "cn:" + tid; if (!this._sets.has(k)) { const p = this.get(`cnset=${encodeURIComponent(tid)}&slug=${encodeURIComponent(slug)}`); this._sets.set(k, p); p.catch(() => this._sets.delete(k)); } return this._sets.get(k); },
   twSet(code) { const k = "tw:" + code; if (!this._sets.has(k)) { const p = this.get(`twset=${encodeURIComponent(code)}`); this._sets.set(k, p); p.catch(() => this._sets.delete(k)); } return this._sets.get(k); },
   set(code) { if (!this._sets.has(code)) { const p = this.get(`jpset=${encodeURIComponent(code)}`); this._sets.set(code, p); p.catch(() => this._sets.delete(code)); } return this._sets.get(code); }
 };
@@ -2171,7 +2173,13 @@ async function setsFor(lang) {   // [{id, name, code, series, year, total, src}]
       const r = x => { const k = ERA_ORDER.indexOf(x.series); return k < 0 ? 99 : k; };
       return all.sort((a, b) => r(a.x) - r(b.x) || (b.x.year && a.x.year ? 0 : 0) || a.i - b.i).map(o => o.x);
     }
-    if (lang === "zh-cn") return dexSets.filter(x => /^(cs|cbb)/i.test(x.id));
+    if (lang === "zh-cn") {   // mainland China sets (tcgcollector.com); only real Simplified Chinese releases
+      const cn = await LtcDB.cnIndex().catch(() => []);
+      if (!cn.length) return dexSets.filter(x => /^(cs|cbb)/i.test(x.id));
+      const seen = new Set(), today = new Date().toISOString().slice(0, 10);
+      return cn.filter(x => !x.date || x.date <= today).map(x => { let id = x.code || "tc" + x.tid; if (seen.has(id.toLowerCase())) id = "tc" + x.tid; seen.add(id.toLowerCase());
+        return { id, code: x.code, name: x.name, en: x.name, series: x.date ? x.date.slice(0, 4) : "Other", year: x.date.slice(0, 4), src: "cn", tid: x.tid, slug: x.slug }; });
+    }
     if (lang === "zh-tw") {   // the official Traditional Chinese card search lists every set (same codes as Japan)
       const [tw, jp] = await Promise.all([LtcDB.twIndex().catch(() => []), LtcDB.index().catch(() => [])]);
       if (!tw.length) return dexSets;
@@ -2448,14 +2456,16 @@ async function loadChecklist() {
     const fromLtc = async code => (await LtcDB.set(code)).map(c => ({ id: `${SST.lang}/${code}-${pad3(c.num)}`, name: c.name, number: pad3(c.num), images: { small: ltcImg(code, c.num) },
       set: { id: code, name: set.en || set.name, ptcgoCode: code }, dex: true, L }));
     if (dex) {
-      cards = set.src === "ltc" ? await fromLtc(set.id) : set.src === "tw" && !set.dexHas ? [] : await DexDB.setCards(SST.lang, set).catch(() => []);
+      cards = set.src === "ltc" ? await fromLtc(set.id) : set.src === "tw" && !set.dexHas ? [] : set.src === "cn"
+        ? (await LtcDB.cnSet(set.tid, set.slug)).map(c => ({ id: `zh-cn/${set.id}-${pad3(c.num)}`, name: c.name, number: pad3(c.num), images: { small: c.img }, set: { id: set.id, name: set.name, ptcgoCode: set.code || set.id }, dex: true, L }))
+        : await DexDB.setCards(SST.lang, set).catch(() => []);
       if (!cards.length && set.src === "tw") {   // official pictures, in card order; names/numbers from the matching Japanese set when the counts line up
         const [imgs, jp] = await Promise.all([LtcDB.twSet(set.id).catch(() => []), LtcDB.set(set.id).catch(() => [])]), useJp = jp.length === imgs.length;
         cards = imgs.map((x, i) => { const j = useJp ? jp[i] : null, num = j ? j.num : String(i + 1);
-          return { id: `zh-tw/${set.id}-${pad3(num)}`, name: j ? j.name : `Card ${i + 1}`, number: pad3(num), images: { small: x.img }, imgAlt: [ltcImg(set.id, num)],
+          return { id: `zh-tw/${set.id}-${pad3(num)}`, name: "", number: pad3(num), images: { small: x.img }, imgAlt: [],
             set: { id: set.id, name: set.en || set.name, ptcgoCode: set.id }, dex: true, L }; });
       }
-      if (!cards.length && set.src !== "ltc" && SST.lang !== "zh-cn") cards = await fromLtc(set.dexId || set.id).catch(() => []);
+      if (!cards.length && set.src !== "ltc" && SST.lang === "ja") cards = await fromLtc(set.dexId || set.id).catch(() => []);
       cards = cards.map(c => ({ ...c, L })).slice().sort(byNum);
     }
     else if (SST.mode === "set") cards = (await CardDB.setCards(SST.setId).catch(async e => { const alt = await enSetFromDex(set).catch(() => []); if (!alt.length) throw e; toast("English card database is down - showing a backup list (no reverse holos)", 5000); return alt; }))

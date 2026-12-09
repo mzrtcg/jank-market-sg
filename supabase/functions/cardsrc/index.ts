@@ -1,9 +1,11 @@
 // Read-only card-data proxy for the Set completer. Browsers can't read limitlesstcg.com directly (no CORS),
-// so this fetches a few kinds of public pages, parses them, and caches the result for a week:
+// so this fetches a few kinds of public pages (limitlesstcg.com, the official TW card search, tcgcollector.com), parses them, and caches the result for a week:
 //   ?jpindex=1      -> every Japanese set Limitless knows: [{ code, name (English), date, count }]
 //   ?jpset=SV2a     -> one Japanese set's card list:       [{ num, name }]
 //   ?twindex=1      -> every Traditional Chinese set on the official asia.pokemon-card.com/tw card search: [{ code, name, era }]
 //   ?twset=M6a      -> that set's card pictures from the official site, in card-number order: [{ img }]
+//   ?cnindex=1      -> every mainland (Simplified Chinese) set on tcgcollector.com: [{ tid, slug, name (English), code, date }]
+//   ?cnset=11824&slug=30th-celebration -> that set's cards: [{ num, name (English), img }]
 // Nothing else is fetched; responses are small JSON and cached in public.src_cache (RLS on, no policies).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -60,16 +62,41 @@ async function twSet(code: string) {
   }
   return out;
 }
+const TC = "https://www.tcgcollector.com";
+const MONS: Record<string, string> = { Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06", Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12" };
+function parseCnIndex(html: string) {
+  const out: { tid: string; slug: string; name: string; code: string; date: string }[] = [];
+  for (const it of html.split('class="set-list-item set-search-result-item"').slice(1)) {
+    const a = it.match(/href="\/sets\/(\d+)\/([a-z0-9-]+)[^"]*"\s*title="([^"]+)"/); if (!a) continue;
+    const code = it.match(/class="set-list-item-code">\s*([^<\s]+)/), d = it.match(/release-date-entry">\s*(\w{3}) (\d{1,2}), (\d{4})/);
+    out.push({ tid: a[1], slug: a[2], name: unesc(a[3]), code: code ? code[1] : "", date: d ? `${d[3]}-${MONS[d[1]] ?? "01"}-${d[2].padStart(2, "0")}` : "" });
+  }
+  return out;
+}
+function parseCnSet(html: string) {
+  const out: { num: string; name: string; img: string }[] = [], seen = new Set<string>();
+  for (const it of html.split('data-card-id="').slice(1)) {
+    const t = it.match(/title="([^"]+)"/), img = it.match(/<img\s+src="(https:\/\/static\.tcgcollector\.com\/content\/images\/[^"]+\.(?:webp|png|jpg))"/);
+    if (!t || !img) continue; const title = unesc(t[1]), m = title.match(/^(.*) \((.*?) ([A-Za-z]*\d+[A-Za-z]*)(?:\/[^)]*)?\)$/);
+    if (!m || seen.has(m[3] + "|" + m[1])) continue; seen.add(m[3] + "|" + m[1]);   // card tiles only (each card's buttons repeat its id)
+    out.push({ num: m[3], name: m[1], img: img[1] });
+  }
+  return out;
+}
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   const u = new URL(req.url), set = u.searchParams.get("jpset"), idx = u.searchParams.get("jpindex"), twi = u.searchParams.get("twindex"), tws = u.searchParams.get("twset");
+  const cni = u.searchParams.get("cnindex"), cns = u.searchParams.get("cnset"), slug = u.searchParams.get("slug") || "";
   const okCode = (c: string | null) => !!c && /^[A-Za-z0-9.+-]{1,12}$/.test(c);
-  if (!idx && !twi && !okCode(set) && !okCode(tws)) return json({ error: "bad request" }, 400);
-  const key = idx ? "jp:index" : twi ? "tw:index" : tws ? `tw:set:${tws}` : `jp:set:${set}`;
+  const okCn = !!cns && /^\d{1,8}$/.test(cns) && /^[a-z0-9-]{1,120}$/.test(slug);
+  if (!idx && !twi && !cni && !okCn && !okCode(set) && !okCode(tws)) return json({ error: "bad request" }, 400);
+  const key = idx ? "jp:index" : twi ? "tw:index" : cni ? "cn:index" : okCn ? `cn:set:${cns}` : tws ? `tw:set:${tws}` : `jp:set:${set}`;
   const { data: hit } = await sb.from("src_cache").select("body, at").eq("key", key).maybeSingle();
   if (hit && Date.now() - new Date(hit.at).getTime() < TTL_MS) return json(hit.body);
   try {
-    const body = idx ? parseIndex(await page("/cards/jp")) : twi ? parseTwIndex(await page("/tw/card-search/", TW)) : tws ? await twSet(tws)
+    const body = idx ? parseIndex(await page("/cards/jp")) : twi ? parseTwIndex(await page("/tw/card-search/", TW))
+      : cni ? parseCnIndex(await page("/sets/cn?cardCountMode=anyCardVariant&releaseDateOrder=newToOld&displayAs=list", TC))
+      : okCn ? parseCnSet(await page(`/sets/${cns}/${slug}?setCardCountMode=anyCardVariant&displayAs=images`, TC)) : tws ? await twSet(tws)
       : parseSet(await page(`/cards/jp/${encodeURIComponent(set!)}?display=list`), set!);
     if (!body.length && hit) return json(hit.body);
     await sb.from("src_cache").upsert({ key, body, at: new Date().toISOString() });
