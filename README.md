@@ -180,6 +180,7 @@ Run `supabase/marketplace.sql` after `activity.sql`.
 - **By Pokémon, any mix of languages:** tick English, Japanese and/or Chinese and search a name. Japanese/Chinese printings are found by Pokédex number, so typing "Raikou" also finds ライコウ and 雷公.
 - **`cardsrc` edge function** (`supabase/functions/cardsrc`, table in `supabase/cardsrc.sql`): browsers can't read Limitless directly, so this fetches its public Japanese set list and set pages (plus the official Traditional Chinese card search and tcgcollector.com's China sets), parses them and caches them for a week. Deploy it with JWT verification off (it only reads public pages). Every set is listed, newest first, with how many local listings each has; tick **Only sets with local listings** to narrow it.
 - **Japanese/Chinese matching:** listings match a set by its set code (e.g. `SV8`, `SV2a`) and card number, so sellers should fill in the set code.
+- **Reset:** **↺ Reset** unticks everything (export first if you might want it back); importing can also **replace** your ticks instead of adding to them.
 - **Import / export:** **⇪ Import** takes a collection CSV - the Dex app's export works as is (UTF-16, semicolons) - and ticks every owned card it can match (English by set name + number, Japanese/Chinese by set code). **⇩ Export** downloads every tick as a CSV you can re-import anywhere.
 - **No market prices:** the total is what local sellers are asking; cards nobody lists have no price.
 
@@ -190,3 +191,11 @@ Actions on **To check** and **Needs you** update in place (no page reload). **To
 ## Guest mode (for testing)
 
 Admins can switch **Guest mode** on under **Moderation**. The login page then shows **Continue as a guest**: a throwaway Supabase anonymous account with no email, which can list, make offers, set alerts and tick Sets. Turning it off stops guests posting; **Delete all guest accounts** removes them and everything they posted. One-time setup: Supabase → Authentication → Sign In / Providers → **Allow anonymous sign-ins** (schema in `supabase/guest.sql`).
+
+## Hosting on GitHub Pages (free, no deploy limits)
+
+`.github/workflows/pages.yml` publishes `public/` on every push to `main`. One-time setup:
+1. GitHub repo → **Settings → Pages → Source: GitHub Actions**.
+2. Supabase → **Authentication → URL Configuration**: add `https://<user>.github.io/<repo>/` to **Redirect URLs** (and set it as **Site URL** if it's the main address) so email login links come back to the right place.
+
+Netlify (`netlify.toml`) still works if you prefer it; both can run side by side.

@@ -106,10 +106,10 @@ nav a.on{background:var(--acc2);color:var(--acc)}
 main{max-width:1180px;margin:0 auto;padding:16px 14px 120px}
 h1{font-size:24px;margin:4px 0 4px} h2{font-size:18px;margin:18px 0 8px} h3{font-size:15px;margin:0 0 6px}
 .sub{color:var(--ink2);margin:0 0 14px}
-.btn{border:1px solid var(--line);background:var(--card);padding:8px 13px;border-radius:9px;cursor:pointer;font-weight:600;font-size:14px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn{border:1px solid var(--line);background:var(--card);padding:6px 12px;border-radius:9px;cursor:pointer;font-weight:650;font-size:13.5px;line-height:1.3;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .btn:hover{border-color:var(--mut)}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#0d1322}
-.btn.sm{padding:5px 9px;font-size:13px}
+.btn.sm{padding:4px 9px;font-size:12.5px;border-radius:8px}
 .btn.ghost{border-color:transparent;background:transparent}
 .btn.on{background:var(--acc);border-color:var(--acc);color:#04130d}
 .modrow,[data-rid]{transition:opacity .2s,transform .2s}.modrow.gone,[data-rid].gone{opacity:0;transform:translateX(12px)}
@@ -166,7 +166,7 @@ td input{padding:5px 7px;min-width:70px}
 .pick img{width:100%;aspect-ratio:63/88;object-fit:contain;display:block}
 .pick.on{border-color:var(--acc)}
 #tray{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:30;display:none}
-#tray .btn{box-shadow:0 6px 24px rgba(0,0,0,.6);padding:12px 18px;font-size:15px}
+#tray .btn{box-shadow:0 6px 24px rgba(0,0,0,.6);padding:9px 16px;font-size:14px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);top:70px;z-index:60;background:var(--ink);color:var(--card);padding:10px 16px;border-radius:10px;font-weight:600;display:none;max-width:90vw}
 dialog{border:none;border-radius:16px;padding:0;max-width:640px;width:calc(100% - 24px);background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.75);backdrop-filter:blur(3px)}
@@ -215,12 +215,12 @@ input[type=text],input[type=email],input[type=number],input[type=search],select,
 .hero .sub{max-width:640px}
 .searchbox{position:relative;flex:3 1 280px}
 .searchbox svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--mut);pointer-events:none}
-.searchbox input[type=search]{padding:11px 12px 11px 38px;font-size:16px;border-radius:12px}
+.searchbox input[type=search]{padding:8px 12px 8px 36px;font-size:15px;border-radius:10px}
 .searchbox kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:600 11px/1 ui-monospace,monospace;color:var(--mut);border:1px solid var(--line);border-radius:5px;padding:3px 6px}
-.filters select,.filters input[type=number]{border-radius:12px;padding:10px}
+.filters select,.filters input[type=number]{border-radius:10px;padding:7px 10px;font-size:14px}
 .quick{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:-4px 0 16px;padding-bottom:2px}
 .quick::-webkit-scrollbar{display:none}
-.quick button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:99px;padding:5px 11px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
+.quick button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:99px;padding:4px 10px;font-size:12.5px;font-weight:600;cursor:pointer;transition:all .15s}
 .quick button:hover,.quick button.on{border-color:var(--acc);color:var(--acc);background:var(--acc2)}
 .grid{grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:14px}
 .lcard{border-radius:16px;transition:transform .18s cubic-bezier(.2,.7,.3,1),box-shadow .18s,border-color .18s;box-shadow:var(--sh)}
@@ -543,7 +543,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .sprog{display:flex;flex-direction:column;gap:5px}
 .pbar{height:10px;border-radius:99px;background:var(--card2);overflow:hidden}.pbar i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .3s}
 .sopt{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card2)}
-.sopt>div{display:flex;flex-direction:column;gap:2px;min-width:0}.sopt span{font-size:12.5px;color:var(--mut)}.sopt.off{opacity:.55}.sopt .btn{white-space:nowrap;flex:none}
+.sopt>div{display:flex;flex-direction:column;gap:2px;min-width:0}.sopt span{font-size:12.5px;color:var(--mut)}.sopt.off{opacity:.55}.sopt .btn{white-space:nowrap;flex:none;padding:4px 10px;font-size:12.5px}
 .sside .cbtns{display:flex;flex-wrap:wrap;gap:4px}
 .ssteps-wrap h2{margin:0 0 2px}.ssteps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
 .sstep{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card2)}
@@ -561,6 +561,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .ctile .ck{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:13px;background:rgba(0,0,0,.55);color:transparent;border:2px solid rgba(255,255,255,.7)}
 .ctile.own .ck{background:var(--acc);color:#04130d;border-color:var(--acc)}
 .ctile .lb{position:absolute;left:5px;top:5px;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(0,0,0,.65);color:#fff}
+.sacts{display:inline-flex;gap:2px;margin-left:auto}
 .lchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .ctile .rh{position:absolute;left:5px;bottom:5px;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:99px;background:linear-gradient(90deg,#7dd3fc,#c4b5fd,#f9a8d4);color:#111}
 .ctile .cn{font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
@@ -1405,6 +1406,8 @@ function SupabaseBackend(sb) {
     async update(id, patch) { const { error } = await sb.from("listings").update(patch).eq("id", id); if (error) throw error; },
     async owned(uid) { const out = new Set(); for (let from = 0; ; from += 1000) { const { data, error } = await sb.from("owned_cards").select("card_key").eq("user_id", uid).range(from, from + 999);
       if (error) throw error; data.forEach(r => out.add(r.card_key)); if (data.length < 1000) return out; } },
+    async clearOwned(uid) { const { error } = await sb.from("owned_cards").delete().eq("user_id", uid); if (error) throw error; },
+    async removeAlerts(ids) { if (!ids.length) return; const { error } = await sb.from("alerts").delete().in("id", ids); if (error) throw error; },
     async setOwned(uid, keys, on) { if (!keys.length) return;
       for (let i = 0; i < keys.length; i += 500) { const k = keys.slice(i, i + 500);
         const { error } = on ? await sb.from("owned_cards").upsert(k.map(card_key => ({ user_id: uid, card_key })), { onConflict: "user_id,card_key", ignoreDuplicates: true })
@@ -1527,6 +1530,8 @@ function DemoBackend() {
     async create(uid, rows) { for (const r of rows) { const l = { ...clean(r), id: ++db.seq, seller_id: uid, status: "active", created_at: new Date().toISOString(), expires_at: expiry() }; db.listings.push(l); demoAlerts(l); } save(); },
     async update(id, patch) { const l = db.listings.find(x => x.id === id); if (l) Object.assign(l, patch); save(); },
     async owned(uid) { return new Set((db.owned || {})[uid] || []); },
+    async clearOwned(uid) { db.owned = db.owned || {}; db.owned[uid] = []; save(); },
+    async removeAlerts(ids) { const s = new Set(ids.map(String)); db.alerts = (db.alerts || []).filter(a => !s.has(String(a.id))); save(); },
     async setOwned(uid, keys, on) { db.owned = db.owned || {}; const cur = new Set(db.owned[uid] || []); keys.forEach(k => on ? cur.add(k) : cur.delete(k)); db.owned[uid] = [...cur]; save(); },
     async renewAll(uid) { db.listings.filter(l => l.seller_id === uid && l.status === "active").forEach(l => l.expires_at = expiry()); save(); },
     async remove(id) { db.listings = db.listings.filter(l => l.id !== id); save(); },
@@ -2006,10 +2011,10 @@ async function viewAlerts() {
   const el = app();
   el.innerHTML = `<h1>Alerts</h1><p class="sub">Get pinged (🔔 top right) the moment someone lists a card you want. Save a search with <b>Alert me</b> on the browse page, or paste a want list below.</p>
     <div class="panel"><h2 style="margin-top:0">Add from a want list</h2><p class="small">One card per line, deck lists work too (e.g. <code>4 Buddy-Buddy Poffin</code>). Set codes and numbers are ignored so any printing matches.</p>
-      <textarea id="wl" rows="5" placeholder="Iono&#10;Boss's Orders&#10;2 Dusknoir PRE 38"></textarea>
+      <textarea id="wl" rows="4" style="min-height:96px" placeholder="Iono&#10;Boss's Orders&#10;2 Dusknoir PRE 38"></textarea>
       <div class="row mt" style="align-items:flex-end"><div class="field" style="max-width:160px"><label for="wlm">Max S$ each (optional)</label><input type="number" id="wlm" min="0" step="0.5"></div>
       <label class="tog" style="margin-bottom:12px"><input type="checkbox" id="wlp"> <span>Standard playables only</span></label>
-      <button class="btn pri" id="wlgo" style="margin-bottom:10px">Create alerts</button></div></div>
+      <button class="btn pri" id="wlgo" style="margin-bottom:10px;flex:none">Create alerts</button></div></div>
     <div id="al"><div class="empty">Loading…</div></div>`;
   $("#wlgo").onclick = async () => {
     const { items } = parseList($("#wl").value.split(/\n/).map(x => /^\s*\d/.test(x) ? x : "1 " + x).join("\n")), seen = new Set(), max = +$("#wlm").value || null, play = $("#wlp").checked;
@@ -2020,14 +2025,26 @@ async function viewAlerts() {
   };
   try {
     const list = await S.be.alerts(S.user.id);
-    $("#al").innerHTML = list.length ? `<div class="panel tbl"><table><tr><th>Alert</th><th>Last match</th><th>On</th><th></th></tr>${list.map(a => `<tr data-aid="${esc(a.id)}">
-        <td><b>${esc(a.label)}</b><div class="small">${[a.words?.length ? "words: " + a.words.join(" ") : "", a.playable && "playables", a.supertype, a.lang, a.cond && a.cond + "+", a.max_price != null && "≤ " + sgd(a.max_price), a.mrt_line && a.mrt_line + " line"].filter(Boolean).map(esc).join(" · ")}</div></td>
+    $("#al").innerHTML = list.length ? `<div class="panel bulkbar" id="alBar"><label><input type="checkbox" id="alAll"> Select all</label><span class="small" id="alN">${list.length} alert${list.length > 1 ? "s" : ""}</span><span style="flex:1"></span>
+        <button class="btn sm" id="alDelSel" disabled>Delete selected</button><button class="btn sm ghost" id="alDelAll">Delete all</button></div>
+      <div class="panel tbl"><table><tr><th style="width:28px"></th><th>Alert</th><th>Last match</th><th>On</th><th></th></tr>${list.map(a => `<tr data-aid="${esc(a.id)}">
+        <td><input type="checkbox" class="alPick" aria-label="Select alert"></td><td><b>${esc(a.label)}</b><div class="small">${[a.words?.length ? "words: " + a.words.join(" ") : "", a.playable && "playables", a.supertype, a.lang, a.cond && a.cond + "+", a.max_price != null && "≤ " + sgd(a.max_price), a.mrt_line && a.mrt_line + " line"].filter(Boolean).map(esc).join(" · ")}</div></td>
         <td class="small">${a.last_hit_at ? new Date(a.last_hit_at).toLocaleDateString("en-SG", { day: "numeric", month: "short" }) : "-"}</td>
         <td><input type="checkbox" data-aon ${a.active ? "checked" : ""} aria-label="Alert on"></td><td><button class="btn sm ghost" data-adel aria-label="Delete alert">🗑</button></td></tr>`).join("")}</table></div>`
       : `<div class="empty">No alerts yet.</div>`;
     $$("#al [data-aid]").forEach(tr => { const id = +tr.dataset.aid;
       $("[data-aon]", tr).onchange = async e => { try { await S.be.setAlert(id, { active: e.target.checked }); } catch (er) { toast(er.message); } };
-      $("[data-adel]", tr).onclick = async () => { try { await S.be.removeAlert(id); tr.remove(); } catch (er) { toast(er.message); } }; });
+      $("[data-adel]", tr).onclick = async () => { try { await S.be.removeAlert(id); tr.remove(); alSync(); } catch (er) { toast(er.message); } }; });
+    const picks = () => $$("#al .alPick:checked").map(c => +c.closest("tr").dataset.aid);
+    const alSync = () => { const left = $$("#al [data-aid]").length, n = picks().length; if (!left) { $("#al").innerHTML = `<div class="empty">No alerts yet.</div>`; return; }
+      $("#alN").textContent = n ? `${n} selected` : `${left} alert${left > 1 ? "s" : ""}`; $("#alDelSel").disabled = !n; $("#alAll").checked = n === left; };
+    const delIds = async ids => { if (!ids.length) return; try { await S.be.removeAlerts(ids); ids.forEach(id => $(`#al [data-aid="${id}"]`)?.remove()); toast(`Deleted ${ids.length} alert${ids.length > 1 ? "s" : ""}`); alSync(); } catch (er) { toast(er.message, 5000); } };
+    if ($("#alAll")) {
+      $$("#al .alPick").forEach(c => c.onchange = alSync);
+      $("#alAll").onchange = e => { $$("#al .alPick").forEach(c => c.checked = e.target.checked); alSync(); };
+      $("#alDelSel").onclick = () => delIds(picks());
+      $("#alDelAll").onclick = async () => { const ids = $$("#al [data-aid]").map(tr => +tr.dataset.aid); if (await ask(`Delete all ${ids.length} alerts?`, "Delete all")) delIds(ids); };
+    }
   } catch (e) { fail($("#al"), e); }
 }
 // notification bell
@@ -2351,12 +2368,19 @@ function importCollection() {
       o.innerHTML = `<div class="stats"><div class="stat"><b>${ownedRows}</b><span>owned rows in the file</span></div><div class="stat"><b>${keys.length}</b><span>ready to tick</span></div><div class="stat"><b>${skipN}</b><span>can't be matched</span></div></div>
         ${skipN ? `<details class="mt"><summary class="small">What couldn't be matched</summary><ul class="small">${[...skipped].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => `<li>${esc(k)} - ${n}</li>`).join("")}</ul>
           <p class="small">Special printings (Poké Ball / Master Ball patterns, stamped promos) aren't separate tiles here yet.</p></details>` : ""}
+        <label class="tog mt"><input type="checkbox" id="ciRep"> <span>Replace my current ticks (start fresh with this file)</span></label>
         <div class="cbtns mt"><button class="btn pri" id="ciGo" ${keys.length ? "" : "disabled"}>Tick ${keys.length} cards</button></div>
         ${S.user ? "" : `<p class="small">Not logged in - ticks are saved on this device only.</p>`}`;
       $("#ciGo", body).onclick = async () => { $("#ciGo", body).disabled = true;
-        try { await saveOwned(keys, true); $("#modal").close(); toast(`Ticked ${keys.length} cards`, 4000); if (location.hash.startsWith("#sets")) viewSets(); } catch (er) { $("#ciGo", body).disabled = false; toast(er.message, 6000); } };
+        try { if ($("#ciRep", body).checked) await clearOwnedAll(); await saveOwned(keys, true); $("#modal").close(); toast(`Ticked ${keys.length} cards`, 4000); if (location.hash.startsWith("#sets")) viewSets(); } catch (er) { $("#ciGo", body).disabled = false; toast(er.message, 6000); } };
     } catch (er) { o.innerHTML = `<div class="empty">${esc(er.message)}</div>`; }
   };
+}
+async function clearOwnedAll() { if (S.user) await S.be.clearOwned(S.user.id); else store.set("jm_owned_guest", []); }
+async function resetCollection() {
+  const n = (await loadOwned()).size; if (!n) { toast("Nothing ticked yet"); return; }
+  if (!(await ask(`Untick all ${n} cards in every set? Tip: Export first if you might want them back.`, "Reset everything"))) return;
+  try { await clearOwnedAll(); toast(`Cleared ${n} ticks`); viewSets(); } catch (e) { toast(e.message, 6000); }
 }
 async function exportCollection() {
   const owned = [...(await loadOwned())]; if (!owned.length) { toast("Nothing ticked yet"); return; }
@@ -2386,9 +2410,8 @@ async function viewSets() {
       <div class="panel spick" id="spickp">
         <div class="spr">
           <div class="tabs" style="margin:0"><button data-m="set" class="${SST.mode === "set" ? "on" : ""}">By set</button><button data-m="name" class="${SST.mode === "name" ? "on" : ""}">By Pokémon</button></div>
-          <span style="flex:1"></span><button type="button" class="btn sm ghost" id="sImp" title="Import a collection export (Dex app CSV, or one from here)">⇪ Import</button><button type="button" class="btn sm ghost" id="sExp" title="Download every card you've ticked">⇩ Export</button>
           ${SST.mode === "set" ? `<select id="slang" class="pill" aria-label="Card language" style="width:auto">${SET_LANGS.map(([k, t]) => `<option value="${k}" ${SST.lang === k ? "selected" : ""}>🌐 ${t} sets</option>`).join("")}</select>`
-            : `<div class="quick lchips" role="group" aria-label="Languages to include"><span class="small">Show:</span>${SET_LANGS.map(([k, t, c]) => `<button type="button" data-ml="${k}" class="${SST.langs.includes(k) ? "on" : ""}" aria-pressed="${SST.langs.includes(k)}">${k === "en" ? "English" : k === "ja" ? "Japanese" : k === "zh-tw" ? "Chinese (Trad.)" : "Chinese (Simpl.)"}</button>`).join("")}</div>`}
+            : `<div class="quick lchips" role="group" aria-label="Languages to include"><span class="small">Show:</span>${SET_LANGS.map(([k, t, c]) => `<button type="button" data-ml="${k}" class="${SST.langs.includes(k) ? "on" : ""}" aria-pressed="${SST.langs.includes(k)}">${k === "en" ? "English" : k === "ja" ? "Japanese" : k === "zh-tw" ? "Chinese (Trad.)" : "Chinese (Simpl.)"}</button>`).join("")}</div>`}<span class="sacts"><button type="button" class="btn sm ghost" id="sImp" title="Import a collection export (Dex app CSV, or one from here)">⇪ Import</button><button type="button" class="btn sm ghost" id="sExp" title="Download every card you've ticked">⇩ Export</button><button type="button" class="btn sm ghost" id="sReset" title="Untick every card in every set">↺ Reset</button></span>
         </div>
         <div class="spr">${SST.mode === "set"
           ? `<div class="combo" id="scombo"><button type="button" class="combo-btn" id="sbtn" aria-haspopup="listbox" aria-expanded="false"><span id="sbtnt">Loading sets…</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -2402,7 +2425,7 @@ async function viewSets() {
         <div class="ssteps">${[["Pick a set", "English, Japanese or Chinese. Every card is listed, including reverse holos on English sets."], ["Tap the cards you own", "Everything else goes on your “still need” list."], ["See what's local", "Missing cards that Singapore sellers have listed, the total, and one tap to message them."]]
           .map(([t, d], i) => `<div class="sstep"><span class="num">${i + 1}</span><b>${t}</b><span class="small">${d}</span></div>`).join("")}</div></div></div>
     </div>`;
-  $("#sImp").onclick = importCollection; $("#sExp").onclick = exportCollection;
+  $("#sImp").onclick = importCollection; $("#sExp").onclick = exportCollection; $("#sReset").onclick = resetCollection;
   $$("[data-ml]", el).forEach(b => b.onclick = () => { const k = b.dataset.ml, on = !SST.langs.includes(k);
     SST.langs = on ? [...SST.langs, k] : SST.langs.filter(x => x !== k); if (!SST.langs.length) SST.langs = [k];
     saveSST(); $$("[data-ml]", el).forEach(x => { const o = SST.langs.includes(x.dataset.ml); x.classList.toggle("on", o); x.setAttribute("aria-pressed", o); }); if (SST.q) loadChecklist(); });
