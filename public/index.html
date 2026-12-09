@@ -528,6 +528,8 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .ctile.own .cimg img{filter:none}
 .ctile .ck{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:13px;background:rgba(0,0,0,.55);color:transparent;border:2px solid rgba(255,255,255,.7)}
 .ctile.own .ck{background:var(--acc);color:#04130d;border-color:var(--acc)}
+.ctile .lb{position:absolute;left:5px;top:5px;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(0,0,0,.65);color:#fff}
+.lchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .ctile .rh{position:absolute;left:5px;bottom:5px;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:99px;background:linear-gradient(90deg,#7dd3fc,#c4b5fd,#f9a8d4);color:#111}
 .ctile .cn{font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
 .ctile .cm{font-size:10.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -569,6 +571,7 @@ const CONFIG = {
   SITE_NAME: "Jank Market SG",
   SUPABASE_URL: "https://zxbnbssnxctzyghhwjxx.supabase.co",            // e.g. "https://abcdxyz.supabase.co"   (empty = demo mode)
   SUPABASE_ANON_KEY: "sb_publishable_Iq98SQkDodsOd6spUy9zxg_V4MLTLAC",       // the "anon public" key from Supabase > Project Settings > API
+  CARD_PROXY: "",   // Japanese set lists for the Set completer; empty = SUPABASE_URL + /functions/v1/cardsrc
   REPO_URL: "",                // your GitHub repo link, shown in the footer
   USD_TO_SGD_FALLBACK: 1.30,   // used if the live exchange rate can't be loaded
   LISTING_DAYS: 60,            // listings auto-hide after this many days unless renewed
@@ -1212,7 +1215,7 @@ const isBasicEnergy = n => /^basic\b.*\benergy$/i.test(n) || /^(grass|fire|water
    Card database (pokemontcg.io - English cards with TCGplayer prices)
    ========================================================================== */
 const API = "https://api.pokemontcg.io/v2";
-const SEL = "id,name,number,set,images,tcgplayer,rarity,supertype,subtypes,regulationMark";
+const SEL = "id,name,number,set,images,tcgplayer,rarity,supertype,subtypes,regulationMark,nationalPokedexNumbers";
 const CardDB = {
   _sets: null, _byCode: new Map(),
   async json(url) { const r = await fetch(url); if (!r.ok) throw new Error("card database: " + r.status); return r.json(); },
@@ -1660,7 +1663,7 @@ async function boot() {
   document.title = CONFIG.SITE_NAME;
   const parts = CONFIG.SITE_NAME.split(" ");
   $("#brand").innerHTML = parts.length > 1 ? `${esc(parts.slice(0, -1).join(" "))} <span>${esc(parts.at(-1))}</span>` : esc(CONFIG.SITE_NAME);
-  $("#foot").innerHTML = `Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data: pokemontcg.io and TCGdex.
+  $("#foot").innerHTML = `Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data: pokemontcg.io, TCGdex and Limitless TCG.
     ${CONFIG.REPO_URL ? ` · <a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}
     <span id="footDon"></span>`;
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
@@ -1966,7 +1969,7 @@ function wireBell() {
    ========================================================================== */
 const SET_LANGS = [["en", "English", "EN"], ["ja", "Japanese", "JP"], ["zh-tw", "Chinese (Traditional)", "CN"], ["zh-cn", "Chinese (Simplified)", "CN"]];
 const SST = { lang: "en", mode: "set", setId: "", q: "", show: "all", onlyListed: false, ...(store.get("jm_sets_state") || {}) };
-const saveSST = () => store.set("jm_sets_state", { lang: SST.lang, mode: SST.mode, setId: SST.setId, q: SST.q, onlyListed: SST.onlyListed });
+const saveSST = () => store.set("jm_sets_state", { lang: SST.lang, langs: SST.langs, mode: SST.mode, setId: SST.setId, q: SST.q, onlyListed: SST.onlyListed });
 const numKey = n => { const m = String(n || "").match(/^(\D*)(\d+)(.*)$/); return m ? [m[1], +m[2], m[3]] : [String(n), 0, ""]; };
 const byNum = (a, b) => { const x = numKey(a.number), y = numKey(b.number); return x[0].localeCompare(y[0]) || x[1] - y[1] || x[2].localeCompare(y[2]); };
 /* JP / Chinese sets come from TCGdex (free, open source, CORS-enabled). English stays on pokemontcg.io. */
@@ -2021,19 +2024,22 @@ const SET_EN = {
 const SET_EN_LC = Object.fromEntries(Object.entries(SET_EN).map(([k, v]) => [k.toLowerCase(), v]));
 const enName = id => SET_EN[id] || SET_EN_LC[String(id).toLowerCase()] || "";
 const TCGDEX = "https://api.tcgdex.net/v2";
+const ERA_EN = { M: "MEGA", SV: "Scarlet & Violet", S: "Sword & Shield", SM: "Sun & Moon", XY: "XY", BW: "Black & White", LEGEND: "HeartGold & SoulSilver", DPt: "Platinum",
+  DP: "Diamond & Pearl", PCG: "EX (PCG era)", ADV: "EX (ADV era)", E: "e-Card", VS: "VS", web: "web", neo: "Neo", PMCG: "Original series" };
+const ERA_ORDER = ["MEGA", "Scarlet & Violet", "Sword & Shield", "Sun & Moon", "XY", "Black & White", "HeartGold & SoulSilver", "Platinum", "Diamond & Pearl", "EX (PCG era)", "EX (ADV era)", "e-Card", "VS", "web", "Neo", "Original series", "Promos & other"];
 const SERIES_RANK = ["M", "SV", "S", "SM", "XY", "BW", "LEGEND", "DPt", "DP", "PCG", "ADV", "VS", "web", "E", "neo", "PMCG"];
 const DexDB = {
   _cards: new Map(),
   async json(path) { const r = await fetch(`${TCGDEX}/${path}`); if (!r.ok) throw new Error("card database: " + r.status); return r.json(); },
   async sets(lang) {   // newest series first; inside a series, highest set number first
-    const k = `jm_dex3_${lang}`; let s = store.get(k, 24 * 7); if (s) return s;
+    const k = `jm_dex4_${lang}`; let s = store.get(k, 24 * 7); if (s) return s;
     const series = await this.json(`${lang}/series`);
     const full = await Promise.all(series.map((x, i) => this.json(`${lang}/series/${encodeURIComponent(x.id)}`).then(d => ({ ...d, i })).catch(() => ({ ...x, i, sets: [] }))));
     const rank = id => { const i = SERIES_RANK.findIndex(r => r.toLowerCase() === String(id).toLowerCase()); return i < 0 ? 99 : i; };
     s = full.sort((a, b) => rank(a.id) - rank(b.id) || b.i - a.i).flatMap(x => (x.sets || []).filter(t => lang === "zh-cn" || !/^CS/i.test(t.id)).slice()
       .sort((a, b) => { const n = x => { const m = String(x.id).match(/^[A-Za-z]+(\d+)/); return m ? +m[1] : -1; };   // main sets (SV8, SV8a) before decks/promos (SVK, SV-P)
         return n(b) - n(a) || b.id.localeCompare(a.id, undefined, { numeric: true, sensitivity: "base" }); })
-      .map(t => ({ id: t.id, name: t.name, series: x.name || x.id, serieId: x.id, total: t.cardCount?.total || 0 })));
+      .map(t => ({ id: t.id, name: t.name, series: ERA_EN[x.id] || x.name || x.id, serieId: x.id, total: t.cardCount?.total || 0 })));
     if (s.length) store.set(k, s); return s;
   },
   setCards(lang, set) {
@@ -2048,14 +2054,46 @@ const DexDB = {
     this._cards.set(k, p); p.catch(() => this._cards.delete(k)); return p;
   }
 };
-async function setsFor(lang) {   // [{id, name, code, series, year, total}] newest first
-  if (lang !== "en") return (await DexDB.sets(lang)).map(x => ({ ...x, code: x.id, year: "", en: enName(x.id) }));
+/* Limitless TCG (via our cardsrc function): every Japanese set from Black & White on, with English names, dates and full card lists. */
+const LtcDB = {
+  url: () => CONFIG.CARD_PROXY || (CONFIG.SUPABASE_URL ? `${CONFIG.SUPABASE_URL}/functions/v1/cardsrc` : ""),
+  async get(q) { const u = this.url(); if (!u) throw new Error("no card proxy"); const r = await fetch(`${u}?${q}`); if (!r.ok) throw new Error("card source: " + r.status); return r.json(); },
+  async index() { let s = store.get("jm_ltc_idx", 24 * 3); if (s) return s; s = await this.get("jpindex=1"); if (Array.isArray(s) && s.length) store.set("jm_ltc_idx", s); return s; },
+  _sets: new Map(),
+  set(code) { if (!this._sets.has(code)) { const p = this.get(`jpset=${encodeURIComponent(code)}`); this._sets.set(code, p); p.catch(() => this._sets.delete(code)); } return this._sets.get(code); }
+};
+const ltcImg = (code, n) => `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${encodeURIComponent(code)}/${encodeURIComponent(code)}_${String(n).replace(/^0+(?=\d)/, "")}_R_JP_SM.png`;
+const eraOf = d => !d ? "Promos & other" : d >= "2025-08-01" ? "MEGA" : d >= "2023-01-20" ? "Scarlet & Violet" : d >= "2019-12-06" ? "Sword & Shield" : d >= "2016-12-09" ? "Sun & Moon" : d >= "2013-12-06" ? "XY" : "Black & White";
+const pad3 = n => /^\d+$/.test(String(n)) ? String(n).padStart(3, "0") : String(n);
+const same = (a, b) => { a = norm(a); b = norm(b); return !!a && !!b && (a === b || a.startsWith(b) || b.startsWith(a)); };
+async function setsFor(lang) {   // [{id, name, code, series, year, total, src}] newest first
+  if (lang !== "en") {
+    const [dex, ltc] = await Promise.all([DexDB.sets(lang).catch(() => []), lang === "zh-cn" ? [] : LtcDB.index().catch(() => [])]);
+    const dexSets = dex.map(x => ({ ...x, code: x.id, year: "", en: enName(x.id), src: "dex" }));
+    const today = new Date().toISOString().slice(0, 10), live = ltc.filter(x => x.count > 0 && (!x.date || x.date <= today));
+    if (lang === "ja") {
+      const byCode = new Map(dexSets.map(x => [x.id.toLowerCase(), x])), used = new Set();
+      const main = live.map(x => { const d = byCode.get(x.code.toLowerCase()), ok = d && (!d.en || same(d.en, x.name));
+        const d2 = ok ? d : dexSets.find(z => z.en && same(z.en, x.name)); if (d2) used.add(d2.id);
+        return { id: x.code, code: x.code, name: d2?.name || x.name, en: x.name, series: eraOf(x.date), year: x.date.slice(0, 4), total: x.count, src: "ltc", dexId: d2?.id }; });
+      const all = [...main, ...dexSets.filter(x => !used.has(x.id) && !live.some(l => same(l.name, x.en || "~")))].map((x, i) => ({ x, i }));
+      const r = x => { const k = ERA_ORDER.indexOf(x.series); return k < 0 ? 99 : k; };
+      return all.sort((a, b) => r(a.x) - r(b.x) || (b.x.year && a.x.year ? 0 : 0) || a.i - b.i).map(o => o.x);
+    }
+    if (lang === "zh-tw") {   // Traditional Chinese follows the Japanese main sets; add the ones the database hasn't got yet
+      const have = new Set(dexSets.map(x => x.id.toLowerCase()));
+      const add = live.filter(x => /^(SV\d+[A-Za-z]?|M\d+[A-Za-z]?)$/.test(x.code) && !have.has(x.code.toLowerCase()) && x.date >= "2023-01-01")
+        .map(x => ({ id: x.code, code: x.code, name: x.name, en: x.name, series: eraOf(x.date), year: x.date.slice(0, 4), total: x.count, src: "ltc", viaJp: true }));
+      return [...add, ...dexSets];
+    }
+    return dexSets;
+  }
   return (await CardDB.sets()).slice().sort((a, b) => (b.releaseDate || "").localeCompare(a.releaseDate || ""))
     .map(x => ({ id: x.id, name: x.name, code: x.ptcgoCode || "", series: x.series || "Other", year: (x.releaseDate || "").slice(0, 4), total: x.total || x.printedTotal || 0 }));
 }
 function listingSetMap(lang, sets, rows) {   // live listing -> set id, for this language
   const L = SET_LANGS.find(x => x[0] === lang)[2], byCode = new Map(), byName = new Map(), byId = new Set(sets.map(s => s.id));
-  for (const s of sets) { if (s.code) byCode.set(s.code.toUpperCase(), s.id); byName.set(norm(s.name), s.id); }
+  for (const s of sets) { if (s.code) byCode.set(s.code.toUpperCase(), s.id); if (s.dexId) byCode.set(s.dexId.toUpperCase(), s.id); byName.set(norm(s.name), s.id); if (s.en) byName.set(norm(s.en), s.id); }
   const out = new Map();
   for (const r of rows) {
     if (String(r.lang || "").toUpperCase() !== L) continue;
@@ -2100,7 +2138,8 @@ function matchLocal(prints, listings) {
   const best = new Map(), want = v => /reverse/i.test(v) ? "reverseHolofoil" : /1st/i.test(v) ? "1st" : "";
   for (const l of listings) {
     for (const pz of prints) {
-      const c = pz.card, sameCard = l.ext_card_id && !c.dex ? l.ext_card_id === c.id
+      const c = pz.card; if (c.L && l.lang && String(l.lang).toUpperCase() !== c.L) continue;
+      const sameCard = l.ext_card_id && !c.dex ? l.ext_card_id === c.id
         : String(l.card_number || "").replace(/^0+/, "").split("/")[0] === String(c.number).replace(/^0+/, "") && ((l.set_code && l.set_code.toUpperCase() === (c.set.ptcgoCode || "").toUpperCase()) || (l.set_name && norm(l.set_name) === norm(c.set.name)));
       if (!sameCard) continue;
       const lw = want(l.variant || ""), sib = prints.filter(x => x.card.id === c.id);
@@ -2111,6 +2150,29 @@ function matchLocal(prints, listings) {
   }
   return best;
 }
+// every printing of a Pokémon across the chosen languages. English via pokemontcg.io; JP/Chinese via TCGdex by Pokédex number
+// (so "Raikou" finds ライコウ and 雷公), or by the typed name when it isn't English.
+async function cardsAnyLang(q, langs) {
+  const k = norm(q), en = (await cardsByName(q).catch(() => [])).filter(c => norm(c.name).includes(k)).reverse();
+  const freq = new Map(); en.forEach(c => (c.nationalPokedexNumbers || []).forEach(d => freq.set(d, (freq.get(d) || 0) + 1)));
+  const top = Math.max(0, ...freq.values()), dexIds = [...freq].filter(([, n]) => n >= top * 0.3).map(([d]) => d).slice(0, 4);
+  let out = langs.includes("en") ? en.map(c => ({ ...c, L: "EN" })) : [];
+  for (const lang of langs.filter(l => l !== "en")) {
+    const L = SET_LANGS.find(x => x[0] === lang)[2];
+    const briefs = (await Promise.all(dexIds.length ? dexIds.map(d => DexDB.json(`${lang}/cards?dexId=${d}`).catch(() => [])) : [DexDB.json(`${lang}/cards?name=${encodeURIComponent(q)}`).catch(() => [])])).flat();
+    const sets = await setsFor(lang).catch(() => []), idx = new Map(sets.flatMap((s, i) => [[s.id.toLowerCase(), [s, i]], ...(s.dexId ? [[s.dexId.toLowerCase(), [s, i]]] : [])]));
+    const rows = [], seen = new Set();
+    for (const b of briefs) {
+      if (!b?.id || seen.has(b.id)) continue; seen.add(b.id);
+      const code = b.id.slice(0, b.id.lastIndexOf("-")), [s, i] = idx.get(code.toLowerCase()) || [null, 1e4];
+      const own = b.image ? `${b.image}/low.webp` : "", lim = ltcImg(code, b.localId);
+      rows.push({ c: { id: `${lang}/${b.id}`, name: b.name, number: b.localId, images: { small: lang === "ja" ? lim : own || lim }, imgAlt: (lang === "ja" ? [own] : own ? [lim] : []).filter(Boolean),
+        set: { id: code, name: s ? s.en || s.name : code, ptcgoCode: code }, dex: true, L }, i });
+    }
+    out = out.concat(rows.sort((a, b) => a.i - b.i).map(r => r.c));
+  }
+  return out;
+}
 let SETCTX = null;   // { lang, sets, map: listingId -> setId, count: setId -> n }
 function sideIdle(msg) {
   return `<div class="eyebrow">Cheapest way to finish · locally</div><div class="sbig">S$0.00</div><div class="small">${esc(msg)}</div>
@@ -2118,20 +2180,21 @@ function sideIdle(msg) {
     <p class="small mt">Totals use what Singapore sellers are asking. No US "market prices" - they don't reflect local supply and demand.</p>`;
 }
 async function viewSets() {
-  const el = app(), en = SST.lang === "en";
-  if (!en) SST.mode = "set";
+  const el = app();
+  SST.langs = (SST.langs || ["en", "ja"]).filter(k => SET_LANGS.some(x => x[0] === k)); if (!SST.langs.length) SST.langs = ["en"];
   el.innerHTML = `<div class="shero"><div class="eyebrow">Set completer</div><h1>Master set <span class="acc">finder</span></h1>
     <p class="sub">Tick what you own. We'll find the rest from local sellers - and ping you when missing ones get listed.</p></div>
     <div class="sgrid2">
       <div class="panel spick" id="spickp">
         <div class="spr">
-          <select id="slang" class="pill" aria-label="Card language" style="width:auto">${SET_LANGS.map(([k, t]) => `<option value="${k}" ${SST.lang === k ? "selected" : ""}>🌐 ${t} sets</option>`).join("")}</select>
-          ${en ? `<div class="tabs" style="margin:0"><button data-m="set" class="${SST.mode === "set" ? "on" : ""}">By set</button><button data-m="name" class="${SST.mode === "name" ? "on" : ""}">By Pokémon</button></div>` : ""}
+          <div class="tabs" style="margin:0"><button data-m="set" class="${SST.mode === "set" ? "on" : ""}">By set</button><button data-m="name" class="${SST.mode === "name" ? "on" : ""}">By Pokémon</button></div>
+          ${SST.mode === "set" ? `<select id="slang" class="pill" aria-label="Card language" style="width:auto">${SET_LANGS.map(([k, t]) => `<option value="${k}" ${SST.lang === k ? "selected" : ""}>🌐 ${t} sets</option>`).join("")}</select>`
+            : `<div class="quick lchips" role="group" aria-label="Languages to include"><span class="small">Show:</span>${SET_LANGS.map(([k, t, c]) => `<button type="button" data-ml="${k}" class="${SST.langs.includes(k) ? "on" : ""}" aria-pressed="${SST.langs.includes(k)}">${k === "en" ? "English" : k === "ja" ? "Japanese" : k === "zh-tw" ? "Chinese (Trad.)" : "Chinese (Simpl.)"}</button>`).join("")}</div>`}
         </div>
         <div class="spr">${SST.mode === "set"
           ? `<div class="combo" id="scombo"><button type="button" class="combo-btn" id="sbtn" aria-haspopup="listbox" aria-expanded="false"><span id="sbtnt">Loading sets…</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
               <div class="combo-pop" id="spop" hidden><input type="search" id="sfind" placeholder="Search: name, English name or code (e.g. 151, SV2a)" autocomplete="off"><div class="combo-list" id="slist" role="listbox" aria-label="Sets"></div></div></div>`
-          : `<label class="searchbox" style="margin:0;flex:1 1 220px">${ICON_SEARCH}<input type="search" id="sq" placeholder="e.g. Raikou, Pikachu, Iono" value="${esc(SST.q)}" enterkeyhint="search"></label><button class="btn pri" id="sgo">Show every printing</button>`}</div>
+          : `<label class="searchbox" style="margin:0;flex:1 1 220px">${ICON_SEARCH}<input type="search" id="sq" placeholder="e.g. Raikou, Pikachu, ライコウ" value="${esc(SST.q)}" enterkeyhint="search"></label><button class="btn pri" id="sgo">Show every printing</button>`}</div>
         <div class="spr small">${SST.mode === "set" ? `<label><input type="checkbox" id="sonly" ${SST.onlyListed ? "checked" : ""}> Only sets with local listings</label><span id="scount"></span>` : ""}
           ${S.user ? "" : `<span>Ticks are saved on this device. <a href="#login">Log in</a> to keep them everywhere.</span>`}</div>
       </div>
@@ -2140,7 +2203,10 @@ async function viewSets() {
         <div class="ssteps">${[["Pick a set", "English, Japanese or Chinese. Every card is listed, including reverse holos on English sets."], ["Tap the cards you own", "Everything else goes on your “still need” list."], ["See what's local", "Missing cards that Singapore sellers have listed, the total, and one tap to message them."]]
           .map(([t, d], i) => `<div class="sstep"><span class="num">${i + 1}</span><b>${t}</b><span class="small">${d}</span></div>`).join("")}</div></div></div>
     </div>`;
-  $("#slang").onchange = e => { SST.lang = e.target.value; SST.setId = ""; saveSST(); viewSets(); };
+  $$("[data-ml]", el).forEach(b => b.onclick = () => { const k = b.dataset.ml, on = !SST.langs.includes(k);
+    SST.langs = on ? [...SST.langs, k] : SST.langs.filter(x => x !== k); if (!SST.langs.length) SST.langs = [k];
+    saveSST(); $$("[data-ml]", el).forEach(x => { const o = SST.langs.includes(x.dataset.ml); x.classList.toggle("on", o); x.setAttribute("aria-pressed", o); }); if (SST.q) loadChecklist(); });
+  const sl = $("#slang"); if (sl) sl.onchange = e => { SST.lang = e.target.value; SST.setId = ""; saveSST(); viewSets(); };
   $$(".tabs [data-m]", el).forEach(b => b.onclick = () => { SST.mode = b.dataset.m; saveSST(); viewSets(); });
   if (SST.mode === "set") {
     try {
@@ -2150,7 +2216,7 @@ async function viewSets() {
       SETCTX = { lang: SST.lang, sets, map, count };
       const btn = $("#sbtn"), pop = $("#spop"), find = $("#sfind"), list = $("#slist");
       const label = x => `${x.name}${x.code ? ` (${x.code})` : ""}`;
-      const setBtn = () => { const x = sets.find(z => z.id === SST.setId); $("#sbtnt").innerHTML = x ? `${esc(label(x))}${x.en ? ` <span class="small">· ${esc(x.en)}</span>` : ""}` : "Choose a set…"; };
+      const setBtn = () => { const x = sets.find(z => z.id === SST.setId); $("#sbtnt").innerHTML = x ? `${esc(label(x))}${x.en && x.en !== x.name ? ` <span class="small">· ${esc(x.en)}</span>` : ""}` : "Choose a set…"; };
       const fill = () => {
         const q = norm(find.value), pool = SST.onlyListed ? sets.filter(x => count.get(x.id)) : sets;
         const hits = q ? pool.filter(x => norm(`${x.name} ${x.en || ""} ${x.code} ${x.id} ${x.series} ${x.year}`).includes(q)) : pool;
@@ -2158,7 +2224,7 @@ async function viewSets() {
         for (const x of hits.slice(0, 400)) {
           if (x.series !== last) { html += `<div class="combo-grp">${esc(x.series)}</div>`; last = x.series; }
           html += `<button type="button" role="option" class="combo-opt ${SST.setId === x.id ? "on" : ""}" data-set="${esc(x.id)}" aria-selected="${SST.setId === x.id}">
-            <span class="co-main"><b>${esc(x.name)}</b>${x.en ? `<span class="co-en">${esc(x.en)}</span>` : ""}</span>
+            <span class="co-main"><b>${esc(x.name)}</b>${x.en && x.en !== x.name ? `<span class="co-en">${esc(x.en)}</span>` : ""}</span>
             <span class="co-side">${x.code ? `<code>${esc(x.code)}</code>` : ""}${x.year ? `<span>${x.year}</span>` : ""}${count.get(x.id) ? `<span class="chip ok">${count.get(x.id)} listed</span>` : ""}</span></button>`;
         }
         list.innerHTML = html || `<div class="empty" style="padding:14px">${SST.onlyListed && !q ? "No sets with local listings yet." : "No sets match."}</div>`;
@@ -2186,15 +2252,23 @@ async function loadChecklist() {
   try {
     let cards, listings;
     const dex = SST.lang !== "en" && SST.mode === "set", set = SST.mode === "set" ? SETCTX?.sets.find(x => x.id === SST.setId) : null;
-    if (dex) cards = (await DexDB.setCards(SST.lang, set)).slice().sort(byNum);
-    else if (SST.mode === "set") cards = (await CardDB.setCards(SST.setId)).slice().sort(byNum);
-    else { cards = await cardsByName(SST.q); const k = norm(SST.q); cards = cards.filter(c => norm(c.name).split(" ").some((w, i, a) => a.slice(i).join(" ").startsWith(k)) || norm(c.name).includes(k)); }
-    if (!cards.length) { body.innerHTML = `<div class="empty">No cards found${dex ? " - this set's card list isn't in the database yet" : ""}.</div>`; return; }
+    const L = SET_LANGS.find(x => x[0] === SST.lang)[2];
+    const fromLtc = async code => (await LtcDB.set(code)).map(c => ({ id: `${SST.lang}/${code}-${pad3(c.num)}`, name: c.name, number: pad3(c.num), images: { small: ltcImg(code, c.num) },
+      set: { id: code, name: set.en || set.name, ptcgoCode: code }, dex: true, L }));
+    if (dex) {
+      cards = set.src === "ltc" ? await fromLtc(set.id) : await DexDB.setCards(SST.lang, set).catch(() => []);
+      if (!cards.length && set.src !== "ltc" && SST.lang !== "zh-cn") cards = await fromLtc(set.dexId || set.id).catch(() => []);
+      cards = cards.map(c => ({ ...c, L })).slice().sort(byNum);
+    }
+    else if (SST.mode === "set") cards = (await CardDB.setCards(SST.setId)).map(c => ({ ...c, L: "EN" })).sort(byNum);
+    else cards = await cardsAnyLang(SST.q, SST.langs?.length ? SST.langs : ["en"]);
+    if (!cards.length) { body.innerHTML = `<div class="empty">${dex ? "This set's card list isn't in any card database yet." : "No cards found - try the English name (e.g. Raikou) or tick more languages."}</div>`; return; }
     const prints = cards.flatMap(printings);
     const inSet = SETCTX && SST.mode === "set" ? [...SETCTX.map].filter(([, s]) => s === SST.setId).map(([id]) => id) : [];
-    const [owned, byName, bySet] = await Promise.all([loadOwned(), dex ? [] : S.be.forKeys([...new Set(cards.map(c => norm(c.name)))]).catch(() => []), S.be.byIds(inSet).catch(() => [])]);
-    const seen = new Set(); listings = [...bySet, ...byName].filter(l => !seen.has(l.id) && seen.add(l.id));
-    const local = matchLocal(prints, listings), title = set ? `${set.name}${set.code ? ` (${set.code})` : ""}${set.en ? ` · ${set.en}` : ""}` : `Every “${SST.q}” printing`;
+    const [owned, byName, bySet, byQ] = await Promise.all([loadOwned(), dex ? [] : S.be.forKeys([...new Set(cards.filter(c => !c.dex).map(c => norm(c.name)))]).catch(() => []), S.be.byIds(inSet).catch(() => []),
+      SST.mode === "name" ? S.be.search({ q: SST.q, sort: "new", offset: 0, limit: 300 }).catch(() => []) : []]);
+    const seen = new Set(); listings = [...bySet, ...byName, ...byQ].filter(l => !seen.has(l.id) && seen.add(l.id));
+    const local = matchLocal(prints, listings), title = set ? `${set.name}${set.code ? ` (${set.code})` : ""}${set.en && set.en !== set.name ? ` · ${set.en}` : ""}${set.viaJp ? " - card list from the Japanese release" : ""}` : `Every “${SST.q}” printing · ${(SST.langs || ["en"]).map(k => SET_LANGS.find(x => x[0] === k)[2] + (k === "zh-tw" ? " trad." : k === "zh-cn" ? " simpl." : "")).join(" + ")}`;
     const tag = c => `${c.name} ${c.set.ptcgoCode || c.set.name} ${c.number}`;
     const render = () => {
       const miss = prints.filter(x => !owned.has(x.key)), have = prints.length - miss.length;
@@ -2211,7 +2285,7 @@ async function loadChecklist() {
       body.innerHTML = `<div class="shead"><h2>${esc(title)}</h2><div class="quick">${[["all", "All"], ["missing", "Missing"], ["local", "Missing + local"], ["owned", "Owned"]].map(([k, t]) => `<button type="button" data-sh="${k}" class="${SST.show === k ? "on" : ""}">${t}</button>`).join("")}</div></div>
         <div class="cgrid">${show.map(x => { const l = local.get(x.key), own = owned.has(x.key), c = x.card;
           return `<button type="button" class="ctile ${own ? "own" : ""}" data-k="${esc(x.key)}" aria-pressed="${own}" title="${own ? "Owned - tap to untick" : "Tap if you own it"}">
-            <span class="cimg">${tileImg(c)}<span class="ck">✓</span>${x.variant === "reverseHolofoil" ? `<span class="rh">Reverse</span>` : ""}</span>
+            <span class="cimg">${tileImg(c)}<span class="ck">✓</span>${SST.mode === "name" && c.L ? `<span class="lb">${c.L}</span>` : ""}${x.variant === "reverseHolofoil" ? `<span class="rh">Reverse</span>` : ""}</span>
             <span class="cn">${esc(c.name)}</span><span class="cm">${SST.mode === "name" ? esc((c.set.ptcgoCode || c.set.name) + " · ") : ""}#${esc(c.number)}${x.label ? ` · ${esc(x.label)}` : ""}</span>
             <span class="cp">${l && !own ? `<b class="loc" data-lid="${esc(l.id)}">Local ${sgd(l.price)}</b>` : ""}</span></button>`; }).join("") || `<div class="empty">Nothing here.</div>`}</div>`;
       $$("[data-sh]", body).forEach(b => b.onclick = () => { SST.show = b.dataset.sh; render(); });

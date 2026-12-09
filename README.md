@@ -176,6 +176,8 @@ Run `supabase/marketplace.sql` after `activity.sql`.
 
 **Sets** (bottom nav) loads a whole set, or every printing of a Pokémon/card, from the card database - including reverse holos. Tap what you own (saved to your account, or this device if logged out). The summary shows what's **available locally** (cheapest live listing per missing card, one tap to add them all to a message, grouped by seller) and what isn't (market estimate, one tap to set alerts). Owned cards live in `public.owned_cards`.
 
-- **Languages:** English (pokemontcg.io), Japanese, Traditional and Simplified Chinese (TCGdex). Every set is listed, newest first, with how many local listings each has; tick **Only sets with local listings** to narrow it.
+- **Languages:** English (pokemontcg.io); Japanese from Limitless TCG (every set from Black & White on, with English names) plus TCGdex for older sets; Traditional and Simplified Chinese from TCGdex, with recent Traditional Chinese main sets filled in from their Japanese releases.
+- **By Pokémon, any mix of languages:** tick English, Japanese and/or Chinese and search a name. Japanese/Chinese printings are found by Pokédex number, so typing "Raikou" also finds ライコウ and 雷公.
+- **`cardsrc` edge function** (`supabase/functions/cardsrc`, table in `supabase/cardsrc.sql`): browsers can't read Limitless directly, so this fetches its public Japanese set list and set pages, parses them and caches them for a week. Deploy it with JWT verification off (it only reads public pages). Every set is listed, newest first, with how many local listings each has; tick **Only sets with local listings** to narrow it.
 - **Japanese/Chinese matching:** listings match a set by its set code (e.g. `SV8`, `SV2a`) and card number, so sellers should fill in the set code.
 - **No market prices:** the total is what local sellers are asking; cards nobody lists have no price.
