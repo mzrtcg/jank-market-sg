@@ -2073,8 +2073,9 @@ function wireBell() {
 /* ==========================================================================
    Set completer: tick what you own, find the rest locally
    ========================================================================== */
-const SET_LANGS = [["en", "English", "EN"], ["ja", "Japanese", "JP"], ["zh-tw", "Chinese (Traditional)", "CN"], ["zh-cn", "Chinese (Simplified)", "CN"]];
+const SET_LANGS = [["en", "English", "EN"], ["ja", "Japanese", "JP"], ["zh-cn", "Chinese (Simplified)", "CN"]];   // Traditional Chinese removed: no reliable source
 const SST = { lang: "en", mode: "set", setId: "", q: "", show: "all", onlyListed: false, ...(store.get("jm_sets_state") || {}) };
+if (!SET_LANGS.some(x => x[0] === SST.lang)) { SST.lang = "en"; SST.setId = ""; }
 const saveSST = () => store.set("jm_sets_state", { lang: SST.lang, langs: SST.langs, mode: SST.mode, setId: SST.setId, q: SST.q, onlyListed: SST.onlyListed });
 const numKey = n => { const m = String(n || "").match(/^(\D*)(\d+)(.*)$/); return m ? [m[1], +m[2], m[3]] : [String(n), 0, ""]; };
 const byNum = (a, b) => { const x = numKey(a.number), y = numKey(b.number); return x[0].localeCompare(y[0]) || x[1] - y[1] || x[2].localeCompare(y[2]); };
@@ -2341,6 +2342,7 @@ async function collectionKeys(rows) {
     if (r.key) { out.add(r.key); ownedRows++; continue; }   // our own export
     const qty = r.quantity === undefined || r.quantity === "" ? 1 : +r.quantity; if (!(qty > 0)) continue; ownedRows++;
     const lang = LOC_LANG(r.locale || r.language || ""), num = String(r.number || "").split("/")[0].trim(), id = r.id || "";
+    if (lang === "zh-tw") { note("Traditional Chinese isn't supported", r.set); continue; }
     const m = await look(lang); if (!num) { note("no card number", r.set); continue; }
     if (lang === "en") {
       const pre = id.includes("-") ? id.slice(0, id.lastIndexOf("-")).toLowerCase() : "", dexToPtcg = pre.replace(/^sv(\d)5$/, "sv$1pt5").replace(/^swsh(\d+)5$/, "swsh$1pt5");
