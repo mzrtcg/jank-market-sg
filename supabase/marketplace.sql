@@ -177,3 +177,22 @@ drop trigger if exists offers_notify on public.offers;
 create trigger offers_notify after insert or update of status on public.offers for each row execute function private.notify_offer();
 
 revoke execute on function private.offer_rules(), private.alert_limit(), private.match_alerts(), private.notify_offer() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------- set completer: owned printings ("<card id>|<variant>")
+create table if not exists public.owned_cards (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  card_key text not null check (char_length(card_key) between 3 and 80),
+  created_at timestamptz not null default now(),
+  primary key (user_id, card_key)
+);
+alter table public.owned_cards enable row level security;
+drop policy if exists "own collection" on public.owned_cards;
+create policy "own collection" on public.owned_cards for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create or replace function private.owned_limit() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if (select count(*) from public.owned_cards where user_id = new.user_id) >= 20000 then raise exception 'Collection limit reached'; end if;
+  return new;
+end $$;
+drop trigger if exists owned_limit on public.owned_cards;
+create trigger owned_limit before insert on public.owned_cards for each row execute function private.owned_limit();
+revoke execute on function private.owned_limit() from public, anon, authenticated;

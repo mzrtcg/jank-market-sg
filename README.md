@@ -171,3 +171,7 @@ Run `supabase/marketplace.sql` after `activity.sql`.
 - **Vacation mode:** in the seller profile, with a return date. Listings drop out of search (enforced in the database) and the profile shows a banner.
 - **Alerts:** **🔔 Alert me** saves the current search and filters; **Alerts** also turns a pasted want list into one alert per card. New matching listings ping the 🔔 bell.
 - **Card designs:** **🎨 Designs** compares Classic, Marketplace, Overlay, Slab, Price tag and Minimal on real listings; choosing one applies it to the Cards layout on that device.
+
+## Set completer
+
+**Sets** (bottom nav) loads a whole set, or every printing of a Pokémon/card, from the card database - including reverse holos. Tap what you own (saved to your account, or this device if logged out). The summary shows what's **available locally** (cheapest live listing per missing card, one tap to add them all to a message, grouped by seller) and what isn't (market estimate, one tap to set alerts). Owned cards live in `public.owned_cards`.
