@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark light">
-<script>try{if(localStorage.getItem("jm_theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
+<script>try{var t=localStorage.getItem("jm_theme");if(t==="light"||t==="pokeball")document.documentElement.dataset.theme="light";if(t==="pokeball")document.documentElement.dataset.skin="pokeball"}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jank Market SG</title>
 <meta name="description" content="Buy and sell Pokémon TCG cards in Singapore. Paste a decklist, see who has the cards locally.">
@@ -14,6 +14,23 @@
 :root[data-theme=light]{color-scheme:light;--bg:#f6f5f1;--card:#fff;--ink:#141414;--ink2:#55534e;--mut:#75736d;--line:#e4e2db;--acc:#047857;--acc2:#e3f5ec;
  --ok:#1c7c3c;--okbg:#e6f4ea;--warn:#8a5a00;--warnbg:#fff4d6;--bad:#b3261e;--badbg:#fde8e7}
 :root[data-theme=light] .btn.pri{color:#fff}
+:root[data-theme=light] .btn.on,:root[data-theme=light] .sstep .num{color:#fff}
+/* ===== Pokéball skin: red top, black band, white body ===== */
+:root[data-skin=pokeball]{--bg:#f3f3f3;--card:#fff;--card2:#f2f2f2;--ink:#111;--ink2:#333;--mut:#666;--line:#d9d9d9;--acc:#e3350d;--acc2:#fde7e2;
+ --ok:#1c7c3c;--okbg:#e6f4ea;--bad:#b3261e;--badbg:#fde8e7}
+:root[data-skin=pokeball] header{background:#e3350d!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-bottom:6px solid #111;color:#fff;position:sticky}
+:root[data-skin=pokeball] header::after{content:"";position:absolute;left:50%;bottom:-17px;width:20px;height:20px;transform:translateX(-50%);border-radius:50%;background:#fff;border:6px solid #111;box-shadow:0 0 0 3px #fff inset;pointer-events:none;z-index:1}
+:root[data-skin=pokeball] .brand,:root[data-skin=pokeball] .brand span{color:#fff}
+:root[data-skin=pokeball] .brand svg rect{fill:#fff}:root[data-skin=pokeball] .brand svg path{fill:#e3350d}
+:root[data-skin=pokeball] header .btn.ghost{color:#fff}
+:root[data-skin=pokeball] header .btn:not(.ghost){background:#fff;color:#111;border-color:#111}
+@media (min-width:641px){:root[data-skin=pokeball] nav a{color:rgba(255,255,255,.88)}:root[data-skin=pokeball] nav a:hover{color:#fff}
+ :root[data-skin=pokeball] nav a.on{background:#fff;color:#e3350d}}
+@media (max-width:640px){:root[data-skin=pokeball] nav{border-top:5px solid #111;background:#fff}:root[data-skin=pokeball] nav a.on{color:#e3350d}
+ :root[data-skin=pokeball] header::after{display:none}}
+:root[data-skin=pokeball] .panel,:root[data-skin=pokeball] .lcard{border-color:#cfcfcf}
+:root[data-skin=pokeball] .eyebrow,:root[data-skin=pokeball] .shero h1 .acc{color:#e3350d}
+:root[data-skin=pokeball] .sside{border:2px solid #111;box-shadow:0 4px 0 #111}
 .hbtns{display:flex;gap:4px;align-items:center}
 .hbtns .btn{padding:5px 8px}
 .qr{background:#fff;padding:10px;border-radius:10px;display:inline-block;line-height:0;flex:none;width:max-content}
@@ -63,6 +80,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 a{color:var(--acc)}
 button,input,select,textarea{font:inherit;color:inherit}
+select{appearance:none;-webkit-appearance:none;padding-right:34px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 12px center!important;background-size:14px!important}
 header{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line)}
 .bar{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:6px;padding:10px 14px;flex-wrap:wrap}
 .brand{font-weight:800;font-size:18px;text-decoration:none;color:var(--ink);margin-right:8px}
@@ -80,6 +98,7 @@ h1{font-size:24px;margin:4px 0 4px} h2{font-size:18px;margin:18px 0 8px} h3{font
 .btn.sm{padding:5px 9px;font-size:13px}
 .btn.ghost{border-color:transparent;background:transparent}
 .btn.on{background:var(--acc);border-color:var(--acc);color:#04130d}
+.qrow .btn{white-space:nowrap;flex:none}
 .btn:disabled{opacity:.5;cursor:default}
 input[type=text],input[type=email],input[type=number],input[type=search],select,textarea{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px;width:100%}
 textarea{min-height:180px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
@@ -533,7 +552,23 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .eyebrow{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
 .sgrid2{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-areas:"pick side" "body side";gap:14px;align-items:start}
 .spick{grid-area:pick;margin:0;display:flex;flex-direction:column;gap:10px}.spr{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.spr .pill{border-radius:99px;flex:0 1 auto;font-weight:700}.spr label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.spr .pill{border-radius:99px;flex:0 1 auto;font-weight:700;max-width:100%}
+.combo{position:relative;flex:0 1 480px;max-width:100%;min-width:0}
+.combo-btn{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px 9px 14px;font-weight:600}
+.combo-btn:focus-visible,.combo-btn[aria-expanded=true]{box-shadow:var(--ring);border-color:var(--acc)}
+.combo-btn #sbtnt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.combo-btn .chev{width:16px;height:16px;flex:none;color:var(--mut);transition:transform .15s}
+.combo-btn[aria-expanded=true] .chev{transform:rotate(180deg)}
+.combo-pop{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);padding:8px;min-width:min(420px,88vw)}
+.combo-pop input{margin-bottom:6px}
+.combo-list{max-height:min(380px,55vh);overflow:auto;overscroll-behavior:contain}
+.combo-grp{position:sticky;top:0;background:var(--card);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:8px 8px 4px}
+.combo-opt{all:unset;box-sizing:border-box;width:100%;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:7px 8px;border-radius:8px;cursor:pointer}
+.combo-opt:hover,.combo-opt:focus-visible{background:var(--card2)}.combo-opt.on{background:var(--acc2)}
+.co-main{display:flex;flex-direction:column;min-width:0}.co-main b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.co-en{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.co-side{display:flex;gap:6px;align-items:center;flex:none;font-size:12px;color:var(--mut)}.co-side code{font-size:11.5px}
+.noimg2{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:8px;font-size:11.5px;font-weight:700;color:var(--ink2);background:repeating-linear-gradient(135deg,var(--card2) 0 8px,var(--card) 8px 16px)}
+.noimg2 small{font-weight:600;color:var(--mut)}.spr label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
 #sbody{grid-area:body;min-width:0}
 .sside{grid-area:side;margin:0;position:sticky;top:72px;display:flex;flex-direction:column;gap:10px;border-color:color-mix(in srgb,var(--acc) 35%,var(--line))}
 .sbig{font-size:34px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
@@ -552,7 +587,8 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .ctile:hover{border-color:var(--acc)}
 .ctile:focus-visible{box-shadow:var(--ring)}
 .ctile .cimg{position:relative;aspect-ratio:63/88;border-radius:6px;overflow:hidden;background:var(--card2)}
-.ctile .cimg img{width:100%;height:100%;object-fit:cover;filter:grayscale(.85) brightness(.7);transition:filter .2s}
+.ctile .cimg img{width:100%;height:100%;object-fit:cover;filter:grayscale(.55) brightness(.88);opacity:.8;transition:filter .2s,opacity .2s}
+.ctile.own .cimg img{opacity:1}
 .ctile.own .cimg img{filter:none}
 .ctile .ck{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:13px;background:rgba(0,0,0,.55);color:transparent;border:2px solid rgba(255,255,255,.7)}
 .ctile.own .ck{background:var(--acc);color:#04130d;border-color:var(--acc)}
@@ -1604,13 +1640,18 @@ function seedDemo() {
 const S = { be: null, user: null, profile: null, tray: new Map() };   // tray: sellerId -> {seller, items: Map(listingId -> {l, qty})}
 
 /* ===== theme + donations ===== */
+// three themes, cycled by the header button: dark -> light -> Pokéball (red / white / black) -> dark
+const THEMES = { dark: ["☀", "Switch to light mode"], light: ["◓", "Switch to Pokéball theme"], pokeball: ["☾", "Switch to dark mode"] };
 function setTheme(t) {
-  const light = t === "light";
-  if (light) document.documentElement.dataset.theme = "light"; else delete document.documentElement.dataset.theme;
-  try { localStorage.setItem("jm_theme", light ? "light" : "dark"); } catch {}
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = light ? "#ffffff" : "#000000";
-  const b = $("#themeBtn"); b.textContent = light ? "☾" : "☀"; b.title = b.ariaLabel = light ? "Switch to dark mode" : "Switch to light mode";
+  if (!THEMES[t]) t = "dark";
+  const de = document.documentElement;
+  if (t === "dark") delete de.dataset.theme; else de.dataset.theme = "light";
+  if (t === "pokeball") de.dataset.skin = "pokeball"; else delete de.dataset.skin;
+  try { localStorage.setItem("jm_theme", t); } catch {}
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "dark" ? "#000000" : t === "pokeball" ? "#e3350d" : "#ffffff";
+  const b = $("#themeBtn"); b.textContent = THEMES[t][0]; b.title = b.ariaLabel = THEMES[t][1];
 }
+const curTheme = () => document.documentElement.dataset.skin === "pokeball" ? "pokeball" : document.documentElement.dataset.theme === "light" ? "light" : "dark";
 const isLight = () => document.documentElement.dataset.theme === "light";
 const DEMO_DONATE = { KOFI_URL: "https://ko-fi.com/", PAYNOW_MOBILE: "91234567", PAYNOW_NAME: "EXAMPLE NAME",
   CRYPTO: [{ coin: "USDT", network: "Tron (TRC20)", address: "TExampleAddressOnlyDoNotSend000000" }] };
@@ -1665,8 +1706,8 @@ function viewDonate() {
   });
 }
 function initChrome() {
-  setTheme(isLight() ? "light" : "dark");
-  $("#themeBtn").onclick = () => setTheme(isLight() ? "dark" : "light");
+  setTheme(curTheme());
+  $("#themeBtn").onclick = () => setTheme({ dark: "light", light: "pokeball", pokeball: "dark" }[curTheme()]);
   const d = donateCfg(); $("#donBtn").hidden = !d || !!S.user; $("#donBtn").onclick = viewDonate;
 }
 
@@ -1984,31 +2025,82 @@ const saveSST = () => store.set("jm_sets_state", { lang: SST.lang, mode: SST.mod
 const numKey = n => { const m = String(n || "").match(/^(\D*)(\d+)(.*)$/); return m ? [m[1], +m[2], m[3]] : [String(n), 0, ""]; };
 const byNum = (a, b) => { const x = numKey(a.number), y = numKey(b.number); return x[0].localeCompare(y[0]) || x[1] - y[1] || x[2].localeCompare(y[2]); };
 /* JP / Chinese sets come from TCGdex (free, open source, CORS-enabled). English stays on pokemontcg.io. */
+/* English names for Japanese / Chinese sets (TCGdex only has the local names). Keyed by set code. */
+const SET_EN = {
+  PMCG1: "Expansion Pack (Base Set)", PMCG2: "Pokémon Jungle", PMCG3: "Mystery of the Fossils", PMCG4: "Team Rocket", PMCG5: "Leaders' Stadium", PMCG6: "Challenge from the Darkness",
+  neo1: "Gold, Silver, to a New World", neo2: "Crossing the Ruins", neo3: "Awakening Legends", neo4: "Darkness, and to Light", VS1: "Pokémon Card ★VS", web1: "Pokémon Card ★web",
+  E1: "Base Expansion Pack (e-Card)", E2: "The Town on No Map", E3: "Wind from the Sea", E4: "Split Earth", E5: "Mysterious Mountains",
+  ADV1: "Expansion Pack (Ruby & Sapphire)", ADV2: "Miracle of the Desert", ADV3: "Rulers of the Heavens", ADV4: "Magma VS Aqua: Two Ambitions", ADV5: "Undone Seal",
+  PCG1: "Flight of Legends", PCG2: "Clash of the Blue Sky", PCG3: "Rocket Gang Strikes Back", PCG4: "Golden Sky, Silvery Ocean", PCG5: "Mirage Forest", PCG6: "Holon Research Tower",
+  PCG7: "Holon Phantom", PCG8: "Miracle Crystal", PCG9: "Battle at the Furthest Ends", PCG10: "World Champions Pack",
+  L1a: "HeartGold Collection", L1b: "SoulSilver Collection", L2: "Reviving Legends", LL: "Lost Link", L3: "Clash at the Summit",
+  BW1a: "Black Collection", BW1b: "White Collection", BW2: "Red Collection", BW3a: "Psycho Drive", BW3b: "Hail Blizzard", BW4: "Dark Rush", DS: "Dragon Selection",
+  BW5a: "Ryu Blast", BW5b: "Ryu Blade", BW6a: "Freeze Bolt", BW6b: "Cold Flare", BW7: "Plasma Gale", BW8a: "Spiral Force", BW8b: "Thunder Knuckle", SC: "Shiny Collection",
+  BW9: "Megalo Cannon", EBB: "EX Battle Boost",
+  XY1a: "Collection X", XY1b: "Collection Y", XY2: "Wild Blaze", XY3: "Rising Fist", XY4: "Phantom Gate", XY5a: "Gaia Volcano", XY5b: "Tidal Storm", CP1: "Double Crisis",
+  XY6: "Emerald Break", XY7: "Bandit Ring", CP2: "Legendary Holo Collection", XY8a: "Blue Shock", XY8b: "Red Flash", XY9: "Rage of the Broken Heavens", CP3: "PokéKyun Collection",
+  XY10: "Awakening Psychic King", CP4: "Premium Champion Pack", XY11a: "Explosive Fighter", XY11b: "Cruel Traitor", CP5: "Mythical & Legendary Dream Holo Collection", CP6: "20th Anniversary",
+  SM0: "Pikachu's New Friends", SM1S: "Collection Sun", SM1M: "Collection Moon", "SM1+": "Sun & Moon Strengthening Pack", SM1p: "Sun & Moon Strengthening Pack",
+  SM2K: "Islands Await You", SM2L: "Alolan Moonlight", "sm2+": "Facing a New Trial", SM2p: "Facing a New Trial", SM3H: "To Have Seen the Battle Rainbow", SM3N: "Darkness that Consumes Light",
+  SM3p: "Shining Legends", SM4A: "Ultradimensional Beasts", SM4S: "Awakened Heroes", "SM4+": "GX Battle Boost", SM4p: "GX Battle Boost", SM5M: "Ultra Moon", SM5S: "Ultra Sun",
+  "SM5+": "Ultra Force", SM5p: "Ultra Force", SM6: "Forbidden Light", SM6a: "Dragon Storm", SM6b: "Champion Road", SM7: "Sky-Splitting Charisma", SM7a: "Thunderclap Spark",
+  SM7b: "Fairy Rise", SM8: "Super-Burst Impact", SM8a: "Dark Order", SM8b: "GX Ultra Shiny", SM9: "Tag Bolt", SM9a: "Night Unison", SM9b: "Full Metal Wall", SM10: "Double Blaze",
+  SM10a: "GG End", SM10b: "Sky Legend", SMP2: "Detective Pikachu", SM11: "Miracle Twin", SM11a: "Remix Bout", SM11b: "Dream League", SM12: "Alter Genesis", SM12a: "Tag All Stars",
+  S1W: "Sword", S1H: "Shield", S1a: "VMAX Rising", S2: "Rebellion Crash", S2a: "Explosive Walker", S3: "Infinity Zone", S3a: "Legendary Heartbeat", S4: "Amazing Volt Tackle",
+  S4a: "Shiny Star V", S5I: "Single Strike Master", S5R: "Rapid Strike Master", S5a: "Matchless Fighters", S6H: "Silver Lance", S6K: "Jet-Black Spirit", S6a: "Eevee Heroes",
+  S7D: "Skyscraping Perfection", S7R: "Blue Sky Stream", S8: "Fusion Arts", S8a: "25th Anniversary Collection", S8b: "VMAX Climax", S9: "Star Birth", S9a: "Battle Region",
+  S10D: "Time Gazer", S10P: "Space Juggler", S10a: "Dark Phantasma", S10b: "Pokémon GO", S11: "Lost Abyss", S11a: "Incandescent Arcana", S12: "Paradigm Trigger", S12a: "VSTAR Universe",
+  SV1S: "Scarlet ex", SV1V: "Violet ex", SV1a: "Triplet Beat", SV2P: "Snow Hazard", SV2D: "Clay Burst", SV2a: "Pokémon Card 151", SV3: "Ruler of the Black Flame", SV3a: "Raging Surf",
+  SV4K: "Ancient Roar", SV4M: "Future Flash", SV4a: "Shiny Treasure ex", SV5K: "Wild Force", SV5M: "Cyber Judge", SV5a: "Crimson Haze", SV6: "Mask of Change", SV6a: "Night Wanderer",
+  SV7: "Stellar Miracle", SV7a: "Paradise Dragona", SV8: "Super Electric Breaker", SV8a: "Terastal Fest ex", SV9: "Battle Partners", SV9a: "Heat Wave Arena", SV10: "Glory of Team Rocket",
+  SV11B: "Black Bolt", SV11W: "White Flare", "SV-P": "Scarlet & Violet Promos", SVK: "Deck Build Box Stellar Miracle", SVLS: "Starter Set Stellar Ceruledge ex",
+  SVLN: "Starter Set Stellar Sylveon ex", WCS23: "WCS 2023 Yokohama Pikachu Deck",
+  M1L: "Mega Brave", M1S: "Mega Symphonia", M2: "Inferno X", M2a: "MEGA Dream ex", M3: "Nihil Zero", M4: "Ninja Spinner", M5: "Abyss Eye", M6: "Storm Emerald", M6a: "30th Celebration",
+  MF: "30th Celebration Premium Deck Set Espeon & Umbreon", MBG: "Starter Set MEGA Mega Gengar ex", MC: "Start Deck 100 Battle Collection", "M-P": "MEGA Promos",
+  // Traditional Chinese-only products
+  SC1a: "Sword & Shield Set A", SC1b: "Sword & Shield Set B", SC1D: "Sword & Shield", SC2a: "Infinite Power Set A", SC2b: "Infinite Power Set B", SC2D: "Infinite Power",
+  SVHM: "Shiny Treasure ex", SVD: "ex Starter Deck", SVF: "Ruler of the Black Flame (special)", SVAL: "Starter Set ex Fuecoco & Ampharos ex", SVEM: "Mewtwo ex Deck",
+  SVAW: "Starter Set ex Quaxly & Mimikyu ex", SVP1: "ex Special Set", SVC: "Pikachu Special Set", SVEL: "Skeledirge ex Deck", SVB: "Premium Trainer Box ex", SVHK: "Future Miraidon ex Deck",
+  SVAM: "Starter Set ex Sprigatito & Lucario ex", SCA: "Partner", SLD: "Starter Set VSTAR Darkrai", SI: "Start Deck 100", SCD: "Power", SCB: "Challenge", SCC: "Evolution",
+  SDL: "Charizard Deck", SH: "Family Pokémon Card Game", SJ: "Zamazenta VS Eternatus", SN: "Start Deck 100 Special", SDP: "Pikachu Deck", SDM: "Mewtwo Deck",
+  SPZ: "VSTAR & VMAX High-Class Deck Zeraora", SPD: "VSTAR & VMAX High-Class Deck Deoxys", SP5: "Power", SP6: "VSTAR Special Set", SLL: "Starter Set VSTAR Lucario", SK: "Premium Trainer Box VSTAR",
+  // Simplified Chinese (mainland) sets - translated names
+  CSM1aC: "Sudden Rise (Red)", CSM1bC: "Sudden Rise (Blue)", CSM1cC: "Sudden Rise (Marsh)", csm1a: "Storm Emergence", csm1b: "Storm Emergence", csm1c: "Storm Emergence",
+  "csm1.5": "Battle Elite", "CSM1.5C": "Battle Elite", CSM2aC: "Shining Together", CSM2bC: "Shining Together", CSM2cC: "Shining Together", csm2a: "Shining Synergy", csm2b: "Shining Synergy",
+  csm2c: "Shining Synergy", "csm2.5": "Dazzling Contest", "CSM2.5C": "Dazzling Contest", CSMPiC: "Battle Party Bonus Pack", CS1aC: "Sudden Rise", CS1bC: "Dynamax Clash",
+  "CS1.5C": "Dynamax Battle", CS2aC: "Bold Colors", CS2bC: "Bold Colors", "CS2.5C": "Brilliant Counterattack", CS3aC: "Primal Martial Arts", CS3bC: "Primal Martial Arts",
+  "CS3.5C": "Raging Flames", CS4aC: "Nine Colors Gather", CS4bC: "Nine Colors Gather", "CS4.5C": "Final Flame Dance", CS5aC: "Brave & Charming Stars", CS5bC: "Brave & Charming Stars",
+  "CS5.5C": "Shadow Radiance", CS6aC: "Azure Sea Shadows", CS6bC: "Azure Sea Shadows", "CS6.5C": "Victory Stars", CSV1C: "Ancient Origins", CSV2C: "Miracle Departure",
+  CSV3C: "Fearless Terastal", CSV4C: "Reward Round", CSV5C: "Black Crystal Blaze", CSV6C: "Truth & Mystery", CSV7C: "Blade Awakening", CSV8C: "Dazzling Illusions",
+  CSV9C: "Starlight Crystal", "CSV9.5C": "Terastal Gathering", CBB2C: "Gem Pack Vol.2", CBB3C: "Gem Pack Vol.3", CBB4C: "Gem Pack Vol.4", CBB5C: "Gem Pack Vol.5" };
+const SET_EN_LC = Object.fromEntries(Object.entries(SET_EN).map(([k, v]) => [k.toLowerCase(), v]));
+const enName = id => SET_EN[id] || SET_EN_LC[String(id).toLowerCase()] || "";
 const TCGDEX = "https://api.tcgdex.net/v2";
 const SERIES_RANK = ["M", "SV", "S", "SM", "XY", "BW", "LEGEND", "DPt", "DP", "PCG", "ADV", "VS", "web", "E", "neo", "PMCG"];
 const DexDB = {
   _cards: new Map(),
   async json(path) { const r = await fetch(`${TCGDEX}/${path}`); if (!r.ok) throw new Error("card database: " + r.status); return r.json(); },
   async sets(lang) {   // newest series first; inside a series, highest set number first
-    const k = `jm_dex2_${lang}`; let s = store.get(k, 24 * 7); if (s) return s;
+    const k = `jm_dex3_${lang}`; let s = store.get(k, 24 * 7); if (s) return s;
     const series = await this.json(`${lang}/series`);
     const full = await Promise.all(series.map((x, i) => this.json(`${lang}/series/${encodeURIComponent(x.id)}`).then(d => ({ ...d, i })).catch(() => ({ ...x, i, sets: [] }))));
     const rank = id => { const i = SERIES_RANK.findIndex(r => r.toLowerCase() === String(id).toLowerCase()); return i < 0 ? 99 : i; };
-    s = full.sort((a, b) => rank(a.id) - rank(b.id) || b.i - a.i).flatMap(x => (x.sets || []).slice()
+    s = full.sort((a, b) => rank(a.id) - rank(b.id) || b.i - a.i).flatMap(x => (x.sets || []).filter(t => lang === "zh-cn" || !/^CS/i.test(t.id)).slice()
       .sort((a, b) => { const n = x => { const m = String(x.id).match(/^[A-Za-z]+(\d+)/); return m ? +m[1] : -1; };   // main sets (SV8, SV8a) before decks/promos (SVK, SV-P)
         return n(b) - n(a) || b.id.localeCompare(a.id, undefined, { numeric: true, sensitivity: "base" }); })
-      .map(t => ({ id: t.id, name: t.name, series: x.name || x.id, total: t.cardCount?.total || 0 })));
+      .map(t => ({ id: t.id, name: t.name, series: x.name || x.id, serieId: x.id, total: t.cardCount?.total || 0 })));
     if (s.length) store.set(k, s); return s;
   },
   setCards(lang, set) {
     const k = `${lang}/${set.id}`; if (this._cards.has(k)) return this._cards.get(k);
     const p = this.json(`${lang}/sets/${encodeURIComponent(set.id)}`).then(d => (d.cards || []).map(c => ({ id: `${lang}/${c.id}`, name: c.name, number: c.localId,
-      images: { small: c.image ? `${c.image}/low.webp` : "" }, set: { id: set.id, name: set.name, ptcgoCode: set.id }, dex: true })));
+      images: { small: c.image ? `${c.image}/low.webp` : lang !== "ja" && set.serieId ? `https://assets.tcgdex.net/ja/${set.serieId}/${set.id}/${c.localId}/low.webp` : "" },
+      set: { id: set.id, name: set.name, ptcgoCode: set.id }, dex: true })));
     this._cards.set(k, p); p.catch(() => this._cards.delete(k)); return p;
   }
 };
 async function setsFor(lang) {   // [{id, name, code, series, year, total}] newest first
-  if (lang !== "en") return (await DexDB.sets(lang)).map(x => ({ ...x, code: x.id, year: "" }));
+  if (lang !== "en") return (await DexDB.sets(lang)).map(x => ({ ...x, code: x.id, year: "", en: enName(x.id) }));
   return (await CardDB.sets()).slice().sort((a, b) => (b.releaseDate || "").localeCompare(a.releaseDate || ""))
     .map(x => ({ id: x.id, name: x.name, code: x.ptcgoCode || "", series: x.series || "Other", year: (x.releaseDate || "").slice(0, 4), total: x.total || x.printedTotal || 0 }));
 }
@@ -2024,6 +2116,17 @@ function listingSetMap(lang, sets, rows) {   // live listing -> set id, for this
   }
   return out;
 }
+function altImg(c) {   // second source for a card picture
+  if (c.dex) { const u = c.images?.small || ""; return /\/low\.webp$/.test(u) ? u.replace(/low\.webp$/, "high.webp") : ""; }
+  const m = String(c.set?.id || "").match(/^(sv|swsh|sm|xy|me)(\d+)(pt5)?$/), n = String(c.number || "");
+  if (!m || !/^\d+$/.test(n)) return "";
+  const sid = m[1] + (m[1] === "sv" || m[1] === "me" ? m[2].padStart(2, "0") : m[2]) + (m[3] ? ".5" : "");
+  return `https://assets.tcgdex.net/en/${m[1]}/${sid}/${n.padStart(3, "0")}/low.webp`;
+}
+// <img> that tries a second source, then shows the card name instead of an empty box
+window.__imgFail = img => { const alt = img.dataset.alt; if (alt) { img.dataset.alt = ""; img.src = alt; return; } img.replaceWith(Object.assign(document.createElement("span"), { className: "noimg2", textContent: img.alt || "No picture" })); };
+const tileImg = c => c.images?.small ? `<img loading="lazy" decoding="async" src="${esc(c.images.small)}" data-alt="${esc(altImg(c))}" alt="${esc(`${c.name} #${c.number}`)}" onerror="__imgFail(this)">`
+  : `<span class="noimg2">${esc(c.name)}<small>#${esc(c.number)}</small></span>`;
 const PRINT_LABEL = { normal: "Normal", holofoil: "Holo", reverseHolofoil: "Reverse Holo", "1stEditionHolofoil": "1st Ed Holo", "1stEditionNormal": "1st Edition", unlimitedHolofoil: "Unlimited Holo", "1stEdition": "1st Edition", unlimited: "Unlimited" };
 function printings(c) {
   const keys = Object.keys(c.tcgplayer?.prices || {});
@@ -2073,11 +2176,12 @@ async function viewSets() {
     <div class="sgrid2">
       <div class="panel spick" id="spickp">
         <div class="spr">
-          <select id="slang" class="pill" aria-label="Card language">${SET_LANGS.map(([k, t]) => `<option value="${k}" ${SST.lang === k ? "selected" : ""}>🌐 ${t} sets</option>`).join("")}</select>
+          <select id="slang" class="pill" aria-label="Card language" style="width:auto">${SET_LANGS.map(([k, t]) => `<option value="${k}" ${SST.lang === k ? "selected" : ""}>🌐 ${t} sets</option>`).join("")}</select>
           ${en ? `<div class="tabs" style="margin:0"><button data-m="set" class="${SST.mode === "set" ? "on" : ""}">By set</button><button data-m="name" class="${SST.mode === "name" ? "on" : ""}">By Pokémon</button></div>` : ""}
         </div>
         <div class="spr">${SST.mode === "set"
-          ? `<select id="sset" aria-label="Set" style="flex:1 1 260px"><option value="">Loading sets…</option></select>`
+          ? `<div class="combo" id="scombo"><button type="button" class="combo-btn" id="sbtn" aria-haspopup="listbox" aria-expanded="false"><span id="sbtnt">Loading sets…</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+              <div class="combo-pop" id="spop" hidden><input type="search" id="sfind" placeholder="Search: name, English name or code (e.g. 151, SV2a)" autocomplete="off"><div class="combo-list" id="slist" role="listbox" aria-label="Sets"></div></div></div>`
           : `<label class="searchbox" style="margin:0;flex:1 1 220px">${ICON_SEARCH}<input type="search" id="sq" placeholder="e.g. Raikou, Pikachu, Iono" value="${esc(SST.q)}" enterkeyhint="search"></label><button class="btn pri" id="sgo">Show every printing</button>`}</div>
         <div class="spr small">${SST.mode === "set" ? `<label><input type="checkbox" id="sonly" ${SST.onlyListed ? "checked" : ""}> Only sets with local listings</label><span id="scount"></span>` : ""}
           ${S.user ? "" : `<span>Ticks are saved on this device. <a href="#login">Log in</a> to keep them everywhere.</span>`}</div>
@@ -2095,16 +2199,30 @@ async function viewSets() {
       const map = listingSetMap(SST.lang, sets, rows), count = new Map();
       for (const id of map.values()) count.set(id, (count.get(id) || 0) + 1);
       SETCTX = { lang: SST.lang, sets, map, count };
-      const sel = $("#sset"), fill = () => {
-        const list = SST.onlyListed ? sets.filter(x => count.get(x.id)) : sets, groups = new Map();
-        for (const x of list) { if (!groups.has(x.series)) groups.set(x.series, []); groups.get(x.series).push(x); }
-        sel.innerHTML = `<option value="">${list.length ? `Choose a set… (${list.length})` : "No sets with local listings yet"}</option>` + [...groups].map(([g, xs]) => `<optgroup label="${esc(g)}">${xs.map(x =>
-          `<option value="${esc(x.id)}" ${SST.setId === x.id ? "selected" : ""}>${esc(x.name)}${x.code ? ` (${esc(x.code)})` : ""}${x.year ? ` · ${x.year}` : ""}${count.get(x.id) ? ` — ${count.get(x.id)} listed` : ""}</option>`).join("")}</optgroup>`).join("");
+      const btn = $("#sbtn"), pop = $("#spop"), find = $("#sfind"), list = $("#slist");
+      const label = x => `${x.name}${x.code ? ` (${x.code})` : ""}`;
+      const setBtn = () => { const x = sets.find(z => z.id === SST.setId); $("#sbtnt").innerHTML = x ? `${esc(label(x))}${x.en ? ` <span class="small">· ${esc(x.en)}</span>` : ""}` : "Choose a set…"; };
+      const fill = () => {
+        const q = norm(find.value), pool = SST.onlyListed ? sets.filter(x => count.get(x.id)) : sets;
+        const hits = q ? pool.filter(x => norm(`${x.name} ${x.en || ""} ${x.code} ${x.id} ${x.series} ${x.year}`).includes(q)) : pool;
+        let last = "", html = "";
+        for (const x of hits.slice(0, 400)) {
+          if (x.series !== last) { html += `<div class="combo-grp">${esc(x.series)}</div>`; last = x.series; }
+          html += `<button type="button" role="option" class="combo-opt ${SST.setId === x.id ? "on" : ""}" data-set="${esc(x.id)}" aria-selected="${SST.setId === x.id}">
+            <span class="co-main"><b>${esc(x.name)}</b>${x.en ? `<span class="co-en">${esc(x.en)}</span>` : ""}</span>
+            <span class="co-side">${x.code ? `<code>${esc(x.code)}</code>` : ""}${x.year ? `<span>${x.year}</span>` : ""}${count.get(x.id) ? `<span class="chip ok">${count.get(x.id)} listed</span>` : ""}</span></button>`;
+        }
+        list.innerHTML = html || `<div class="empty" style="padding:14px">${SST.onlyListed && !q ? "No sets with local listings yet." : "No sets match."}</div>`;
         $("#scount").textContent = ` · ${sets.length} sets, ${count.size} with local listings`;
       };
-      fill();
-      $("#sonly").onchange = e => { SST.onlyListed = e.target.checked; saveSST(); fill(); };
-      sel.onchange = () => { SST.setId = sel.value; if (SST.setId) loadChecklist(); };
+      const open = on => { pop.hidden = !on; btn.setAttribute("aria-expanded", on); if (on) { fill(); find.focus(); list.querySelector(".on")?.scrollIntoView({ block: "center" }); } };
+      btn.onclick = () => open(pop.hidden);
+      find.oninput = fill;
+      find.onkeydown = e => { if (e.key === "Escape") open(false); if (e.key === "Enter") { const f = list.querySelector(".combo-opt"); if (f) f.click(); } };
+      list.onclick = e => { const o = e.target.closest("[data-set]"); if (!o) return; SST.setId = o.dataset.set; open(false); setBtn(); loadChecklist(); };
+      document.addEventListener("click", function off(e) { if (!document.body.contains(btn)) return document.removeEventListener("click", off); if (!e.target.closest("#scombo")) open(false); });
+      setBtn();
+      $("#sonly").onchange = e => { SST.onlyListed = e.target.checked; saveSST(); fill(); if (SST.onlyListed) open(true); };
       if (SST.setId && sets.some(x => x.id === SST.setId)) loadChecklist();
     } catch (e) { fail($("#sbody"), e); }
   } else {
@@ -2127,7 +2245,7 @@ async function loadChecklist() {
     const inSet = SETCTX && SST.mode === "set" ? [...SETCTX.map].filter(([, s]) => s === SST.setId).map(([id]) => id) : [];
     const [owned, byName, bySet] = await Promise.all([loadOwned(), dex ? [] : S.be.forKeys([...new Set(cards.map(c => norm(c.name)))]).catch(() => []), S.be.byIds(inSet).catch(() => [])]);
     const seen = new Set(); listings = [...bySet, ...byName].filter(l => !seen.has(l.id) && seen.add(l.id));
-    const local = matchLocal(prints, listings), title = set ? `${set.name}${set.code ? ` (${set.code})` : ""}` : `Every “${SST.q}” printing`;
+    const local = matchLocal(prints, listings), title = set ? `${set.name}${set.code ? ` (${set.code})` : ""}${set.en ? ` · ${set.en}` : ""}` : `Every “${SST.q}” printing`;
     const tag = c => `${c.name} ${c.set.ptcgoCode || c.set.name} ${c.number}`;
     const render = () => {
       const miss = prints.filter(x => !owned.has(x.key)), have = prints.length - miss.length;
@@ -2144,7 +2262,7 @@ async function loadChecklist() {
       body.innerHTML = `<div class="shead"><h2>${esc(title)}</h2><div class="quick">${[["all", "All"], ["missing", "Missing"], ["local", "Missing + local"], ["owned", "Owned"]].map(([k, t]) => `<button type="button" data-sh="${k}" class="${SST.show === k ? "on" : ""}">${t}</button>`).join("")}</div></div>
         <div class="cgrid">${show.map(x => { const l = local.get(x.key), own = owned.has(x.key), c = x.card;
           return `<button type="button" class="ctile ${own ? "own" : ""}" data-k="${esc(x.key)}" aria-pressed="${own}" title="${own ? "Owned - tap to untick" : "Tap if you own it"}">
-            <span class="cimg">${c.images?.small ? `<img loading="lazy" src="${esc(c.images.small)}" alt="">` : ""}<span class="ck">✓</span>${x.variant === "reverseHolofoil" ? `<span class="rh">Reverse</span>` : ""}</span>
+            <span class="cimg">${tileImg(c)}<span class="ck">✓</span>${x.variant === "reverseHolofoil" ? `<span class="rh">Reverse</span>` : ""}</span>
             <span class="cn">${esc(c.name)}</span><span class="cm">${SST.mode === "name" ? esc((c.set.ptcgoCode || c.set.name) + " · ") : ""}#${esc(c.number)}${x.label ? ` · ${esc(x.label)}` : ""}</span>
             <span class="cp">${l && !own ? `<b class="loc" data-lid="${esc(l.id)}">Local ${sgd(l.price)}</b>` : ""}</span></button>`; }).join("") || `<div class="empty">Nothing here.</div>`}</div>`;
       $$("[data-sh]", body).forEach(b => b.onclick = () => { SST.show = b.dataset.sh; render(); });
