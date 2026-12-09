@@ -114,24 +114,43 @@ h1{font-size:24px;margin:4px 0 4px} h2{font-size:18px;margin:18px 0 8px} h3{font
 .btn.on{background:var(--acc);border-color:var(--acc);color:#04130d}
 .galb{position:absolute;left:6px;bottom:6px;z-index:3;border:0;border-radius:99px;background:rgba(0,0,0,.68);color:#fff;font-size:11px;font-weight:700;padding:3px 8px;cursor:pointer;line-height:1.2}
 .galb:hover{background:rgba(0,0,0,.85)}
-dialog.qvmode{max-width:780px}
-.qv{display:grid;grid-template-columns:auto minmax(220px,1fr);gap:22px;align-items:start}
-.qvframe{position:relative;aspect-ratio:5/7;height:min(58vh,520px);width:auto;max-width:100%;margin:0 auto;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 35%,var(--card2),var(--bg));display:grid;place-items:center}
+dialog.qvmode{max-width:820px;overflow:hidden}
+dialog.qvmode .dh{position:relative;border-bottom:3px solid var(--acc)}
+dialog.qvmode #mTitle{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.qv{display:grid;grid-template-columns:auto minmax(240px,1fr);gap:22px;align-items:start}
+.qvframe{position:relative;aspect-ratio:5/7;height:min(58vh,520px);width:auto;max-width:100%;margin:0 auto;border-radius:16px;overflow:hidden;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--acc) 22%,var(--card2)),var(--card2) 70%);border:1px solid color-mix(in srgb,var(--acc) 35%,var(--line))}
 .qvframe img{width:100%;height:100%;object-fit:contain}
-.qvnav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:20px;line-height:1;cursor:pointer;opacity:.85}
-.qvnav:hover{opacity:1}.qvnav.prev{left:8px}.qvnav.next{right:8px}
-.qvcount{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.6);color:#fff;font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 8px}
+.qvnav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.5);color:#fff;font-size:19px;line-height:1;cursor:pointer;opacity:.85}
+.qvnav:hover{opacity:1;background:var(--acc)}.qvnav.prev{left:8px}.qvnav.next{right:8px}
+.qvcount{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.62);color:#fff;font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 9px}
 .qvthumbs{display:flex;gap:6px;justify-content:center;margin-top:10px}
-.qvthumbs button{border:2px solid transparent;border-radius:7px;padding:0;background:var(--card2);cursor:pointer;width:46px;aspect-ratio:5/7;overflow:hidden;opacity:.7}
+.qvthumbs button{border:2px solid transparent;border-radius:7px;padding:0;background:var(--card2);cursor:pointer;width:44px;aspect-ratio:5/7;overflow:hidden;opacity:.65;transition:opacity .15s}
 .qvthumbs button.on{border-color:var(--acc);opacity:1}.qvthumbs img{width:100%;height:100%;object-fit:cover}
-.qvinfo{display:flex;flex-direction:column;gap:10px;padding-top:2px}
+.qvinfo{display:flex;flex-direction:column;gap:11px}
+.qvname{font-size:21px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
 .qvchips{display:flex;gap:5px;flex-wrap:wrap}
-.qvprice{font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.qvpricebox{display:flex;flex-direction:column;gap:0;padding:10px 12px;border-radius:12px;background:var(--acc2)}
+.qvprice{font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--acc)}
 .qvnotes{margin:0;white-space:pre-wrap}
-.qvseller{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:inherit}
+.qvadd{padding:10px 14px;font-size:14.5px}
+.qvoffer{display:flex;flex-direction:column;gap:7px;padding:11px 12px;border:1.5px dashed color-mix(in srgb,var(--acc) 55%,var(--line));border-radius:12px}
+.qvoffer label{font-weight:700;font-size:13px}.qvmine{font-size:13px;color:var(--mut)}
+.qvoffrow{display:flex;gap:6px;align-items:center}.qvoffrow input{min-width:0}.qvoffrow #qvO{flex:1;font-weight:700;font-size:16px}.qvoffrow #qvQ{width:60px;flex:none}
+.qvcur{font-weight:800;color:var(--mut)}.qvoffrow .btn{flex:none}
+.qvsug{display:flex;gap:5px;flex-wrap:wrap}.qvsug button{border:1px solid var(--line);background:var(--card2);border-radius:99px;padding:2px 9px;font-size:12px;font-weight:650;cursor:pointer;color:inherit}
+.qvsug button:hover{border-color:var(--acc);color:var(--acc)}
+.qvseller{display:flex;gap:10px;align-items:center;padding:9px 10px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:inherit}
 .qvseller:hover{border-color:var(--acc)}.qvseller>span{display:flex;flex-direction:column}
-.qvbtns{display:flex;gap:8px;flex-wrap:wrap}.qvbtns .btn{flex:1 1 auto;padding:9px 14px;font-size:14px}
 .qvfull{color:var(--mut)}
+/* Poké Ball skins: the quick view is a ball - coloured top, black band with the button, white body */
+:root[data-ball] dialog.qvmode .dh{background:var(--topbg);border-bottom:6px solid #111;color:#fff}
+:root[data-ball] dialog.qvmode .dh::after{content:"";position:absolute;left:50%;bottom:-16px;width:18px;height:18px;transform:translateX(-50%);border-radius:50%;background:#fff;border:6px solid #111;z-index:2}
+:root[data-ball] dialog.qvmode #mTitle{color:#fff}:root[data-ball] dialog.qvmode #mClose{color:#fff}
+:root[data-ball] .qvframe{border:3px solid #111;box-shadow:0 5px 0 #111;background:radial-gradient(circle at 50% 30%,var(--acc2),#fff 70%)}
+:root[data-ball] .qvpricebox{border:2px solid #111;box-shadow:0 3px 0 #111}
+:root[data-ball] .qvoffer{border-color:#111;border-style:solid;border-width:2px}
+:root[data-ball] .qvthumbs button.on{border-color:#111}
 @media (max-width:640px){.qv{grid-template-columns:1fr;gap:12px}.qvframe{height:min(44vh,400px)}.qvprice{font-size:26px}}
 .pgrid{display:flex;gap:8px;flex-wrap:wrap}
 .pthumb{position:relative;width:76px;height:104px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.pthumb img{width:100%;height:100%;object-fit:cover}
@@ -1802,11 +1821,11 @@ function renderWho() {
       <div class="menu" id="acctMenu" hidden role="menu">
         <div class="mhead">${avatar(S.profile || { display_name: S.user.email }, true)}<div><b>${esc(S.profile?.display_name || "Set up your profile")}</b><span>${esc(S.user.email || "")}</span></div></div>
         <div class="mgrp">Selling</div>
-        <a href="#me" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>My listings &amp; profile</span></a>
+        <a href="#me" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>My listings</span></a>
         <a href="#sell" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>List cards</span></a>
         <a href="#offers" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Offers</span></a>
         <a href="#alerts" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 21a2 2 0 0 0 4 0"/></svg><span>Alerts</span></a>
-        <a href="#seller-${encodeURIComponent(S.user.id)}" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>My public profile</span></a>
+        <a href="#profile" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>My profile</span></a>
         ${S.isAdmin ? `<div class="mgrp">Admin</div><a href="#admin" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg><span>Moderation</span></a><a href="#styles" role="menuitem"><span aria-hidden="true">🎨</span><span>Card designs</span></a>` : ""}
         <div class="mgrp">Help</div>
         ${con ? `<button role="menuitem" id="mCon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Contact us</span></button>` : ""}
@@ -1841,7 +1860,7 @@ function route() {
   const h = location.hash.replace(/^#\/?/, "");
   const [r, arg] = h.startsWith("seller-") ? ["seller", h.slice(7)] : [h, ""];
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === (r || "browse")));
-  const views = { "": viewBrowse, browse: viewBrowse, deck: viewDeck, sell: viewSell, me: viewMe, about: viewAbout, admin: viewAdmin, offers: viewOffers, alerts: viewAlerts, styles: viewStyles, sets: viewSets, feedback: viewFeedback, login: viewLogin, seller: () => viewSeller(decodeURIComponent(arg || "")) };
+  const views = { "": viewBrowse, browse: viewBrowse, deck: viewDeck, sell: viewSell, me: viewMe, about: viewAbout, admin: viewAdmin, offers: viewOffers, alerts: viewAlerts, styles: viewStyles, sets: viewSets, feedback: viewFeedback, profile: viewProfile, login: viewLogin, seller: () => viewSeller(decodeURIComponent(arg || "")) };
   (views[r] || viewBrowse)();
   window.scrollTo(0, 0);
 }
@@ -2494,28 +2513,40 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
   const p = l.profiles || {}, own = l.seller_id === S.user?.id, many = pics.length > 1;
   const set = [l.set_name || l.set_code, l.card_number && `#${l.card_number}`].filter(Boolean).join(" · ");
   const dlg = $("#modal"); dlg.classList.add("qvmode"); dlg.addEventListener("close", () => dlg.classList.remove("qvmode"), { once: true });
-  const body = modal(l.card_name, `<div class="qv">
+  const body = modal(many ? `Photo ${i + 1} of ${pics.length}` : "Listing", `<div class="qv">
     <div class="qvleft">
       <div class="qvframe"><img id="qvImg" alt="">${many ? `<button class="qvnav prev" id="qvP" aria-label="Previous photo">‹</button><button class="qvnav next" id="qvN" aria-label="Next photo">›</button><span class="qvcount" id="qvC"></span>` : ""}</div>
       ${many ? `<div class="qvthumbs">${pics.map((u, k) => `<button type="button" data-gi="${k}" aria-label="Photo ${k + 1}"><img src="${esc(u)}" alt=""></button>`).join("")}</div>` : ""}
     </div>
     <div class="qvinfo">
-      ${set ? `<div class="small">${esc(set)}</div>` : ""}
+      <div><div class="qvname">${esc(l.card_name)}</div>${set ? `<div class="small">${esc(set)}</div>` : ""}</div>
       <div class="qvchips"><span class="chip">${esc(l.lang || "EN")}</span><span class="chip">${esc(l.condition || "NM")}</span>${l.variant && l.variant !== "Normal" ? `<span class="chip">${esc(l.variant)}</span>` : ""}${l.playable ? `<span class="chip std">STD</span>` : ""}</div>
-      <div class="qvprice">${sgd(l.price)}<span class="small">${l.qty > 1 ? ` · ${l.qty} available` : ""}</span></div>
+      <div class="qvpricebox"><span class="small">Listed at</span><div class="qvprice">${sgd(l.price)}</div>${l.qty > 1 ? `<span class="small">${l.qty} available</span>` : ""}</div>
       ${l.notes ? `<p class="small qvnotes">${esc(l.notes)}</p>` : ""}
+      <button class="btn pri qvadd" id="qvAdd">+ Add to message</button>
+      ${own ? `<div class="qvoffer qvmine"><span>This is your listing - offers people make on it show up under <a href="#offers">Offers</a></span></div>`
+        : `<div class="qvoffer"><label for="qvO">Or make an offer</label>
+          <div class="qvoffrow"><span class="qvcur">S$</span><input type="number" id="qvO" min="0" step="0.05" value="${Math.max(0.05, Math.round(l.price * 0.9 * 20) / 20).toFixed(2)}" aria-label="Your offer in S$">
+            ${l.qty > 1 ? `<input type="number" id="qvQ" min="1" max="${esc(l.qty)}" value="1" aria-label="Quantity" title="Quantity">` : ""}<button class="btn" id="qvOgo">Send offer</button></div>
+          <div class="qvsug">${[[0.95, "-5%"], [0.9, "-10%"], [0.85, "-15%"], [0.8, "-20%"]].map(([f, t]) => `<button type="button" data-of="${Math.max(0.05, Math.round(l.price * f * 20) / 20).toFixed(2)}">${t}</button>`).join("")}</div>
+          <input type="text" id="qvOm" maxlength="300" placeholder="Message (optional) - e.g. can meet at Tampines"></div>`}
       ${p.display_name ? `<a class="qvseller" href="#seller-${encodeURIComponent(l.seller_id)}">${avatar(p)}<span><b>${esc(p.display_name)}</b><span class="small">See their binder →</span></span></a>` : ""}
-      <div class="qvbtns"><button class="btn pri" id="qvAdd">+ Add to message</button>${own ? "" : `<button class="btn" id="qvOffer">Make an offer</button>`}</div>
       <a class="small qvfull" id="qvFull" target="_blank" rel="noopener">Open photo full size ↗</a>
     </div></div>`);
   const show = k => { i = (k + pics.length) % pics.length; $("#qvImg", body).src = pics[i]; $("#qvFull", body).href = pics[i];
-    if (many) { $("#qvC", body).textContent = `${i + 1} / ${pics.length}`; $$("[data-gi]", body).forEach(b => b.classList.toggle("on", +b.dataset.gi === i)); } };
+    if (many) { $("#qvC", body).textContent = `${i + 1} / ${pics.length}`; $("#mTitle").textContent = `Photo ${i + 1} of ${pics.length}`; $$("[data-gi]", body).forEach(b => b.classList.toggle("on", +b.dataset.gi === i)); } };
   $$("[data-gi]", body).forEach(b => b.onclick = () => show(+b.dataset.gi));
   if (many) { $("#qvP", body).onclick = () => show(i - 1); $("#qvN", body).onclick = () => show(i + 1);
     let x0 = null; const f = $(".qvframe", body); f.ontouchstart = e => x0 = e.touches[0].clientX; f.ontouchend = e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); x0 = null; }; }
   dlg.onkeydown = e => { if (!dlg.classList.contains("qvmode")) return; if (e.key === "ArrowLeft") show(i - 1); if (e.key === "ArrowRight") show(i + 1); };
   $("#qvAdd", body).onclick = () => { addToTray(l, 1); toast(`Added ${l.card_name} to your message`); dlg.close(); };
-  const ob = $("#qvOffer", body); if (ob) ob.onclick = () => { dlg.close(); offerDialog(l); };
+  $$("[data-of]", body).forEach(b => b.onclick = () => { $("#qvO", body).value = b.dataset.of; });
+  const og = $("#qvOgo", body); if (og) og.onclick = async () => {
+    if (needLogin()) return; const price = Math.round(+$("#qvO", body).value * 100) / 100, qty = Math.round(+($("#qvQ", body)?.value || 1));
+    if (!(price > 0)) return toast("Enter your offer"); if (!(qty >= 1 && qty <= l.qty)) return toast(`Quantity 1-${l.qty}`);
+    og.disabled = true;
+    try { await S.be.makeOffer(S.user.id, l, { price, qty, message: $("#qvOm", body).value.trim() }); dlg.close(); toast(`Offer of ${sgd(price)} sent - track it under Offers`, 4500); }
+    catch (e) { og.disabled = false; toast(/offers_one_live|duplicate/i.test(e.message) ? "You already have an open offer on this listing - see Offers" : e.message, 5000); } };
   show(i);
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-gal]"); if (!b) return; e.preventDefault(); e.stopPropagation(); const l = LSEEN.get(b.dataset.gal); if (l) gallery(l); }, true);
@@ -2983,7 +3014,7 @@ async function viewSeller(id) {
       <div class="cbtns" style="margin-bottom:14px">${p.telegram ? `<a class="btn sm" target="_blank" rel="noopener" href="https://t.me/${esc(p.telegram)}">Telegram @${esc(p.telegram)}</a>` : ""}
       ${p.whatsapp ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${esc(p.whatsapp)}">WhatsApp</a>` : ""}
       ${p.carousell ? `<a class="btn sm" target="_blank" rel="noopener" href="https://www.carousell.sg/u/${esc(p.carousell)}/">Carousell</a>` : ""}
-      <button class="btn sm" id="shareB">Copy profile link</button>${S.user?.id === id ? `<a class="btn sm" href="#me">Edit my profile</a>` : ""}</div>
+      <button class="btn sm" id="shareB">Copy profile link</button>${S.user?.id === id ? `<a class="btn sm" href="#profile">Edit my profile</a><a class="btn sm" href="#me">My listings</a>` : ""}</div>
       <h2 style="margin:18px 0 8px">Cards for sale</h2>
       ${filterBar(st)}<div class="qrow"><span style="flex:1"></span>${selectButton(S.user?.id === id)}${layoutSwitch()}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
     $("#shareB").onclick = async () => toast(await copy(location.href) ? "Link copied" : location.href);
@@ -3651,25 +3682,34 @@ function wireAppeal(root, again) {
   b.onclick = async () => { const m = $("#apm", root).value.trim(); if (m.length < 10) return toast("Write at least 10 characters");
     try { await S.be.appeal(S.user.id, S.sanction.id, m); toast("Appeal sent - a moderator will review it"); again(); } catch (e) { toast(e.message, 5000); } };
 }
-async function viewMe() {
+async function viewProfile() {   // edit profile + account settings; "see it as buyers do" goes to the public binder page
   if (!S.user) { location.hash = "#login"; return; }
   const el = app(); const banner = await sanctionBanner();
-  el.innerHTML = `<h1>My listings</h1>${banner}
-    <details class="panel" ${S.profile ? "" : "open"}><summary><b>Seller profile</b>${S.profile ? ` — ${esc(S.profile.display_name)}` : " (required to sell)"}</summary><div class="mt">${profileForm(S.profile || {})}</div></details>
-    ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm pri" href="#sell">+ List cards</a><a class="btn sm" href="#seller-${encodeURIComponent(S.user.id)}">👤 View my public profile</a><button class="btn sm" id="share">Copy my profile link</button><button class="btn sm" id="renew">Renew all for ${CONFIG.LISTING_DAYS} days</button><button class="btn sm" id="exp">Export my listings (CSV)</button></div>` : ""}
-    <div id="ml"><div class="empty">Loading…</div></div>
+  el.innerHTML = `<h1>My profile</h1>${banner}<p class="sub">This is what buyers see on your binder page.</p>
+    ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm" href="#seller-${encodeURIComponent(S.user.id)}">👤 See it as buyers do</a><a class="btn sm" href="#me">My listings</a></div>` : ""}
+    <div class="panel">${profileForm(S.profile || {})}</div>
     <details class="panel danger" style="margin-top:18px"><summary><b>Delete account</b></summary>
       <p>Deletes your profile, every listing and every photo you uploaded, then logs you out. This can't be undone.</p>
       <div class="field" style="max-width:320px"><label for="delc">Type <b>DELETE</b> to confirm</label><input type="text" id="delc" autocomplete="off"></div>
       <button class="btn bad mt" id="delacct" disabled>Delete my account</button></details>`;
-  wireAppeal(el, viewMe);
+  wireAppeal(el, viewProfile);
   $("#delc").oninput = e => { $("#delacct").disabled = e.target.value.trim() !== "DELETE"; };
   $("#delacct").onclick = async () => {
     const b = $("#delacct"); b.disabled = true; b.textContent = "Deleting…";
     try { await S.be.deleteAccount(S.user.id); S.user = null; S.profile = null; S.tray.clear?.(); renderWho(); toast("Your account and listings have been deleted", 4000); location.hash = "#browse"; }
     catch (e) { b.disabled = false; b.textContent = "Delete my account"; toast("Couldn't delete: " + (e.message || e), 5000); }
   };
-  wireProfile(el, viewMe);
+  wireProfile(el, viewProfile);
+}
+async function viewMe() {
+  if (!S.user) { location.hash = "#login"; return; }
+  const el = app(); const banner = await sanctionBanner();
+  el.innerHTML = `<h1>My listings</h1>${banner}
+    ${S.profile ? "" : `<div class="panel"><h2 style="margin-top:0">Set up your seller profile</h2><p class="small">Needed before you list. You can change it any time under <b>My profile</b>.</p>${profileForm({})}</div>`}
+    ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm pri" href="#sell">+ List cards</a><button class="btn sm" id="share">Copy my binder link</button><button class="btn sm" id="renew">Renew all for ${CONFIG.LISTING_DAYS} days</button><button class="btn sm" id="exp">Export my listings (CSV)</button></div>` : ""}
+    <div id="ml"><div class="empty">Loading…</div></div>`;
+  wireAppeal(el, viewMe);
+  if (!S.profile) wireProfile(el, viewMe);
   if (!S.profile) { $("#ml").innerHTML = ""; return; }
   $("#share").onclick = async () => { const url = location.origin + location.pathname + "#seller-" + encodeURIComponent(S.user.id); toast(await copy(url) ? "Binder link copied - share it anywhere" : url, 4000); };
   $("#exp").onclick = async () => { try { const rows = (await S.be.mine(S.user.id)).filter(l => l.status === "active");
@@ -3737,7 +3777,7 @@ function viewAbout() {
   <div class="panel"><h2 style="margin-top:0">Privacy</h2>
     <p>To sell, you log in with your email. Your email is used only for logging in and is never shown. Your display name, area, delivery notes and the contacts you choose
     (Telegram, Carousell, WhatsApp) are public so buyers can reach you. You can edit them, or delete your listings, at any time from My listings.
-    To delete your account and everything you listed, go to <a href="#me">My listings</a> and use <b>Delete account</b> at the bottom.</p></div>`;
+    To delete your account and everything you listed, go to <a href="#profile">My profile</a> and use <b>Delete account</b> at the bottom.</p></div>`;
   const con = contactCfg();
   if (con) app().insertAdjacentHTML("beforeend", `<div class="panel"><h2 style="margin-top:0">Contact us</h2>
     <p>Questions, bugs, a dodgy listing, or a data request - message us.${con.demo ? " <i>(Example details in the demo.)</i>" : ""}</p><div class="cbtns">${contactLinks(con)}</div></div>`);
