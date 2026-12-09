@@ -2038,9 +2038,13 @@ const DexDB = {
   },
   setCards(lang, set) {
     const k = `${lang}/${set.id}`; if (this._cards.has(k)) return this._cards.get(k);
-    const p = this.json(`${lang}/sets/${encodeURIComponent(set.id)}`).then(d => (d.cards || []).map(c => ({ id: `${lang}/${c.id}`, name: c.name, number: c.localId,
-      images: { small: c.image ? `${c.image}/low.webp` : lang !== "ja" && set.serieId ? `https://assets.tcgdex.net/ja/${set.serieId}/${set.id}/${c.localId}/low.webp` : "" },
-      set: { id: set.id, name: set.name, ptcgoCode: set.id }, dex: true })));
+    // pictures: Limitless TCG has Japanese scans of every main set (TCGdex has none for 2025+ sets); TCGdex is the fallback.
+    // Traditional Chinese sets share Japanese set codes and artwork, so they fall back to the Japanese scan.
+    const ltc = n => `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${encodeURIComponent(set.id)}/${encodeURIComponent(set.id)}_${String(n).replace(/^0+(?=\d)/, "")}_R_JP_SM.png`;
+    const p = this.json(`${lang}/sets/${encodeURIComponent(set.id)}`).then(d => (d.cards || []).map(c => {
+      const own = c.image ? `${c.image}/low.webp` : "", lim = ltc(c.localId);
+      return { id: `${lang}/${c.id}`, name: c.name, number: c.localId, images: { small: lang === "ja" ? lim : own || lim }, imgAlt: (lang === "ja" ? [own] : own ? [lim] : []).filter(Boolean),
+        set: { id: set.id, name: set.name, ptcgoCode: set.id }, dex: true }; }));
     this._cards.set(k, p); p.catch(() => this._cards.delete(k)); return p;
   }
 };
@@ -2062,14 +2066,14 @@ function listingSetMap(lang, sets, rows) {   // live listing -> set id, for this
   return out;
 }
 function altImg(c) {   // second source for a card picture
-  if (c.dex) { const u = c.images?.small || ""; return /\/low\.webp$/.test(u) ? u.replace(/low\.webp$/, "high.webp") : ""; }
+  if (c.dex) return (c.imgAlt || []).join("|");
   const m = String(c.set?.id || "").match(/^(sv|swsh|sm|xy|me)(\d+)(pt5)?$/), n = String(c.number || "");
   if (!m || !/^\d+$/.test(n)) return "";
   const sid = m[1] + (m[1] === "sv" || m[1] === "me" ? m[2].padStart(2, "0") : m[2]) + (m[3] ? ".5" : "");
   return `https://assets.tcgdex.net/en/${m[1]}/${sid}/${n.padStart(3, "0")}/low.webp`;
 }
 // <img> that tries a second source, then shows the card name instead of an empty box
-window.__imgFail = img => { const alt = img.dataset.alt; if (alt) { img.dataset.alt = ""; img.src = alt; return; } img.replaceWith(Object.assign(document.createElement("span"), { className: "noimg2", textContent: img.alt || "No picture" })); };
+window.__imgFail = img => { const alts = (img.dataset.alt || "").split("|").filter(Boolean); if (alts.length) { img.dataset.alt = alts.slice(1).join("|"); img.src = alts[0]; return; } img.replaceWith(Object.assign(document.createElement("span"), { className: "noimg2", textContent: img.alt || "No picture" })); };
 const tileImg = c => c.images?.small ? `<img loading="lazy" decoding="async" src="${esc(c.images.small)}" data-alt="${esc(altImg(c))}" alt="${esc(`${c.name} #${c.number}`)}" onerror="__imgFail(this)">`
   : `<span class="noimg2">${esc(c.name)}<small>#${esc(c.number)}</small></span>`;
 const PRINT_LABEL = { normal: "Normal", holofoil: "Holo", reverseHolofoil: "Reverse Holo", "1stEditionHolofoil": "1st Ed Holo", "1stEditionNormal": "1st Edition", unlimitedHolofoil: "Unlimited Holo", "1stEdition": "1st Edition", unlimited: "Unlimited" };
@@ -2447,7 +2451,7 @@ function wireSelect(el, reload) {
   window.addEventListener("hashchange", stop, { once: true });
 }
 // users get one design switch: Minimal on/off (the other designs are admin-only trials on #styles)
-const minToggle = () => `<button type="button" class="btn sm ${CSTYLE === "minimal" ? "on" : "ghost"}" id="minBtn" aria-pressed="${CSTYLE === "minimal"}" title="Photo, name and price only">${CSTYLE === "minimal" ? "✓ " : ""}Minimal</button>`;
+const minToggle = () => LAY !== "cards" ? "" : `<button type="button" class="btn sm ${CSTYLE === "minimal" ? "on" : "ghost"}" id="minBtn" aria-pressed="${CSTYLE === "minimal"}" title="Photo, name and price only">${CSTYLE === "minimal" ? "✓ " : ""}Minimal</button>`;
 document.addEventListener("click", e => { if (!e.target.closest("#minBtn")) return;
   setCardStyle(CSTYLE === "minimal" ? "classic" : "minimal"); route(); });
 function layoutSwitch() {
@@ -2455,7 +2459,6 @@ function layoutSwitch() {
 }
 document.addEventListener("click", e => { const b = e.target.closest("button[data-lay]"); if (!b) return;   // not the <html data-lay> root!
   LAY = b.dataset.lay; document.documentElement.dataset.lay = LAY; try { localStorage.setItem("jm_layout", LAY); } catch {}
-  if (LAY !== "cards" && CSTYLE !== "classic") setCardStyle("classic");
   if (location.hash.replace(/^#\/?/, "") === "" || /^(browse|seller-)/.test(location.hash.slice(1))) route();
   $$("[data-lay]").forEach(x => { x.classList.toggle("on", x.dataset.lay === LAY); x.setAttribute("aria-pressed", x.dataset.lay === LAY); }); });
 // quick filter chips: [label, state patch]
