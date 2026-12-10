@@ -1589,6 +1589,7 @@ function SupabaseBackend(sb) {
     async inbox(status = "new") { const { data, error } = await sb.from("import_inbox").select("*").eq("status", status).order("posted_at", { ascending: false }).limit(100); if (error) throw error; return data; },
     async setInbox(id, patch) { const { error } = await sb.from("import_inbox").update(patch).eq("id", id); if (error) throw error; },
     async readCardPhoto(image, caption) { const { data, error } = await sb.functions.invoke("cardread", { body: { image, caption } }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
+    async publishCarousell(carousell, row) { const { data, error } = await sb.functions.invoke("cardread", { body: { publish: { carousell, row } } }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
     async readCarousell(carousell) { const { data, error } = await sb.functions.invoke("cardread", { body: { carousell } }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
     async publishImport(id, row) { const { data, error } = await sb.functions.invoke("tgsync?publish=1", { body: { id, row } }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
     async unlistImport(id, back) { const { data, error } = await sb.functions.invoke("tgsync?unlist=1", { body: { id, back } }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
@@ -1659,6 +1660,7 @@ function DemoBackend() {
     async setInbox(id, patch) { Object.assign((db.import_inbox || []).find(x => x.id === id) || {}, patch); save(); },
     async rereadImports() { return { ok: true, reread: 0, ai: false }; },
     async checkClaims() { return { ok: true, claims: { checked: (db.import_inbox || []).length, sold: 0, pending: 0 } }; },
+    async publishCarousell(url, row) { const seller = "demo_seller"; await this.create(S.user.id, [{ ...row, notes: `Carousell seller: @${seller}${row.notes ? ` · ${row.notes}` : ""}`, source: "carousell", source_url: url, source_name: `@${seller}` }]); return { seller }; },
     async readCarousell(url) { return { ...(await this.readCardPhoto()), listing: { url, title: "Pikachu ex 057/191 SSP", price: 12, description: "Pack fresh, binder kept", photos: [] } }; },
     async readCardPhoto() { return { is_card: true, card_name: "Pikachu ex", number: "057/191", set_code: "SSP", lang: "EN", confidence: 0.95, match: { id: "sv8-57", name: "Pikachu ex", number: "57", set_name: "Surging Sparks", set_code: "SSP", lang: "EN" } }; },
     async publishImport(id, row) { const it = (db.import_inbox || []).find(x => x.id === id); await this.create(S.user.id, [{ ...row, source: it.source, source_url: it.source_url, source_name: it.source_name }]); it.status = "published"; save(); return { ok: true }; },
@@ -3552,7 +3554,7 @@ function sellOne(el) {
   let picked = null, pp = null;
   el.innerHTML = `<div class="panel">
     <details class="carou" id="carou"><summary><b>🛍 Already selling it on Carousell?</b> <span class="small">Bring it over in 30 seconds</span></summary>
-      <p class="small">Paste the link to <b>your own</b> Carousell listing - we'll read the card from its photos and fill in the details, price and photos for you. Buyers see an "Also on Carousell" button.</p>
+      <p class="small">Paste the link to <b>your own</b> Carousell listing - we'll read the card from its photos and fill in the details, price and photos for you. It's listed here under <b>Carousell listings</b> with a "Claim on Carousell" button, and your Carousell username in the notes.</p>
       <div class="row" style="align-items:flex-end"><div class="field"><label for="cu">Your Carousell listing link</label><input type="url" id="cu" placeholder="https://www.carousell.sg/p/..." autocomplete="off"></div>
         <button type="button" class="btn" id="cuRead" style="flex:0 0 auto">✨ Fill in from my listing</button></div>
       <p class="hint" id="cuMsg"></p></details>
@@ -3643,13 +3645,15 @@ function sellOne(el) {
     if (!(row.qty >= 1 && row.qty <= 999)) return toast("Quantity must be 1-999");
     if ($("#pr").value === "" || !(row.price >= 0)) return toast("Add a price");
     if (row.set_code && !/^[A-Za-z0-9.-]{1,12}$/.test(row.set_code)) return toast("Set code: letters/numbers only (e.g. TEF)");
-    const cu = cleanCarousell($("#cu").value); if (cu === null) return toast("That doesn't look like a Carousell listing link (carousell.sg/p/...)", 4000); if (cu) row.carousell_url = cu;
+    const cu = cleanCarousell($("#cu").value); if (cu === null) return toast("That doesn't look like a Carousell listing link (carousell.sg/p/...)", 4000);
     if (picked) { row.image_url = picked.images?.small || undefined; row.ext_card_id = picked.id; const m = CardDB.marketUSD(picked, row.variant); if (m != null) row.market_usd = m;
       Object.assign(row, cardFacts(picked)); await markReprints([row]); }
     const btn = $("#sub"); btn.disabled = true;
     try {
       if (pp.count()) { toast("Uploading photos…"); row.photos = await pp.urls(S.user.id); row.image_url = row.photos[0]; }
-      await S.be.create(S.user.id, [row]); toast("Listed! 🎉"); sellOne(el);
+      if (cu) { const r = await S.be.publishCarousell(cu, row); toast(`Listed under Carousell listings (seller @${r.seller}) 🎉`, 4000); }
+      else { await S.be.create(S.user.id, [row]); toast("Listed! 🎉"); }
+      sellOne(el);
     } catch (e) { toast(e.message, 4000); btn.disabled = false; }
   };
 }

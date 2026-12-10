@@ -3,6 +3,8 @@
 // Body: { image: "data:image/jpeg;base64,...", caption?: "..." }  - read a photo the seller took
 //    or { carousell: "https://www.carousell.sg/p/..." }            - the seller's own Carousell listing: fetched once, like a chat app's link
 //      preview (title, price, description, its photos), photos copied to our storage, card read from the main photo + title
+//    or { publish: { carousell: "...", row: {...} } }               - list it under the "Carousell listings" account, tagged Carousell,
+//      with the Carousell seller's username in the notes (re-read from the page, never taken from the browser)
 // The reading code below is copied from tgsync/index.ts - keep the two in step.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -127,12 +129,55 @@ async function cnMatch(out: Record<string, unknown>, name: string, num: string) 
 const CAROUSELL_RE = /^https:\/\/(www\.)?carousell\.(sg|com\.my|com\.hk|ph|com)\/p\/[A-Za-z0-9._~%-]+\/?$/;
 const unhtml = (s: string) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const meta = (html: string, prop: string) => { const m = html.match(new RegExp(`<meta[^>]*content="([^"]*)"[^>]*(?:property|name)="${prop}"`)) || html.match(new RegExp(`<meta[^>]*(?:property|name)="${prop}"[^>]*content="([^"]*)"`)); return m ? unhtml(m[1]) : ""; };
-async function fromCarousell(url: string, uid: string) {
+async function peek(url: string) {
   const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; JankMarketSG link preview)" }, signal: AbortSignal.timeout(15000) });
   if (r.status === 404 || r.status === 410) throw new Error("That Carousell listing is sold or removed");
   if (!r.ok) throw new Error(`Carousell didn't answer (${r.status}) - try again, or add a photo instead`);
   const html = await r.text(), title = meta(html, "og:title"), desc = meta(html, "og:description"), og = meta(html, "og:image");
   if (!title || !/^https:\/\/media\.karousell\.com\//.test(og)) throw new Error("Couldn't read that listing - add a photo instead");
+  const seller = (html.match(/"seller":\{"username":"([A-Za-z0-9._-]{1,40})"/) || [])[1] || "";   // the listing's seller (other usernames on the page are reviewers)
+  return { html, title, desc, og, seller };
+}
+// the "Carousell listings" system account: made on first use (no password, nobody can sign in as it)
+async function carousellAccount(): Promise<string> {
+  const { data } = await admin.from("import_settings").select("value").eq("key", "carousell_id").maybeSingle();
+  if (data?.value) return String(data.value).replace(/"/g, "");
+  const email = "carousell-listings@janksmarket.sg";
+  let id = (await admin.auth.admin.createUser({ email, email_confirm: true })).data?.user?.id;
+  if (!id) { const { data: l } = await admin.auth.admin.listUsers({ perPage: 1000 }); id = l?.users?.find(u => u.email === email)?.id; }
+  if (!id) throw new Error("Couldn't set up the Carousell account");
+  const { error } = await admin.from("profiles").upsert({ id, display_name: "Carousell listings", is_system: true,
+    bio: "Cards that Singapore sellers have up on Carousell. Tap Claim on Carousell to buy from the seller there." });
+  if (error) throw new Error(error.message);
+  await admin.from("import_settings").upsert({ key: "carousell_id", value: id });
+  return id;
+}
+const OUR_PHOTOS = `${URL_}/storage/v1/object/public/photos/`;
+const CARD_IMG = /^https:\/\/(images\.pokemontcg\.io|assets\.tcgdex\.net|limitlesstcg\.nyc3\.cdn\.digitaloceanspaces\.com|[a-z0-9.-]*tcgcollector\.com)\//;
+async function publishCarousell(url: string, raw: Record<string, unknown>, uid: string) {
+  const { data: sanction } = await admin.rpc("active_sanction", { uid });   // the listing goes under the system account, so check the poster here
+  if (sanction) throw new Error(`Your account is ${sanction === "ban" ? "suspended" : "muted"} - you can't add listings right now. See My listings to appeal.`);
+  const { count } = await admin.from("listings").select("id", { count: "exact", head: true }).eq("posted_by", uid).gte("created_at", new Date(Date.now() - 864e5).toISOString());
+  if ((count ?? 0) >= 30) throw new Error("That's 30 Carousell listings today - try again tomorrow");
+  const { data: dup } = await admin.from("listings").select("id").eq("source_url", url).eq("status", "active").limit(1);
+  if (dup?.length) throw new Error("That Carousell listing is already up here");
+  const { seller } = await peek(url);
+  if (!seller) throw new Error("Couldn't find the seller on that Carousell listing");
+  const pick = ["card_name", "set_name", "set_code", "card_number", "lang", "condition", "variant", "price", "qty", "ext_card_id", "market_usd", "supertype", "regulation_mark", "playable"];
+  const row: Record<string, unknown> = Object.fromEntries(pick.filter(k => raw[k] !== undefined).map(k => [k, raw[k]]));
+  const photos = (Array.isArray(raw.photos) ? raw.photos : []).map(String).filter(u => u.startsWith(OUR_PHOTOS)).slice(0, 4);
+  const img = String(raw.image_url || "");
+  row.photos = photos.length ? photos : null;
+  row.image_url = photos[0] || (CARD_IMG.test(img) ? img : null);
+  const extra = String(raw.notes || "").trim();
+  row.notes = `Carousell seller: @${seller}${extra ? ` · ${extra}` : ""}`.slice(0, 300);
+  Object.assign(row, { source: "carousell", source_url: url, source_name: `@${seller}`, seller_id: await carousellAccount(), posted_by: uid });
+  const { data, error } = await admin.from("listings").insert(row).select("id").single();
+  if (error) throw new Error(error.message);
+  return { id: data.id, seller };
+}
+async function fromCarousell(url: string, uid: string) {
+  const { html, title, desc, og, seller } = await peek(url);
   const price = (desc.match(/^S\$\s*([\d,]+(?:\.\d{1,2})?)/) || [])[1];
   // the listing's own photos: the preview image plus its full-size siblings (same upload), main photo first
   const prefix = og.replace(/_[0-9a-f]{6,}$/i, "_"), esc = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -151,7 +196,7 @@ async function fromCarousell(url: string, uid: string) {
     } catch { /* skip that photo */ }
   }
   if (!first) throw new Error("Couldn't load the listing's photos - add a photo instead");
-  return { first, listing: { url, title, price: price ? +price.replace(/,/g, "") : null, description: desc.replace(/^S\$[^|]*\|\s*/, "").slice(0, 600), photos } };
+  return { first, listing: { url, title, price: price ? +price.replace(/,/g, "") : null, description: desc.replace(/^S\$[^|]*\|\s*/, "").slice(0, 600), photos, seller } };
 }
 
 Deno.serve(async req => {
@@ -159,12 +204,17 @@ Deno.serve(async req => {
   const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   const { data: who } = await admin.auth.getUser(jwt);
   const uid = who?.user?.id; if (!uid || who.user.is_anonymous) return json({ error: "Log in to use photo reading" }, 401);
+  const b = await req.json().catch(() => ({}));
+  if (b.publish) {   // not a photo read: doesn't count toward the daily reads
+    const url = String(b.publish.carousell || "").trim().replace(/[?#].*$/, "").replace(/^https:\/\/carousell\./, "https://www.carousell.");
+    if (!CAROUSELL_RE.test(url)) return json({ error: "That doesn't look like a Carousell listing link (carousell.sg/p/...)" }, 400);
+    try { return json(await publishCarousell(url, b.publish.row || {}, uid)); } catch (e) { return json({ error: String((e as Error).message || e) }, 422); }
+  }
   const since = new Date(Date.now() - 864e5).toISOString();
   const { count } = await admin.from("card_reads").select("id", { count: "exact", head: true }).eq("user_id", uid).gte("at", since);
   if ((count ?? 0) >= PER_DAY) return json({ error: `That's ${PER_DAY} photo reads today - fill this one in by hand or try again tomorrow` }, 429);
-  const b = await req.json().catch(() => ({}));
   if (b.carousell) {
-    const url = String(b.carousell).trim().replace(/[?#].*$/, "");
+    const url = String(b.carousell).trim().replace(/[?#].*$/, "").replace(/^https:\/\/carousell\./, "https://www.carousell.");
     if (!CAROUSELL_RE.test(url)) return json({ error: "That doesn't look like a Carousell listing link (carousell.sg/p/...)" }, 400);
     await admin.from("card_reads").insert({ user_id: uid });
     try {
