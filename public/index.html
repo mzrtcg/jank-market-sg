@@ -641,6 +641,9 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 @media (max-width:640px){.cgrid{grid-template-columns:repeat(3,1fr);gap:6px}.ctile{padding:4px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<!-- visit counter: GoatCounter (open source, no cookies, no personal data). Pages are counted by hand from the router below. -->
+<script>window.goatcounter = { no_onload: true };</script>
+<script data-goatcounter="https://amzartcg.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
 <header><div class="bar">
@@ -1904,8 +1907,14 @@ document.addEventListener("click", async e => {
   try { await S.be.reviewListing(id, v); toast(v === "remove" ? "Listing deleted - logged" : "Listing paused - logged"); b.closest(".lcard")?.remove(); } catch (er) { toast(er.message); }
 });
 document.addEventListener("click", e => { const c = e.target.closest("[data-contact]"); if (c) { e.preventDefault(); viewContact(); } });
+// one page view per screen; seller pages are grouped so no one's profile id ends up in the stats
+function countView(h) {
+  if (!CONFIG.SUPABASE_URL) return;   // demo copies don't count
+  const path = "/" + ((h || "browse").replace(/^seller-.*/, "seller").split(/[?&]/)[0]), go = () => { try { window.goatcounter.count({ path, title: path }); } catch {} };
+  if (window.goatcounter?.count) go(); else window.addEventListener("load", () => window.goatcounter?.count && go(), { once: true });
+}
 function route() {
-  const h = location.hash.replace(/^#\/?/, "");
+  const h = location.hash.replace(/^#\/?/, ""); countView(h);
   const [r, arg] = h.startsWith("seller-") ? ["seller", h.slice(7)] : [h, ""];
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === (r || "browse")));
   const views = { "": viewBrowse, browse: viewBrowse, deck: viewDeck, sell: viewSell, me: viewMe, about: viewAbout, admin: viewAdmin, offers: viewOffers, alerts: viewAlerts, styles: viewStyles, sets: viewSets, feedback: viewFeedback, profile: viewProfile, login: viewLogin, seller: () => viewSeller(decodeURIComponent(arg || "")) };
@@ -3962,7 +3971,8 @@ function viewAbout() {
   <div class="panel"><h2 style="margin-top:0">Privacy</h2>
     <p>To sell, you log in with your email. Your email is used only for logging in and is never shown. Your display name, area, delivery notes and the contacts you choose
     (Telegram, Carousell, WhatsApp) are public so buyers can reach you. You can edit them, or delete your listings, at any time from My listings.
-    To delete your account and everything you listed, go to <a href="#profile">My profile</a> and use <b>Delete account</b> at the bottom.</p></div>`;
+    To delete your account and everything you listed, go to <a href="#profile">My profile</a> and use <b>Delete account</b> at the bottom.</p>
+    <p>We count visits with <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>: which pages are opened and roughly where visitors come from. It uses no cookies and stores nothing that identifies you.</p></div>`;
   const con = contactCfg();
   if (con) app().insertAdjacentHTML("beforeend", `<div class="panel"><h2 style="margin-top:0">Contact us</h2>
     <p>Questions, bugs, a dodgy listing, or a data request - message us.${con.demo ? " <i>(Example details in the demo.)</i>" : ""}</p><div class="cbtns">${contactLinks(con)}</div></div>`);
