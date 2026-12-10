@@ -8,7 +8,7 @@
 window.__setFont=function(k){var f=F[k]||F.nunito,l=document.getElementById("fontLink");if(f[1]){if(!l){l=document.createElement("link");l.rel="stylesheet";l.id="fontLink";document.head.appendChild(l)}l.href="https://fonts.googleapis.com/css2?family="+f[1]+"&display=swap"}else if(l)l.remove();document.documentElement.style.setProperty("--font",f[0]?'"'+f[0]+'",':" ")};
 var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunito")})()</script>
 <meta name="color-scheme" content="dark light">
-<script>try{var t=localStorage.getItem("jm_theme"),d=document.documentElement,b=/^(pokeball|masterball|dreamball)$/.test(t);if(t==="light"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
+<script>try{var t=localStorage.getItem("jm_theme"),d=document.documentElement,b=/^(pokeball|masterball|dreamball|greatball|ultraball|premierball|luxuryball|duskball)$/.test(t);if(t==="light"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jank Market SG</title>
 <meta name="description" content="Buy and sell Pokémon TCG cards in Singapore. Paste a decklist, see who has the cards locally.">
@@ -25,6 +25,25 @@ var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunit
  --topbg:radial-gradient(circle at 14% 135%,#e0408f 0 44px,transparent 45px),radial-gradient(circle at 86% 135%,#e0408f 0 44px,transparent 45px),#6b2fa0}
 :root[data-ball][data-skin=dreamball]{--bg:#fff6fa;--card2:#fdeef5;--ink:#221420;--ink2:#4a3446;--mut:#7a6475;--line:#f0d6e3;--acc:#c72c7a;--acc2:#fde3ef;--top:#e0569b;
  --topbg:radial-gradient(ellipse 150px 26px at 30% 118%,rgba(156,42,138,.75) 0 98%,transparent),radial-gradient(ellipse 150px 26px at 72% -18%,rgba(156,42,138,.75) 0 98%,transparent),radial-gradient(ellipse 70px 14px at 50% 118%,rgba(91,143,214,.7) 0 98%,transparent),#e0569b}
+:root[data-ball][data-skin=greatball]{--bg:#f2f6fc;--card2:#eef3fb;--ink:#0f1a2b;--ink2:#2c3b52;--mut:#5f6c80;--line:#d6e0ef;--acc:#1f63c6;--acc2:#e3edfb;--top:#1f63c6;
+ --topbg:radial-gradient(ellipse 110px 46px at 16% -18%,#e0303a 0 98%,transparent),radial-gradient(ellipse 110px 46px at 84% -18%,#e0303a 0 98%,transparent),#1f63c6}
+:root[data-ball][data-skin=ultraball]{--bg:#f6f5f0;--card2:#f2f0e7;--ink:#141414;--ink2:#333;--mut:#666;--line:#e0dccb;--acc:#9a7400;--acc2:#fff4cf;--top:#1b1b1b;
+ --topbg:linear-gradient(90deg,#f2c200 0 10px,transparent 10px 22px,#f2c200 22px 32px,transparent 32px calc(100% - 32px),#f2c200 calc(100% - 32px) calc(100% - 22px),transparent calc(100% - 22px) calc(100% - 10px),#f2c200 calc(100% - 10px)),#1b1b1b}
+:root[data-ball][data-skin=premierball]{--bg:#fafafa;--card2:#f3f3f3;--ink:#161616;--ink2:#333;--mut:#666;--line:#e2e2e2;--acc:#d62828;--acc2:#fde8e8;--top:#d62828;
+ --topbg:linear-gradient(180deg,#ffffff,#ececec)}
+:root[data-ball][data-skin=luxuryball]{--bg:#f7f5f2;--card2:#f1eee9;--ink:#141414;--ink2:#333;--mut:#666;--line:#e3ddd3;--acc:#c8102e;--acc2:#fbe7ea;--top:#1a1a1a;
+ --topbg:linear-gradient(180deg,#1a1a1a 0 64%,#d4a017 64% 69%,#c8102e 69% 86%,#d4a017 86% 91%,#1a1a1a 91%)}
+:root[data-ball][data-skin=duskball]{--bg:#f1f6f2;--card2:#eaf3ec;--ink:#111a13;--ink2:#2c3a2f;--mut:#5d6b60;--line:#d3e3d6;--acc:#1f8a3e;--acc2:#e3f4e8;--top:#1f8a3e;
+ --topbg:radial-gradient(ellipse 120px 50px at 10% -20%,#1a1a1a 0 98%,transparent),radial-gradient(ellipse 120px 50px at 90% -20%,#1a1a1a 0 98%,transparent),radial-gradient(ellipse 90px 16px at 50% 118%,#f0a020 0 98%,transparent),#1f8a3e}
+/* Premier Ball is white on top: dark text and a red band instead of black */
+:root[data-ball][data-skin=premierball] header{color:#161616;border-bottom-color:#d62828!important}
+:root[data-ball][data-skin=premierball] header::after{border-color:#d62828!important}
+:root[data-ball][data-skin=premierball] .brand,:root[data-ball][data-skin=premierball] .brand span{color:#161616}
+:root[data-ball][data-skin=premierball] .brand svg rect{fill:#d62828}:root[data-ball][data-skin=premierball] .brand svg path{fill:#fff}
+:root[data-ball][data-skin=premierball] header .btn.ghost{color:#161616}
+@media (min-width:641px){:root[data-ball][data-skin=premierball] header nav a{color:#333}:root[data-ball][data-skin=premierball] nav a:hover{color:#000;background:rgba(0,0,0,.06)}:root[data-ball][data-skin=premierball] nav a.on{background:#d62828;color:#fff}}
+:root[data-ball][data-skin=premierball] dialog.qvmode .dh{border-bottom-color:#d62828}:root[data-ball][data-skin=premierball] dialog.qvmode .dh::after{border-color:#d62828}
+:root[data-ball][data-skin=premierball] dialog.qvmode #mTitle,:root[data-ball][data-skin=premierball] dialog.qvmode #mClose{color:#161616}
 :root[data-ball]{--card:#fff;--ok:#1c7c3c;--okbg:#e6f4ea;--bad:#b3261e;--badbg:#fde8e7}
 :root[data-ball] header{background:var(--topbg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-bottom:6px solid #111;color:#fff}
 :root[data-ball] header::after{content:"";position:absolute;left:50%;bottom:-17px;width:20px;height:20px;transform:translateX(-50%);border-radius:50%;background:#fff;border:6px solid #111;box-shadow:0 0 0 3px #fff inset;pointer-events:none;z-index:1}
@@ -40,7 +59,7 @@ var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunit
 :root[data-ball] .sside{border:2px solid #111;box-shadow:0 4px 0 #111}
 /* theme menu */
 .hbtns{position:relative}
-.tsw{display:inline-block;width:20px;height:20px;border-radius:50%;flex:none;border:2px solid #111;background:linear-gradient(to bottom,var(--t1) 0 42%,#111 42% 58%,var(--t2) 58%);box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+.tsw{display:inline-block;width:20px;height:20px;border-radius:50%;flex:none;border:2px solid #111;background:linear-gradient(to bottom,var(--t1) 0 40%,var(--t3,#111) 40% 60%,var(--t2) 60%);box-shadow:0 0 0 1px rgba(255,255,255,.5)}
 #themeMenu{position:absolute;right:0;top:calc(100% + 8px);z-index:40;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);padding:6px;min-width:180px;display:flex;flex-direction:column}
 #themeMenu .mgrp{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:8px 10px 2px}
 #themeMenu button{all:unset;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px}
@@ -115,7 +134,8 @@ h1{font-size:24px;margin:4px 0 4px} h2{font-size:18px;margin:18px 0 8px} h3{font
 .srcb{position:absolute;right:6px;bottom:6px;z-index:3;border-radius:99px;background:#229ED9;color:#fff;font-size:10.5px;font-weight:800;padding:2px 8px;line-height:1.3;pointer-events:none}
 .srcb.s-carousell{background:#D2232A}.srcb.s-tiktok{background:#111}.srcb.s-facebook{background:#1877F2}.srcb.s-instagram{background:#C13584}
 a.claimb{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
-.galb{position:absolute;left:6px;bottom:6px;z-index:3;border:0;border-radius:99px;background:rgba(0,0,0,.68);color:#fff;font-size:11px;font-weight:700;padding:3px 8px;cursor:pointer;line-height:1.2}
+.galb{position:absolute;left:6px;bottom:6px;z-index:3;border:0;border-radius:99px;background:rgba(0,0,0,.68);color:#fff;font-size:11px;font-weight:800;padding:3px 8px 3px 5px;cursor:pointer;line-height:1.2;display:inline-flex;align-items:center;gap:3px}
+.galb .lens{width:22px;height:16px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
 .galb:hover{background:rgba(0,0,0,.85)}
 dialog.qvmode{max-width:820px;overflow:hidden}
 dialog.qvmode .dh{position:relative;border-bottom:3px solid var(--acc)}
@@ -1719,8 +1739,9 @@ const S = { be: null, user: null, profile: null, tray: new Map() };   // tray: s
 
 /* ===== theme + donations ===== */
 // themes: dark, light, and three Poké Ball skins (light base + coloured header). Picked from the header menu.
-const THEMES = [["dark", "Dark", "#000", "#000"], ["light", "Light", "#fff", "#fff"], ["pokeball", "Poké Ball", "#e3350d", "#fff"], ["masterball", "Master Ball", "#6b2fa0", "#fff"], ["dreamball", "Dream Ball", "#e0569b", "#ffe3f0"]];
-const BALLS = ["pokeball", "masterball", "dreamball"];
+const THEMES = [["dark", "Dark", "#000", "#000"], ["light", "Light", "#fff", "#fff"], ["pokeball", "Poké Ball", "#e3350d", "#fff"], ["masterball", "Master Ball", "#6b2fa0", "#fff"], ["dreamball", "Dream Ball", "#e0569b", "#ffe3f0"],
+  ["greatball", "Great Ball", "#1f63c6", "#fff", "#e0303a"], ["ultraball", "Ultra Ball", "#1b1b1b", "#fff", "#f2c200"], ["premierball", "Premier Ball", "#f4f4f4", "#fff", "#d62828"], ["luxuryball", "Luxury Ball", "#1a1a1a", "#1a1a1a", "#c8102e"], ["duskball", "Dusk Ball", "#1f8a3e", "#1a1a1a", "#f0a020"]];
+const BALLS = ["pokeball", "masterball", "dreamball", "greatball", "ultraball", "premierball", "luxuryball", "duskball"];
 function setTheme(t) {
   if (!THEMES.some(x => x[0] === t)) t = "dark";
   const de = document.documentElement, ball = BALLS.includes(t);
@@ -1728,7 +1749,7 @@ function setTheme(t) {
   if (ball) { de.dataset.skin = t; de.dataset.ball = ""; } else { delete de.dataset.skin; delete de.dataset.ball; }
   try { localStorage.setItem("jm_theme", t); } catch {}
   const th = THEMES.find(x => x[0] === t), m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = th[2];
-  const btn = $("#themeBtn"); btn.innerHTML = `<span class="tsw" style="--t1:${th[2]};--t2:${th[3]}"></span>`; btn.title = btn.ariaLabel = `Theme: ${th[1]} (change)`;
+  const btn = $("#themeBtn"); btn.innerHTML = `<span class="tsw" style="--t1:${th[2]};--t2:${th[3]}${th[4] ? `;--t3:${th[4]}` : ""}"></span>`; btn.title = btn.ariaLabel = `Theme: ${th[1]} (change)`;
 }
 const curTheme = () => document.documentElement.dataset.skin || (document.documentElement.dataset.theme === "light" ? "light" : "dark");
 function themeMenu() {
@@ -1736,7 +1757,7 @@ function themeMenu() {
   m = document.createElement("div"); m.id = "themeMenu"; m.setAttribute("role", "menu");
   let fk = "nunito"; try { fk = localStorage.getItem("jm_font") || "nunito"; } catch {}
   const FONT_NAMES = [["nunito", "Nunito"], ["fredoka", "Fredoka"], ["outfit", "Outfit"], ["jakarta", "Plus Jakarta Sans"], ["grotesk", "Space Grotesk"], ["system", "System default"]];
-  m.innerHTML = `<div class="mgrp">Theme</div>` + THEMES.map(([k, t, a, b]) => `<button type="button" role="menuitemradio" aria-checked="${curTheme() === k}" data-th="${k}"><span class="tsw" style="--t1:${a};--t2:${b}"></span>${t}${curTheme() === k ? " ✓" : ""}</button>`).join("")
+  m.innerHTML = `<div class="mgrp">Theme</div>` + THEMES.map(([k, t, a, b, c]) => `<button type="button" role="menuitemradio" aria-checked="${curTheme() === k}" data-th="${k}"><span class="tsw" style="--t1:${a};--t2:${b}${c ? `;--t3:${c}` : ""}"></span>${t}${curTheme() === k ? " ✓" : ""}</button>`).join("")
     + `<div class="mgrp">Font</div>` + FONT_NAMES.map(([k, t]) => `<button type="button" role="menuitemradio" aria-checked="${fk === k}" data-fn="${k}" style="font-family:${window.__FONTS[k][0] ? `'${window.__FONTS[k][0]}',` : ""}system-ui">${t}${fk === k ? " ✓" : ""}</button>`).join("");
   // preview every font in the menu itself (only while it's open)
   if (!document.getElementById("fontPreview")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.id = "fontPreview"; l.href = "https://fonts.googleapis.com/css2?" + FONT_NAMES.filter(([k]) => window.__FONTS[k][1]).map(([k]) => "family=" + window.__FONTS[k][1].split(":")[0] + ":wght@600").join("&") + "&display=swap"; document.head.appendChild(l); }
@@ -2608,6 +2629,11 @@ async function exportCollection() {
 }
 /* ---------- listing photos: up to 4 per listing, viewed in a gallery ---------- */
 const LSEEN = new Map();
+// zoom icon: a wide lens (an original drawing, not the game sprite)
+const LENS = `<svg class="lens" viewBox="0 0 32 24" aria-hidden="true"><defs><radialGradient id="lg" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#e9f7ff"/><stop offset=".55" stop-color="#7fc8f2"/><stop offset="1" stop-color="#2f7fc0"/></radialGradient></defs>
+  <path d="M21.5 15.5 29 22" stroke="#6b4a1f" stroke-width="3.4" stroke-linecap="round"/><path d="M21.5 15.5 29 22" stroke="#a9773a" stroke-width="1.6" stroke-linecap="round"/>
+  <ellipse cx="13" cy="10" rx="11.2" ry="8.2" fill="url(#lg)" stroke="#e8b923" stroke-width="2.4"/><ellipse cx="13" cy="10" rx="11.2" ry="8.2" fill="none" stroke="#9a7400" stroke-width=".8"/>
+  <path d="M6.5 7.2c1.6-2.3 4.3-3.3 7-3.1" stroke="#fff" stroke-width="1.7" stroke-linecap="round" fill="none" opacity=".9"/></svg>`;
 // where a listing came from. Add new marketplaces here (key = listings.source)
 const SOURCES = { telegram: { label: "Telegram", icon: "✈" }, carousell: { label: "Carousell", icon: "🛍" }, tiktok: { label: "TikTok Shop", icon: "♪" }, facebook: { label: "Facebook", icon: "f" }, instagram: { label: "Instagram", icon: "◎" } };
 const isExt = l => !!l && !!l.source && l.source !== "site" && !!l.source_url;
@@ -2617,7 +2643,7 @@ const photosOf = l => [...new Set([...(l.photos || []), l.image_url].filter(Bool
 function galBadge(l) {
   LSEEN.set(String(l.id), l); const n = photosOf(l).length, src = isExt(l) ? `<span class="srcb s-${esc(l.source)}" title="Listed on ${esc(srcLabel(l))}${l.source_name ? ` by ${esc(l.source_name)}` : ""}">${SOURCES[l.source]?.icon || "↗"} ${esc(srcLabel(l))}</span>` : "";
   if (!n) return src;
-  return src + `<button type="button" class="galb" data-gal="${esc(l.id)}" title="${n > 1 ? `See all ${n} photos` : "Zoom in"}" aria-label="${n > 1 ? `See all ${n} photos` : "Zoom in"}">${n > 1 ? `📷 ${n}` : "🔍"}</button>`;
+  return src + `<button type="button" class="galb" data-gal="${esc(l.id)}" title="${n > 1 ? `See all ${n} photos` : "Zoom in"}" aria-label="${n > 1 ? `See all ${n} photos` : "Zoom in"}">${LENS}${n > 1 ? ` ${n}` : ""}</button>`;
 }
 function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the listing's details
   const pics = photosOf(l); if (!pics.length) return; let i = Math.min(start, pics.length - 1);

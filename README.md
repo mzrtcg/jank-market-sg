@@ -115,7 +115,7 @@ Fill in `CONFIG.DONATE` near the top of `index.html`. Anything left `""` is hidd
 
 ## Themes and fonts
 
-Dark (black) is the default. The ball button in the header opens a menu: themes (**Dark**, **Light**, **Poké Ball**, **Master Ball**, **Dream Ball**) and fonts (**Nunito** default, Fredoka, Outfit, Plus Jakarta Sans, Space Grotesk, system). Only the chosen font is downloaded. Both are remembered on that device.
+Dark (black) is the default. The ball button in the header opens a menu: themes (**Dark**, **Light**, **Poké / Master / Dream / Great / Ultra / Premier / Luxury / Dusk Ball**) and fonts (**Nunito** default, Fredoka, Outfit, Plus Jakarta Sans, Space Grotesk, system). Only the chosen font is downloaded. Both are remembered on that device.
 
 ## Contact us
 
