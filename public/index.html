@@ -178,7 +178,9 @@ dialog.qvmode #mTitle{font-size:13px;letter-spacing:.06em;text-transform:upperca
 .qvpricebox{display:flex;flex-direction:column;gap:0;padding:10px 12px;border-radius:12px;background:var(--acc2)}
 .qvprice{font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--acc)}
 .qvnotes{margin:0;white-space:pre-wrap}
-.qvadd{padding:10px 14px;font-size:14.5px}.seo-static{max-width:760px;line-height:1.6;opacity:.85}.pnoimg{display:block;width:100%;aspect-ratio:5/7;border-radius:6px;background:var(--soft,rgba(127,127,127,.12))}.qvhint{margin:6px 2px 0;opacity:.75}
+.qvadd{padding:10px 14px;font-size:14.5px}.carou{margin:0 0 12px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}.carou summary{cursor:pointer}.carou[open]{background:var(--soft,rgba(127,127,127,.06))}
+.qvcarou{margin-top:6px}
+.seo-static{max-width:760px;line-height:1.6;opacity:.85}.pnoimg{display:block;width:100%;aspect-ratio:5/7;border-radius:6px;background:var(--soft,rgba(127,127,127,.12))}.qvhint{margin:6px 2px 0;opacity:.75}
 .qvoffer{display:flex;flex-direction:column;gap:7px;padding:11px 12px;border:1.5px dashed color-mix(in srgb,var(--acc) 55%,var(--line));border-radius:12px}
 .qvoffer label{font-weight:700;font-size:13px}.qvmine{font-size:13px;color:var(--mut)}
 .qvoffrow{display:flex;gap:6px;align-items:center}.qvoffrow input{min-width:0}.qvoffrow #qvO{flex:1;font-weight:700;font-size:16px}.qvoffrow #qvQ{width:60px;flex:none}
@@ -1286,6 +1288,9 @@ const norm = s => String(s || "").toLowerCase().replace(/[éÉ]/g, "e").replace(
 const sgd = n => n == null || isNaN(n) ? "–" : "S$" + Number(n).toFixed(2);
 const CONDS = ["NM", "LP", "MP", "HP", "DMG"];
 const SETCODE_OK = x => /^[A-Za-z0-9.-]{1,12}$/.test(String(x || "").trim());   // what listings.set_code accepts ("CEL", "M2a", "CSV9.5C")
+// a seller's own Carousell listing link (the database only accepts real carousell.* listing links)
+const CAROUSELL_RE = /^https:\/\/(www\.)?carousell\.(sg|com\.my|com\.hk|ph|com)\/p\/[A-Za-z0-9._~%-]+\/?(\?[A-Za-z0-9._~%&=-]*)?$/;
+const cleanCarousell = u => { u = String(u || "").trim(); if (!u) return ""; if (!/^https?:\/\//.test(u)) u = "https://" + u; u = u.replace(/^http:/, "https:").replace(/[?#].*$/, ""); return CAROUSELL_RE.test(u) ? u : null; };
 const COND_NAME = { NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged" };
 // condition filter: "" = any, else a comma list of the conditions to show ("NM,LP")
 const condSet = c => { const v = (Array.isArray(c) ? c : String(c || "").split(",")).filter(x => CONDS.includes(x)); return v.length ? v : null; };
@@ -1426,7 +1431,7 @@ const toSGD = usd => usd == null ? null : Math.round(usd * FX * 100) / 100;
    Backends: Supabase (real) and Demo (this browser only)
    ========================================================================== */
 const PROFILE_COLS = "display_name,telegram,carousell,whatsapp,area,delivery,avatar_url,avatar_review,mrt_lines,region,meet_spots,away_until";
-const LISTING_FIELDS = ["card_name", "set_name", "set_code", "card_number", "lang", "condition", "variant", "price", "qty", "image_url", "photos", "source", "source_url", "source_name", "ext_card_id", "market_usd", "notes", "supertype", "regulation_mark", "playable"];
+const LISTING_FIELDS = ["card_name", "set_name", "set_code", "card_number", "lang", "condition", "variant", "price", "qty", "image_url", "photos", "source", "source_url", "source_name", "ext_card_id", "market_usd", "notes", "supertype", "regulation_mark", "playable", "carousell_url"];
 // Standard-format facts for a card from the card database. Basic Energy is always legal; a Trainer/Energy
 // printing with an old mark is still legal if the same card has a legal reprint (checked in markReprints).
 function cardFacts(c) {
@@ -1583,6 +1588,7 @@ function SupabaseBackend(sb) {
     async removeImportSource(id) { const { error } = await sb.from("import_sources").delete().eq("id", id); if (error) throw error; },
     async inbox(status = "new") { const { data, error } = await sb.from("import_inbox").select("*").eq("status", status).order("posted_at", { ascending: false }).limit(100); if (error) throw error; return data; },
     async setInbox(id, patch) { const { error } = await sb.from("import_inbox").update(patch).eq("id", id); if (error) throw error; },
+    async readCardPhoto(image, caption) { const { data, error } = await sb.functions.invoke("cardread", { body: { image, caption } }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
     async publishImport(id, row) { const { data, error } = await sb.functions.invoke("tgsync?publish=1", { body: { id, row } }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
     async unlistImport(id, back) { const { data, error } = await sb.functions.invoke("tgsync?unlist=1", { body: { id, back } }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
     async autoListed() { const { data, error } = await sb.from("import_inbox").select("id, source_name, source_url, price, images, ai, agent_note, listing_id, updated:checked_at, posted_at").eq("status", "published").eq("auto", true).order("id", { ascending: false }).limit(30); if (error) throw error; return data; },
@@ -1652,6 +1658,7 @@ function DemoBackend() {
     async setInbox(id, patch) { Object.assign((db.import_inbox || []).find(x => x.id === id) || {}, patch); save(); },
     async rereadImports() { return { ok: true, reread: 0, ai: false }; },
     async checkClaims() { return { ok: true, claims: { checked: (db.import_inbox || []).length, sold: 0, pending: 0 } }; },
+    async readCardPhoto() { return { is_card: true, card_name: "Pikachu ex", number: "057/191", set_code: "SSP", lang: "EN", confidence: 0.95, match: { id: "sv8-57", name: "Pikachu ex", number: "57", set_name: "Surging Sparks", set_code: "SSP", lang: "EN" } }; },
     async publishImport(id, row) { const it = (db.import_inbox || []).find(x => x.id === id); await this.create(S.user.id, [{ ...row, source: it.source, source_url: it.source_url, source_name: it.source_name }]); it.status = "published"; save(); return { ok: true }; },
     async unlistImport(id) { const it = (db.import_inbox || []).find(x => x.id === id); if (it) { it.status = "skipped"; it.auto = false; save(); } return { ok: true }; },
     async autoListed() { return (db.import_inbox || []).filter(x => x.status === "published" && x.auto); },
@@ -2713,6 +2720,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
       <div class="qvchips"><span class="chip">${esc(l.lang || "EN")}</span><span class="chip">${esc(l.condition || "NM")}</span>${l.variant && l.variant !== "Normal" ? `<span class="chip">${esc(l.variant)}</span>` : ""}${l.playable ? `<span class="chip std">STD</span>` : ""}</div>
       <div class="qvpricebox"><span class="small">Listed at</span><div class="qvprice">${sgd(l.price)}</div>${l.qty > 1 ? `<span class="small">${l.qty} available</span>` : ""}</div>
       ${l.notes ? `<p class="small qvnotes">${esc(l.notes)}</p>` : ""}
+      ${l.carousell_url ? `<a class="btn sm qvcarou" href="${esc(l.carousell_url)}" target="_blank" rel="noopener nofollow">🛍 Also on Carousell ↗</a><p class="small qvhint">Buy there if you'd like Carousell Protection.</p>` : ""}
       ${isExt(l) ? `<div class="qvoffer"><span class="small">Listed on <b>${esc(srcLabel(l))}</b>${l.source_name ? ` by <b>${esc(l.source_name)}</b>` : ""}. Claim it or message the seller there.</span>${l.claim_state === "pending" ? `<span class="small imclaim" style="display:block">⏳ Someone already commented Claim - you may be next in line if it falls through.</span>` : ""}</div>${claimBtn(l, "btn pri qvadd")}`
         : l.seller_id === S.user?.id ? "" : `<button class="btn pri qvadd" id="qvAdd">🧺 Add to basket</button><p class="small qvhint">Gather cards, then message each seller in one go. No payment on the site.</p>`}
       ${isExt(l) ? "" : own ? `<div class="qvoffer qvmine"><span>This is your listing - offers people make on it show up under <a href="#offers">Offers</a></span></div>`
@@ -2753,7 +2761,7 @@ function photoPicker(host, existing = []) {
       draw(); };
   };
   draw();
-  return { count: () => items.length, async urls(uid) { const out = []; for (const x of items) out.push(x.url || await S.be.upload(uid, x.blob)); return out; } };
+  return { count: () => items.length, first: () => items[0] || null, async urls(uid) { const out = []; for (const x of items) out.push(x.url || await S.be.upload(uid, x.blob)); return out; } };
 }
 let SETCTX = null;   // { lang, sets, map: listingId -> setId, count: setId -> n }
 function sideIdle(msg) {
@@ -3541,6 +3549,11 @@ function viewSell() {
 function sellOne(el) {
   let picked = null, pp = null;
   el.innerHTML = `<div class="panel">
+    <details class="carou" id="carou"><summary><b>🛍 Already selling it on Carousell?</b> <span class="small">Bring it over in 30 seconds</span></summary>
+      <p class="small">Paste the link to <b>your own</b> Carousell listing and add a photo of the card below - we'll read the card from your photo and fill in the details. Buyers see an "Also on Carousell" button.</p>
+      <div class="row" style="align-items:flex-end"><div class="field"><label for="cu">Your Carousell listing link</label><input type="url" id="cu" placeholder="https://www.carousell.sg/p/..." autocomplete="off"></div>
+        <button type="button" class="btn" id="cuRead" style="flex:0 0 auto">📷 Read the card from my photo</button></div>
+      <p class="hint" id="cuMsg"></p></details>
     <div class="field"><label for="cs">Find the card</label>
       <div class="row" style="gap:8px;align-items:center;flex-wrap:nowrap"><input type="search" id="cs" placeholder="Type the English name, e.g. raikou or buddy-buddy poffin" autocomplete="off" style="flex:1">
         <span class="scond" id="csl" role="group" aria-label="Search languages" style="margin:0;flex-wrap:nowrap">${[["en", "EN"], ["ja", "JP"], ["zh-cn", "CN"]].map(([k, t], i) => `<button type="button" data-csl="${k}" class="${i ? "" : "on"}" title="${t === "EN" ? "English" : t === "JP" ? "Japanese" : "Chinese (Simplified)"} cards">${t}</button>`).join("")}</span></div>
@@ -3593,6 +3606,25 @@ function sellOne(el) {
   }, 400);
   $("#n").oninput = () => { if (picked && !picked.dex && $("#n").value !== picked.name) { picked = null; setMarket(); } };
   pp = photoPicker($("#phs"));
+  $("#cuRead").onclick = async () => {
+    const msg = $("#cuMsg"), btn = $("#cuRead"), ph = pp.first();
+    if (!ph) { msg.textContent = "Add a photo of the card first (Your photos, below)."; $("#phs").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+    btn.disabled = true; msg.textContent = "Reading the card…";
+    try {
+      const blob = ph.blob || await (await fetch(ph.url)).blob(), small = await shrink(blob, 1200);
+      const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(small); });
+      const ai = await S.be.readCardPhoto(data, $("#nt").value);
+      if (ai.error) throw new Error(ai.error);
+      if (ai.is_card === false) { msg.textContent = "That photo doesn't look like a single card - fill the details in by hand."; return; }
+      const m = ai.match || {}, num = String(m.number || ai.number || "").split("/")[0].replace(/^0+(?=\d)/, "");
+      $("#n").value = m.name || ai.card_name || ""; $("#sn").value = m.set_name || ai.set_hint || ""; $("#sc").value = [m.set_code, ai.set_code].find(x => SETCODE_OK(x)) || ""; $("#no").value = num;
+      if (LANGS.includes(m.lang || ai.lang)) $("#lg").value = m.lang || ai.lang;
+      if (ai.variant && VARIANTS.includes(ai.variant)) $("#va").value = ai.variant;
+      picked = m.id ? { id: m.id, name: $("#n").value, number: num, set: { name: m.set_name, ptcgoCode: m.set_code }, images: { small: m.image || "" }, supertype: m.supertype, regulationMark: m.regulationMark, L: m.lang || ai.lang, dex: true } : null;
+      msg.textContent = m.id ? `Found it: ${$("#n").value} · ${m.set_name || ""} ${num} (${Math.round((+ai.confidence || 0) * 100)}% sure). Check the details, then set your price.`
+        : `Read as ${ai.card_name || "?"} ${ai.number || ""} - couldn't confirm it in a card database, so please double-check.`;
+    } catch (e) { msg.textContent = e.message || "Couldn't read the photo"; } finally { btn.disabled = false; }
+  };
   $("#sub").onclick = async () => {
     const row = { card_name: $("#n").value.trim(), set_name: $("#sn").value.trim(), set_code: $("#sc").value.trim().toUpperCase(), card_number: $("#no").value.trim(),
       lang: $("#lg").value, condition: $("#co").value, variant: $("#va").value, qty: Math.round(+$("#q").value), price: Math.round(+$("#pr").value * 100) / 100, notes: $("#nt").value.trim() };
@@ -3600,6 +3632,7 @@ function sellOne(el) {
     if (!(row.qty >= 1 && row.qty <= 999)) return toast("Quantity must be 1-999");
     if ($("#pr").value === "" || !(row.price >= 0)) return toast("Add a price");
     if (row.set_code && !/^[A-Za-z0-9.-]{1,12}$/.test(row.set_code)) return toast("Set code: letters/numbers only (e.g. TEF)");
+    const cu = cleanCarousell($("#cu").value); if (cu === null) return toast("That doesn't look like a Carousell listing link (carousell.sg/p/...)", 4000); if (cu) row.carousell_url = cu;
     if (picked) { row.image_url = picked.images?.small || undefined; row.ext_card_id = picked.id; const m = CardDB.marketUSD(picked, row.variant); if (m != null) row.market_usd = m;
       Object.assign(row, cardFacts(picked)); await markReprints([row]); }
     const btn = $("#sub"); btn.disabled = true;
