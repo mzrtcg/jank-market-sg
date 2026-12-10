@@ -99,7 +99,7 @@ async function jpMatch(out: Record<string, unknown>, name: string, num: string) 
   const code = String(out.set_code || "").trim(); if (!code) return out;
   try {
     const src = `${URL_}/functions/v1/cardsrc`, get = async (q: string) => (await fetch(`${src}?${q}`, { signal: AbortSignal.timeout(20000) })).json();
-    const idx = await get("jpindex=1"), set = Array.isArray(idx) ? idx.find((x: { code: string }) => x.code.toLowerCase() === code.toLowerCase()) : null;
+    const idx = await get("jpindex=1"), k = (x: string) => x.toLowerCase().replace(/-/g, ""), set = Array.isArray(idx) ? idx.find((x: { code: string }) => k(x.code) === k(code)) : null;   // promos print SM-P, Limitless files SMP
     if (!set) return out;
     const list = await get(`jpset=${encodeURIComponent(set.code)}`);
     const c = Array.isArray(list) ? list.find((x: { num: string }) => String(x.num).replace(/^0+(?=\d)/, "").toLowerCase() === num.toLowerCase()) : null;
@@ -217,8 +217,9 @@ async function publishItem(it: Item, f?: Record<string, any>, auto = false) {
   const reg = clean(pick("regulation_mark", mt.regulationMark), 1);
   const row: Record<string, unknown> = {
     seller_id: await importerId(), card_name: clean(pick("card_name", mt.name || ai.card_name), 120),
-    set_code: (x => x && /^[A-Za-z0-9.-]{1,12}$/.test(x) ? x : null)(clean(pick("set_code", mt.set_code), 12)), card_number: clean(pick("card_number", mt.number), 16),
-    set_name: clean(pick("set_name", mt.set_name), 80), ext_card_id: clean(pick("ext_card_id", mt.id), 40),
+    set_code: (x => x && /^[A-Za-z0-9.-]{1,12}$/.test(x) ? x : null)(clean(pick("set_code", mt.set_code || ai.set_code), 12)),
+    card_number: clean(pick("card_number", mt.number || String(ai.number || "").split("/")[0].replace(/^0+(?=\d)/, "")), 16),
+    set_name: clean(pick("set_name", mt.set_name || ai.set_hint), 80), ext_card_id: clean(pick("ext_card_id", mt.id), 40),
     lang: (x => ["EN", "JP", "CN", "KR", "OTHER"].includes(x) ? x : "EN")(String(pick("lang", mt.lang || ai.lang || "EN"))),
     condition: (x => ["NM", "LP", "MP", "HP", "DMG"].includes(x) ? x : "NM")(String(pick("condition", "NM"))),
     variant: clean(pick("variant", ai.variant || "Normal"), 30) || "Normal", price: Math.max(0, Math.min(100000, +pick("price", it.price) || 0)),
@@ -230,8 +231,15 @@ async function publishItem(it: Item, f?: Record<string, any>, auto = false) {
   if (!row.card_name) throw new Error("Which card is it? Fill in the card name");
   if (!(+row.price! > 0)) throw new Error("Set a price");
   const { data, error } = await admin.from("listings").insert(row).select("id").single(); if (error) throw error;
-  await admin.from("import_inbox").update({ status: "published", listing_id: data.id, auto, agent_note: auto ? `Listed by itself: ${Math.round((+ai.confidence || 0) * 100)}% sure, matched ${mt.set_name || "the card database"}` : "Published by admin" }).eq("id", it.id);
+  await admin.from("import_inbox").update({ status: "published", listing_id: data.id, auto, agent_note: auto ? `Listed by itself: ${Math.round((+ai.confidence || 0) * 100)}% sure, ${mt.name ? `matched ${mt.set_name || "the card database"}` : "the seller's caption names the same card and number"}` : "Published by admin" }).eq("id", it.id);
   return data.id;
+}
+// the seller's own caption names the card and its number (e.g. "Marshadow Promo 155/SM-P") - counts as confirmation
+function captionConfirms(it: Item) {
+  const ai = it.ai || {}, cap = String(it.text || "").toLowerCase(), fw = firstWord(String(ai.card_name || ""));
+  const num = String(ai.number || "").split("/")[0].replace(/^0+(?=\d)/, "").toLowerCase();
+  if (!fw || fw.length < 3 || !num || !new RegExp(`(^|[^a-z])${fw}([^a-z]|$)`).test(cap)) return false;
+  return (cap.match(/[a-z]*\d+[a-z]*/g) || []).map(x => x.replace(/^0+(?=\d)/, "")).includes(num);
 }
 function verdict(it: Item): { do: "list" | "skip" | "ask"; why: string } {
   const ai = it.ai, conf = +(ai?.confidence || 0);
@@ -241,6 +249,7 @@ function verdict(it: Item): { do: "list" | "skip" | "ask"; why: string } {
   if (!(it.images || []).some(u => /^https:\/\//.test(u))) return { do: "ask", why: "No photo of the actual card - never listed by itself" };
   if (it.claim_state) return { do: "ask", why: "Someone already commented Claim" };
   if (!(+(it.price || 0) > 0)) return { do: "ask", why: "No price in the post" };
+  if (!ai.match && conf >= AUTO_MIN && captionConfirms(it)) return { do: "list", why: "" };
   if (!ai.match) return { do: "ask", why: ai.candidates?.length ? (ai.candidates.length === 1 ? `The number fits ${ai.candidates[0].set_name}, but the name doesn't - check it` : `Could be ${ai.candidates.length} different cards - pick one`) : `Read as ${ai.card_name || "?"} ${ai.number || ""} but couldn't confirm it in the card database` };
   if (conf < AUTO_MIN) return { do: "ask", why: `Only ${Math.round(conf * 100)}% sure it's ${ai.match.name}` };
   return { do: "list", why: "" };
