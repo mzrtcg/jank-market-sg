@@ -233,3 +233,4 @@ Sellers can add up to **4 photos** per listing (front, back, close-ups, high-qua
   - Imported listings belong to the system account **Telegram claims** (`profiles.is_system`, see `supabase/system_importer.sql`), not the admin.
   - Moderation → Imports → "Listed by the agent" has Undo / Remove.
   - Telegram pings need the Supabase secrets `TG_BOT_TOKEN` (from @BotFather) and `TG_ADMIN_CHAT` (your numeric user id). Message your bot once first.
+- **Admin bot** (`functions/tgbot`, `supabase/tgbot.sql`): send your bot `/stats`, `/yesterday`, `/week` or `/month` for visitors (GoatCounter), top pages, where visitors came from, new listings, accounts and offers. A summary also arrives every evening at 9:07 pm SGT. It needs the `GOATCOUNTER_TOKEN` secret (a GoatCounter API key with "Read statistics" only). It only answers `TG_ADMIN_CHAT`.
