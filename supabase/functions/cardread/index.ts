@@ -1,5 +1,8 @@
 // Sell form helper: reads the card in a seller's own photo (same AI + card matching as the Telegram import agent in tgsync).
-// Signed-in users only, at most 30 reads per seller per day. Body: { image: "data:image/jpeg;base64,...", caption?: "..." }
+// Signed-in users only, at most 30 reads per seller per day.
+// Body: { image: "data:image/jpeg;base64,...", caption?: "..." }  - read a photo the seller took
+//    or { carousell: "https://www.carousell.sg/p/..." }            - the seller's own Carousell listing: fetched once, like a chat app's link
+//      preview (title, price, description, its photos), photos copied to our storage, card read from the main photo + title
 // The reading code below is copied from tgsync/index.ts - keep the two in step.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -121,6 +124,36 @@ async function cnMatch(out: Record<string, unknown>, name: string, num: string) 
   return out;
 }
 
+const CAROUSELL_RE = /^https:\/\/(www\.)?carousell\.(sg|com\.my|com\.hk|ph|com)\/p\/[A-Za-z0-9._~%-]+\/?$/;
+const unhtml = (s: string) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+const meta = (html: string, prop: string) => { const m = html.match(new RegExp(`<meta[^>]*content="([^"]*)"[^>]*(?:property|name)="${prop}"`)) || html.match(new RegExp(`<meta[^>]*(?:property|name)="${prop}"[^>]*content="([^"]*)"`)); return m ? unhtml(m[1]) : ""; };
+async function fromCarousell(url: string, uid: string) {
+  const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; JankMarketSG link preview)" }, signal: AbortSignal.timeout(15000) });
+  if (r.status === 404 || r.status === 410) throw new Error("That Carousell listing is sold or removed");
+  if (!r.ok) throw new Error(`Carousell didn't answer (${r.status}) - try again, or add a photo instead`);
+  const html = await r.text(), title = meta(html, "og:title"), desc = meta(html, "og:description"), og = meta(html, "og:image");
+  if (!title || !/^https:\/\/media\.karousell\.com\//.test(og)) throw new Error("Couldn't read that listing - add a photo instead");
+  const price = (desc.match(/^S\$\s*([\d,]+(?:\.\d{1,2})?)/) || [])[1];
+  // the listing's own photos: the preview image plus its full-size siblings (same upload), main photo first
+  const prefix = og.replace(/_[0-9a-f]{6,}$/i, "_"), esc = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const full = [...new Set([...html.matchAll(new RegExp(`${esc}[0-9a-f]{6,}_progressive`, "gi"))].map(m => m[0]))];
+  const main = full.find(u => u.startsWith(og)) || og, srcs = [main, ...full.filter(u => u !== main)].slice(0, 4);
+  const id = (url.match(/-(\d{6,})\/?$/) || [])[1] || String(Date.now());
+  const photos: string[] = []; let first: { bytes: ArrayBuffer; mime: string } | null = null;
+  for (const [i, src] of srcs.entries()) {
+    try {
+      const img = await fetch(src, { signal: AbortSignal.timeout(15000) }); if (!img.ok) continue;
+      const bytes = await img.arrayBuffer(), mime = img.headers.get("content-type") || "image/jpeg"; if (bytes.byteLength > 8e6) continue;
+      if (!first) first = { bytes, mime };
+      const path = `carousell/${uid}/${id}-${i}.jpg`;
+      const { error } = await admin.storage.from("photos").upload(path, bytes, { contentType: mime, upsert: true });
+      if (!error) photos.push(admin.storage.from("photos").getPublicUrl(path).data.publicUrl);
+    } catch { /* skip that photo */ }
+  }
+  if (!first) throw new Error("Couldn't load the listing's photos - add a photo instead");
+  return { first, listing: { url, title, price: price ? +price.replace(/,/g, "") : null, description: desc.replace(/^S\$[^|]*\|\s*/, "").slice(0, 600), photos } };
+}
+
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -130,6 +163,17 @@ Deno.serve(async req => {
   const { count } = await admin.from("card_reads").select("id", { count: "exact", head: true }).eq("user_id", uid).gte("at", since);
   if ((count ?? 0) >= PER_DAY) return json({ error: `That's ${PER_DAY} photo reads today - fill this one in by hand or try again tomorrow` }, 429);
   const b = await req.json().catch(() => ({}));
+  if (b.carousell) {
+    const url = String(b.carousell).trim().replace(/[?#].*$/, "");
+    if (!CAROUSELL_RE.test(url)) return json({ error: "That doesn't look like a Carousell listing link (carousell.sg/p/...)" }, 400);
+    await admin.from("card_reads").insert({ user_id: uid });
+    try {
+      const { first, listing } = await fromCarousell(url, uid);
+      const ai = await readCard(first.bytes, first.mime, `${listing.title}\n${listing.description}`);
+      if (!ai) return json({ error: "Photo reading isn't set up" }, 503);
+      return json({ ...ai, listing });
+    } catch (e) { return json({ error: String((e as Error).message || e) }, 422); }
+  }
   const m = String(b.image || "").match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
   if (!m || m[2].length > 6_000_000) return json({ error: "Send one photo (JPEG, PNG or WebP, under ~4 MB)" }, 400);
   await admin.from("card_reads").insert({ user_id: uid });
