@@ -169,7 +169,7 @@ dialog.qvmode #mTitle{font-size:13px;letter-spacing:.06em;text-transform:upperca
 .qvpricebox{display:flex;flex-direction:column;gap:0;padding:10px 12px;border-radius:12px;background:var(--acc2)}
 .qvprice{font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--acc)}
 .qvnotes{margin:0;white-space:pre-wrap}
-.qvadd{padding:10px 14px;font-size:14.5px}.qvhint{margin:6px 2px 0;opacity:.75}
+.qvadd{padding:10px 14px;font-size:14.5px}.pnoimg{display:block;width:100%;aspect-ratio:5/7;border-radius:6px;background:var(--soft,rgba(127,127,127,.12))}.qvhint{margin:6px 2px 0;opacity:.75}
 .qvoffer{display:flex;flex-direction:column;gap:7px;padding:11px 12px;border:1.5px dashed color-mix(in srgb,var(--acc) 55%,var(--line));border-radius:12px}
 .qvoffer label{font-weight:700;font-size:13px}.qvmine{font-size:13px;color:var(--mut)}
 .qvoffrow{display:flex;gap:6px;align-items:center}.qvoffrow input{min-width:0}.qvoffrow #qvO{flex:1;font-weight:700;font-size:16px}.qvoffrow #qvQ{width:60px;flex:none}
@@ -3507,13 +3507,16 @@ function viewSell() {
 function sellOne(el) {
   let picked = null, pp = null;
   el.innerHTML = `<div class="panel">
-    <div class="field"><label for="cs">Find the card (English database)</label><input type="search" id="cs" placeholder="Type a card name, e.g. buddy-buddy poffin"></div>
+    <div class="field"><label for="cs">Find the card</label>
+      <div class="row" style="gap:8px;align-items:center;flex-wrap:nowrap"><input type="search" id="cs" placeholder="Type the English name, e.g. raikou or buddy-buddy poffin" autocomplete="off" style="flex:1">
+        <span class="scond" id="csl" role="group" aria-label="Search languages" style="margin:0;flex-wrap:nowrap">${[["en", "EN"], ["ja", "JP"], ["zh-cn", "CN"]].map(([k, t], i) => `<button type="button" data-csl="${k}" class="${i ? "" : "on"}" title="${t === "EN" ? "English" : t === "JP" ? "Japanese" : "Chinese (Simplified)"} cards">${t}</button>`).join("")}</span></div>
+      <p class="hint" style="margin:4px 0 0">Japanese and Chinese cards are found by their English name too.</p></div>
     <div class="results" id="cr"></div>
     <div class="row">
-      <div class="field"><label for="n">Card name *</label><input type="text" id="n" maxlength="120"></div>
-      <div class="field"><label for="sn">Set</label><input type="text" id="sn" maxlength="80"></div>
-      <div class="field" style="flex:0 1 110px"><label for="sc">Set code</label><input type="text" id="sc" maxlength="12" placeholder="TEF"></div>
-      <div class="field" style="flex:0 1 100px"><label for="no">Number</label><input type="text" id="no" maxlength="16"></div></div>
+      <div class="field"><label for="n">Pokémon / card *</label><input type="text" id="n" name="pkm-title" maxlength="120" autocomplete="off" data-lpignore="true" data-1p-ignore></div>
+      <div class="field"><label for="sn">Set</label><input type="text" id="sn" name="pkm-set" maxlength="80" autocomplete="off"></div>
+      <div class="field" style="flex:0 1 110px"><label for="sc">Set code</label><input type="text" id="sc" name="pkm-setcode" maxlength="12" placeholder="TEF" autocomplete="off"></div>
+      <div class="field" style="flex:0 1 100px"><label for="no">No. in set</label><input type="text" id="no" name="pkm-setno" maxlength="16" autocomplete="off" inputmode="text" data-lpignore="true" data-1p-ignore></div></div>
     <div class="row">
       <div class="field"><label for="lg">Language</label><select id="lg">${LANGS.map(x => `<option>${x}</option>`).join("")}</select></div>
       <div class="field"><label for="co">Condition</label><select id="co">${CONDS.map(x => `<option>${x}</option>`).join("")}</select></div>
@@ -3531,23 +3534,30 @@ function sellOne(el) {
     $$("[data-f]", el).forEach(b => b.onclick = () => $("#pr").value = Math.max(0.05, Math.round(s * +b.dataset.f * 20) / 20).toFixed(2));
   };
   $("#va").onchange = setMarket;
+  const csLangs = () => $$("[data-csl].on", el).map(b => b.dataset.csl);
+  $$("[data-csl]", el).forEach(b => b.onclick = () => { b.classList.toggle("on"); if (!csLangs().length) b.classList.add("on"); $("#cs").dispatchEvent(new Event("input")); });
   $("#cs").oninput = debounce(async e => {
     const q = e.target.value.trim(); const box = $("#cr");
     if (q.length < 2) { box.innerHTML = ""; return; }
     box.innerHTML = `<div class="small">Searching…</div>`;
     try {
-      const cards = await CardDB.search(q);
-      box.innerHTML = cards.length ? cards.map((c, i) => `<div class="pick" data-i="${i}" tabindex="0"><img loading="lazy" src="${esc(c.images?.small || "")}" alt="">${esc(c.name)}<br><span class="small">${esc(c.set?.ptcgoCode || c.set?.name || "")} ${esc(c.number)}</span></div>`).join("")
+      const langs = csLangs(), other = langs.filter(l => l !== "en");
+      const [en, rest] = await Promise.all([langs.includes("en") ? CardDB.search(q) : [], other.length ? cardsAnyLang(q, other).catch(() => []) : []]);
+      const cards = [...en.map(c => ({ ...c, L: "EN" })), ...rest].slice(0, 60);
+      box.innerHTML = cards.length ? cards.map((c, i) => `<div class="pick" data-i="${i}" tabindex="0">${c.images?.small ? `<img loading="lazy" src="${esc(c.images.small)}" data-alt="${esc((c.imgAlt || []).join("|"))}" onerror="this.onerror=null;this.style.visibility='hidden'" alt="">` : `<span class="pnoimg" aria-hidden="true"></span>`}${esc(c.name)}<br><span class="small">${c.L && c.L !== "EN" ? `<b>${esc(c.L)}</b> ` : ""}${esc(c.set?.ptcgoCode || c.set?.name || "")} ${esc(c.number)}</span></div>`).join("")
         : `<div class="small">No match — fill in the fields by hand.</div>`;
       $$(".pick", box).forEach(p => p.onclick = p.onkeydown = ev => {
         if (ev.type === "keydown" && ev.key !== "Enter") return;
         picked = cards[+p.dataset.i]; $$(".pick", box).forEach(x => x.classList.toggle("on", x === p));
-        $("#n").value = picked.name; $("#sn").value = picked.set?.name || ""; $("#sc").value = picked.set?.ptcgoCode || ""; $("#no").value = picked.number || ""; $("#lg").value = "EN";
+        // Japanese / Chinese results carry their own-language name; buyers search in English, so use the English one
+        const enName = /[^\x00-\x7F]/.test(picked.name || "") ? (en.map(c => c.name).filter(n => norm(n).includes(norm(q))).sort((a, b) => a.length - b.length)[0] || q.replace(/\b\w/g, m => m.toUpperCase())) : picked.name;
+        $("#n").value = enName; $("#sn").value = picked.set?.name || ""; $("#sc").value = picked.set?.ptcgoCode || ""; $("#no").value = picked.number || ""; $("#lg").value = picked.L || "EN";
+        if (!$("#sc").value && picked.set?.id) CardDB.sets().then(ss => { const s = ss.find(x => x.id === picked?.set?.id); if (s?.ptcgoCode && !$("#sc").value) $("#sc").value = s.ptcgoCode; }).catch(() => {});   // new sets: the card has no code yet, its set does
         setMarket();
       });
     } catch (err) { box.innerHTML = `<div class="small">Card search unavailable (${esc(err.message)}) — fill in the fields by hand.</div>`; }
   }, 400);
-  $("#n").oninput = () => { if (picked && $("#n").value !== picked.name) { picked = null; setMarket(); } };
+  $("#n").oninput = () => { if (picked && !picked.dex && $("#n").value !== picked.name) { picked = null; setMarket(); } };
   pp = photoPicker($("#phs"));
   $("#sub").onclick = async () => {
     const row = { card_name: $("#n").value.trim(), set_name: $("#sn").value.trim(), set_code: $("#sc").value.trim().toUpperCase(), card_number: $("#no").value.trim(),
