@@ -374,7 +374,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
   .filters>select,.filters>input[type=number]{flex:1 1 calc(50% - 4px)}
 }
 
-/* ===== listing layouts: cards (default) / compact / list ===== */
+/* ===== listing layouts: cards (default) / list ===== */
 .qrow{display:flex;align-items:center;gap:10px;margin:-4px 0 14px}
 .qrow .quick{flex:1 1 auto;margin:0;min-width:0}
 .lay{display:inline-flex;flex:none;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
@@ -434,25 +434,9 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .bulk label{display:flex;gap:6px;align-items:center;font-weight:700;margin:0}
 .tbl input[type=checkbox],.bulk input[type=checkbox]{width:17px;height:17px;accent-color:var(--acc)}
 /* ===== extra layouts ===== */
-/* compact: small tiles, many per row */
-:root[data-lay=compact] #grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
-:root[data-lay=compact] .lcard{border-radius:12px}
-:root[data-lay=compact] .lcard .img{padding:5px}
-:root[data-lay=compact] .ov .chip{font-size:10px;padding:1px 5px}
-:root[data-lay=compact] .lcard .body{padding:6px 8px 8px;gap:0}
-:root[data-lay=compact] .lcard .name{font-size:12.5px;min-height:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-:root[data-lay=compact] .lcard .meta{font-size:11px}
-:root[data-lay=compact] .lcard .price{font-size:15px;margin-top:3px}
-:root[data-lay=compact] .lcard .mk,:root[data-lay=compact] .lcard .note,:root[data-lay=compact] .seller .sa,:root[data-lay=compact] .seller .chev,:root[data-lay=compact] [data-report]{display:none}
-:root[data-lay=compact] .lcard .foot{padding-top:5px;gap:5px}
-:root[data-lay=compact] .lcard .seller{background:none;border:none;padding:0;font-size:11px}
-:root[data-lay=compact] .lcard .seller .av{width:18px;height:18px;font-size:9px}
-:root[data-lay=compact] .lcard .actions .btn.pri{padding:5px 8px;font-size:12px}
 @media (max-width:640px){
   .lay{overflow-x:auto;max-width:100%;scrollbar-width:none}.lay::-webkit-scrollbar{display:none}
   .lay button{padding:6px 9px}
-  :root[data-lay=compact] #grid{grid-template-columns:repeat(3,1fr);gap:6px}
-  :root[data-lay=compact] .lcard .seller{display:none}
   .selbar{left:10px;right:10px;transform:none;bottom:calc(78px + env(safe-area-inset-bottom));justify-content:space-between;padding-left:12px}
   .selbar #selAll{display:none}
 }
@@ -477,7 +461,6 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .lcard .actions .btn{white-space:nowrap}
 .lcard .actions [data-offer]{flex:0 0 auto;padding-left:9px;padding-right:9px}
 .lcard .actions [data-report]{flex:0 0 28px!important;padding-left:0;padding-right:0}
-:root[data-lay=compact] [data-offer]{display:none}
 .oprice{margin:6px 0 2px}
 .chip.ost-open,.chip.ost-countered{background:var(--warnbg);color:var(--warn)}
 .chip.ost-accepted{background:var(--okbg);color:var(--ok)}
@@ -511,6 +494,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .lcard.v .vact .btn{white-space:nowrap}
 .lcard.v .vact .btn.pri{flex:1}
 .lcard.v .vact [data-report]{flex:0 0 28px;padding-left:0;padding-right:0}
+.lcard.v .vact,.lcard .actions{padding-right:6px}   /* keep the report flag off the card edge */
 .lcard.v .vrow{display:flex;align-items:center;gap:8px}
 .lcard.v .deal{position:absolute;top:8px;right:8px;z-index:1}
 .lcard.v .vseller{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--ink);text-decoration:none;min-width:0}
@@ -518,18 +502,6 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .lcard.v .vseller .av{margin:0}
 /* marketplace */
 /* designs in the Compact layout: same card, smaller */
-:root[data-lay=compact] .lcard.v .vb{padding:6px 8px 8px;gap:1px}
-:root[data-lay=compact] .lcard.v .vname{font-size:12.5px}
-:root[data-lay=compact] .lcard.v .vmeta,:root[data-lay=compact] .lcard.v .vseller{font-size:11px}
-:root[data-lay=compact] .lcard.v .vprice{font-size:15px}
-:root[data-lay=compact] .lcard.v .vimg img{padding:4px}
-:root[data-lay=compact] .lcard.v .vact{padding-top:5px}:root[data-lay=compact] .lcard.v [data-report]{display:none}
-:root[data-lay=compact] .lcard.v .vact .btn{padding:4px 8px;font-size:12px}
-:root[data-lay=compact] .v-market .vtop{padding:6px 8px}:root[data-lay=compact] .v-market .vago,:root[data-lay=compact] .v-market .vtags{display:none}
-:root[data-lay=compact] .v-market .vimg{margin:0 6px}
-:root[data-lay=compact] .v-slab .vlabel{margin:6px 6px 0;padding:5px 6px}:root[data-lay=compact] .v-slab .vgrade{font-size:13px;padding:3px 4px}:root[data-lay=compact] .v-slab .vimg{margin:6px}
-:root[data-lay=compact] .v-overlay .vfade{padding:28px 8px 8px}:root[data-lay=compact] .v-overlay .vav{display:none}
-:root[data-lay=compact] .v-tag .vtag{font-size:13px;left:6px;bottom:6px;padding:3px 9px 3px 13px}
 /* designs in the List layout: the same design laid out as a row */
 :root[data-lay=list] .lcard.v{flex-direction:row;align-items:stretch}
 :root[data-lay=list] .lcard.v .vimg{flex:0 0 84px;aspect-ratio:auto;min-height:116px;margin:6px;border-radius:8px}
@@ -3095,7 +3067,7 @@ function reportDialog(l) {
    Browse
    ========================================================================== */
 const ICON_SEARCH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
-const LAYOUTS = [["cards", "Cards", "▦"], ["compact", "Compact", "▪"], ["list", "List", "☰"]];
+const LAYOUTS = [["cards", "Cards", "▦"], ["list", "List", "☰"]];
 let LAY = "cards"; try { LAY = localStorage.getItem("jm_layout") || "cards"; } catch {}
 if (!LAYOUTS.some(x => x[0] === LAY)) LAY = "cards";
 document.documentElement.dataset.lay = LAY;
