@@ -27,16 +27,17 @@ const TOOL = { name: "report_card", description: "Report which Pokemon TCG card 
   rarity: { type: "string", description: "rarity printed or recognisable, e.g. AR, SAR, SR, UR, IR, SIR, RR, Holo; empty if unsure" },
   variant: { type: "string", description: "Normal, Holo, Reverse Holo, or empty" },
   graded: { type: "string", description: "grade if slabbed, e.g. 'PSA 10'; empty otherwise" },
-  confidence: { type: "number", description: "0 to 1: how sure you are of BOTH the card name and the number" } },
+  confidence: { type: "number", description: "0 to 1: how sure you are of BOTH the card name and the number" },
+  summary: { type: "string", description: "Only when the caption is a seller's listing description: under 200 characters for buyers, in plain words - the card's condition/flaws, grading, how it's protected, meet-up spots or delivery. Leave out prices, phone numbers, usernames, links, payment details, refund disclaimers and hashtags. Empty if the caption says nothing useful." } },
   required: ["is_card", "card_name", "number", "set_code", "lang", "confidence"] } };
 const PROMPT = "Identify the single Pokemon TCG card in this sales photo (ignore sleeves, hands, toploaders, price stickers). Read the printed name, the collector number and the set code at the bottom of the card.";
 const b64 = (buf: ArrayBuffer) => { let s = ""; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
-async function readCard(bytes: ArrayBuffer, mime: string, caption: string) {
+async function readCard(bytes: ArrayBuffer, mime: string, caption: string, maxCaption = 500) {
   if (!KEY) return null;
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 500, tools: [TOOL], tool_choice: { type: "tool", name: TOOL.name }, messages: [{ role: "user", content: [
       { type: "image", source: { type: "base64", media_type: /png|webp/.test(mime) ? mime : "image/jpeg", data: b64(bytes) } },
-      { type: "text", text: `${PROMPT}\nThe seller's caption (may name the card): ${caption.slice(0, 500) || "(none)"}` }] }] }) });
+      { type: "text", text: `${PROMPT}\nThe seller's caption (may name the card): ${caption.slice(0, maxCaption) || "(none)"}` }] }] }) });
   const j = await r.json(); if (!r.ok) return { error: j?.error?.message || `AI ${r.status}` };
   const use = (j.content || []).find((c: { type: string }) => c.type === "tool_use");
   if (!use?.input) return { error: "AI gave no reading" };
@@ -196,7 +197,7 @@ async function fromCarousell(url: string, uid: string) {
     } catch { /* skip that photo */ }
   }
   if (!first) throw new Error("Couldn't load the listing's photos - add a photo instead");
-  return { first, listing: { url, title, price: price ? +price.replace(/,/g, "") : null, description: desc.replace(/^S\$[^|]*\|\s*/, "").slice(0, 600), photos, seller } };
+  return { first, listing: { url, title, price: price ? +price.replace(/,/g, "") : null, description: desc.replace(/^S\$[^|]*\|\s*/, "").slice(0, 2000), photos, seller } };
 }
 
 Deno.serve(async req => {
@@ -219,7 +220,8 @@ Deno.serve(async req => {
     await admin.from("card_reads").insert({ user_id: uid });
     try {
       const { first, listing } = await fromCarousell(url, uid);
-      const ai = await readCard(first.bytes, first.mime, `${listing.title}\n${listing.description}`);
+      const ai = await readCard(first.bytes, first.mime, `${listing.title}\n${listing.description}`, 2100);
+      if (ai && !("error" in ai)) ai.summary = String(ai.summary || "").replace(/\s+/g, " ").trim().slice(0, 240);
       if (!ai) return json({ error: "Photo reading isn't set up" }, 503);
       return json({ ...ai, listing });
     } catch (e) { return json({ error: String((e as Error).message || e) }, 422); }

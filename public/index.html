@@ -1661,7 +1661,7 @@ function DemoBackend() {
     async rereadImports() { return { ok: true, reread: 0, ai: false }; },
     async checkClaims() { return { ok: true, claims: { checked: (db.import_inbox || []).length, sold: 0, pending: 0 } }; },
     async publishCarousell(url, row) { const seller = "demo_seller"; await this.create(S.user.id, [{ ...row, notes: `Carousell seller: @${seller}${row.notes ? ` · ${row.notes}` : ""}`, source: "carousell", source_url: url, source_name: `@${seller}` }]); return { seller }; },
-    async readCarousell(url) { return { ...(await this.readCardPhoto()), listing: { url, title: "Pikachu ex 057/191 SSP", price: 12, description: "Pack fresh, binder kept", photos: [] } }; },
+    async readCarousell(url) { return { ...(await this.readCardPhoto()), summary: "Binder condition, slight whites (see photos). Meet-up at Woodlands MRT.", listing: { url, title: "Pikachu ex 057/191 SSP", price: 12, description: "Pack fresh, binder kept", photos: [] } }; },
     async readCardPhoto() { return { is_card: true, card_name: "Pikachu ex", number: "057/191", set_code: "SSP", lang: "EN", confidence: 0.95, match: { id: "sv8-57", name: "Pikachu ex", number: "57", set_name: "Surging Sparks", set_code: "SSP", lang: "EN" } }; },
     async publishImport(id, row) { const it = (db.import_inbox || []).find(x => x.id === id); await this.create(S.user.id, [{ ...row, source: it.source, source_url: it.source_url, source_name: it.source_name }]); it.status = "published"; save(); return { ok: true }; },
     async unlistImport(id) { const it = (db.import_inbox || []).find(x => x.id === id); if (it) { it.status = "skipped"; it.auto = false; save(); } return { ok: true }; },
@@ -3621,6 +3621,7 @@ function sellOne(el) {
         try { ai = await S.be.readCarousell(cu); } catch (e) { if (!ph) throw e; }   // listing unreadable: fall back to the seller's own photo if they added one
         const L = ai?.listing;
         if (L) { if (L.photos?.length) pp.add(L.photos); if (L.price != null && $("#pr").value === "") $("#pr").value = (+L.price).toFixed(2); }
+        if (ai?.summary && !$("#nt").value.trim()) $("#nt").value = ai.summary;   // short version of their Carousell description - editable before listing
       }
       if (!ai) {
         const blob = ph.blob || await (await fetch(ph.url)).blob(), small = await shrink(blob, 1200);
