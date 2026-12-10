@@ -1661,7 +1661,7 @@ function DemoBackend() {
     async rereadImports() { return { ok: true, reread: 0, ai: false }; },
     async checkClaims() { return { ok: true, claims: { checked: (db.import_inbox || []).length, sold: 0, pending: 0 } }; },
     async publishCarousell(url, row) { const seller = "demo_seller"; await this.create(S.user.id, [{ ...row, notes: `Carousell seller: @${seller}${row.notes ? ` · ${row.notes}` : ""}`, source: "carousell", source_url: url, source_name: `@${seller}` }]); return { seller }; },
-    async readCarousell(url) { return { ...(await this.readCardPhoto()), summary: "Binder condition, slight whites (see photos). Meet-up at Woodlands MRT.", listing: { url, title: "Pikachu ex 057/191 SSP", price: 12, description: "Pack fresh, binder kept", photos: [] } }; },
+    async readCarousell(url) { return { ...(await this.readCardPhoto()), summary: "Binder condition, slight whites (see photos). Meet-up at Woodlands MRT.", condition: "LP", listing: { url, title: "Pikachu ex 057/191 SSP", price: 12, description: "Pack fresh, binder kept", photos: [] } }; },
     async readCardPhoto() { return { is_card: true, card_name: "Pikachu ex", number: "057/191", set_code: "SSP", lang: "EN", confidence: 0.95, match: { id: "sv8-57", name: "Pikachu ex", number: "57", set_name: "Surging Sparks", set_code: "SSP", lang: "EN" } }; },
     async publishImport(id, row) { const it = (db.import_inbox || []).find(x => x.id === id); await this.create(S.user.id, [{ ...row, source: it.source, source_url: it.source_url, source_name: it.source_name }]); it.status = "published"; save(); return { ok: true }; },
     async unlistImport(id) { const it = (db.import_inbox || []).find(x => x.id === id); if (it) { it.status = "skipped"; it.auto = false; save(); } return { ok: true }; },
@@ -2013,7 +2013,7 @@ async function renderImports(body) {
             <div class="field" style="flex:1 1 70px"><label>No.</label><input type="text" data-f="card_number" placeholder="7"></div></div>
           <div class="imfind"></div>
           <div class="row" style="gap:6px;align-items:flex-end"><div class="field" style="flex:1 1 80px"><label>Lang</label><select data-f="lang">${LANGS.map(x => `<option>${x}</option>`).join("")}</select></div>
-            <div class="field" style="flex:1 1 80px"><label>Cond.</label><select data-f="condition">${CONDS.map(x => `<option>${x}</option>`).join("")}</select></div>
+            <div class="field" style="flex:1 1 80px"><label>Cond.</label><select data-f="condition">${CONDS.map(x => `<option ${it.ai?.condition === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
             <div class="field" style="flex:1 1 90px"><label>Price S$</label><input type="number" step="0.05" data-f="price" value="${it.price ?? ""}"></div>
             <div class="field" style="flex:1 1 60px"><label>Qty</label><input type="number" min="1" data-f="qty" value="${it.qty || 1}"></div></div>
           <div class="cbtns"><button class="btn sm pri" data-pub>Publish</button><button class="btn sm ghost" data-skip>Skip</button></div></div>`;
@@ -3634,6 +3634,7 @@ function sellOne(el) {
       $("#n").value = m.name || ai.card_name || ""; $("#sn").value = m.set_name || ai.set_hint || ""; $("#sc").value = [m.set_code, ai.set_code].find(x => SETCODE_OK(x)) || ""; $("#no").value = num;
       if (LANGS.includes(m.lang || ai.lang)) $("#lg").value = m.lang || ai.lang;
       if (ai.variant && VARIANTS.includes(ai.variant)) $("#va").value = ai.variant;
+      if (CONDS.includes(ai.condition)) $("#co").value = ai.condition;
       picked = m.id ? { id: m.id, name: $("#n").value, number: num, set: { name: m.set_name, ptcgoCode: m.set_code }, images: { small: m.image || "" }, supertype: m.supertype, regulationMark: m.regulationMark, L: m.lang || ai.lang, dex: true } : null;
       msg.textContent = m.id ? `Found it: ${$("#n").value} · ${m.set_name || ""} ${num} (${Math.round((+ai.confidence || 0) * 100)}% sure). Check the details, then set your price.`
         : `Read as ${ai.card_name || "?"} ${ai.number || ""} - couldn't confirm it in a card database, so please double-check.`;

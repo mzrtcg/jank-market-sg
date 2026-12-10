@@ -41,9 +41,10 @@ const TOOL = { name: "report_card", description: "Report which Pokemon TCG card 
   rarity: { type: "string", description: "rarity printed or recognisable, e.g. AR, SAR, SR, UR, IR, SIR, RR, Holo; empty if unsure" },
   variant: { type: "string", description: "Normal, Holo, Reverse Holo, or empty" },
   graded: { type: "string", description: "grade if slabbed, e.g. 'PSA 10'; empty otherwise" },
+  condition: { type: "string", enum: ["NM", "LP", "MP", "HP", "DMG", ""], description: "card condition. Go by the seller's own words first: mint / pack fresh / straight to sleeve / NM = NM; LP / light play / lightly played / binder condition / slight or minor whitening / small edge wear = LP; MP / moderately played / visible whitening or scratches = MP; HP / heavily played = HP; damaged / crease / bend / water damage = DMG. If the text says nothing, judge from the photo only when wear is clearly visible; a graded slab = NM. Empty if you can't tell." },
   confidence: { type: "number", description: "0 to 1: how sure you are of BOTH the card name and the number" } },
   required: ["is_card", "card_name", "number", "set_code", "lang", "confidence"] } };
-const PROMPT = "Identify the single Pokemon TCG card in this sales photo (ignore sleeves, hands, toploaders, price stickers). Read the printed name, the collector number and the set code at the bottom of the card.";
+const PROMPT = "Identify the single Pokemon TCG card in this sales photo (ignore sleeves, hands, toploaders, price stickers). Read the printed name, the collector number and the set code at the bottom of the card. Also give the condition - from the seller's words if they describe it, otherwise only from clearly visible wear.";
 const b64 = (buf: ArrayBuffer) => { let s = ""; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 async function readCard(bytes: ArrayBuffer, mime: string, caption: string) {
   if (!KEY) return null;
@@ -221,7 +222,7 @@ async function publishItem(it: Item, f?: Record<string, any>, auto = false) {
     card_number: clean(pick("card_number", mt.number || String(ai.number || "").split("/")[0].replace(/^0+(?=\d)/, "")), 16),
     set_name: clean(pick("set_name", mt.set_name || ai.set_hint), 80), ext_card_id: clean(pick("ext_card_id", mt.id), 40),
     lang: (x => ["EN", "JP", "CN", "KR", "OTHER"].includes(x) ? x : "EN")(String(pick("lang", mt.lang || ai.lang || "EN"))),
-    condition: (x => ["NM", "LP", "MP", "HP", "DMG"].includes(x) ? x : "NM")(String(pick("condition", "NM"))),
+    condition: (x => ["NM", "LP", "MP", "HP", "DMG"].includes(x) ? x : "NM")(String(pick("condition", ai.condition || "NM"))),
     variant: clean(pick("variant", ai.variant || "Normal"), 30) || "Normal", price: Math.max(0, Math.min(100000, +pick("price", it.price) || 0)),
     qty: Math.max(1, Math.min(999, +pick("qty", it.qty || 1) || 1)), image_url: imgs[0] || (/^https:\/\//.test(mt.image || "") ? mt.image : null), photos: imgs,
     notes: clean([it.text, ai.graded].filter(Boolean).join(" · "), 280),
