@@ -221,3 +221,8 @@ Sellers can add up to **4 photos** per listing (front, back, close-ups, high-qua
 - **Browse:** the condition filter is a multi-select. Tick any mix of NM, LP, MP, HP and DMG.
 - **Basket:** "Add to message" is now "Add to basket". The basket gathers cards by seller so you can message each one in one go. There is still no payment on the site.
 - **Imports:** each channel has a ✕ to remove it. Fetch latest explains when a source is a Telegram group or has no public preview. 🤖 Read photos also re-checks earlier readings against TCGdex when pokemontcg.io is down.
+- **Claim checker** (`supabase/claims.sql`, `tgsync?check=1`): every 20 minutes (pg_cron) each imported Telegram post is re-read together with its comments.
+  - **Taken down as sold** when any of these happens: the post is edited to SOLD / $OLD / claimed, the price is struck out, the post is deleted, or a "claim" comment gets a reply like "yours" / "confirmed" / "noted" from someone else.
+  - **Claim pending badge** when a "claim" comment has no reply yet. Those posts are also left out of "Publish all confirmed".
+  - New posts that already say SOLD are never imported.
+  - Moderation → Imports → 🔎 Check claims runs the check straight away.

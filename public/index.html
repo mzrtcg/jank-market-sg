@@ -143,6 +143,8 @@ a.claimb{text-decoration:none;display:inline-flex;align-items:center;justify-con
 .imsrc{display:inline-flex;align-items:stretch}.imsrc>.btn{border-top-right-radius:0;border-bottom-right-radius:0}
 .imdel{border:1px solid var(--line);border-left:0;background:var(--card);color:inherit;border-radius:0 10px 10px 0;padding:0 9px;cursor:pointer;font-size:12px;opacity:.7}.imdel:hover{opacity:1;background:#e0464620;color:#c62828}
 #imAdd{flex:0 0 auto!important;width:auto!important;white-space:nowrap;margin:0!important;align-self:stretch}
+.imclaim{margin:6px 0;padding:7px 10px;border-radius:10px;background:#f5a62322;border:1px solid #f5a62366;font-size:13px;font-weight:700}
+.srcb.s-claim{background:#f5a623;color:#2a1a00;bottom:28px}
 .galb{position:absolute;left:6px;bottom:6px;z-index:3;border:0;border-radius:99px;background:rgba(0,0,0,.68);color:#fff;font-size:11px;font-weight:800;padding:3px 8px 3px 5px;cursor:pointer;line-height:1.2;display:inline-flex;align-items:center;gap:3px}
 .galb .lens{position:static!important;inset:auto!important;width:20px!important;height:20px!important;max-width:none!important;object-fit:contain!important;border-radius:0!important;background:none!important;padding:0!important;transform:none!important;transition:none!important;max-height:none!important;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
 .galb:hover{background:rgba(0,0,0,.85)}
@@ -1579,6 +1581,7 @@ function SupabaseBackend(sb) {
     async removeImportSource(id) { const { error } = await sb.from("import_sources").delete().eq("id", id); if (error) throw error; },
     async inbox(status = "new") { const { data, error } = await sb.from("import_inbox").select("*").eq("status", status).order("posted_at", { ascending: false }).limit(100); if (error) throw error; return data; },
     async setInbox(id, patch) { const { error } = await sb.from("import_inbox").update(patch).eq("id", id); if (error) throw error; },
+    async checkClaims() { const { data, error } = await sb.functions.invoke("tgsync?check=1", { body: {} }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
     async rereadImports() { const { data, error } = await sb.functions.invoke("tgsync?reread=1", { body: {} }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
     async syncTelegram() { const { data, error } = await sb.functions.invoke("tgsync", { body: {} }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
     async feedbackList() { const { data, error } = await sb.from("feedback").select("*").order("created_at", { ascending: false }).limit(300); if (error) throw error; return data; },
@@ -1643,6 +1646,7 @@ function DemoBackend() {
     async inbox(status = "new") { return (db.import_inbox || []).filter(x => x.status === status); },
     async setInbox(id, patch) { Object.assign((db.import_inbox || []).find(x => x.id === id) || {}, patch); save(); },
     async rereadImports() { return { ok: true, reread: 0, ai: false }; },
+    async checkClaims() { return { ok: true, claims: { checked: (db.import_inbox || []).length, sold: 0, pending: 0 } }; },
     async syncTelegram() { db.import_inbox ||= []; if (!db.import_inbox.length) db.import_inbox.push({ id: 1, source: "telegram", source_name: "@cardnestsg", source_url: "https://t.me/cardnestsg/12329", posted_at: new Date().toISOString(), text: "$9\nafew available", price: 9, qty: null, images: [], status: "new",
       ai: { is_card: true, card_name: "Flying Pikachu VMAX", number: "007/025", lang: "EN", confidence: 0.94, match: { id: "cel25-7", name: "Flying Pikachu VMAX", number: "7", set_name: "Celebrations", set_code: "CEL", image: "" } } }); save(); return { ok: true, report: { cardnestsg: { seen: 20, added: 1, skipped: 19 } } }; },
     async sendFeedback(row) { if (String(row.message || "").length < 5) throw new Error("Tell us a bit more (5+ characters)"); db.feedback = db.feedback || []; db.feedback.unshift({ id: Date.now(), created_at: new Date().toISOString(), status: "new", user_id: db.session?.id || null, ...row }); save(); },
@@ -1939,14 +1943,18 @@ async function renderImports(body) {
     body.innerHTML = `<div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
         <div><h2 style="margin:0">Imported listings</h2><p class="small" style="margin:4px 0 0">Pulls the latest priced posts (photo + price) from the channels below. Tag which card it is, then publish - it shows on the site as <b>via Telegram</b> with a <b>Claim on Telegram</b> button to the original post.</p></div>
         <div class="cbtns"><button class="btn pri" id="imSync">↻ Fetch latest</button><button class="btn" id="imRead" title="Ask the AI to read the card in each photo again">🤖 Read photos</button>
-          <button class="btn" id="imPubAll" title="Publish every post the AI matched to an exact card with high confidence">✓ Publish all confirmed</button></div></div>
+          <button class="btn" id="imPubAll" title="Publish every post the AI matched to an exact card with high confidence">✓ Publish all confirmed</button>
+          <button class="btn" id="imCheck" title="Re-read every imported post and its comments for SOLD / $OLD edits and confirmed claims (also runs by itself every 20 minutes)">🔎 Check claims</button></div></div>
       <div class="cbtns mt">${srcs.map(x => `<span class="imsrc"><button class="btn sm ${x.active ? "" : "ghost"}" data-src="${esc(x.id)}" title="${x.active ? "On - click to pause" : "Paused - click to turn on"}">${SOURCES[x.kind]?.icon || ""} @${esc(x.handle)}${x.label ? ` · ${esc(x.label)}` : ""}${x.active ? "" : " (paused)"}</button><button class="imdel" data-srcdel="${esc(x.id)}" title="Remove @${esc(x.handle)}" aria-label="Remove @${esc(x.handle)}">✕</button></span>`).join("")}
         <span class="row" style="gap:6px;flex-wrap:nowrap;align-items:stretch"><input type="text" id="imNew" placeholder="t.me/channel or @channel" style="max-width:200px"><button class="btn sm" id="imAdd">+ Add channel</button></span></div>
       <p class="hint">Only add channels whose owner said yes. Public channels only (no login needed).</p></div>
       <div id="imList">${items.length ? "" : `<div class="empty">Inbox empty. Press <b>Fetch latest</b>.</div>`}</div>`;
     $("#imSync").onclick = async () => { const b = $("#imSync"); b.disabled = true; b.textContent = "Fetching…";
-      try { const r = await S.be.syncTelegram(); const t = Object.entries(r.report || {}).map(([h, x]) => `@${h}: ` + (x.note === "group" ? "is a group, not a channel - can't be read without logging in" : x.note === "no_preview" ? "has no public preview - can't be read" : x.added ? `${x.added} new` : x.seen ? `nothing new (${x.seen} recent posts already in or not priced)` : "0 new")).join(" · "); toast(t || "Done", 5000); renderImports(body); }
+      try { const r = await S.be.syncTelegram(); const t = Object.entries(r.report || {}).map(([h, x]) => `@${h}: ` + (x.note === "group" ? "is a group, not a channel - can't be read without logging in" : x.note === "no_preview" ? "has no public preview - can't be read" : x.added ? `${x.added} new` : x.seen ? `nothing new (${x.seen} recent posts already in or not priced)` : "0 new")).join(" · "); const c = r.claims; toast((t || "Done") + (c?.sold ? ` · ${c.sold} claimed/sold taken down` : "") + (c?.pending ? ` · ${c.pending} claim pending` : ""), 6000); renderImports(body); }
       catch (e) { b.disabled = false; b.textContent = "↻ Fetch latest"; toast(e.message, 6000); } };
+    $("#imCheck").onclick = async () => { const b = $("#imCheck"); b.disabled = true; b.textContent = "Checking…";
+      try { const r = await S.be.checkClaims(); const c = r.claims || {}; toast(`Checked ${c.checked || 0} posts · ${c.sold || 0} claimed/sold taken down · ${c.pending || 0} claim pending`, 6000); renderImports(body); }
+      catch (e) { b.disabled = false; b.textContent = "🔎 Check claims"; toast(e.message, 6000); } };
     $("#imRead").onclick = async () => { const b = $("#imRead"); b.disabled = true; b.textContent = "Reading…";
       try { const r = await S.be.rereadImports(); toast(r.ai ? `Read ${r.reread} photo${r.reread === 1 ? "" : "s"}${r.matched ? ` · matched ${r.matched} more to the card database` : ""}` : "No AI key set yet (Supabase → Edge Functions → Secrets → ANTHROPIC_API_KEY)", 6000); renderImports(body); }
       catch (e) { b.disabled = false; b.textContent = "🤖 Read photos"; toast(e.message, 6000); } };
@@ -1964,7 +1972,7 @@ async function renderImports(body) {
       const card = document.createElement("div"); card.className = "panel modrow imrow"; card.dataset.iid = it.id;
       card.innerHTML = `<div class="imgs">${(it.images || []).map(u => `<img src="${esc(u)}" alt="">`).join("") || `<span class="noimg">No photo</span>`}</div>
         <div class="imform"><div class="small"><a href="${esc(it.source_url)}" target="_blank" rel="noopener">${esc(it.source_name || "")} · post ${esc(it.source_url.split("/").pop())} ↗</a> · ${it.posted_at ? ago(it.posted_at) : ""}</div>
-          <p class="imtext">${esc(it.text || "")}</p>
+          <p class="imtext">${esc(it.text || "")}</p>${it.claim_state === "pending" ? `<div class="imclaim">⚠ Claim pending: ${esc(it.claim_note || "someone commented Claim")}. Probably taken - wait for the next check before publishing.</div>` : ""}
           <div class="row" style="gap:6px;align-items:flex-end"><div class="field" style="flex:2 1 200px"><label>Card</label><div class="row" style="gap:4px;flex-wrap:nowrap"><input type="text" data-f="card_name" placeholder="e.g. Flying Pikachu VMAX"><button class="btn sm" data-find title="Search the card database">🔍</button></div></div>
             <div class="field" style="flex:1 1 80px"><label>Set code</label><input type="text" data-f="set_code" placeholder="CEL"></div>
             <div class="field" style="flex:1 1 70px"><label>No.</label><input type="text" data-f="card_number" placeholder="7"></div></div>
@@ -1988,7 +1996,7 @@ async function renderImports(body) {
           if (mt) card._pick = { id: mt.id, name: mt.name, number: mt.number, set: { name: mt.set_name, ptcgoCode: mt.set_code }, images: { small: mt.image }, supertype: mt.supertype, regulationMark: mt.regulationMark };
           note.innerHTML = mt ? `🤖 <b>${esc(mt.name)}</b> · ${esc(mt.set_name)} ${esc(mt.number)} <span class="chip ok">matched · ${conf}% sure</span>`
             : `🤖 Read as <b>${esc(ai.card_name || "?")}</b>${ai.number ? ` #${esc(ai.number)}` : ""} <span class="chip">${conf}% sure · not confirmed in the card database</span>${ai.graded ? ` · ${esc(ai.graded)}` : ""}`;
-          if (mt && conf >= 80) card.dataset.ready = "1";
+          if (mt && conf >= 80 && it.claim_state !== "pending") card.dataset.ready = "1";
         }
         $(".imform", card).prepend(note);
       }
@@ -2658,7 +2666,7 @@ const srcLabel = l => SOURCES[l.source]?.label || (l.source ? l.source[0].toUppe
 const claimBtn = (l, cls = "btn sm pri") => `<a class="${cls} claimb" href="${esc(l.source_url)}" target="_blank" rel="noopener" title="This listing lives on ${esc(srcLabel(l))}${l.source_name ? ` (${esc(l.source_name)})` : ""} - claim or message the seller there">Claim on ${esc(srcLabel(l))} ↗</a>`;   // listings drawn on screen, for the gallery
 const photosOf = l => [...new Set([...(l.photos || []), l.image_url].filter(Boolean))];
 function galBadge(l) {
-  LSEEN.set(String(l.id), l); const n = photosOf(l).length, src = isExt(l) ? `<span class="srcb s-${esc(l.source)}" title="Listed on ${esc(srcLabel(l))}${l.source_name ? ` by ${esc(l.source_name)}` : ""}">${SOURCES[l.source]?.icon || "↗"} ${esc(srcLabel(l))}</span>` : "";
+  LSEEN.set(String(l.id), l); const n = photosOf(l).length, src = isExt(l) ? `<span class="srcb s-${esc(l.source)}" title="Listed on ${esc(srcLabel(l))}${l.source_name ? ` by ${esc(l.source_name)}` : ""}">${SOURCES[l.source]?.icon || "↗"} ${esc(srcLabel(l))}</span>${l.claim_state === "pending" ? `<span class="srcb s-claim" title="Someone commented Claim on ${esc(srcLabel(l))} - the seller hasn't confirmed yet">⏳ Claim pending</span>` : ""}` : "";
   if (!n) return src;
   return src + `<button type="button" class="galb" data-gal="${esc(l.id)}" title="${n > 1 ? `See all ${n} photos` : "Zoom in"}" aria-label="${n > 1 ? `See all ${n} photos` : "Zoom in"}">${LENS}${n > 1 ? ` ${n}` : ""}</button>`;
 }
@@ -2677,7 +2685,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
       <div class="qvchips"><span class="chip">${esc(l.lang || "EN")}</span><span class="chip">${esc(l.condition || "NM")}</span>${l.variant && l.variant !== "Normal" ? `<span class="chip">${esc(l.variant)}</span>` : ""}${l.playable ? `<span class="chip std">STD</span>` : ""}</div>
       <div class="qvpricebox"><span class="small">Listed at</span><div class="qvprice">${sgd(l.price)}</div>${l.qty > 1 ? `<span class="small">${l.qty} available</span>` : ""}</div>
       ${l.notes ? `<p class="small qvnotes">${esc(l.notes)}</p>` : ""}
-      ${isExt(l) ? `<div class="qvoffer"><span class="small">Listed on <b>${esc(srcLabel(l))}</b>${l.source_name ? ` by <b>${esc(l.source_name)}</b>` : ""}. Claim it or message the seller there.</span></div>${claimBtn(l, "btn pri qvadd")}`
+      ${isExt(l) ? `<div class="qvoffer"><span class="small">Listed on <b>${esc(srcLabel(l))}</b>${l.source_name ? ` by <b>${esc(l.source_name)}</b>` : ""}. Claim it or message the seller there.</span>${l.claim_state === "pending" ? `<span class="small imclaim" style="display:block">⏳ Someone already commented Claim - you may be next in line if it falls through.</span>` : ""}</div>${claimBtn(l, "btn pri qvadd")}`
         : l.seller_id === S.user?.id ? "" : `<button class="btn pri qvadd" id="qvAdd">🧺 Add to basket</button><p class="small qvhint">Gather cards, then message each seller in one go. No payment on the site.</p>`}
       ${isExt(l) ? "" : own ? `<div class="qvoffer qvmine"><span>This is your listing - offers people make on it show up under <a href="#offers">Offers</a></span></div>`
         : `<div class="qvoffer"><label for="qvO">Or make an offer</label>

@@ -4,6 +4,7 @@
 // Photos are copied into our storage (photos/imports/...) because Telegram's image links expire.
 // Each new post's photo is read by Claude Haiku (if ANTHROPIC_API_KEY is set): card name, printed number, set, language,
 // then checked against pokemontcg.io so the admin only has to confirm. ?reread=1 re-reads inbox items with no AI result yet.
+// ?check=1 only re-checks imported posts for claims / SOLD edits (pg_cron runs it every 20 min).
 // Only admins can run it (checked with the caller's own login), or a short-lived run token (x-run-token) for scheduled runs.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -80,6 +81,60 @@ async function matchCard(out: Record<string, unknown>) {
   } catch { /* keep the AI reading */ }
   return out;
 }
+// ---- claim checker: is a Telegram post still for sale? ----
+// SOLD / $OLD / claimed in the post (sellers edit it), a deleted post, or a "claim" comment the seller answered ("yours", "confirmed"...).
+const SOLD_RE = /(\$old|\bs[o0]ld(?:\s*out)?\b|\bclaimed\b|\bno longer available\b|\bunavailable\b|\bout of stock\b|\boos\b)/i;
+const CLAIM_RE = /\b(claim(?:ed|ing)?|dibs|mine|i(?:'| wi)?ll take(?: it)?|take it)\b/i;
+const OK_RE = /\b(yours|confirm(?:ed)?|noted|sold|ok(?:ay|ies)?|done|deal|got it|pm(?:ed)?|dm(?:ed)?|ty|thanks?|will pm|check pm)\b/i;
+const pid = (u: string) => { const m = u.match(/t\.me\/([A-Za-z0-9_]+)\/(\d+)/); return m ? { h: m[1], id: m[2] } : null; };
+async function tgPage(url: string) { const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (JankMarketSG claim check)" }, signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(`telegram ${r.status}`); return r.text(); }
+type Claim = { state: "available" | "pending" | "sold" | "gone"; note: string };
+async function postState(url: string): Promise<Claim | null> {
+  const p = pid(url); if (!p) return null;
+  const post = await tgPage(`https://t.me/${p.h}/${p.id}?embed=1`);
+  if (/tgme_widget_message_error/.test(post) && /not found/i.test(post)) return { state: "gone", note: "Post was deleted from the channel" };
+  const tm = post.match(/class="tgme_widget_message_text js-message_text"[^>]*>([\s\S]*?)<\/div>/), text = tm ? unesc(tm[1]) : "";
+  if (SOLD_RE.test(text)) return { state: "sold", note: `Post now says: "${text.replace(/\s+/g, " ").slice(0, 80)}"` };
+  if (tm && /<(s|del|strike)>[\s\S]*?(\$|&#036;)/i.test(tm[1])) return { state: "sold", note: "Price was struck out in the post" };
+  // comments (the channel's linked discussion)
+  let disc = ""; try { disc = await tgPage(`https://t.me/${p.h}/${p.id}?embed=1&discussion=1&comments_limit=50`); } catch { return { state: "available", note: "" }; }
+  const cs = disc.split("tgme_widget_message_wrap js-widget_message_wrap").slice(1).map(seg => {
+    const id = (seg.match(/data-post-id="(\d+)"/) || [])[1] || "";
+    const who = unesc((seg.match(/tgme_widget_message_author_name"[^>]*>(?:<span[^>]*>)?([^<]+)/) || [])[1] || "");
+    const to = (seg.match(/js-reply_to"\s+data-reply-to="(\d+)"/) || [])[1] || "";
+    const t = seg.match(/class="tgme_widget_message_text js-message_text"[^>]*>([\s\S]*?)<\/div>/);
+    return { id, who, to, text: t ? unesc(t[1]) : "" };
+  }).filter(c => c.id);
+  const ask = (t: string) => /\?\s*$/.test(t);
+  const claims = cs.filter(c => CLAIM_RE.test(c.text) && !ask(c.text) && c.text.length < 60);
+  for (const cl of claims) {
+    const ok = cs.find(c => c.to === cl.id && c.who !== cl.who && OK_RE.test(c.text) && !ask(c.text));
+    if (ok) return { state: "sold", note: `${cl.who || "Someone"} claimed it and ${ok.who || "the seller"} replied "${ok.text.slice(0, 30)}"` };
+  }
+  const said = cs.find(c => SOLD_RE.test(c.text) && !ask(c.text) && !claims.some(cl => cl.who === c.who));
+  if (said) return { state: "sold", note: `${said.who || "Seller"} commented "${said.text.slice(0, 40)}"` };
+  if (claims.length) return { state: "pending", note: `${claims[0].who || "Someone"} commented "${claims[0].text.slice(0, 30)}" - no reply from the seller yet` };
+  return { state: "available", note: "" };
+}
+async function checkClaims() {
+  const out = { checked: 0, sold: 0, pending: 0 };
+  const [{ data: inbox }, { data: live }] = await Promise.all([
+    admin.from("import_inbox").select("id, source_url, claim_state").eq("status", "new").eq("source", "telegram").limit(120),
+    admin.from("listings").select("id, source_url, claim_state").eq("status", "active").eq("source", "telegram").limit(300)]);
+  const jobs: { kind: "inbox" | "listing"; id: number; url: string; was: string | null }[] = [
+    ...(inbox ?? []).map(x => ({ kind: "inbox" as const, id: x.id, url: x.source_url, was: x.claim_state })),
+    ...(live ?? []).map(x => ({ kind: "listing" as const, id: x.id, url: x.source_url, was: x.claim_state }))];
+  for (let i = 0; i < jobs.length; i += 6) await Promise.all(jobs.slice(i, i + 6).map(async j => {
+    let st: Claim | null = null; try { st = await postState(j.url); } catch { return; }   // Telegram hiccup: try again next run
+    if (!st) return; out.checked++;
+    const done = st.state === "sold" || st.state === "gone", now = new Date().toISOString();
+    if (done) out.sold++; else if (st.state === "pending") out.pending++;
+    const claim_state = st.state === "available" ? null : st.state;
+    if (j.kind === "inbox") await admin.from("import_inbox").update({ claim_state, claim_note: st.note || null, checked_at: now, ...(done ? { status: "sold" } : {}) }).eq("id", j.id);
+    else await admin.from("listings").update({ claim_state, source_checked_at: now, ...(done ? { status: "sold" } : {}) }).eq("id", j.id);
+  }));
+  return out;
+}
 const qtyOf = (t: string) => { const m = t.match(/(\d+)\s*(?:pcs|pieces|copies|x\b|available|left)/i); return m ? Math.min(+m[1], 99) : null; };
 
 Deno.serve(async req => {
@@ -95,6 +150,7 @@ Deno.serve(async req => {
   }
   if (!ok) return json({ error: "admins only" }, 403);
   const reread = new URL(req.url).searchParams.get("reread");
+  if (new URL(req.url).searchParams.get("check")) return json({ ok: true, claims: await checkClaims() });   // scheduled every 20 min
   // re-check AI readings that have no card match yet against the card databases (no AI cost)
   const rematch = async () => { const { data: todo } = await admin.from("import_inbox").select("id, ai").eq("status", "new").not("ai", "is", null).limit(60);
     const list = (todo ?? []).filter(x => !x.ai?.error && x.ai?.is_card !== false && !x.ai?.match); let n = 0;
@@ -123,7 +179,7 @@ Deno.serve(async req => {
     const urls = posts.map(p => p.url);
     const { data: have } = await admin.from("import_inbox").select("source_url").in("source_url", urls);
     const known = new Set((have ?? []).map(x => x.source_url));
-    const todo = posts.filter(p => { const ok = !known.has(p.url) && p.images.length && priceOf(p.text) !== null; if (!ok) rep.skipped++; return ok; });   // only new, priced posts with a photo
+    const todo = posts.filter(p => { const ok = !known.has(p.url) && p.images.length && priceOf(p.text) !== null && !SOLD_RE.test(p.text); if (!ok) rep.skipped++; return ok; });   // only new, priced, unsold posts with a photo
     const one = async (p: typeof posts[number]) => {
       const price = priceOf(p.text);
       const stored: string[] = []; let first: { bytes: ArrayBuffer; mime: string } | null = null;
@@ -143,5 +199,6 @@ Deno.serve(async req => {
     };
     for (let i = 0; i < todo.length; i += 5) await Promise.all(todo.slice(i, i + 5).map(one));   // 5 at a time
   }
-  return json({ ok: true, report, ai: !!KEY });
+  const claims = await checkClaims();   // new and old posts: anything claimed or sold since?
+  return json({ ok: true, report, claims, ai: !!KEY });
 });
