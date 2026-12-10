@@ -4,8 +4,8 @@
 // Photos are copied into our storage (photos/imports/...) because Telegram's image links expire.
 // Each new post's photo is read by Claude Haiku (if ANTHROPIC_API_KEY is set): card name, printed number, set, language,
 // then checked against pokemontcg.io so the admin only has to confirm. ?reread=1 re-reads inbox items with no AI result yet.
-// The scheduled run (pg_cron, every 20 min) does all of it: fetch, read, claim check, list the sure ones (>= 90% + matched), ping the admin on Telegram about the rest.
-// ?publish=1 / ?unlist=1: admin actions from the Imports tab. ?check=1 only re-checks imported posts for claims / SOLD edits (pg_cron runs it every 20 min).
+// The scheduled run (pg_cron, every 4 hours) does all of it: fetch, read, claim check, list the sure ones (>= 90% + matched), ping the admin on Telegram about the rest.
+// ?publish=1 / ?unlist=1: admin actions from the Imports tab. ?check=1 only re-checks imported posts for claims / SOLD edits (on demand).
 // Only admins can run it (checked with the caller's own login), or a short-lived run token (x-run-token) for scheduled runs.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
