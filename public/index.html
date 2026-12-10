@@ -178,7 +178,7 @@ dialog.qvmode #mTitle{font-size:13px;letter-spacing:.06em;text-transform:upperca
 .qvpricebox{display:flex;flex-direction:column;gap:0;padding:10px 12px;border-radius:12px;background:var(--acc2)}
 .qvprice{font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--acc)}
 .qvnotes{margin:0;white-space:pre-wrap}
-.qvadd{padding:10px 14px;font-size:14.5px}.pnoimg{display:block;width:100%;aspect-ratio:5/7;border-radius:6px;background:var(--soft,rgba(127,127,127,.12))}.qvhint{margin:6px 2px 0;opacity:.75}
+.qvadd{padding:10px 14px;font-size:14.5px}.seo-static{max-width:760px;line-height:1.6;opacity:.85}.pnoimg{display:block;width:100%;aspect-ratio:5/7;border-radius:6px;background:var(--soft,rgba(127,127,127,.12))}.qvhint{margin:6px 2px 0;opacity:.75}
 .qvoffer{display:flex;flex-direction:column;gap:7px;padding:11px 12px;border:1.5px dashed color-mix(in srgb,var(--acc) 55%,var(--line));border-radius:12px}
 .qvoffer label{font-weight:700;font-size:13px}.qvmine{font-size:13px;color:var(--mut)}
 .qvoffrow{display:flex;gap:6px;align-items:center}.qvoffrow input{min-width:0}.qvoffrow #qvO{flex:1;font-weight:700;font-size:16px}.qvoffrow #qvQ{width:60px;flex:none}
@@ -670,7 +670,19 @@ footer{border-top:1px solid var(--line);padding-top:18px}
   <button class="btn sm ghost" id="themeBtn"></button></div>
 </div></header>
 <div id="banner"></div>
-<main id="app"></main>
+<main id="app"><!-- plain-text version for search engines and tools that don't run JavaScript; the app replaces it on load -->
+<div class="seo-static">
+<h1>Jank Market SG - Pokémon TCG cards from players in Singapore</h1>
+<p>Jank Market SG is a free marketplace for Pokémon Trading Card Game singles in Singapore. Local players and collectors list English, Japanese and Chinese cards - playables, janks, binder pulls, promos and graded slabs. Buyers message sellers directly on Telegram, WhatsApp or Carousell and meet up or arrange delivery. There are no fees and no ads, and the site never holds money or cards.</p>
+<h2>What you can do</h2>
+<ul>
+<li><a href="/sets/">Master set tracker</a>: tick off the cards you own in any English, Japanese or Chinese set, including holos and reverse holos, and see which missing cards locals are selling.</li>
+<li><a href="/sell/">Sell your cards</a>: list single cards for free with photos, or import a whole list or spreadsheet at once.</li>
+<li><a href="/deck/">Build a deck</a>: paste a decklist and see which players in Singapore have the cards you need.</li>
+<li>Claim cards from Singapore Telegram claim channels, gathered in one place.</li>
+</ul>
+<p><a href="/about/">About, safety tips and privacy</a> · <a href="/feedback/">Feedback and suggestions</a></p>
+</div></main>
 <footer id="foot"></footer>
 <div id="tray"><button class="btn pri" id="trayBtn"></button></div>
 <div id="toast" role="status"></div>
