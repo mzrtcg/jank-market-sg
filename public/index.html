@@ -143,6 +143,8 @@ a.claimb{text-decoration:none;display:inline-flex;align-items:center;justify-con
 .imsrc{display:inline-flex;align-items:stretch}.imsrc>.btn{border-top-right-radius:0;border-bottom-right-radius:0}
 .imdel{border:1px solid var(--line);border-left:0;background:var(--card);color:inherit;border-radius:0 10px 10px 0;padding:0 9px;cursor:pointer;font-size:12px;opacity:.7}.imdel:hover{opacity:1;background:#e0464620;color:#c62828}
 #imAdd{flex:0 0 auto!important;width:auto!important;white-space:nowrap;margin:0!important;align-self:stretch}
+.imwhy{margin:6px 0;padding:7px 10px;border-radius:10px;background:var(--soft,rgba(127,127,127,.1));font-size:13px;font-weight:700}
+.imauto{margin-top:10px}.imauto summary{cursor:pointer}.imarow{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.imarow img{width:46px;height:64px;object-fit:cover;border-radius:6px}.imarow>div{flex:1;min-width:0}
 .imclaim{margin:6px 0;padding:7px 10px;border-radius:10px;background:#f5a62322;border:1px solid #f5a62366;font-size:13px;font-weight:700}
 .srcb.s-claim{background:#f5a623;color:#2a1a00;bottom:28px}
 .galb{position:absolute;left:6px;bottom:6px;z-index:3;border:0;border-radius:99px;background:rgba(0,0,0,.68);color:#fff;font-size:11px;font-weight:800;padding:3px 8px 3px 5px;cursor:pointer;line-height:1.2;display:inline-flex;align-items:center;gap:3px}
@@ -1581,6 +1583,9 @@ function SupabaseBackend(sb) {
     async removeImportSource(id) { const { error } = await sb.from("import_sources").delete().eq("id", id); if (error) throw error; },
     async inbox(status = "new") { const { data, error } = await sb.from("import_inbox").select("*").eq("status", status).order("posted_at", { ascending: false }).limit(100); if (error) throw error; return data; },
     async setInbox(id, patch) { const { error } = await sb.from("import_inbox").update(patch).eq("id", id); if (error) throw error; },
+    async publishImport(id, row) { const { data, error } = await sb.functions.invoke("tgsync?publish=1", { body: { id, row } }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
+    async unlistImport(id, back) { const { data, error } = await sb.functions.invoke("tgsync?unlist=1", { body: { id, back } }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
+    async autoListed() { const { data, error } = await sb.from("import_inbox").select("id, source_name, source_url, price, images, ai, agent_note, listing_id, updated:checked_at, posted_at").eq("status", "published").eq("auto", true).order("id", { ascending: false }).limit(30); if (error) throw error; return data; },
     async checkClaims() { const { data, error } = await sb.functions.invoke("tgsync?check=1", { body: {} }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
     async rereadImports() { const { data, error } = await sb.functions.invoke("tgsync?reread=1", { body: {} }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
     async syncTelegram() { const { data, error } = await sb.functions.invoke("tgsync", { body: {} }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
@@ -1647,6 +1652,9 @@ function DemoBackend() {
     async setInbox(id, patch) { Object.assign((db.import_inbox || []).find(x => x.id === id) || {}, patch); save(); },
     async rereadImports() { return { ok: true, reread: 0, ai: false }; },
     async checkClaims() { return { ok: true, claims: { checked: (db.import_inbox || []).length, sold: 0, pending: 0 } }; },
+    async publishImport(id, row) { const it = (db.import_inbox || []).find(x => x.id === id); await this.create(S.user.id, [{ ...row, source: it.source, source_url: it.source_url, source_name: it.source_name }]); it.status = "published"; save(); return { ok: true }; },
+    async unlistImport(id) { const it = (db.import_inbox || []).find(x => x.id === id); if (it) { it.status = "skipped"; it.auto = false; save(); } return { ok: true }; },
+    async autoListed() { return (db.import_inbox || []).filter(x => x.status === "published" && x.auto); },
     async syncTelegram() { db.import_inbox ||= []; if (!db.import_inbox.length) db.import_inbox.push({ id: 1, source: "telegram", source_name: "@cardnestsg", source_url: "https://t.me/cardnestsg/12329", posted_at: new Date().toISOString(), text: "$9\nafew available", price: 9, qty: null, images: [], status: "new",
       ai: { is_card: true, card_name: "Flying Pikachu VMAX", number: "007/025", lang: "EN", confidence: 0.94, match: { id: "cel25-7", name: "Flying Pikachu VMAX", number: "7", set_name: "Celebrations", set_code: "CEL", image: "" } } }); save(); return { ok: true, report: { cardnestsg: { seen: 20, added: 1, skipped: 19 } } }; },
     async sendFeedback(row) { if (String(row.message || "").length < 5) throw new Error("Tell us a bit more (5+ characters)"); db.feedback = db.feedback || []; db.feedback.unshift({ id: Date.now(), created_at: new Date().toISOString(), status: "new", user_id: db.session?.id || null, ...row }); save(); },
@@ -1939,7 +1947,7 @@ const AST = { tab: "queue" };
 async function renderImports(body) {
   body.innerHTML = `<div class="empty">Loading…</div>`;
   try {
-    const [srcs, items] = await Promise.all([S.be.importSources(), S.be.inbox("new")]);
+    const [srcs, items, autos] = await Promise.all([S.be.importSources(), S.be.inbox("new"), S.be.autoListed().catch(() => [])]);
     body.innerHTML = `<div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
         <div><h2 style="margin:0">Imported listings</h2><p class="small" style="margin:4px 0 0">Pulls the latest priced posts (photo + price) from the channels below. Tag which card it is, then publish - it shows on the site as <b>via Telegram</b> with a <b>Claim on Telegram</b> button to the original post.</p></div>
         <div class="cbtns"><button class="btn pri" id="imSync">↻ Fetch latest</button><button class="btn" id="imRead" title="Ask the AI to read the card in each photo again">🤖 Read photos</button>
@@ -1948,15 +1956,22 @@ async function renderImports(body) {
       <div class="cbtns mt">${srcs.map(x => `<span class="imsrc"><button class="btn sm ${x.active ? "" : "ghost"}" data-src="${esc(x.id)}" title="${x.active ? "On - click to pause" : "Paused - click to turn on"}">${SOURCES[x.kind]?.icon || ""} @${esc(x.handle)}${x.label ? ` · ${esc(x.label)}` : ""}${x.active ? "" : " (paused)"}</button><button class="imdel" data-srcdel="${esc(x.id)}" title="Remove @${esc(x.handle)}" aria-label="Remove @${esc(x.handle)}">✕</button></span>`).join("")}
         <span class="row" style="gap:6px;flex-wrap:nowrap;align-items:stretch"><input type="text" id="imNew" placeholder="t.me/channel or @channel" style="max-width:200px"><button class="btn sm" id="imAdd">+ Add channel</button></span></div>
       <p class="hint">Only add channels whose owner said yes. Public channels only (no login needed).</p></div>
-      <div id="imList">${items.length ? "" : `<div class="empty">Inbox empty. Press <b>Fetch latest</b>.</div>`}</div>`;
+      <p class="hint">🤖 The agent checks the channels every 20 minutes. It lists a card by itself when it's at least 90% sure and the card database confirms it, skips anything that isn't a single card, and leaves the rest here for you. Imported cards are listed under the <b>Telegram claims</b> account, not yours.</p>
+      ${autos.length ? `<details class="panel imauto"><summary><b>Listed by the agent</b> · ${autos.length} recent <span class="small">- check them, Undo anything wrong</span></summary>
+        ${autos.map(a => `<div class="imarow" data-aid="${esc(a.id)}">${a.images?.[0] ? `<img src="${esc(a.images[0])}" alt="">` : ""}<div><b>${esc(a.ai?.match?.name || a.ai?.card_name || "?")}</b> <span class="small">${esc(a.ai?.match?.set_name || "")} ${esc(a.ai?.match?.number || "")} · $${esc(a.price)} · ${esc(a.source_name || "")}</span>
+          <div class="small">${esc(a.agent_note || "")} · <a href="${esc(a.source_url)}" target="_blank" rel="noopener">post ↗</a></div></div>
+          <span class="cbtns"><button class="btn sm" data-aback="${esc(a.id)}" title="Take it down and put it back in the inbox to fix">Undo</button><button class="btn sm ghost" data-adel="${esc(a.id)}" title="Take it down for good">Remove</button></span></div>`).join("")}</details>` : ""}
+      <div id="imList">${items.length ? "" : `<div class="empty">Nothing needs you. Press <b>Fetch latest</b> to check now.</div>`}</div>`;
+    $$("[data-aback],[data-adel]", body).forEach(b => b.onclick = async () => { const back = !!b.dataset.aback, id = +(b.dataset.aback || b.dataset.adel);
+      try { await S.be.unlistImport(id, back); toast(back ? "Taken down - it's back in the inbox to fix" : "Taken down"); renderImports(body); } catch (e) { toast(e.message, 6000); } });
     $("#imSync").onclick = async () => { const b = $("#imSync"); b.disabled = true; b.textContent = "Fetching…";
-      try { const r = await S.be.syncTelegram(); const t = Object.entries(r.report || {}).map(([h, x]) => `@${h}: ` + (x.note === "group" ? "is a group, not a channel - can't be read without logging in" : x.note === "no_preview" ? "has no public preview - can't be read" : x.added ? `${x.added} new` : x.seen ? `nothing new (${x.seen} recent posts already in or not priced)` : "0 new")).join(" · "); const c = r.claims; toast((t || "Done") + (c?.sold ? ` · ${c.sold} claimed/sold taken down` : "") + (c?.pending ? ` · ${c.pending} claim pending` : ""), 6000); renderImports(body); }
+      try { const r = await S.be.syncTelegram(); const t = Object.entries(r.report || {}).map(([h, x]) => `@${h}: ` + (x.note === "group" ? "is a group, not a channel - can't be read without logging in" : x.note === "no_preview" ? "has no public preview - can't be read" : x.added ? `${x.added} new` : x.seen ? `nothing new (${x.seen} recent posts already in or not priced)` : "0 new")).join(" · "); const c = r.claims, a = r.auto; toast((t || "Done") + (a?.listed ? ` · agent listed ${a.listed}` : "") + (a?.skipped ? ` · skipped ${a.skipped} non-cards` : "") + (c?.sold ? ` · ${c.sold} claimed/sold taken down` : "") + (c?.pending ? ` · ${c.pending} claim pending` : ""), 7000); renderImports(body); }
       catch (e) { b.disabled = false; b.textContent = "↻ Fetch latest"; toast(e.message, 6000); } };
     $("#imCheck").onclick = async () => { const b = $("#imCheck"); b.disabled = true; b.textContent = "Checking…";
       try { const r = await S.be.checkClaims(); const c = r.claims || {}; toast(`Checked ${c.checked || 0} posts · ${c.sold || 0} claimed/sold taken down · ${c.pending || 0} claim pending`, 6000); renderImports(body); }
       catch (e) { b.disabled = false; b.textContent = "🔎 Check claims"; toast(e.message, 6000); } };
     $("#imRead").onclick = async () => { const b = $("#imRead"); b.disabled = true; b.textContent = "Reading…";
-      try { const r = await S.be.rereadImports(); toast(r.ai ? `Read ${r.reread} photo${r.reread === 1 ? "" : "s"}${r.matched ? ` · matched ${r.matched} more to the card database` : ""}` : "No AI key set yet (Supabase → Edge Functions → Secrets → ANTHROPIC_API_KEY)", 6000); renderImports(body); }
+      try { const r = await S.be.rereadImports(); toast(r.ai ? `Read ${r.reread} photo${r.reread === 1 ? "" : "s"}${r.matched ? ` · matched ${r.matched} more to the card database` : ""}${r.auto?.listed ? ` · agent listed ${r.auto.listed}` : ""}` : "No AI key set yet (Supabase → Edge Functions → Secrets → ANTHROPIC_API_KEY)", 6000); renderImports(body); }
       catch (e) { b.disabled = false; b.textContent = "🤖 Read photos"; toast(e.message, 6000); } };
     $("#imPubAll").onclick = async () => { const ready = $$(".imrow[data-ready]", body); if (!ready.length) return toast("Nothing confirmed yet - check them one by one");
       if (!(await ask(`Publish ${ready.length} listings the AI matched to an exact card?`, "Publish all"))) return;
@@ -1972,7 +1987,7 @@ async function renderImports(body) {
       const card = document.createElement("div"); card.className = "panel modrow imrow"; card.dataset.iid = it.id;
       card.innerHTML = `<div class="imgs">${(it.images || []).map(u => `<img src="${esc(u)}" alt="">`).join("") || `<span class="noimg">No photo</span>`}</div>
         <div class="imform"><div class="small"><a href="${esc(it.source_url)}" target="_blank" rel="noopener">${esc(it.source_name || "")} · post ${esc(it.source_url.split("/").pop())} ↗</a> · ${it.posted_at ? ago(it.posted_at) : ""}</div>
-          <p class="imtext">${esc(it.text || "")}</p>${it.claim_state === "pending" ? `<div class="imclaim">⚠ Claim pending: ${esc(it.claim_note || "someone commented Claim")}. Probably taken - wait for the next check before publishing.</div>` : ""}
+          <p class="imtext">${esc(it.text || "")}</p>${it.agent_note ? `<div class="imwhy">🤖 Needs you: ${esc(it.agent_note)}</div>` : ""}${it.claim_state === "pending" ? `<div class="imclaim">⚠ Claim pending: ${esc(it.claim_note || "someone commented Claim")}. Probably taken - wait for the next check before publishing.</div>` : ""}
           <div class="row" style="gap:6px;align-items:flex-end"><div class="field" style="flex:2 1 200px"><label>Card</label><div class="row" style="gap:4px;flex-wrap:nowrap"><input type="text" data-f="card_name" placeholder="e.g. Flying Pikachu VMAX"><button class="btn sm" data-find title="Search the card database">🔍</button></div></div>
             <div class="field" style="flex:1 1 80px"><label>Set code</label><input type="text" data-f="set_code" placeholder="CEL"></div>
             <div class="field" style="flex:1 1 70px"><label>No.</label><input type="text" data-f="card_number" placeholder="7"></div></div>
@@ -2016,7 +2031,7 @@ async function renderImports(body) {
           notes: `${it.text || ""}`.slice(0, 280) || null, source: it.source, source_url: it.source_url, source_name: it.source_name };
         if (c) Object.assign(row, { supertype: c.supertype || null, regulation_mark: c.regulationMark || null, playable: CONFIG.STANDARD_MARKS.includes(c.regulationMark) });
         const b = $("[data-pub]", card); b.disabled = true;
-        try { await S.be.create(S.user.id, [row]); await S.be.setInbox(it.id, { status: "published" }); toast(`Published ${name} (via ${srcLabel(it)})`); done(); }
+        try { await S.be.publishImport(it.id, row); toast(`Published ${name} under Telegram claims`); done(); }
         catch (e) { b.disabled = false; toast(e.message, 6000); } };
     });
   } catch (e) { fail(body, e); }

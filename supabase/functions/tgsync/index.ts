@@ -4,7 +4,8 @@
 // Photos are copied into our storage (photos/imports/...) because Telegram's image links expire.
 // Each new post's photo is read by Claude Haiku (if ANTHROPIC_API_KEY is set): card name, printed number, set, language,
 // then checked against pokemontcg.io so the admin only has to confirm. ?reread=1 re-reads inbox items with no AI result yet.
-// ?check=1 only re-checks imported posts for claims / SOLD edits (pg_cron runs it every 20 min).
+// The scheduled run (pg_cron, every 20 min) does all of it: fetch, read, claim check, list the sure ones (>= 90% + matched), ping the admin on Telegram about the rest.
+// ?publish=1 / ?unlist=1: admin actions from the Imports tab. ?check=1 only re-checks imported posts for claims / SOLD edits (pg_cron runs it every 20 min).
 // Only admins can run it (checked with the caller's own login), or a short-lived run token (x-run-token) for scheduled runs.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -29,23 +30,31 @@ function parse(html: string, handle: string) {
 }
 const priceOf = (t: string) => { const m = t.match(/(?:S\$|\$)\s*(\d+(?:\.\d{1,2})?)/i); return m ? +m[1] : null; };
 const KEY = (Deno.env.get("ANTHROPIC_API_KEY") || "").trim().replace(/^["'`]+|["'`]+$/g, "").replace(/^ANTHROPIC_API_KEY\s*=\s*/, "").trim();
-const PROMPT = `You are reading a photo from a Pokemon TCG sales post. Identify the single card shown (ignore sleeves, hands, toploaders, price stickers).
-Reply with ONLY a JSON object, no prose:
-{"is_card": true|false, "card_name": "exact English card name as printed, e.g. Flying Pikachu VMAX (if the card is Japanese/Chinese, give the English name)",
- "number": "collector number exactly as printed at the bottom, e.g. 007/025 or TG05/TG30 or SWSH020, or empty",
- "set_hint": "set name or set code if you can tell (e.g. Celebrations, CEL, sv8, SV2a), or empty",
- "lang": "EN|JP|CN|KR|OTHER", "variant": "Normal|Holo|Reverse Holo|other or empty",
- "graded": "e.g. PSA 10, or empty", "confidence": 0.0-1.0 for how sure you are of name AND number}`;
+// The AI answers by filling in this form (tool use), so its reply is always valid data.
+const TOOL = { name: "report_card", description: "Report which Pokemon TCG card the sales photo shows.", input_schema: { type: "object", properties: {
+  is_card: { type: "boolean", description: "true if the photo shows one Pokemon TCG card (raw or graded) for sale; false for bundles, boxes, many cards, or no card" },
+  card_name: { type: "string", description: "English card name, e.g. 'Ninetales ex', 'Flying Pikachu VMAX'. Japanese/Chinese cards: give the English name. If the caption names the card, use it to confirm." },
+  number: { type: "string", description: "collector number exactly as printed at the bottom, e.g. '080/063', 'TG05/TG30', 'SWSH020'. Empty if unreadable." },
+  set_code: { type: "string", description: "set code printed at the bottom-left next to the regulation mark, e.g. 'M2a', 'SV7a', 'SV2a', 'sv8', 'PAL', 'MEW'. Empty if unreadable." },
+  set_hint: { type: "string", description: "set name if you know it, e.g. 'Celebrations', 'Terastal Festival ex'" },
+  lang: { type: "string", enum: ["EN", "JP", "CN", "KR", "OTHER"] },
+  rarity: { type: "string", description: "rarity printed or recognisable, e.g. AR, SAR, SR, UR, IR, SIR, RR, Holo; empty if unsure" },
+  variant: { type: "string", description: "Normal, Holo, Reverse Holo, or empty" },
+  graded: { type: "string", description: "grade if slabbed, e.g. 'PSA 10'; empty otherwise" },
+  confidence: { type: "number", description: "0 to 1: how sure you are of BOTH the card name and the number" } },
+  required: ["is_card", "card_name", "number", "set_code", "lang", "confidence"] } };
+const PROMPT = "Identify the single Pokemon TCG card in this sales photo (ignore sleeves, hands, toploaders, price stickers). Read the printed name, the collector number and the set code at the bottom of the card.";
 const b64 = (buf: ArrayBuffer) => { let s = ""; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 async function readCard(bytes: ArrayBuffer, mime: string, caption: string) {
   if (!KEY) return null;
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 300, messages: [{ role: "user", content: [
+    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 500, tools: [TOOL], tool_choice: { type: "tool", name: TOOL.name }, messages: [{ role: "user", content: [
       { type: "image", source: { type: "base64", media_type: /png|webp/.test(mime) ? mime : "image/jpeg", data: b64(bytes) } },
-      { type: "text", text: `${PROMPT}\nPost caption (may help): ${caption.slice(0, 300)}` }] }] }) });
+      { type: "text", text: `${PROMPT}\nThe seller's caption (may name the card): ${caption.slice(0, 500) || "(none)"}` }] }] }) });
   const j = await r.json(); if (!r.ok) return { error: j?.error?.message || `AI ${r.status}` };
-  const txt = (j.content || []).map((c: { text?: string }) => c.text || "").join(""), m = txt.match(/\{[\s\S]*\}/);
-  let out: Record<string, unknown> = {}; try { out = m ? JSON.parse(m[0]) : {}; } catch { return { error: "AI reply wasn't JSON" }; }
+  const use = (j.content || []).find((c: { type: string }) => c.type === "tool_use");
+  if (!use?.input) return { error: "AI gave no reading" };
+  const out: Record<string, unknown> = { ...use.input };
   out.tokens = (j.usage?.input_tokens || 0) + (j.usage?.output_tokens || 0);
   await matchCard(out);
   return out;
@@ -55,8 +64,11 @@ async function readCard(bytes: ArrayBuffer, mime: string, caption: string) {
 async function matchCard(out: Record<string, unknown>) {
   delete out.match; delete out.candidates;
   const name = String(out.card_name || "").replace(/["*\\]/g, "").trim(), raw = String(out.number || "").split("/")[0].trim(), num = raw.replace(/^0+(?=\d)/, "");
-  if (!name || !num || (out.lang || "EN") !== "EN") return out;
-  const hint = String(out.set_hint || "").toLowerCase(), hit = (xs: string[]) => !!hint && xs.some(x => x && x.toLowerCase() === hint);
+  if (!name || !num) return out;
+  if ((out.lang || "EN") === "JP") return jpMatch(out, name, num);
+  if ((out.lang || "EN") === "CN") return cnMatch(out, name, num);
+  if ((out.lang || "EN") !== "EN") return out;
+  const hints = [out.set_hint, out.set_code].map(x => String(x || "").toLowerCase()).filter(Boolean), hit = (xs: string[]) => xs.some(x => x && hints.includes(x.toLowerCase()));
   try {
     const q = encodeURIComponent(`name:"${name}" number:${num}`);
     const r = await fetch(`https://api.pokemontcg.io/v2/cards?q=${q}&pageSize=10&select=id,name,number,set,images,supertype,regulationMark`, { signal: AbortSignal.timeout(8000) });
@@ -78,6 +90,43 @@ async function matchCard(out: Record<string, unknown>) {
     const SUP: Record<string, string> = { Pokemon: "Pokémon", Trainer: "Trainer", Energy: "Energy" };
     if (best) out.match = { id: best.id, name: best.name, number: String(best.localId).replace(/^0+(?=\d)/, ""), set_name: best.set?.name || "", set_code: "", image: best.image ? `${best.image}/low.webp` : "", supertype: SUP[best.category] || best.category || null, regulationMark: best.regulationMark || null, via: "tcgdex" };
     else if (full.length) out.candidates = full.map(c => ({ id: c.id, set_name: c.set?.name || "", set_code: "" }));
+  } catch { /* keep the AI reading */ }
+  return out;
+}
+// Japanese cards: set code + number -> the card in Limitless' Japanese list (via our cached cardsrc proxy)
+const firstWord = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().split(/\s+/)[0] || "";
+async function jpMatch(out: Record<string, unknown>, name: string, num: string) {
+  const code = String(out.set_code || "").trim(); if (!code) return out;
+  try {
+    const src = `${URL_}/functions/v1/cardsrc`, get = async (q: string) => (await fetch(`${src}?${q}`, { signal: AbortSignal.timeout(20000) })).json();
+    const idx = await get("jpindex=1"), set = Array.isArray(idx) ? idx.find((x: { code: string }) => x.code.toLowerCase() === code.toLowerCase()) : null;
+    if (!set) return out;
+    const list = await get(`jpset=${encodeURIComponent(set.code)}`);
+    const c = Array.isArray(list) ? list.find((x: { num: string }) => String(x.num).replace(/^0+(?=\d)/, "").toLowerCase() === num.toLowerCase()) : null;
+    if (!c) return out;
+    const n = String(c.num).replace(/^0+(?=\d)/, ""), m = { id: `jp/${set.code}-${n}`, name: c.name, number: n, set_name: set.name, set_code: set.code, lang: "JP",
+      image: `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${set.code}/${set.code}_${n}_R_JP_SM.png`, supertype: null, regulationMark: null, via: "limitless" };
+    // Limitless lists Japanese names (コダック): the printed set code + number already pins the card, so keep the AI's English name
+    if (/[^\x00-\x7F]/.test(c.name)) out.match = { ...m, name, jp_name: c.name };
+    else if (firstWord(c.name) === firstWord(name)) out.match = m;
+    else out.candidates = [{ id: m.id, set_name: `${set.name}: ${c.name}`, set_code: set.code }];   // number fits but the name doesn't - let a human look
+  } catch { /* keep the AI reading */ }
+  return out;
+}
+// Simplified Chinese cards: set code + number -> tcgcollector's mainland list (English names), via cardsrc
+async function cnMatch(out: Record<string, unknown>, name: string, num: string) {
+  const code = String(out.set_code || "").trim(); if (!code) return out;
+  try {
+    const src = `${URL_}/functions/v1/cardsrc`, get = async (q: string) => (await fetch(`${src}?${q}`, { signal: AbortSignal.timeout(25000) })).json();
+    // Chinese set codes are printed like CSV8C; the AI sometimes drops the leading/trailing C ("SV8", "sv9.5C")
+    const bare = code.toUpperCase().replace(/^C(?=SV|SM|S\d)/, "").replace(/C$/, ""), tries = [code.toUpperCase(), `C${bare}C`, `${bare}C`, `C${bare}`];
+    const idx = await get("cnindex=1"), set = Array.isArray(idx) ? tries.map(t => idx.find((x: { code: string }) => x.code && x.code.toUpperCase() === t)).find(Boolean) : null;
+    if (!set) return out;
+    const list = await get(`cnset=${encodeURIComponent(set.tid)}&slug=${encodeURIComponent(set.slug)}`);
+    const hits = Array.isArray(list) ? list.filter((x: { num: string }) => String(x.num).replace(/^0+(?=\d)/, "").toLowerCase() === num.toLowerCase()) : [];
+    const c = hits.find((x: { name: string }) => firstWord(x.name) === firstWord(name));
+    if (c) out.match = { id: `cn/${set.code}-${num}`.slice(0, 40), name: c.name, number: num, set_name: set.name, set_code: set.code, lang: "CN", image: c.img || "", supertype: null, regulationMark: null, via: "tcgcollector" };
+    else if (hits.length) out.candidates = hits.map((x: { name: string }) => ({ id: `cn/${set.code}-${num}`, set_name: `${set.name}: ${x.name}`, set_code: set.code }));
   } catch { /* keep the AI reading */ }
   return out;
 }
@@ -135,6 +184,81 @@ async function checkClaims() {
   }));
   return out;
 }
+// ---- autopilot: the agent lists what it's sure of, skips what isn't a card, and pings the admin about the rest ----
+const SITE = Deno.env.get("SITE_URL") || "https://mzrtcg.github.io/jank-market-sg/";
+const AUTO_MIN = 0.9, STANDARD = ["H", "I", "J"];
+let IMPORTER = "";
+async function importerId() {   // imported listings belong to a "Telegram claims" account, not to the admin
+  if (IMPORTER) return IMPORTER;
+  const { data } = await admin.from("import_settings").select("value").eq("key", "importer_id").maybeSingle();
+  if (data?.value) return IMPORTER = data.value;
+  const { data: u, error } = await admin.auth.admin.createUser({ email: "telegram-claims@janksmarket.sg", email_confirm: true, user_metadata: { system: "importer" } });
+  if (error) throw error;
+  await admin.from("profiles").upsert({ id: u.user.id, display_name: "Telegram claims",
+    bio: "Cards spotted in Singapore Telegram claim channels. Tap Claim on Telegram to buy from the seller there - first to claim gets it." });
+  await admin.from("import_settings").upsert({ key: "importer_id", value: u.user.id });
+  return IMPORTER = u.user.id;
+}
+type Item = { id: number; source: string; source_url: string; source_name: string | null; text: string | null; price: number | null; qty: number | null; images: string[] | null; ai: Record<string, any> | null; claim_state: string | null };
+const ITEM = "id, source, source_url, source_name, text, price, qty, images, ai, claim_state";
+const clean = (v: unknown, n: number) => { const t = String(v ?? "").trim().slice(0, n); return t || null; };
+async function publishItem(it: Item, f?: Record<string, any>, auto = false) {
+  const ai = it.ai || {}, mt = ai.match || {}, imgs = (it.images || []).filter(u => /^https:\/\//.test(u)).slice(0, 4);
+  const pick = (k: string, d: unknown) => f && f[k] !== undefined && f[k] !== "" ? f[k] : d;
+  const reg = clean(pick("regulation_mark", mt.regulationMark), 1);
+  const row: Record<string, unknown> = {
+    seller_id: await importerId(), card_name: clean(pick("card_name", mt.name || ai.card_name), 120),
+    set_code: (x => x && /^[A-Za-z0-9-]{1,12}$/.test(x) ? x : null)(clean(pick("set_code", mt.set_code), 12)), card_number: clean(pick("card_number", mt.number), 16),
+    set_name: clean(pick("set_name", mt.set_name), 80), ext_card_id: clean(pick("ext_card_id", mt.id), 40),
+    lang: (x => ["EN", "JP", "CN", "KR", "OTHER"].includes(x) ? x : "EN")(String(pick("lang", mt.lang || ai.lang || "EN"))),
+    condition: (x => ["NM", "LP", "MP", "HP", "DMG"].includes(x) ? x : "NM")(String(pick("condition", "NM"))),
+    variant: clean(pick("variant", ai.variant || "Normal"), 30) || "Normal", price: Math.max(0, Math.min(100000, +pick("price", it.price) || 0)),
+    qty: Math.max(1, Math.min(999, +pick("qty", it.qty || 1) || 1)), image_url: imgs[0] || (/^https:\/\//.test(mt.image || "") ? mt.image : null), photos: imgs,
+    notes: clean([it.text, ai.graded].filter(Boolean).join(" · "), 280),
+    supertype: (x => ["Pokémon", "Trainer", "Energy"].includes(x) ? x : null)(String(pick("supertype", mt.supertype || ""))),
+    regulation_mark: reg && /^[A-Z]$/.test(reg) ? reg : null, source: it.source, source_url: it.source_url, source_name: clean(it.source_name, 60) };
+  row.playable = STANDARD.includes(String(row.regulation_mark));
+  if (!row.card_name) throw new Error("Which card is it? Fill in the card name");
+  if (!(+row.price! > 0)) throw new Error("Set a price");
+  const { data, error } = await admin.from("listings").insert(row).select("id").single(); if (error) throw error;
+  await admin.from("import_inbox").update({ status: "published", listing_id: data.id, auto, agent_note: auto ? `Listed by itself: ${Math.round((+ai.confidence || 0) * 100)}% sure, matched ${mt.set_name || "the card database"}` : "Published by admin" }).eq("id", it.id);
+  return data.id;
+}
+function verdict(it: Item): { do: "list" | "skip" | "ask"; why: string } {
+  const ai = it.ai, conf = +(ai?.confidence || 0);
+  if (!ai) return { do: "ask", why: "The AI hasn't read the photo yet" };
+  if (ai.error) return { do: "ask", why: `Couldn't read the photo (${String(ai.error).slice(0, 60)})` };
+  if (ai.is_card === false) return { do: "skip", why: "Not a single card (bundle, box or no card)" };
+  if (it.claim_state) return { do: "ask", why: "Someone already commented Claim" };
+  if (!(+(it.price || 0) > 0)) return { do: "ask", why: "No price in the post" };
+  if (!ai.match) return { do: "ask", why: ai.candidates?.length ? (ai.candidates.length === 1 ? `The number fits ${ai.candidates[0].set_name}, but the name doesn't - check it` : `Could be ${ai.candidates.length} different cards - pick one`) : `Read as ${ai.card_name || "?"} ${ai.number || ""} but couldn't confirm it in the card database` };
+  if (conf < AUTO_MIN) return { do: "ask", why: `Only ${Math.round(conf * 100)}% sure it's ${ai.match.name}` };
+  return { do: "list", why: "" };
+}
+async function notify(text: string) {
+  const t = Deno.env.get("TG_BOT_TOKEN"), chat = Deno.env.get("TG_ADMIN_CHAT"); if (!t || !chat) return false;
+  const r = await fetch(`https://api.telegram.org/bot${t}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }), signal: AbortSignal.timeout(10000) }).catch(() => null);
+  return !!r?.ok;
+}
+async function autopilot() {
+  const out = { listed: 0, skipped: 0, ask: 0, pinged: false };
+  const { data } = await admin.from("import_inbox").select(ITEM + ", notified").eq("status", "new").limit(100);
+  const fresh: string[] = [];
+  for (const it of (data ?? []) as (Item & { notified: boolean })[]) {
+    const v = verdict(it);
+    if (v.do === "list") { try { await publishItem(it, undefined, true); out.listed++; continue; } catch (e) { v.do = "ask"; v.why = `Couldn't list it: ${String((e as Error).message || e).slice(0, 80)}`; } }
+    if (v.do === "skip") { await admin.from("import_inbox").update({ status: "skipped", agent_note: `Skipped by itself: ${v.why}` }).eq("id", it.id); out.skipped++; continue; }
+    out.ask++; await admin.from("import_inbox").update({ agent_note: v.why }).eq("id", it.id);
+    if (!it.notified) fresh.push(`• ${it.ai?.match?.name || it.ai?.card_name || "?"} ${it.price ? "$" + it.price : ""} (${it.source_name}) - ${v.why}\n  ${it.source_url}`);
+  }
+  if (fresh.length || out.listed) {
+    const msg = `🃏 Jank Market imports\n${out.listed ? `Listed ${out.listed} by itself.\n` : ""}${fresh.length ? `${fresh.length} need you:\n${fresh.slice(0, 10).join("\n")}\n\nReview: ${SITE}#admin` : ""}`;
+    out.pinged = await notify(msg);
+    if (out.pinged && fresh.length) await admin.from("import_inbox").update({ notified: true }).eq("status", "new").eq("notified", false);
+  }
+  return out;
+}
 const qtyOf = (t: string) => { const m = t.match(/(\d+)\s*(?:pcs|pieces|copies|x\b|available|left)/i); return m ? Math.min(+m[1], 99) : null; };
 
 Deno.serve(async req => {
@@ -150,20 +274,35 @@ Deno.serve(async req => {
   }
   if (!ok) return json({ error: "admins only" }, 403);
   const reread = new URL(req.url).searchParams.get("reread");
-  if (new URL(req.url).searchParams.get("check")) return json({ ok: true, claims: await checkClaims() });   // scheduled every 20 min
+  const qp = new URL(req.url).searchParams;
+  if (qp.get("check")) return json({ ok: true, claims: await checkClaims() });
+  if (qp.get("publish")) {   // admin pressed Publish on an inbox row: list it under the Telegram claims account
+    const b = await req.json().catch(() => ({}));
+    const { data: it } = await admin.from("import_inbox").select(ITEM).eq("id", +b.id).eq("status", "new").maybeSingle();
+    if (!it) return json({ error: "That post is gone or already handled" }, 404);
+    try { return json({ ok: true, listing_id: await publishItem(it as Item, b.row || {}) }); } catch (e) { return json({ error: String((e as Error).message || e) }, 400); }
+  }
+  if (qp.get("unlist")) {   // admin disagrees with something the agent listed
+    const b = await req.json().catch(() => ({}));
+    const { data: it } = await admin.from("import_inbox").select("id, listing_id").eq("id", +b.id).maybeSingle();
+    if (!it) return json({ error: "not found" }, 404);
+    if (it.listing_id) await admin.from("listings").update({ status: "hidden" }).eq("id", it.listing_id);
+    await admin.from("import_inbox").update({ status: b.back ? "new" : "skipped", auto: false, listing_id: null, notified: true, agent_note: "Taken down by admin" }).eq("id", it.id);
+    return json({ ok: true });
+  }
   // re-check AI readings that have no card match yet against the card databases (no AI cost)
   const rematch = async () => { const { data: todo } = await admin.from("import_inbox").select("id, ai").eq("status", "new").not("ai", "is", null).limit(60);
     const list = (todo ?? []).filter(x => !x.ai?.error && x.ai?.is_card !== false && !x.ai?.match); let n = 0;
     for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(async it => { const ai = await matchCard({ ...it.ai }); if (ai.match) { n++; await admin.from("import_inbox").update({ ai }).eq("id", it.id); } }));
     return n; };
   if (reread) {   // read photos of inbox items that have no AI result yet
-    const { data: todo } = await admin.from("import_inbox").select("id, text, images").eq("status", "new").or("ai.is.null,ai->>error.not.is.null").limit(25);
+    const { data: todo } = await admin.from("import_inbox").select("id, text, images").eq("status", "new").or("ai.is.null,ai->>error.not.is.null,ai->>card_name.is.null").limit(25);
     let n = 0;
     await Promise.all((todo ?? []).map(async it => { const u = (it.images || [])[0]; if (!u) return;
       const img = await fetch(u); if (!img.ok) return; const ai = await readCard(await img.arrayBuffer(), img.headers.get("content-type") || "image/jpeg", it.text || "");
       if (ai) { await admin.from("import_inbox").update({ ai }).eq("id", it.id); n++; } }));
-    const matched = await rematch();
-    return json({ ok: true, reread: n, matched, ai: !!KEY, key_shape: KEY ? `${KEY.slice(0, 7)}… (${KEY.length} chars)` : "missing" });
+    const matched = await rematch(), auto = await autopilot();
+    return json({ ok: true, reread: n, matched, auto, ai: !!KEY, key_shape: KEY ? `${KEY.slice(0, 7)}… (${KEY.length} chars)` : "missing" });
   }
 
   const { data: sources } = await admin.from("import_sources").select("handle, label").eq("kind", "telegram").eq("active", true);
@@ -200,5 +339,6 @@ Deno.serve(async req => {
     for (let i = 0; i < todo.length; i += 5) await Promise.all(todo.slice(i, i + 5).map(one));   // 5 at a time
   }
   const claims = await checkClaims();   // new and old posts: anything claimed or sold since?
-  return json({ ok: true, report, claims, ai: !!KEY });
+  const auto = await autopilot();       // list what it's sure of, ping about the rest
+  return json({ ok: true, report, claims, auto, ai: !!KEY });
 });
