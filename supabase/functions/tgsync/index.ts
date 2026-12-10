@@ -35,7 +35,7 @@ const TOOL = { name: "report_card", description: "Report which Pokemon TCG card 
   is_card: { type: "boolean", description: "true if the photo shows one Pokemon TCG card (raw or graded) for sale; false for bundles, boxes, many cards, or no card" },
   card_name: { type: "string", description: "English card name, e.g. 'Ninetales ex', 'Flying Pikachu VMAX'. Japanese/Chinese cards: give the English name. If the caption names the card, use it to confirm." },
   number: { type: "string", description: "collector number exactly as printed at the bottom, e.g. '080/063', 'TG05/TG30', 'SWSH020'. Empty if unreadable." },
-  set_code: { type: "string", description: "set code printed at the bottom-left next to the regulation mark, e.g. 'M2a', 'SV7a', 'SV2a', 'sv8', 'PAL', 'MEW'. Empty if unreadable." },
+  set_code: { type: "string", description: "set code printed at the bottom-left next to the regulation mark, e.g. 'M2a', 'SV7a', 'SV2a', 'sv8', 'PAL', 'MEW'; Simplified Chinese cards print codes like 'CSV9.5C', 'CSV8C', 'CSV10.6C'. Empty if unreadable." },
   set_hint: { type: "string", description: "set name if you know it, e.g. 'Celebrations', 'Terastal Festival ex'" },
   lang: { type: "string", enum: ["EN", "JP", "CN", "KR", "OTHER"] },
   rarity: { type: "string", description: "rarity printed or recognisable, e.g. AR, SAR, SR, UR, IR, SIR, RR, Holo; empty if unsure" },
@@ -113,20 +113,29 @@ async function jpMatch(out: Record<string, unknown>, name: string, num: string) 
   } catch { /* keep the AI reading */ }
   return out;
 }
-// Simplified Chinese cards: set code + number -> tcgcollector's mainland list (English names), via cardsrc
+// Simplified Chinese cards: set code + number -> tcgcollector's mainland list (English names), via cardsrc.
+// The AI often misreads Chinese set codes (SV8 for CSV9.5C), so when the code doesn't fit, look for name + number in the newest sets.
 async function cnMatch(out: Record<string, unknown>, name: string, num: string) {
-  const code = String(out.set_code || "").trim(); if (!code) return out;
+  const code = String(out.set_code || "").trim();
   try {
     const src = `${URL_}/functions/v1/cardsrc`, get = async (q: string) => (await fetch(`${src}?${q}`, { signal: AbortSignal.timeout(25000) })).json();
-    // Chinese set codes are printed like CSV8C; the AI sometimes drops the leading/trailing C ("SV8", "sv9.5C")
-    const bare = code.toUpperCase().replace(/^C(?=SV|SM|S\d)/, "").replace(/C$/, ""), tries = [code.toUpperCase(), `C${bare}C`, `${bare}C`, `C${bare}`];
-    const idx = await get("cnindex=1"), set = Array.isArray(idx) ? tries.map(t => idx.find((x: { code: string }) => x.code && x.code.toUpperCase() === t)).find(Boolean) : null;
-    if (!set) return out;
-    const list = await get(`cnset=${encodeURIComponent(set.tid)}&slug=${encodeURIComponent(set.slug)}`);
-    const hits = Array.isArray(list) ? list.filter((x: { num: string }) => String(x.num).replace(/^0+(?=\d)/, "").toLowerCase() === num.toLowerCase()) : [];
-    const c = hits.find((x: { name: string }) => firstWord(x.name) === firstWord(name));
-    if (c) out.match = { id: `cn/${set.code}-${num}`.slice(0, 40), name: c.name, number: num, set_name: set.name, set_code: set.code, lang: "CN", image: c.img || "", supertype: null, regulationMark: null, via: "tcgcollector" };
-    else if (hits.length) out.candidates = hits.map((x: { name: string }) => ({ id: `cn/${set.code}-${num}`, set_name: `${set.name}: ${x.name}`, set_code: set.code }));
+    const idx = await get("cnindex=1"); if (!Array.isArray(idx)) return out;
+    type S = { code: string; name: string; tid: string; slug: string };
+    const cards = async (set: S) => { const l = await get(`cnset=${encodeURIComponent(set.tid)}&slug=${encodeURIComponent(set.slug)}`).catch(() => []); return Array.isArray(l) ? l : []; };
+    const sameNum = (x: { num: string }) => String(x.num).replace(/^0+(?=\d)/, "").toLowerCase() === num.toLowerCase();
+    const found = (set: S, c: { name: string; img?: string }) => ({ id: `cn/${set.code}-${num}`.slice(0, 40), name: c.name, number: num, set_name: set.name, set_code: set.code, lang: "CN", image: c.img || "", supertype: null, regulationMark: null, via: "tcgcollector" });
+    // 1. the printed code (CSV8C, or misread as SV8 / sv9.5C)
+    if (code) {
+      const bare = code.toUpperCase().replace(/^C(?=SV|SM|S\d)/, "").replace(/C$/, ""), tries = [code.toUpperCase(), `C${bare}C`, `${bare}C`, `C${bare}`];
+      const set = tries.map(t => (idx as S[]).find(x => x.code && x.code.toUpperCase() === t)).find(Boolean);
+      if (set) { const c = (await cards(set)).find(x => sameNum(x) && firstWord(x.name) === firstWord(name)); if (c) { out.match = found(set, c); return out; } }
+    }
+    // 2. name + number in the 30 newest mainland sets
+    const hits: { set: S; c: { name: string; img?: string } }[] = [], recent = (idx as S[]).filter(x => x.code).slice(0, 30);
+    for (let i = 0; i < recent.length; i += 6) await Promise.all(recent.slice(i, i + 6).map(async set => {
+      const c = (await cards(set)).find(x => sameNum(x) && firstWord(x.name) === firstWord(name)); if (c) hits.push({ set, c }); }));
+    if (hits.length === 1) out.match = { ...found(hits[0].set, hits[0].c), note: `set code read as ${code || "?"}, found by name + number` };
+    else if (hits.length) out.candidates = hits.map(h => ({ id: `cn/${h.set.code}-${num}`, set_name: `${h.set.name}: ${h.c.name}`, set_code: h.set.code }));
   } catch { /* keep the AI reading */ }
   return out;
 }
@@ -208,7 +217,7 @@ async function publishItem(it: Item, f?: Record<string, any>, auto = false) {
   const reg = clean(pick("regulation_mark", mt.regulationMark), 1);
   const row: Record<string, unknown> = {
     seller_id: await importerId(), card_name: clean(pick("card_name", mt.name || ai.card_name), 120),
-    set_code: (x => x && /^[A-Za-z0-9-]{1,12}$/.test(x) ? x : null)(clean(pick("set_code", mt.set_code), 12)), card_number: clean(pick("card_number", mt.number), 16),
+    set_code: (x => x && /^[A-Za-z0-9.-]{1,12}$/.test(x) ? x : null)(clean(pick("set_code", mt.set_code), 12)), card_number: clean(pick("card_number", mt.number), 16),
     set_name: clean(pick("set_name", mt.set_name), 80), ext_card_id: clean(pick("ext_card_id", mt.id), 40),
     lang: (x => ["EN", "JP", "CN", "KR", "OTHER"].includes(x) ? x : "EN")(String(pick("lang", mt.lang || ai.lang || "EN"))),
     condition: (x => ["NM", "LP", "MP", "HP", "DMG"].includes(x) ? x : "NM")(String(pick("condition", "NM"))),

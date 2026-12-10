@@ -1261,7 +1261,7 @@ const searchKey = l => " " + norm([l.card_name, l.set_name, l.set_code, l.card_n
 const norm = s => String(s || "").toLowerCase().replace(/[éÉ]/g, "e").replace(/[’‘]/g, "'").replace(/[^a-z0-9]+/g, " ").trim();
 const sgd = n => n == null || isNaN(n) ? "–" : "S$" + Number(n).toFixed(2);
 const CONDS = ["NM", "LP", "MP", "HP", "DMG"];
-const SETCODE_OK = x => /^[A-Za-z0-9-]{1,12}$/.test(String(x || "").trim());   // what listings.set_code accepts ("CEL", "M2a")
+const SETCODE_OK = x => /^[A-Za-z0-9.-]{1,12}$/.test(String(x || "").trim());   // what listings.set_code accepts ("CEL", "M2a", "CSV9.5C")
 const COND_NAME = { NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged" };
 // condition filter: "" = any, else a comma list of the conditions to show ("NM,LP")
 const condSet = c => { const v = (Array.isArray(c) ? c : String(c || "").split(",")).filter(x => CONDS.includes(x)); return v.length ? v : null; };
@@ -3555,7 +3555,7 @@ function sellOne(el) {
     if (!row.card_name) return toast("Add the card name");
     if (!(row.qty >= 1 && row.qty <= 999)) return toast("Quantity must be 1-999");
     if ($("#pr").value === "" || !(row.price >= 0)) return toast("Add a price");
-    if (row.set_code && !/^[A-Za-z0-9-]{1,12}$/.test(row.set_code)) return toast("Set code: letters/numbers only (e.g. TEF)");
+    if (row.set_code && !/^[A-Za-z0-9.-]{1,12}$/.test(row.set_code)) return toast("Set code: letters/numbers only (e.g. TEF)");
     if (picked) { row.image_url = picked.images?.small || undefined; row.ext_card_id = picked.id; const m = CardDB.marketUSD(picked, row.variant); if (m != null) row.market_usd = m;
       Object.assign(row, cardFacts(picked)); await markReprints([row]); }
     const btn = $("#sub"); btn.disabled = true;
@@ -3814,7 +3814,7 @@ function sellBulk(el) {
   }
 
   async function listAll(items) {
-    const okCode = c => /^[A-Za-z0-9-]{1,12}$/.test(c || "") ? c : undefined;
+    const okCode = c => /^[A-Za-z0-9.-]{1,12}$/.test(c || "") ? c : undefined;
     const rows = items.map(it => {
       const c = it.card;
       return { card_name: (c?.name || it.name).slice(0, 120), set_name: (c?.set?.name || it.set_name || "").slice(0, 80) || undefined,
