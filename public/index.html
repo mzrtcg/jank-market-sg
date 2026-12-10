@@ -194,7 +194,9 @@ dialog.qvmode #mTitle{font-size:13px;letter-spacing:.06em;text-transform:upperca
 .pmain{position:absolute;left:3px;bottom:3px;font-size:9.5px;font-weight:800;background:var(--acc);color:#04130d;border-radius:99px;padding:1px 6px}
 .padd{width:132px;height:104px;border:1.5px dashed var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;text-align:center;padding:6px;font-weight:650;font-size:13px}
 .padd small{font-size:10.5px;color:var(--mut);font-weight:500}.padd:hover{border-color:var(--acc)}
-.imrow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px}.imrow .imgs{display:flex;flex-direction:column;gap:6px}.imrow .imgs img{width:100%;border-radius:8px}
+.imrow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px}.imrow .imgs{display:flex;flex-direction:column;gap:6px}.imrow .imgs img{width:100%;border-radius:8px;cursor:zoom-in}
+dialog.bigdlg{max-width:min(900px,96vw)!important;width:min(900px,96vw)}
+.bigph{display:flex;flex-direction:column;gap:10px;align-items:center}.bigph img{max-width:100%;max-height:78vh;border-radius:10px;object-fit:contain}
 .imform [data-find]{flex:0 0 auto!important;width:auto!important;min-width:0;padding:6px 10px}
 .imai{font-size:13px;padding:7px 10px;border-radius:9px;background:var(--acc2);margin-bottom:6px}
 .imtext{white-space:pre-wrap;margin:4px 0 8px;font-size:13px;color:var(--ink2)}.imfind{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
@@ -1287,6 +1289,7 @@ const searchKey = l => " " + norm([l.card_name, l.set_name, l.set_code, l.card_n
 const norm = s => String(s || "").toLowerCase().replace(/[éÉ]/g, "e").replace(/[’‘]/g, "'").replace(/[^a-z0-9]+/g, " ").trim();
 const sgd = n => n == null || isNaN(n) ? "–" : "S$" + Number(n).toFixed(2);
 const CONDS = ["NM", "LP", "MP", "HP", "DMG"];
+const SETCODE_OK = x => /^[A-Za-z0-9-]{1,12}$/.test(String(x || "").trim());   // what listings.set_code accepts ("CEL", "M2a")
 const COND_NAME = { NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged" };
 // condition filter: "" = any, else a comma list of the conditions to show ("NM,LP")
 const condSet = c => { const v = (Array.isArray(c) ? c : String(c || "").split(",")).filter(x => CONDS.includes(x)); return v.length ? v : null; };
@@ -1986,7 +1989,7 @@ async function renderImports(body) {
     const list = $("#imList");
     items.forEach(it => {
       const card = document.createElement("div"); card.className = "panel modrow imrow"; card.dataset.iid = it.id;
-      card.innerHTML = `<div class="imgs">${(it.images || []).map(u => `<img src="${esc(u)}" alt="">`).join("") || `<span class="noimg">No photo</span>`}</div>
+      card.innerHTML = `<div class="imgs">${(it.images || []).map((u, k) => `<img src="${esc(u)}" alt="Photo ${k + 1} - click to enlarge" data-big="${k}" title="Click to enlarge">`).join("") || `<span class="noimg">No photo</span>`}</div>
         <div class="imform"><div class="small"><a href="${esc(it.source_url)}" target="_blank" rel="noopener">${esc(it.source_name || "")} · post ${esc(it.source_url.split("/").pop())} ↗</a> · ${it.posted_at ? ago(it.posted_at) : ""}</div>
           <p class="imtext">${esc(it.text || "")}</p>${it.agent_note ? `<div class="imwhy">🤖 Needs you: ${esc(it.agent_note)}</div>` : ""}${it.claim_state === "pending" ? `<div class="imclaim">⚠ Claim pending: ${esc(it.claim_note || "someone commented Claim")}. Probably taken - wait for the next check before publishing.</div>` : ""}
           <div class="row" style="gap:6px;align-items:flex-end"><div class="field" style="flex:2 1 200px"><label>Card</label><div class="row" style="gap:4px;flex-wrap:nowrap"><input type="text" data-f="card_name" placeholder="e.g. Flying Pikachu VMAX"><button class="btn sm" data-find title="Search the card database">🔍</button></div></div>
@@ -2007,7 +2010,7 @@ async function renderImports(body) {
         if (ai.error) note.innerHTML = `🤖 Couldn't read this photo: ${esc(ai.error)}`;
         else if (ai.is_card === false) note.innerHTML = `🤖 Doesn't look like a single card - probably skip`;
         else {
-          f("card_name").value = mt?.name || ai.card_name || ""; f("set_code").value = mt?.set_code || ai.set_hint || ""; f("card_number").value = mt?.number || String(ai.number || "").split("/")[0];
+          f("card_name").value = mt?.name || ai.card_name || ""; f("set_code").value = [mt?.set_code, ai.set_code, ai.set_hint].find(x => SETCODE_OK(x)) || ""; f("card_number").value = mt?.number || String(ai.number || "").split("/")[0];
           if (LANGS.includes(ai.lang)) f("lang").value = ai.lang;
           if (mt) card._pick = { id: mt.id, name: mt.name, number: mt.number, set: { name: mt.set_name, ptcgoCode: mt.set_code }, images: { small: mt.image }, supertype: mt.supertype, regulationMark: mt.regulationMark };
           note.innerHTML = mt ? `🤖 <b>${esc(mt.name)}</b> · ${esc(mt.set_name)} ${esc(mt.number)} <span class="chip ok">matched · ${conf}% sure</span>`
@@ -2016,6 +2019,9 @@ async function renderImports(body) {
         }
         $(".imform", card).prepend(note);
       }
+      $$("[data-big]", card).forEach(im => im.onclick = () => { const pics = it.images || [], k = +im.dataset.big;
+        const b = modal(`Photo ${k + 1} of ${pics.length}`, `<div class="bigph">${[...pics.slice(k), ...pics.slice(0, k)].map(u => `<img src="${esc(u)}" alt="">`).join("")}<a class="small" href="${esc(it.source_url)}" target="_blank" rel="noopener">Open the Telegram post ↗</a></div>`);
+        b.closest("dialog")?.classList.add("bigdlg"); $("#modal").addEventListener("close", () => $("#modal").classList.remove("bigdlg"), { once: true }); });
       $("[data-find]", card).onclick = async () => { const q = f("card_name").value.trim(); if (q.length < 2) return toast("Type a card name first"); const box = $(".imfind", card); box.innerHTML = `<span class="small">Searching…</span>`;
         try { const res = (await CardDB.search(q)).slice(0, 8);
           box.innerHTML = res.length ? res.map((c, k) => `<button type="button" class="imhit" data-k="${k}" title="${esc(c.set?.name || "")}">${c.images?.small ? `<img src="${esc(c.images.small)}" alt="">` : ""}<span>${esc(c.name)}<br><small>${esc(c.set?.ptcgoCode || c.set?.id || "")} ${esc(c.number)}</small></span></button>`).join("") : `<span class="small">No match - fill it in by hand.</span>`;
@@ -2027,7 +2033,8 @@ async function renderImports(body) {
       $("[data-pub]", card).onclick = async () => {
         const name = f("card_name").value.trim(), price = +f("price").value; if (!name) return toast("Which card is it? Fill in the card name"); if (!(price > 0)) return toast("Set a price");
         const c = card._pick, imgs = it.images || [];
-        const row = { card_name: name, set_code: f("set_code").value.trim() || null, card_number: f("card_number").value.trim() || null, set_name: c?.set?.name || null, ext_card_id: c?.id || null,
+        const sc = f("set_code").value.trim(), scOk = !sc || SETCODE_OK(sc);
+        const row = { card_name: name, set_code: scOk ? sc || null : null, card_number: f("card_number").value.trim() || null, set_name: c?.set?.name || it.ai?.match?.set_name || (scOk ? null : sc.slice(0, 80)), ext_card_id: c?.id || it.ai?.match?.id || null,
           lang: f("lang").value, condition: f("condition").value, variant: "Normal", price, qty: Math.max(1, +f("qty").value || 1), image_url: imgs[0] || c?.images?.small || null, photos: imgs.slice(0, 4),
           notes: `${it.text || ""}`.slice(0, 280) || null, source: it.source, source_url: it.source_url, source_name: it.source_name };
         if (c) Object.assign(row, { supertype: c.supertype || null, regulation_mark: c.regulationMark || null, playable: CONFIG.STANDARD_MARKS.includes(c.regulationMark) });
