@@ -5,7 +5,7 @@ alter table public.profiles add constraint has_contact check (is_system or teleg
 -- only the server (service role) can mark an account as a system account
 create or replace function private.guard_is_system() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  if coalesce(auth.role(), '') <> 'service_role' and new.is_system and (tg_op = 'INSERT' or not old.is_system) then
+  if session_user in ('authenticator') and coalesce(auth.role(), 'anon') in ('anon', 'authenticated') and new.is_system and (tg_op = 'INSERT' or not old.is_system) then
     raise exception 'not allowed';
   end if;
   return new;

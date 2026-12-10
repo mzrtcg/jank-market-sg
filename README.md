@@ -226,3 +226,10 @@ Sellers can add up to **4 photos** per listing (front, back, close-ups, high-qua
   - **Claim pending badge** when a "claim" comment has no reply yet. Those posts are also left out of "Publish all confirmed".
   - New posts that already say SOLD are never imported.
   - Moderation → Imports → 🔎 Check claims runs the check straight away.
+- **Import autopilot** (`tgsync`, pg_cron every 20 min). It fetches, reads photos, checks claims, then decides:
+  - **Lists by itself** when it's ≥90% sure, the card is confirmed in a database (pokemontcg.io / TCGdex for EN, Limitless for JP by set code + number, tcgcollector for CN) and nobody has claimed it.
+  - **Skips** anything that isn't a single card.
+  - **Leaves the rest in the inbox** with its reason, and pings the admin on Telegram.
+  - Imported listings belong to the system account **Telegram claims** (`profiles.is_system`, see `supabase/system_importer.sql`), not the admin.
+  - Moderation → Imports → "Listed by the agent" has Undo / Remove.
+  - Telegram pings need the Supabase secrets `TG_BOT_TOKEN` (from @BotFather) and `TG_ADMIN_CHAT` (your numeric user id). Message your bot once first.
