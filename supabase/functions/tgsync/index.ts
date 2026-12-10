@@ -238,6 +238,7 @@ function verdict(it: Item): { do: "list" | "skip" | "ask"; why: string } {
   if (!ai) return { do: "ask", why: "The AI hasn't read the photo yet" };
   if (ai.error) return { do: "ask", why: `Couldn't read the photo (${String(ai.error).slice(0, 60)})` };
   if (ai.is_card === false) return { do: "skip", why: "Not a single card (bundle, box or no card)" };
+  if (!(it.images || []).some(u => /^https:\/\//.test(u))) return { do: "ask", why: "No photo of the actual card - never listed by itself" };
   if (it.claim_state) return { do: "ask", why: "Someone already commented Claim" };
   if (!(+(it.price || 0) > 0)) return { do: "ask", why: "No price in the post" };
   if (!ai.match) return { do: "ask", why: ai.candidates?.length ? (ai.candidates.length === 1 ? `The number fits ${ai.candidates[0].set_name}, but the name doesn't - check it` : `Could be ${ai.candidates.length} different cards - pick one`) : `Read as ${ai.card_name || "?"} ${ai.number || ""} but couldn't confirm it in the card database` };
