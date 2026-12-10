@@ -1931,7 +1931,7 @@ async function renderImports(body) {
       <p class="hint">Only add channels whose owner said yes. Public channels only (no login needed).</p></div>
       <div id="imList">${items.length ? "" : `<div class="empty">Inbox empty. Press <b>Fetch latest</b>.</div>`}</div>`;
     $("#imSync").onclick = async () => { const b = $("#imSync"); b.disabled = true; b.textContent = "Fetching…";
-      try { const r = await S.be.syncTelegram(); const t = Object.entries(r.report || {}).map(([h, x]) => `@${h}: ${x.added} new`).join(", "); toast(t || "Done", 5000); renderImports(body); }
+      try { const r = await S.be.syncTelegram(); const t = Object.entries(r.report || {}).map(([h, x]) => `@${h}: ` + (x.note === "group" ? "is a group, not a channel - can't be read without logging in" : x.note === "no_preview" ? "has no public preview - can't be read" : x.added ? `${x.added} new` : x.seen ? `nothing new (${x.seen} recent posts already in or not priced)` : "0 new")).join(" · "); toast(t || "Done", 5000); renderImports(body); }
       catch (e) { b.disabled = false; b.textContent = "↻ Fetch latest"; toast(e.message, 6000); } };
     $("#imRead").onclick = async () => { const b = $("#imRead"); b.disabled = true; b.textContent = "Reading…";
       try { const r = await S.be.rereadImports(); toast(r.ai ? `Read ${r.reread} photos` : "No AI key set yet (Supabase → Edge Functions → Secrets → ANTHROPIC_API_KEY)", 6000); renderImports(body); }

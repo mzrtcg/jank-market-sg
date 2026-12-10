@@ -85,11 +85,15 @@ Deno.serve(async req => {
   }
 
   const { data: sources } = await admin.from("import_sources").select("handle, label").eq("kind", "telegram").eq("active", true);
-  const report: Record<string, { seen: number; added: number; skipped: number }> = {};
+  const report: Record<string, { seen: number; added: number; skipped: number; note?: string }> = {};
   for (const s of sources ?? []) {
     const r = await fetch(`https://t.me/s/${encodeURIComponent(s.handle)}`, { headers: { "User-Agent": "Mozilla/5.0 (JankMarketSG importer)" } });
     if (!r.ok) { report[s.handle] = { seen: 0, added: 0, skipped: 0 }; continue; }
-    const posts = parse(await r.text(), s.handle), rep = report[s.handle] = { seen: posts.length, added: 0, skipped: 0 };
+    const html = await r.text();
+    if (!html.includes("tgme_widget_message_wrap")) {   // groups and preview-disabled channels only show a join page
+      report[s.handle] = { seen: 0, added: 0, skipped: 0, note: /\d[\d ,]*members/.test(html) ? "group" : "no_preview" }; continue;
+    }
+    const posts = parse(html, s.handle), rep = report[s.handle] = { seen: posts.length, added: 0, skipped: 0 };
     const urls = posts.map(p => p.url);
     const { data: have } = await admin.from("import_inbox").select("source_url").in("source_url", urls);
     const known = new Set((have ?? []).map(x => x.source_url));
