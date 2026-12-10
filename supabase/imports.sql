@@ -19,3 +19,10 @@ create table if not exists public.import_inbox (
 alter table public.import_inbox enable row level security;
 create policy "admins manage import inbox" on public.import_inbox for all to authenticated using (public.is_admin()) with check (public.is_admin());
 grant select, update, delete on public.import_inbox to authenticated;
+-- AI reading of each imported photo + run tokens for scheduled/test runs
+alter table public.import_inbox add column if not exists ai jsonb;
+create table if not exists private.run_tokens (token text primary key, note text, expires_at timestamptz not null default now() + interval '1 hour');
+create or replace function public.check_run_token(t text) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists(select 1 from private.run_tokens where token = t and expires_at > now()) $$;
+revoke all on function public.check_run_token(text) from public, anon, authenticated;
+grant execute on function public.check_run_token(text) to service_role;

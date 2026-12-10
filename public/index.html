@@ -162,6 +162,7 @@ dialog.qvmode #mTitle{font-size:13px;letter-spacing:.06em;text-transform:upperca
 .padd{width:132px;height:104px;border:1.5px dashed var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;text-align:center;padding:6px;font-weight:650;font-size:13px}
 .padd small{font-size:10.5px;color:var(--mut);font-weight:500}.padd:hover{border-color:var(--acc)}
 .imrow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px}.imrow .imgs{display:flex;flex-direction:column;gap:6px}.imrow .imgs img{width:100%;border-radius:8px}
+.imai{font-size:13px;padding:7px 10px;border-radius:9px;background:var(--acc2);margin-bottom:6px}
 .imtext{white-space:pre-wrap;margin:4px 0 8px;font-size:13px;color:var(--ink2)}.imfind{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 .imhit{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--card2);padding:4px 8px 4px 4px;cursor:pointer;color:inherit;text-align:left;font-size:12px}
 .imhit img{width:30px;border-radius:3px}.imhit.on{border-color:var(--acc);background:var(--acc2)}
@@ -1544,6 +1545,7 @@ function SupabaseBackend(sb) {
     async setImportSource(id, patch) { const { error } = await sb.from("import_sources").update(patch).eq("id", id); if (error) throw error; },
     async inbox(status = "new") { const { data, error } = await sb.from("import_inbox").select("*").eq("status", status).order("posted_at", { ascending: false }).limit(100); if (error) throw error; return data; },
     async setInbox(id, patch) { const { error } = await sb.from("import_inbox").update(patch).eq("id", id); if (error) throw error; },
+    async rereadImports() { const { data, error } = await sb.functions.invoke("tgsync?reread=1", { body: {} }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
     async syncTelegram() { const { data, error } = await sb.functions.invoke("tgsync", { body: {} }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
     async feedbackList() { const { data, error } = await sb.from("feedback").select("*").order("created_at", { ascending: false }).limit(300); if (error) throw error; return data; },
     async setFeedback(id, patch) { const { error } = await sb.from("feedback").update(patch).eq("id", id); if (error) throw error; },
@@ -1605,7 +1607,9 @@ function DemoBackend() {
     async setImportSource(id, patch) { Object.assign((db.import_sources || []).find(x => x.id === id) || {}, patch); save(); },
     async inbox(status = "new") { return (db.import_inbox || []).filter(x => x.status === status); },
     async setInbox(id, patch) { Object.assign((db.import_inbox || []).find(x => x.id === id) || {}, patch); save(); },
-    async syncTelegram() { db.import_inbox ||= []; if (!db.import_inbox.length) db.import_inbox.push({ id: 1, source: "telegram", source_name: "@cardnestsg", source_url: "https://t.me/cardnestsg/12329", posted_at: new Date().toISOString(), text: "$9\nafew available", price: 9, qty: null, images: [], status: "new" }); save(); return { ok: true, report: { cardnestsg: { seen: 20, added: 1, skipped: 19 } } }; },
+    async rereadImports() { return { ok: true, reread: 0, ai: false }; },
+    async syncTelegram() { db.import_inbox ||= []; if (!db.import_inbox.length) db.import_inbox.push({ id: 1, source: "telegram", source_name: "@cardnestsg", source_url: "https://t.me/cardnestsg/12329", posted_at: new Date().toISOString(), text: "$9\nafew available", price: 9, qty: null, images: [], status: "new",
+      ai: { is_card: true, card_name: "Flying Pikachu VMAX", number: "007/025", lang: "EN", confidence: 0.94, match: { id: "cel25-7", name: "Flying Pikachu VMAX", number: "7", set_name: "Celebrations", set_code: "CEL", image: "" } } }); save(); return { ok: true, report: { cardnestsg: { seen: 20, added: 1, skipped: 19 } } }; },
     async sendFeedback(row) { if (String(row.message || "").length < 5) throw new Error("Tell us a bit more (5+ characters)"); db.feedback = db.feedback || []; db.feedback.unshift({ id: Date.now(), created_at: new Date().toISOString(), status: "new", user_id: db.session?.id || null, ...row }); save(); },
     async feedbackList() { return db.feedback || []; },
     async setFeedback(id, patch) { const f = (db.feedback || []).find(x => x.id === id); if (f) Object.assign(f, patch); save(); },
@@ -1898,7 +1902,8 @@ async function renderImports(body) {
     const [srcs, items] = await Promise.all([S.be.importSources(), S.be.inbox("new")]);
     body.innerHTML = `<div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
         <div><h2 style="margin:0">Imported listings</h2><p class="small" style="margin:4px 0 0">Pulls the latest priced posts (photo + price) from the channels below. Tag which card it is, then publish - it shows on the site as <b>via Telegram</b> with a <b>Claim on Telegram</b> button to the original post.</p></div>
-        <button class="btn pri" id="imSync">↻ Fetch latest</button></div>
+        <div class="cbtns"><button class="btn pri" id="imSync">↻ Fetch latest</button><button class="btn" id="imRead" title="Ask the AI to read the card in each photo again">🤖 Read photos</button>
+          <button class="btn" id="imPubAll" title="Publish every post the AI matched to an exact card with high confidence">✓ Publish all confirmed</button></div></div>
       <div class="cbtns mt">${srcs.map(x => `<button class="btn sm ${x.active ? "" : "ghost"}" data-src="${esc(x.id)}" title="${x.active ? "On - click to pause" : "Paused - click to turn on"}">${SOURCES[x.kind]?.icon || ""} @${esc(x.handle)}${x.label ? ` · ${esc(x.label)}` : ""}${x.active ? "" : " (paused)"}</button>`).join("")}
         <span class="row" style="gap:6px;flex-wrap:nowrap"><input type="text" id="imNew" placeholder="t.me/channel or @channel" style="max-width:200px"><button class="btn sm" id="imAdd">+ Add channel</button></span></div>
       <p class="hint">Only add channels whose owner said yes. Public channels only (no login needed).</p></div>
@@ -1906,6 +1911,12 @@ async function renderImports(body) {
     $("#imSync").onclick = async () => { const b = $("#imSync"); b.disabled = true; b.textContent = "Fetching…";
       try { const r = await S.be.syncTelegram(); const t = Object.entries(r.report || {}).map(([h, x]) => `@${h}: ${x.added} new`).join(", "); toast(t || "Done", 5000); renderImports(body); }
       catch (e) { b.disabled = false; b.textContent = "↻ Fetch latest"; toast(e.message, 6000); } };
+    $("#imRead").onclick = async () => { const b = $("#imRead"); b.disabled = true; b.textContent = "Reading…";
+      try { const r = await S.be.rereadImports(); toast(r.ai ? `Read ${r.reread} photos` : "No AI key set yet (Supabase → Edge Functions → Secrets → ANTHROPIC_API_KEY)", 6000); renderImports(body); }
+      catch (e) { b.disabled = false; b.textContent = "🤖 Read photos"; toast(e.message, 6000); } };
+    $("#imPubAll").onclick = async () => { const ready = $$(".imrow[data-ready]", body); if (!ready.length) return toast("Nothing confirmed yet - check them one by one");
+      if (!(await ask(`Publish ${ready.length} listings the AI matched to an exact card?`, "Publish all"))) return;
+      for (const c of ready) await c._publish?.(); };
     $("#imAdd").onclick = async () => { const h = ($("#imNew").value.match(/(?:t\.me\/(?:s\/)?|@)?([A-Za-z0-9_]{3,64})\/?$/) || [])[1]; if (!h) return toast("Paste a t.me link or @channel");
       try { await S.be.addImportSource("telegram", h, null); renderImports(body); } catch (e) { toast(e.message); } };
     $$("[data-src]", body).forEach(b => b.onclick = async () => { const x = srcs.find(z => String(z.id) === b.dataset.src); try { await S.be.setImportSource(x.id, { active: !x.active }); renderImports(body); } catch (e) { toast(e.message); } });
@@ -1926,6 +1937,22 @@ async function renderImports(body) {
           <div class="cbtns"><button class="btn sm pri" data-pub>Publish</button><button class="btn sm ghost" data-skip>Skip</button></div></div>`;
       list.append(card);
       const f = k => $(`[data-f="${k}"]`, card), done = () => { card.classList.add("gone"); setTimeout(() => card.remove(), 220); };
+      // what the AI read from the photo (if a key is set): prefill, and say how sure it is
+      const ai = it.ai || null, mt = ai?.match, conf = Math.round((+ai?.confidence || 0) * 100);
+      if (ai) {
+        const note = document.createElement("div"); note.className = "imai";
+        if (ai.error) note.innerHTML = `🤖 Couldn't read this photo: ${esc(ai.error)}`;
+        else if (ai.is_card === false) note.innerHTML = `🤖 Doesn't look like a single card - probably skip`;
+        else {
+          f("card_name").value = mt?.name || ai.card_name || ""; f("set_code").value = mt?.set_code || ai.set_hint || ""; f("card_number").value = mt?.number || String(ai.number || "").split("/")[0];
+          if (LANGS.includes(ai.lang)) f("lang").value = ai.lang;
+          if (mt) card._pick = { id: mt.id, name: mt.name, number: mt.number, set: { name: mt.set_name, ptcgoCode: mt.set_code }, images: { small: mt.image }, supertype: mt.supertype, regulationMark: mt.regulationMark };
+          note.innerHTML = mt ? `🤖 <b>${esc(mt.name)}</b> · ${esc(mt.set_name)} ${esc(mt.number)} <span class="chip ok">matched · ${conf}% sure</span>`
+            : `🤖 Read as <b>${esc(ai.card_name || "?")}</b>${ai.number ? ` #${esc(ai.number)}` : ""} <span class="chip">${conf}% sure · not confirmed in the card database</span>${ai.graded ? ` · ${esc(ai.graded)}` : ""}`;
+          if (mt && conf >= 80) card.dataset.ready = "1";
+        }
+        $(".imform", card).prepend(note);
+      }
       $("[data-find]", card).onclick = async () => { const q = f("card_name").value.trim(); if (q.length < 2) return toast("Type a card name first"); const box = $(".imfind", card); box.innerHTML = `<span class="small">Searching…</span>`;
         try { const res = (await CardDB.search(q)).slice(0, 8);
           box.innerHTML = res.length ? res.map((c, k) => `<button type="button" class="imhit" data-k="${k}" title="${esc(c.set?.name || "")}">${c.images?.small ? `<img src="${esc(c.images.small)}" alt="">` : ""}<span>${esc(c.name)}<br><small>${esc(c.set?.ptcgoCode || c.set?.id || "")} ${esc(c.number)}</small></span></button>`).join("") : `<span class="small">No match - fill it in by hand.</span>`;
@@ -1933,6 +1960,7 @@ async function renderImports(body) {
             card._pick = c; $$(".imhit", box).forEach(x => x.classList.toggle("on", x === b)); }); }
         catch (e) { box.innerHTML = `<span class="small">${esc(e.message)}</span>`; } };
       $("[data-skip]", card).onclick = async () => { try { await S.be.setInbox(it.id, { status: "skipped" }); done(); } catch (e) { toast(e.message); } };
+      card._publish = () => $("[data-pub]", card).onclick();
       $("[data-pub]", card).onclick = async () => {
         const name = f("card_name").value.trim(), price = +f("price").value; if (!name) return toast("Which card is it? Fill in the card name"); if (!(price > 0)) return toast("Set a price");
         const c = card._pick, imgs = it.images || [];

@@ -2,7 +2,9 @@
 // via Telegram's public web preview (https://t.me/s/<channel> - no account or API keys needed for public channels).
 // Posts with a photo and a price ("$6", "S$6") go into public.import_inbox for an admin to tag and publish.
 // Photos are copied into our storage (photos/imports/...) because Telegram's image links expire.
-// Only admins can run it (checked with the caller's own login).
+// Each new post's photo is read by Claude Haiku (if ANTHROPIC_API_KEY is set): card name, printed number, set, language,
+// then checked against pokemontcg.io so the admin only has to confirm. ?reread=1 re-reads inbox items with no AI result yet.
+// Only admins can run it (checked with the caller's own login), or a short-lived run token (x-run-token) for scheduled runs.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -25,15 +27,62 @@ function parse(html: string, handle: string) {
   return out;
 }
 const priceOf = (t: string) => { const m = t.match(/(?:S\$|\$)\s*(\d+(?:\.\d{1,2})?)/i); return m ? +m[1] : null; };
+const KEY = (Deno.env.get("ANTHROPIC_API_KEY") || "").trim().replace(/^["'`]+|["'`]+$/g, "").replace(/^ANTHROPIC_API_KEY\s*=\s*/, "").trim();
+const PROMPT = `You are reading a photo from a Pokemon TCG sales post. Identify the single card shown (ignore sleeves, hands, toploaders, price stickers).
+Reply with ONLY a JSON object, no prose:
+{"is_card": true|false, "card_name": "exact English card name as printed, e.g. Flying Pikachu VMAX (if the card is Japanese/Chinese, give the English name)",
+ "number": "collector number exactly as printed at the bottom, e.g. 007/025 or TG05/TG30 or SWSH020, or empty",
+ "set_hint": "set name or set code if you can tell (e.g. Celebrations, CEL, sv8, SV2a), or empty",
+ "lang": "EN|JP|CN|KR|OTHER", "variant": "Normal|Holo|Reverse Holo|other or empty",
+ "graded": "e.g. PSA 10, or empty", "confidence": 0.0-1.0 for how sure you are of name AND number}`;
+const b64 = (buf: ArrayBuffer) => { let s = ""; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+async function readCard(bytes: ArrayBuffer, mime: string, caption: string) {
+  if (!KEY) return null;
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 300, messages: [{ role: "user", content: [
+      { type: "image", source: { type: "base64", media_type: /png|webp/.test(mime) ? mime : "image/jpeg", data: b64(bytes) } },
+      { type: "text", text: `${PROMPT}\nPost caption (may help): ${caption.slice(0, 300)}` }] }] }) });
+  const j = await r.json(); if (!r.ok) return { error: j?.error?.message || `AI ${r.status}` };
+  const txt = (j.content || []).map((c: { text?: string }) => c.text || "").join(""), m = txt.match(/\{[\s\S]*\}/);
+  let out: Record<string, unknown> = {}; try { out = m ? JSON.parse(m[0]) : {}; } catch { return { error: "AI reply wasn't JSON" }; }
+  out.tokens = (j.usage?.input_tokens || 0) + (j.usage?.output_tokens || 0);
+  // confirm against the card database (English cards): name + number -> exact set
+  const name = String(out.card_name || "").replace(/["*\\]/g, "").trim(), num = String(out.number || "").split("/")[0].replace(/^0+(?=\d)/, "").trim();
+  if (name && num && (out.lang || "EN") === "EN") {
+    try {
+      const q = encodeURIComponent(`name:"${name}" number:${num}`);
+      const d = await (await fetch(`https://api.pokemontcg.io/v2/cards?q=${q}&pageSize=10&select=id,name,number,set,images,supertype,regulationMark`)).json();
+      const hits = d?.data || [], hint = String(out.set_hint || "").toLowerCase();
+      const best = hits.find((c: { set: { name: string; ptcgoCode?: string; id: string } }) => hint && [c.set.name, c.set.ptcgoCode, c.set.id].some(x => x && String(x).toLowerCase() === hint)) || (hits.length === 1 ? hits[0] : null);
+      if (best) out.match = { id: best.id, name: best.name, number: best.number, set_name: best.set.name, set_code: best.set.ptcgoCode || "", image: best.images?.small || "", supertype: best.supertype, regulationMark: best.regulationMark || null };
+      else if (hits.length) out.candidates = hits.slice(0, 5).map((c: { id: string; set: { name: string; ptcgoCode?: string } }) => ({ id: c.id, set_name: c.set.name, set_code: c.set.ptcgoCode || "" }));
+    } catch { /* card database down - keep the AI reading */ }
+  }
+  return out;
+}
 const qtyOf = (t: string) => { const m = t.match(/(\d+)\s*(?:pcs|pieces|copies|x\b|available|left)/i); return m ? Math.min(+m[1], 99) : null; };
 
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
-  // admins only
-  const auth = req.headers.get("Authorization") || "";
-  const userClient = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
-  const { data: isAdmin } = await userClient.rpc("is_admin");
-  if (isAdmin !== true) return json({ error: "admins only" }, 403);
+  // admins only (or a valid run token)
+  const tok = req.headers.get("x-run-token");
+  let ok = false;
+  if (tok) { const { data } = await admin.rpc("check_run_token", { t: tok }); ok = data === true; }
+  if (!ok) {
+    const auth = req.headers.get("Authorization") || "";
+    const userClient = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+    const { data: isAdmin } = await userClient.rpc("is_admin"); ok = isAdmin === true;
+  }
+  if (!ok) return json({ error: "admins only" }, 403);
+  const reread = new URL(req.url).searchParams.get("reread");
+  if (reread) {   // read photos of inbox items that have no AI result yet
+    const { data: todo } = await admin.from("import_inbox").select("id, text, images").eq("status", "new").or("ai.is.null,ai->>error.not.is.null").limit(25);
+    let n = 0;
+    await Promise.all((todo ?? []).map(async it => { const u = (it.images || [])[0]; if (!u) return;
+      const img = await fetch(u); if (!img.ok) return; const ai = await readCard(await img.arrayBuffer(), img.headers.get("content-type") || "image/jpeg", it.text || "");
+      if (ai) { await admin.from("import_inbox").update({ ai }).eq("id", it.id); n++; } }));
+    return json({ ok: true, reread: n, ai: !!KEY, key_shape: KEY ? `${KEY.slice(0, 7)}… (${KEY.length} chars)` : "missing" });
+  }
 
   const { data: sources } = await admin.from("import_sources").select("handle, label").eq("kind", "telegram").eq("active", true);
   const report: Record<string, { seen: number; added: number; skipped: number }> = {};
@@ -44,22 +93,25 @@ Deno.serve(async req => {
     const urls = posts.map(p => p.url);
     const { data: have } = await admin.from("import_inbox").select("source_url").in("source_url", urls);
     const known = new Set((have ?? []).map(x => x.source_url));
-    for (const p of posts) {
+    const todo = posts.filter(p => { const ok = !known.has(p.url) && p.images.length && priceOf(p.text) !== null; if (!ok) rep.skipped++; return ok; });   // only new, priced posts with a photo
+    const one = async (p: typeof posts[number]) => {
       const price = priceOf(p.text);
-      if (known.has(p.url) || !p.images.length || price === null) { rep.skipped++; continue; }   // only priced posts with a photo
-      const stored: string[] = [];
+      const stored: string[] = []; let first: { bytes: ArrayBuffer; mime: string } | null = null;
       for (const [i, src] of p.images.slice(0, 4).entries()) {
         try {
           const img = await fetch(src); if (!img.ok) continue;
+          const bytes = await img.arrayBuffer(), mime = img.headers.get("content-type") || "image/jpeg"; if (!first) first = { bytes, mime };
           const path = `imports/telegram/${s.handle}/${p.id}-${i}.jpg`;
-          const { error } = await admin.storage.from("photos").upload(path, await img.arrayBuffer(), { contentType: img.headers.get("content-type") || "image/jpeg", upsert: true });
+          const { error } = await admin.storage.from("photos").upload(path, bytes, { contentType: mime, upsert: true });
           if (!error) stored.push(admin.storage.from("photos").getPublicUrl(path).data.publicUrl);
         } catch { /* keep going */ }
       }
+      let ai = null; try { if (first) ai = await readCard(first.bytes, first.mime, p.text); } catch (e) { ai = { error: String(e) }; }
       const { error } = await admin.from("import_inbox").insert({ source: "telegram", source_name: `@${s.handle}`, source_url: p.url, posted_at: p.date || null,
-        text: p.text.slice(0, 1000), price, qty: qtyOf(p.text), images: stored });
+        text: p.text.slice(0, 1000), price, qty: qtyOf(p.text), images: stored, ai });
       if (!error) rep.added++;
-    }
+    };
+    for (let i = 0; i < todo.length; i += 5) await Promise.all(todo.slice(i, i + 5).map(one));   // 5 at a time
   }
-  return json({ ok: true, report });
+  return json({ ok: true, report, ai: !!KEY });
 });
