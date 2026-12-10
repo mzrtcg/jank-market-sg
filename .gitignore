@@ -2,3 +2,11 @@
 node_modules
 .DS_Store
 *.png
+
+# made at deploy by scripts/section-pages.mjs
+public/sets/
+public/sell/
+public/deck/
+public/about/
+public/feedback/
+public/sitemap.xml

@@ -10,7 +10,16 @@ var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunit
 <meta name="color-scheme" content="dark light">
 <script>try{var t=localStorage.getItem("jm_theme"),d=document.documentElement,b=/^(pokeball|masterball|dreamball|greatball|ultraball|premierball|luxuryball|duskball)$/.test(t);if(t==="light"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Jank Market SG</title>
+<title>Jank Market SG - Pokémon TCG cards from players in Singapore</title>
+<meta name="description" content="Buy and sell Pokémon TCG singles in Singapore - English, Japanese and Chinese cards from local players. Free to list, no fees. Track your master sets and find the cards you're missing.">
+<link rel="canonical" href="https://janksmarket.sg/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Jank Market SG">
+<meta property="og:title" content="Jank Market SG - Pokémon TCG cards from players in Singapore">
+<meta property="og:description" content="Buy and sell Pokémon TCG singles in Singapore. Free to list, no fees. Master set tracker included.">
+<meta property="og:url" content="https://janksmarket.sg/">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Jank Market SG","url":"https://janksmarket.sg/","description":"Pokémon TCG marketplace for players in Singapore"}</script>
 <meta name="description" content="Buy and sell Pokémon TCG cards in Singapore. Paste a decklist, see who has the cards locally.">
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#0c0c0c;--ink:#f2f2f2;--ink2:#bdbdbd;--mut:#8a8a8a;--line:#262626;
@@ -1816,6 +1825,7 @@ function viewDonate() {
       <div>${pnId ? `<div class="addr" id="pnid">${esc(d.PAYNOW_UEN ? d.PAYNOW_UEN : QR.paynowMobile(d.PAYNOW_MOBILE))}</div>
         <button class="btn sm mt" data-copy="${esc(d.PAYNOW_UEN || QR.paynowMobile(d.PAYNOW_MOBILE))}">Copy ${d.PAYNOW_UEN ? "UEN" : "number"}</button>` : ""}
         ${d.PAYNOW_NAME ? `<p class="hint">Check your bank shows <b>${esc(d.PAYNOW_NAME)}</b> before you pay. You choose the amount.</p>` : `<p class="hint">Scan in your bank app and enter any amount.</p>`}</div></div></div>` : ""}
+    ${!pnId && !d.PAYNOW_QR_IMAGE && !d.demo ? `<div class="don"><b>PayNow</b> <span class="small">· any SG bank app</span><p class="small" style="margin:6px 0 0">For PayNow donations, please contact <a href="https://t.me/xalaex" target="_blank" rel="noopener">@xalaex</a> on Telegram.</p></div>` : ""}
     ${d.KOFI_URL ? `<div class="don"><b>Card, Apple Pay or Google Pay</b>
       <p class="small" style="margin:6px 0 8px">Through Ko-fi - works from overseas too.</p>
       <a class="btn pri" href="${esc(d.KOFI_URL)}" target="_blank" rel="noopener">☕ Tip on Ko-fi</a></div>` : ""}
@@ -1838,7 +1848,7 @@ function initChrome() {
 }
 
 async function boot() {
-  document.title = CONFIG.SITE_NAME;
+  if (!/Jank Market SG/.test(document.title)) document.title = CONFIG.SITE_NAME;   // keep the SEO title from the page head
   const parts = CONFIG.SITE_NAME.split(" ");
   $("#brand").innerHTML = parts.length > 1 ? `${esc(parts.slice(0, -1).join(" "))} <span>${esc(parts.at(-1))}</span>` : esc(CONFIG.SITE_NAME);
   $("#foot").innerHTML = `Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data: pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector.
@@ -1907,6 +1917,8 @@ document.addEventListener("click", async e => {
   try { await S.be.reviewListing(id, v); toast(v === "remove" ? "Listing deleted - logged" : "Listing paused - logged"); b.closest(".lcard")?.remove(); } catch (er) { toast(er.message); }
 });
 document.addEventListener("click", e => { const c = e.target.closest("[data-contact]"); if (c) { e.preventDefault(); viewContact(); } });
+// janksmarket.sg/sets/ etc. (indexable copies of this page made at deploy) open that section
+{ const seg = location.pathname.match(/\/(sets|sell|about|deck|feedback|browse)\/?(index\.html)?$/); if (seg && !location.hash) history.replaceState(null, "", location.pathname + "#" + seg[1]); }
 // one page view per screen; seller pages are grouped so no one's profile id ends up in the stats
 function countView(h) {
   if (!CONFIG.SUPABASE_URL) return;   // demo copies don't count
@@ -2735,7 +2747,7 @@ let SETCTX = null;   // { lang, sets, map: listingId -> setId, count: setId -> n
 function sideIdle(msg) {
   return `<div class="eyebrow">Cheapest way to finish · locally</div><div class="sbig">S$0.00</div><div class="small">${esc(msg)}</div>
     <div class="sopt off"><b>Available from local sellers</b><span>0 cards</span></div><div class="sopt off"><b>Not listed yet</b><span>0 cards</span></div>
-    <p class="small mt">Totals use what Singapore sellers are asking. No US "market prices" - they don't reflect local supply and demand.</p>`;
+    <p class="small mt">Totals use what Singapore sellers are asking.</p>`;
 }
 async function viewSets() {
   const el = app();
@@ -2866,7 +2878,7 @@ async function loadChecklist() {
         <div class="sopt ${missLocal.length ? "" : "off"}"><div><b>Available from local sellers</b><span>${missLocal.length} card${missLocal.length === 1 ? "" : "s"} · ${sgd(localSum)}</span></div>${missLocal.length ? `<button class="btn sm pri" id="sAdd">🧺 Add to basket</button>` : ""}</div>
         <div class="sopt ${missFar.length ? "" : "off"}"><div><b>Not listed yet</b><span>${missFar.length} card${missFar.length === 1 ? "" : "s"}</span></div>${missFar.length ? `<button class="btn sm" id="sAlert">🔔 Alert me</button>` : ""}</div>
         <div class="cbtns">${miss.length ? `<button class="btn sm ghost" id="sCopy">⧉ Copy missing list</button>` : ""}<button class="btn sm ghost" id="sAllOwn">${miss.length ? "Mark all owned" : "Clear all ticks"}</button></div>
-        <p class="small">Totals use what Singapore sellers are asking. No US "market prices" - they don't reflect local supply and demand.</p>`;
+        <p class="small">Totals use what Singapore sellers are asking.</p>`;
       body.innerHTML = `<div class="shead"><h2>${esc(title)}</h2><div class="quick">${[["all", "All"], ["missing", "Missing"], ["local", "Missing + local"], ["owned", "Owned"], ...(kinds.length > 1 ? kinds.map(k => ["miss:" + k.k, `Missing ${k.k.toLowerCase()}s (${k.all - k.have})`]) : [])].map(([k, t]) => `<button type="button" data-sh="${esc(k)}" class="${SST.show === k ? "on" : ""}">${t}</button>`).join("")}</div></div>
         <div class="cgrid">${show.map(x => { const l = local.get(x.key), own = has(x), c = x.card;
           return `<button type="button" class="ctile ${own ? "own" : ""}" data-k="${esc(x.key)}" aria-pressed="${own}" title="${own ? "Owned - tap to untick" : "Tap if you own it"}">
@@ -3178,7 +3190,8 @@ async function listingsView(el, st) {
 const browseState = { q: "", lang: "", cond: "", max: null, sort: "new" };
 function viewBrowse() {
   app().innerHTML = `<div class="hero"><h1>Pokémon cards from local players</h1>
-    <p class="sub">Playables, janks and binder pulls from collectors around Singapore. Building a deck? <a href="#deck">Paste your list</a> to see who has what.</p></div>
+    <p class="sub">Playables, janks and binder pulls from collectors around Singapore. Building a deck? <a href="#deck">Paste your list</a> to see who has what.</p>
+    <p class="sub herolinks">Chasing a master set? <a href="#sets">Track it in Sets</a> and see which missing cards locals have. Got cards to sell? <a href="#sell">List them here</a> - it's free.</p></div>
     ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick">${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="#styles" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
 }
@@ -3960,8 +3973,9 @@ function viewAbout() {
   app().innerHTML = `<h1>About ${esc(CONFIG.SITE_NAME)}</h1>
   <div class="panel"><h2 style="margin-top:0">How it works</h2>
     <p>Anyone in Singapore can list Pokémon TCG cards for free. Buyers browse, or paste a decklist, then message sellers directly on Telegram, WhatsApp or Carousell.
-    The site never holds money or cards — you deal with each other directly.</p>
-    <p>There are no "market prices" here: US prices don't reflect supply and demand in Singapore, so sellers set their own and buyers compare local listings.</p></div>
+    The site never holds money or cards — you deal with each other directly.</p></div>
+  <div class="panel"><h2 style="margin-top:0">Ideas and suggestions</h2>
+    <p>Something you'd like the site to do, or something that's annoying? Tell us on the <a href="#feedback">feedback page</a> - every message is read.</p></div>
   <div class="panel"><h2 style="margin-top:0">Stay safe</h2><ul>
     <li>Prefer meetups in public places, or tracked mail for anything over ~S$20.</li>
     <li>For mailed orders, pay with something that gives you buyer protection, or deal with sellers who have reviews elsewhere (e.g. Carousell).</li>
@@ -3978,6 +3992,7 @@ function viewAbout() {
     <p>Questions, bugs, a dodgy listing, or a data request - message us.${con.demo ? " <i>(Example details in the demo.)</i>" : ""}</p><div class="cbtns">${contactLinks(con)}</div></div>`);
   if (donateCfg()) { app().insertAdjacentHTML("beforeend", `<div class="panel"><h2 style="margin-top:0">Support the site</h2>
     <p>It's free to list and free to buy - no fees, no ads. If it saved you a trip or a few dollars, a small tip keeps it running.</p>
+    <p class="small">For PayNow donations, please contact <a href="https://t.me/xalaex" target="_blank" rel="noopener">@xalaex</a> on Telegram.</p>
     <button class="btn pri" id="aboutDon">♥ Support</button></div>`); $("#aboutDon").onclick = viewDonate; }
 }
 

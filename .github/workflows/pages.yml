@@ -21,6 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Section pages + sitemap for search engines
+        run: node scripts/section-pages.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
