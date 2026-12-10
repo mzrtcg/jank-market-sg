@@ -208,3 +208,10 @@ Sellers can add up to **4 photos** per listing (front, back, close-ups, high-qua
 ## Bug reports / feedback
 
 `#feedback` (footer and account menu) - anyone can send a bug, idea or other note, no account needed. Admins read them under **Moderation → Feedback** (mark done / delete). Schema: `supabase/feedback_photos.sql`.
+
+## Imports (Telegram claim channels, and other sources later)
+
+- **Moderation → Imports**: add a public Telegram channel (only with the owner's OK), press **↻ Fetch latest**. The `tgsync` edge function reads the channel's public web preview (`t.me/s/<channel>` - no Telegram account or API keys needed), keeps posts that have a photo and a price, and copies the photos into our storage.
+- Tag each post with the card (🔍 searches the card database), check price/qty/condition, **Publish**. Or **Skip**.
+- Published listings carry `source` (`telegram`, later `carousell`, `tiktok`, …), `source_url` and `source_name`. They show a **✈ Telegram** pill and a **Claim on Telegram ↗** button that opens the original post instead of Add / Offer. Add new marketplaces to `SOURCES` in `index.html`.
+- Private groups would need a Telegram account login (Telethon) - not built.
