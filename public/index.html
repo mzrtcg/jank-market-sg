@@ -134,6 +134,15 @@ h1{font-size:24px;margin:4px 0 4px} h2{font-size:18px;margin:18px 0 8px} h3{font
 .srcb{position:absolute;right:6px;bottom:6px;z-index:3;border-radius:99px;background:#229ED9;color:#fff;font-size:10.5px;font-weight:800;padding:2px 8px;line-height:1.3;pointer-events:none}
 .srcb.s-carousell{background:#D2232A}.srcb.s-tiktok{background:#111}.srcb.s-facebook{background:#1877F2}.srcb.s-instagram{background:#C13584}
 a.claimb{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.filters:has(.fcd[open]){position:relative;z-index:60}.fcd{position:relative}.fcd>summary{list-style:none;cursor:pointer;height:100%;display:flex;align-items:center;gap:6px;padding:0 30px 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:14px;white-space:nowrap;min-height:38px;position:relative}
+.fcd>summary::-webkit-details-marker{display:none}.fcd>summary::after{content:"▾";position:absolute;right:11px;opacity:.6}
+.fcdm{position:absolute;z-index:30;top:calc(100% + 4px);left:0;min-width:210px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px}
+.fcdm label{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer;font-weight:700;font-size:14px}.fcdm label:hover{background:var(--soft,rgba(127,127,127,.1))}
+.fcdm small{font-weight:500;opacity:.65;margin-left:auto}
+.scond{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}.scond button{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:99px;padding:3px 10px;font:inherit;font-size:12px;font-weight:800;cursor:pointer}.scond button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.imsrc{display:inline-flex;align-items:stretch}.imsrc>.btn{border-top-right-radius:0;border-bottom-right-radius:0}
+.imdel{border:1px solid var(--line);border-left:0;background:var(--card);color:inherit;border-radius:0 10px 10px 0;padding:0 9px;cursor:pointer;font-size:12px;opacity:.7}.imdel:hover{opacity:1;background:#e0464620;color:#c62828}
+#imAdd{flex:0 0 auto!important;width:auto!important;white-space:nowrap;margin:0!important;align-self:stretch}
 .galb{position:absolute;left:6px;bottom:6px;z-index:3;border:0;border-radius:99px;background:rgba(0,0,0,.68);color:#fff;font-size:11px;font-weight:800;padding:3px 8px 3px 5px;cursor:pointer;line-height:1.2;display:inline-flex;align-items:center;gap:3px}
 .galb .lens{position:static!important;inset:auto!important;width:20px!important;height:20px!important;max-width:none!important;object-fit:contain!important;border-radius:0!important;background:none!important;padding:0!important;transform:none!important;transition:none!important;max-height:none!important;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
 .galb:hover{background:rgba(0,0,0,.85)}
@@ -144,7 +153,7 @@ dialog.qvmode #mTitle{font-size:13px;letter-spacing:.06em;text-transform:upperca
 .qvframe{position:relative;aspect-ratio:5/7;height:min(58vh,520px);width:auto;max-width:100%;margin:0 auto;border-radius:16px;overflow:hidden;display:grid;place-items:center;
   background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--acc) 22%,var(--card2)),var(--card2) 70%);border:1px solid color-mix(in srgb,var(--acc) 35%,var(--line))}
 .qvframe img{width:100%;height:100%;object-fit:contain}
-.qvnav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.5);color:#fff;font-size:19px;line-height:1;cursor:pointer;opacity:.85}
+.qvnav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.5);color:#fff;padding:0;display:grid;place-items:center;cursor:pointer;opacity:.85}.qvnav svg{width:16px;height:16px;display:block}
 .qvnav:hover{opacity:1;background:var(--acc)}.qvnav.prev{left:8px}.qvnav.next{right:8px}
 .qvcount{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.62);color:#fff;font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 9px}
 .qvthumbs{display:flex;gap:6px;justify-content:center;margin-top:10px}
@@ -156,7 +165,7 @@ dialog.qvmode #mTitle{font-size:13px;letter-spacing:.06em;text-transform:upperca
 .qvpricebox{display:flex;flex-direction:column;gap:0;padding:10px 12px;border-radius:12px;background:var(--acc2)}
 .qvprice{font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--acc)}
 .qvnotes{margin:0;white-space:pre-wrap}
-.qvadd{padding:10px 14px;font-size:14.5px}
+.qvadd{padding:10px 14px;font-size:14.5px}.qvhint{margin:6px 2px 0;opacity:.75}
 .qvoffer{display:flex;flex-direction:column;gap:7px;padding:11px 12px;border:1.5px dashed color-mix(in srgb,var(--acc) 55%,var(--line));border-radius:12px}
 .qvoffer label{font-weight:700;font-size:13px}.qvmine{font-size:13px;color:var(--mut)}
 .qvoffrow{display:flex;gap:6px;align-items:center}.qvoffrow input{min-width:0}.qvoffrow #qvO{flex:1;font-weight:700;font-size:16px}.qvoffrow #qvQ{width:60px;flex:none}
@@ -1273,6 +1282,9 @@ const searchKey = l => " " + norm([l.card_name, l.set_name, l.set_code, l.card_n
 const norm = s => String(s || "").toLowerCase().replace(/[éÉ]/g, "e").replace(/[’‘]/g, "'").replace(/[^a-z0-9]+/g, " ").trim();
 const sgd = n => n == null || isNaN(n) ? "–" : "S$" + Number(n).toFixed(2);
 const CONDS = ["NM", "LP", "MP", "HP", "DMG"];
+const COND_NAME = { NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged" };
+// condition filter: "" = any, else a comma list of the conditions to show ("NM,LP")
+const condSet = c => { const v = (Array.isArray(c) ? c : String(c || "").split(",")).filter(x => CONDS.includes(x)); return v.length ? v : null; };
 const LANGS = ["EN", "JP", "CN", "KR", "OTHER"];
 const VARIANTS = ["Normal", "Holo", "Reverse Holo", "1st Edition", "Full Art", "Poké Ball", "Master Ball", "Other"];
 const TG_RE = /^[A-Za-z0-9_]{5,32}$/, CAR_RE = /^[A-Za-z0-9._-]{2,40}$/, WA_RE = /^[0-9]{8,15}$/;
@@ -1462,7 +1474,7 @@ function SupabaseBackend(sb) {
       const sq = searchQuery(q, lang);
       for (const w of sq.words) x = x.ilike("search_key", `% ${w}%`);
       if (sq.lang) x = x.eq("lang", sq.lang);
-      if (cond) x = x.in("condition", CONDS.slice(0, CONDS.indexOf(cond) + 1));
+      if (condSet(cond)) x = x.in("condition", condSet(cond));
       if (max) x = x.lte("price", max);
       if (seller) x = x.eq("seller_id", seller);
       if (play) x = x.eq("playable", true);
@@ -1564,6 +1576,7 @@ function SupabaseBackend(sb) {
     async importSources() { const { data, error } = await sb.from("import_sources").select("*").order("created_at"); if (error) throw error; return data; },
     async addImportSource(kind, handle, label) { const { error } = await sb.from("import_sources").insert({ kind, handle, label }); if (error) throw error; },
     async setImportSource(id, patch) { const { error } = await sb.from("import_sources").update(patch).eq("id", id); if (error) throw error; },
+    async removeImportSource(id) { const { error } = await sb.from("import_sources").delete().eq("id", id); if (error) throw error; },
     async inbox(status = "new") { const { data, error } = await sb.from("import_inbox").select("*").eq("status", status).order("posted_at", { ascending: false }).limit(100); if (error) throw error; return data; },
     async setInbox(id, patch) { const { error } = await sb.from("import_inbox").update(patch).eq("id", id); if (error) throw error; },
     async rereadImports() { const { data, error } = await sb.functions.invoke("tgsync?reread=1", { body: {} }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data; },
@@ -1609,7 +1622,7 @@ function DemoBackend() {
     async search({ q, lang, cond, max, sort, seller, play, type, meet, offset = 0, limit = 48 }) {
       const sq = searchQuery(q, lang), pr = l => db.profiles[l.seller_id] || {};
       let r = db.listings.filter(isLive).filter(l => { const k = searchKey(l); return sq.words.every(w => k.includes(" " + w)); }).filter(l => (!sq.lang || l.lang === sq.lang)
-        && (!cond || CONDS.indexOf(l.condition) <= CONDS.indexOf(cond)) && (!max || l.price <= max) && (!seller || l.seller_id === seller)
+        && (!condSet(cond) || condSet(cond).includes(l.condition)) && (!max || l.price <= max) && (!seller || l.seller_id === seller)
         && (!play || l.playable) && (!type || l.supertype === type) && !isAway(pr(l))
         && (!meet || (meet.startsWith("L:") ? (pr(l).mrt_lines || []).includes(meet.slice(2)) : pr(l).region === meet.slice(2))));
       r.sort(sort === "price_asc" ? (a, b) => a.price - b.price : sort === "price_desc" ? (a, b) => b.price - a.price : (a, b) => b.id - a.id);
@@ -1626,6 +1639,7 @@ function DemoBackend() {
     async importSources() { return db.import_sources ||= [{ id: 1, kind: "telegram", handle: "cardnestsg", label: "CardNest", active: true }]; },
     async addImportSource(kind, handle, label) { (db.import_sources ||= []).push({ id: Date.now(), kind, handle, label, active: true }); save(); },
     async setImportSource(id, patch) { Object.assign((db.import_sources || []).find(x => x.id === id) || {}, patch); save(); },
+    async removeImportSource(id) { db.import_sources = (db.import_sources || []).filter(x => x.id !== id); save(); },
     async inbox(status = "new") { return (db.import_inbox || []).filter(x => x.status === status); },
     async setInbox(id, patch) { Object.assign((db.import_inbox || []).find(x => x.id === id) || {}, patch); save(); },
     async rereadImports() { return { ok: true, reread: 0, ai: false }; },
@@ -1926,19 +1940,22 @@ async function renderImports(body) {
         <div><h2 style="margin:0">Imported listings</h2><p class="small" style="margin:4px 0 0">Pulls the latest priced posts (photo + price) from the channels below. Tag which card it is, then publish - it shows on the site as <b>via Telegram</b> with a <b>Claim on Telegram</b> button to the original post.</p></div>
         <div class="cbtns"><button class="btn pri" id="imSync">↻ Fetch latest</button><button class="btn" id="imRead" title="Ask the AI to read the card in each photo again">🤖 Read photos</button>
           <button class="btn" id="imPubAll" title="Publish every post the AI matched to an exact card with high confidence">✓ Publish all confirmed</button></div></div>
-      <div class="cbtns mt">${srcs.map(x => `<button class="btn sm ${x.active ? "" : "ghost"}" data-src="${esc(x.id)}" title="${x.active ? "On - click to pause" : "Paused - click to turn on"}">${SOURCES[x.kind]?.icon || ""} @${esc(x.handle)}${x.label ? ` · ${esc(x.label)}` : ""}${x.active ? "" : " (paused)"}</button>`).join("")}
-        <span class="row" style="gap:6px;flex-wrap:nowrap"><input type="text" id="imNew" placeholder="t.me/channel or @channel" style="max-width:200px"><button class="btn sm" id="imAdd">+ Add channel</button></span></div>
+      <div class="cbtns mt">${srcs.map(x => `<span class="imsrc"><button class="btn sm ${x.active ? "" : "ghost"}" data-src="${esc(x.id)}" title="${x.active ? "On - click to pause" : "Paused - click to turn on"}">${SOURCES[x.kind]?.icon || ""} @${esc(x.handle)}${x.label ? ` · ${esc(x.label)}` : ""}${x.active ? "" : " (paused)"}</button><button class="imdel" data-srcdel="${esc(x.id)}" title="Remove @${esc(x.handle)}" aria-label="Remove @${esc(x.handle)}">✕</button></span>`).join("")}
+        <span class="row" style="gap:6px;flex-wrap:nowrap;align-items:stretch"><input type="text" id="imNew" placeholder="t.me/channel or @channel" style="max-width:200px"><button class="btn sm" id="imAdd">+ Add channel</button></span></div>
       <p class="hint">Only add channels whose owner said yes. Public channels only (no login needed).</p></div>
       <div id="imList">${items.length ? "" : `<div class="empty">Inbox empty. Press <b>Fetch latest</b>.</div>`}</div>`;
     $("#imSync").onclick = async () => { const b = $("#imSync"); b.disabled = true; b.textContent = "Fetching…";
       try { const r = await S.be.syncTelegram(); const t = Object.entries(r.report || {}).map(([h, x]) => `@${h}: ` + (x.note === "group" ? "is a group, not a channel - can't be read without logging in" : x.note === "no_preview" ? "has no public preview - can't be read" : x.added ? `${x.added} new` : x.seen ? `nothing new (${x.seen} recent posts already in or not priced)` : "0 new")).join(" · "); toast(t || "Done", 5000); renderImports(body); }
       catch (e) { b.disabled = false; b.textContent = "↻ Fetch latest"; toast(e.message, 6000); } };
     $("#imRead").onclick = async () => { const b = $("#imRead"); b.disabled = true; b.textContent = "Reading…";
-      try { const r = await S.be.rereadImports(); toast(r.ai ? `Read ${r.reread} photos` : "No AI key set yet (Supabase → Edge Functions → Secrets → ANTHROPIC_API_KEY)", 6000); renderImports(body); }
+      try { const r = await S.be.rereadImports(); toast(r.ai ? `Read ${r.reread} photo${r.reread === 1 ? "" : "s"}${r.matched ? ` · matched ${r.matched} more to the card database` : ""}` : "No AI key set yet (Supabase → Edge Functions → Secrets → ANTHROPIC_API_KEY)", 6000); renderImports(body); }
       catch (e) { b.disabled = false; b.textContent = "🤖 Read photos"; toast(e.message, 6000); } };
     $("#imPubAll").onclick = async () => { const ready = $$(".imrow[data-ready]", body); if (!ready.length) return toast("Nothing confirmed yet - check them one by one");
       if (!(await ask(`Publish ${ready.length} listings the AI matched to an exact card?`, "Publish all"))) return;
       for (const c of ready) await c._publish?.(); };
+    $$("[data-srcdel]", body).forEach(b => b.onclick = async () => { const x = srcs.find(z => String(z.id) === b.dataset.srcdel);
+      if (!await ask(`Remove @${x.handle}? Fetch latest will stop reading it. Listings already published from it stay up.`, "Remove")) return;
+      try { await S.be.removeImportSource(x.id); renderImports(body); toast(`Removed @${x.handle}`); } catch (e) { toast(e.message); } });
     $("#imAdd").onclick = async () => { const h = ($("#imNew").value.match(/(?:t\.me\/(?:s\/)?|@)?([A-Za-z0-9_]{3,64})\/?$/) || [])[1]; if (!h) return toast("Paste a t.me link or @channel");
       try { await S.be.addImportSource("telegram", h, null); renderImports(body); } catch (e) { toast(e.message); } };
     $$("[data-src]", body).forEach(b => b.onclick = async () => { const x = srcs.find(z => String(z.id) === b.dataset.src); try { await S.be.setImportSource(x.id, { active: !x.active }); renderImports(body); } catch (e) { toast(e.message); } });
@@ -2227,8 +2244,8 @@ async function viewOffers() {
 }
 function alertFromState(st) {
   const words = searchQuery(st.q || "", "").words, meet = st.meet || "";
-  const a = { words, lang: st.lang || null, max_price: st.max ? +st.max : null, playable: !!st.play, supertype: st.type || null, cond: st.cond || null, mrt_line: meet.startsWith("L:") ? meet.slice(2) : null };
-  const bits = [st.q && `"${st.q.trim()}"`, st.play && "Standard playables", st.type, st.lang, st.cond && st.cond + "+", st.max && `≤ S$${st.max}`, a.mrt_line && a.mrt_line + " line"].filter(Boolean);
+  const a = { words, lang: st.lang || null, max_price: st.max ? +st.max : null, playable: !!st.play, supertype: st.type || null, cond: condSet(st.cond) ? condSet(st.cond).reduce((a, b) => CONDS.indexOf(b) > CONDS.indexOf(a) ? b : a) : null, mrt_line: meet.startsWith("L:") ? meet.slice(2) : null };
+  const bits = [st.q && `"${st.q.trim()}"`, st.play && "Standard playables", st.type, st.lang, condSet(st.cond) && condSet(st.cond).join("/"), st.max && `≤ S$${st.max}`, a.mrt_line && a.mrt_line + " line"].filter(Boolean);
   return bits.length ? { ...a, label: bits.join(" · ").slice(0, 80) } : null;
 }
 async function saveAlert(st) {
@@ -2399,6 +2416,7 @@ const LtcDB = {
   _sets: new Map(),
   async twIndex() { let s = store.get("jm_tw_idx", 24 * 3); if (s) return s; s = await this.get("twindex=1"); if (Array.isArray(s) && s.length) store.set("jm_tw_idx", s); return s; },
   async cnIndex() { let s = store.get("jm_cn_idx", 24 * 3); if (s) return s; s = await this.get("cnindex=1"); if (Array.isArray(s) && s.length) store.set("jm_cn_idx", s); return s; },
+  enVariants(dexId) { const k = "ev:" + dexId; if (!this._sets.has(k)) { const p = this.get(`envar=${encodeURIComponent(dexId)}`); this._sets.set(k, p); p.catch(() => this._sets.delete(k)); } return this._sets.get(k); },
   cnSet(tid, slug) { const k = "cn:" + tid; if (!this._sets.has(k)) { const p = this.get(`cnset=${encodeURIComponent(tid)}&slug=${encodeURIComponent(slug)}`); this._sets.set(k, p); p.catch(() => this._sets.delete(k)); } return this._sets.get(k); },
   twSet(code) { const k = "tw:" + code; if (!this._sets.has(k)) { const p = this.get(`twset=${encodeURIComponent(code)}`); this._sets.set(k, p); p.catch(() => this._sets.delete(k)); } return this._sets.get(k); },
   set(code) { if (!this._sets.has(code)) { const p = this.get(`jpset=${encodeURIComponent(code)}`); this._sets.set(code, p); p.catch(() => this._sets.delete(code)); } return this._sets.get(code); }
@@ -2541,8 +2559,10 @@ function dexEnSetId(id) {   // pokemontcg.io -> TCGdex
   return m[1] + (m[1] === "sv" || m[1] === "me" ? m[2].padStart(2, "0") : m[2]) + (m[3] ? ".5" : "");
 }
 async function enSetFromDex(set) {
-  const d = await DexDB.json(`en/sets/${encodeURIComponent(dexEnSetId(set.id))}`);
-  return (d.cards || []).map(c => ({ id: set.id + "-" + String(c.localId).replace(/^0+(?=\d)/, ""), name: c.name, number: String(c.localId).replace(/^0+(?=\d)/, ""),
+  const dexId = dexEnSetId(set.id);
+  const [d, vars] = await Promise.all([DexDB.json(`en/sets/${encodeURIComponent(dexId)}`), LtcDB.enVariants(dexId).catch(() => [])]);
+  const V = new Map((Array.isArray(vars) ? vars : []).map(x => [x.n, x.v]));   // normal / holo / reverse per card number
+  return (d.cards || []).map(c => ({ tcgplayer: { prices: Object.fromEntries((V.get(String(c.localId).replace(/^0+(?=\d)/, "")) || []).map(k => [k, {}])) }, id: set.id + "-" + String(c.localId).replace(/^0+(?=\d)/, ""), name: c.name, number: String(c.localId).replace(/^0+(?=\d)/, ""),
     images: { small: c.image ? `${c.image}/low.webp` : "" }, set: { id: set.id, name: set.name, ptcgoCode: set.code } }));
 }
 /* ---------- collection import / export (Dex app CSV, or our own export) ---------- */
@@ -2649,7 +2669,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
   const dlg = $("#modal"); dlg.classList.add("qvmode"); dlg.addEventListener("close", () => dlg.classList.remove("qvmode"), { once: true });
   const body = modal(many ? `Photo ${i + 1} of ${pics.length}` : "Listing", `<div class="qv">
     <div class="qvleft">
-      <div class="qvframe"><img id="qvImg" alt="">${many ? `<button class="qvnav prev" id="qvP" aria-label="Previous photo">‹</button><button class="qvnav next" id="qvN" aria-label="Next photo">›</button><span class="qvcount" id="qvC"></span>` : ""}</div>
+      <div class="qvframe"><img id="qvImg" alt="">${many ? `<button class="qvnav prev" id="qvP" aria-label="Previous photo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="qvnav next" id="qvN" aria-label="Next photo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="qvcount" id="qvC"></span>` : ""}</div>
       ${many ? `<div class="qvthumbs">${pics.map((u, k) => `<button type="button" data-gi="${k}" aria-label="Photo ${k + 1}"><img src="${esc(u)}" alt=""></button>`).join("")}</div>` : ""}
     </div>
     <div class="qvinfo">
@@ -2658,7 +2678,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
       <div class="qvpricebox"><span class="small">Listed at</span><div class="qvprice">${sgd(l.price)}</div>${l.qty > 1 ? `<span class="small">${l.qty} available</span>` : ""}</div>
       ${l.notes ? `<p class="small qvnotes">${esc(l.notes)}</p>` : ""}
       ${isExt(l) ? `<div class="qvoffer"><span class="small">Listed on <b>${esc(srcLabel(l))}</b>${l.source_name ? ` by <b>${esc(l.source_name)}</b>` : ""}. Claim it or message the seller there.</span></div>${claimBtn(l, "btn pri qvadd")}`
-        : `<button class="btn pri qvadd" id="qvAdd">+ Add to message</button>`}
+        : l.seller_id === S.user?.id ? "" : `<button class="btn pri qvadd" id="qvAdd">🧺 Add to basket</button><p class="small qvhint">Gather cards, then message each seller in one go. No payment on the site.</p>`}
       ${isExt(l) ? "" : own ? `<div class="qvoffer qvmine"><span>This is your listing - offers people make on it show up under <a href="#offers">Offers</a></span></div>`
         : `<div class="qvoffer"><label for="qvO">Or make an offer</label>
           <div class="qvoffrow"><span class="qvcur">S$</span><input type="number" id="qvO" min="0" step="0.05" value="${Math.max(0.05, Math.round(l.price * 0.9 * 20) / 20).toFixed(2)}" aria-label="Your offer in S$">
@@ -2674,7 +2694,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
   if (many) { $("#qvP", body).onclick = () => show(i - 1); $("#qvN", body).onclick = () => show(i + 1);
     let x0 = null; const f = $(".qvframe", body); f.ontouchstart = e => x0 = e.touches[0].clientX; f.ontouchend = e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); x0 = null; }; }
   dlg.onkeydown = e => { if (!dlg.classList.contains("qvmode")) return; if (e.key === "ArrowLeft") show(i - 1); if (e.key === "ArrowRight") show(i + 1); };
-  if ($("#qvAdd", body)) $("#qvAdd", body).onclick = () => { addToTray(l, 1); toast(`Added ${l.card_name} to your message`); dlg.close(); };
+  if ($("#qvAdd", body)) $("#qvAdd", body).onclick = () => { addToTray(l, 1); toast(`Added ${l.card_name} to your basket`); dlg.close(); };
   $$("[data-of]", body).forEach(b => b.onclick = () => { $("#qvO", body).value = b.dataset.of; });
   const og = $("#qvOgo", body); if (og) og.onclick = async () => {
     if (needLogin()) return; const price = Math.round(+$("#qvO", body).value * 100) / 100, qty = Math.round(+($("#qvQ", body)?.value || 1));
@@ -2795,7 +2815,7 @@ async function loadChecklist() {
       if (!cards.length && set.src !== "ltc" && SST.lang === "ja") cards = await fromLtc(set.dexId || set.id).catch(() => []);
       cards = cards.map(c => ({ ...c, L })).slice().sort(byNum);
     }
-    else if (SST.mode === "set") cards = (await CardDB.setCards(SST.setId).catch(async e => { const alt = await enSetFromDex(set).catch(() => []); if (!alt.length) throw e; toast("English card database is down - showing a backup list (no reverse holos)", 5000); return alt; }))
+    else if (SST.mode === "set") cards = (await CardDB.setCards(SST.setId).catch(async e => { const alt = await enSetFromDex(set).catch(() => []); if (!alt.length) throw e; toast("English card database is down - using the backup list", 4000); return alt; }))
       .map(c => ({ ...c, L: "EN" })).sort(byNum);
     else cards = await cardsAnyLang(SST.q, SST.langs?.length ? SST.langs : ["en"]);
     if (!cards.length) { body.innerHTML = `<div class="empty">${dex ? "This set's card list isn't in any card database yet." : "No cards found - try the English name (e.g. Raikou) or tick more languages."}</div>`; return; }
@@ -2804,10 +2824,11 @@ async function loadChecklist() {
     const [owned, byName, bySet, byQ] = await Promise.all([loadOwned(), dex ? [] : S.be.forKeys([...new Set(cards.filter(c => !c.dex).map(c => norm(c.name)))]).catch(() => []), S.be.byIds(inSet).catch(() => []),
       SST.mode === "name" ? S.be.search({ q: SST.q, sort: "new", offset: 0, limit: 300 }).catch(() => []) : []]);
     const seen = new Set(); listings = [...bySet, ...byName, ...byQ].filter(l => !seen.has(l.id) && seen.add(l.id));
-    const local = matchLocal(prints, listings), title = set ? `${set.name}${set.code ? ` (${set.code})` : ""}${set.en && set.en !== set.name ? ` · ${set.en}` : ""}${set.viaJp ? " - card list from the Japanese release" : ""}` : `Every “${SST.q}” printing · ${(SST.langs || ["en"]).map(k => SET_LANGS.find(x => x[0] === k)[2] + (k === "zh-tw" ? " trad." : k === "zh-cn" ? " simpl." : "")).join(" + ")}`;
+    let local = matchLocal(prints, listings); const title = set ? `${set.name}${set.code ? ` (${set.code})` : ""}${set.en && set.en !== set.name ? ` · ${set.en}` : ""}${set.viaJp ? " - card list from the Japanese release" : ""}` : `Every “${SST.q}” printing · ${(SST.langs || ["en"]).map(k => SET_LANGS.find(x => x[0] === k)[2] + (k === "zh-tw" ? " trad." : k === "zh-cn" ? " simpl." : "")).join(" + ")}`;
     const tag = c => `${c.name} ${c.set.ptcgoCode || c.set.name} ${c.number}`;
     const has = x => owned.has(x.key) || (x.alts || []).some(a => owned.has(a));
     const render = () => {
+      const cs = condSet(SST.conds); local = matchLocal(prints, cs ? listings.filter(l => cs.includes(l.condition)) : listings);
       const miss = prints.filter(x => !has(x)), have = prints.length - miss.length;
       const missLocal = miss.filter(x => local.has(x.key)), missFar = miss.filter(x => !local.has(x.key));
       const localSum = missLocal.reduce((t, x) => t + +local.get(x.key).price, 0);
@@ -2819,11 +2840,12 @@ async function loadChecklist() {
       const pct = Math.round(have / prints.length * 100);
       side.innerHTML = `<div class="eyebrow">Your progress</div>
         <div class="sbig">${have}<span class="sof">/${prints.length}</span></div>
-        <div class="sprog"><div class="pbar"><i style="width:${have / prints.length * 100}%"></i></div><span class="small">${miss.length ? `<b>${miss.length}</b> printing${miss.length === 1 ? "" : "s"} still needed · ${pct}%` : "🎉 Master set complete!"}</span></div>
+        <div class="sprog"><div class="pbar"><i style="width:${have / prints.length * 100}%"></i></div><span class="small">${miss.length ? `<b>${miss.length}</b> left to collect · ${pct}% done` : "🎉 Master set complete!"}</span></div>
         ${kinds.length > 1 ? `<div class="skinds">${kinds.map(k => `<button type="button" class="skind ${SST.show === "miss:" + k.k ? "on" : ""}" data-sk="${esc(k.k)}" title="Show missing ${esc(k.k.toLowerCase())}s">
           <span>${esc(k.k)}</span><b>${k.have}/${k.all}</b><small>${k.all - k.have ? `${k.all - k.have} missing` : "✓ done"}</small></button>`).join("")}</div>` : ""}
-        <div class="eyebrow mt">Cheapest way to finish · locally</div><div class="smid">${sgd(localSum)} <span class="small">for ${missLocal.length} available locally</span></div>
-        <div class="sopt ${missLocal.length ? "" : "off"}"><div><b>Available from local sellers</b><span>${missLocal.length} card${missLocal.length === 1 ? "" : "s"} · ${sgd(localSum)}</span></div>${missLocal.length ? `<button class="btn sm pri" id="sAdd">Add to message</button>` : ""}</div>
+        <div class="eyebrow mt">Cheapest way to finish · locally</div>
+        <div class="scond" role="group" aria-label="Card conditions to include"><button type="button" data-sc="" class="${cs ? "" : "on"}">Any</button>${CONDS.map(c => `<button type="button" data-sc="${c}" title="${COND_NAME[c]}" class="${cs?.includes(c) ? "on" : ""}">${c}</button>`).join("")}</div><div class="smid">${sgd(localSum)} <span class="small">for ${missLocal.length} available locally</span></div>
+        <div class="sopt ${missLocal.length ? "" : "off"}"><div><b>Available from local sellers</b><span>${missLocal.length} card${missLocal.length === 1 ? "" : "s"} · ${sgd(localSum)}</span></div>${missLocal.length ? `<button class="btn sm pri" id="sAdd">🧺 Add to basket</button>` : ""}</div>
         <div class="sopt ${missFar.length ? "" : "off"}"><div><b>Not listed yet</b><span>${missFar.length} card${missFar.length === 1 ? "" : "s"}</span></div>${missFar.length ? `<button class="btn sm" id="sAlert">🔔 Alert me</button>` : ""}</div>
         <div class="cbtns">${miss.length ? `<button class="btn sm ghost" id="sCopy">⧉ Copy missing list</button>` : ""}<button class="btn sm ghost" id="sAllOwn">${miss.length ? "Mark all owned" : "Clear all ticks"}</button></div>
         <p class="small">Totals use what Singapore sellers are asking. No US "market prices" - they don't reflect local supply and demand.</p>`;
@@ -2836,11 +2858,13 @@ async function loadChecklist() {
       $$("[data-sh]", body).forEach(b => b.onclick = () => { SST.show = b.dataset.sh; render(); });
       $$("[data-sk]", side).forEach(b => b.onclick = () => { SST.show = SST.show === "miss:" + b.dataset.sk ? "all" : "miss:" + b.dataset.sk; render(); });
       $$(".ctile", body).forEach(t => t.onclick = async e => {
-        if (e.target.closest(".loc")) { const l = listings.find(z => String(z.id) === e.target.closest(".loc").dataset.lid); if (l) { addToTray(l, 1); toast(`Added ${l.card_name} to your message`); } return; }
+        if (e.target.closest(".loc")) { const l = listings.find(z => String(z.id) === e.target.closest(".loc").dataset.lid); if (l) { addToTray(l, 1); toast(`Added ${l.card_name} to your basket`); } return; }
         const k = t.dataset.k, x = prints.find(z => z.key === k), on = !has(x), ks = on ? [k] : [k, ...(x.alts || []).filter(a => owned.has(a))];
         ks.forEach(q => on ? owned.add(q) : owned.delete(q)); render();
         try { await saveOwned(ks, on); } catch (er) { ks.forEach(q => on ? owned.delete(q) : owned.add(q)); render(); toast(er.message); } });
-      const b1 = $("#sAdd"); if (b1) b1.onclick = () => { missLocal.forEach(x => addToTray(local.get(x.key), 1)); toast(`Added ${missLocal.length} cards - grouped by seller in your message tray`, 4000); };
+      $$("[data-sc]", side).forEach(b => b.onclick = () => { const c = b.dataset.sc, cur = condSet(SST.conds) || [];
+        SST.conds = !c ? [] : cur.includes(c) ? cur.filter(x => x !== c) : CONDS.filter(x => x === c || cur.includes(x)); saveSST(); render(); });
+      const b1 = $("#sAdd"); if (b1) b1.onclick = () => { missLocal.forEach(x => addToTray(local.get(x.key), 1)); toast(`Added ${missLocal.length} cards to your basket, grouped by seller`, 4000); };
       const b2 = $("#sAlert"); if (b2) b2.onclick = async () => { if (needLogin("#sets")) return;
         const seen2 = new Set(), rows = missFar.filter(x => !seen2.has(x.card.id) && seen2.add(x.card.id)).slice(0, 40)
           .map(x => ({ label: tag(x.card).slice(0, 80), words: searchQuery(x.card.dex ? `${x.card.set.id} ${x.card.number}` : `${x.card.name} ${x.card.number}`, "").words }));
@@ -2855,7 +2879,7 @@ async function loadChecklist() {
   } catch (e) { fail(body, e); side.innerHTML = sideIdle("Couldn't load this set"); }
 }
 /* ==========================================================================
-   Listing card + message tray
+   Listing card + basket (cards to message sellers about)
    ========================================================================== */
 /* ---------- card designs (variants of the Cards layout; "classic" is the default) ---------- */
 const CARD_STYLES = [
@@ -2893,7 +2917,7 @@ function cardVariant(l, showSeller, style) {
       ${showSeller ? `<a class="vav" href="#seller-${encodeURIComponent(l.seller_id)}" title="${esc(p.display_name || "Seller")}">${avatar(p)}</a>` : ""}
       <div class="vfade"><div class="vname">${esc(l.card_name)}</div><div class="vmeta">${set}</div>
         <div class="vrow"><span class="vprice">${sgd(l.price)}</span>${off >= 10 ? `<span class="deal">${off}% under</span>` : ""}<span class="vgap"></span>
-        ${isExt(l) ? claimBtn(l, "vic vo") : `<button class="vic pri" data-add="${id}" title="Add to message" aria-label="Add to message">+</button>${own ? "" : `<button class="vic vo" data-offer="${id}" title="Make an offer">Offer</button>`}`}</div></div></div></article>`;
+        ${isExt(l) ? claimBtn(l, "vic vo") : `<button class="vic pri" data-add="${id}" title="Add to basket" aria-label="Add to basket">+</button>${own ? "" : `<button class="vic vo" data-offer="${id}" title="Make an offer">Offer</button>`}`}</div></div></div></article>`;
   if (style === "slab") return `${head}
     <div class="vlabel"><div class="vl1"><span class="vname">${esc(l.card_name)}</span><span class="vgrade">${esc(l.condition)}</span></div>
       <div class="vl2">${set}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""} · ${esc(l.lang)} ${std}</div></div>
@@ -2942,7 +2966,7 @@ function listingCardClassic(l, { showSeller = true } = {}) {
     <div class="img">${esc(l.card_name)}${l.image_url ? `<img loading="lazy" decoding="async" src="${esc(l.image_url)}" alt="${esc(l.card_name)}">` : ""}${galBadge(l)}
       <label class="lpick" title="Select"><input type="checkbox" data-pick="${esc(l.id)}" aria-label="Select ${esc(l.card_name)}"></label>
       <div class="ov"><div class="chips"><span class="chip">${esc(l.lang)}</span><span class="chip ${condCls}">${esc(l.condition)}</span>${l.playable ? `<span class="chip std" title="Standard-legal">STD</span>` : ""}</div>${off >= 10 ? `<span class="deal" title="Below the reference market price">${off}% under</span>` : ""}</div>
-      <span class="pp">${sgd(l.price)}</span>${isExt(l) ? `<a class="qa" href="${esc(l.source_url)}" target="_blank" rel="noopener" title="Claim on ${esc(srcLabel(l))}">↗</a>` : `<button class="qa" data-add="${esc(l.id)}" title="Add to message" aria-label="Add ${esc(l.card_name)} to message">+</button>`}
+      <span class="pp">${sgd(l.price)}</span>${isExt(l) ? `<a class="qa" href="${esc(l.source_url)}" target="_blank" rel="noopener" title="Claim on ${esc(srcLabel(l))}">↗</a>` : `<button class="qa" data-add="${esc(l.id)}" title="Add to basket" aria-label="Add ${esc(l.card_name)} to basket">+</button>`}
       ${S.isAdmin ? `<div class="admo"><button data-adm="hold" data-id="${esc(l.id)}" title="Pause listing (admin)" aria-label="Pause listing">⏸</button><button data-adm="remove" data-id="${esc(l.id)}" title="Delete listing (admin)" aria-label="Delete listing">✕</button></div>` : ""}</div>
     <div class="body">
       <div class="name">${esc(l.card_name)}</div>
@@ -2973,7 +2997,7 @@ function addToTray(l, qty) {
 function renderTray() {
   let n = 0; S.tray.forEach(g => g.items.forEach(i => n += i.qty));
   $("#tray").style.display = n ? "block" : "none";
-  $("#trayBtn").textContent = `✉ Message ${S.tray.size} seller${S.tray.size > 1 ? "s" : ""} · ${n} card${n > 1 ? "s" : ""}`;
+  $("#trayBtn").textContent = `🧺 Basket · ${n} card${n > 1 ? "s" : ""} · message ${S.tray.size} seller${S.tray.size > 1 ? "s" : ""}`;
 }
 $("#trayBtn").onclick = openTray;
 function messageText(seller, items) {
@@ -3009,7 +3033,7 @@ function openTray() {
       <div class="mt">${contactButtons(g.seller, messageText(g.seller, items))}</div></div>`;
   }).join("") + `<p class="note">The site doesn't handle payment. Agree price, delivery and payment with the seller directly — see <a href="#about">safety tips</a>.</p>
     <button class="btn sm" id="clearTray">Clear all</button>`;
-  const body = modal("Message sellers", html);
+  const body = modal("Your basket · message each seller", html);
   $$(".sgroup", body).forEach(el => { const g = S.tray.get(el.dataset.sid); wireContact(el, messageText(g.seller, [...g.items.values()])); });
   $$("[data-q]", body).forEach(inp => inp.onchange = () => {
     for (const [sid, g] of S.tray) { const it = g.items.get(+inp.dataset.q) || g.items.get(inp.dataset.q); if (!it) continue;
@@ -3093,7 +3117,9 @@ function filterBar(st) {
   return `<div class="filters">
     <label class="searchbox" style="margin:0">${ICON_SEARCH}<input type="search" id="fq" placeholder="Search cards, sets or numbers (e.g. iono pal, raikou 114)" value="${esc(st.q || "")}" aria-label="Search" enterkeyhint="search"><kbd>/</kbd></label>
     <select id="fl" aria-label="Language"><option value="">Any language</option>${LANGS.map(x => `<option ${st.lang === x ? "selected" : ""}>${x}</option>`).join("")}</select>
-    <select id="fc" aria-label="Condition"><option value="">Any condition</option>${CONDS.slice(0, 4).map(x => `<option value="${x}" ${st.cond === x ? "selected" : ""}>${x} or better</option>`).join("")}</select>
+    <details class="fcd" id="fcd"><summary>${condSet(st.cond) ? "Cond: " + condSet(st.cond).join(", ") : "Any condition"}</summary><div class="fcdm">
+      ${CONDS.map(x => `<label><input type="checkbox" value="${x}" ${condSet(st.cond)?.includes(x) ? "checked" : ""}> ${x} <small>${COND_NAME[x]}</small></label>`).join("")}</div></details>
+    <input type="hidden" id="fc" value="${esc(condSet(st.cond)?.join(",") || "")}">
     <input type="number" id="fm" min="0" step="0.5" placeholder="Max S$" value="${esc(st.max || "")}" aria-label="Max price">
     <select id="fp" aria-label="Format"><option value="">Any format</option><option value="1" ${st.play ? "selected" : ""}>⚔ Standard playables</option></select>
     <select id="ft" aria-label="Card type"><option value="">Any type</option>${["Pokémon", "Trainer", "Energy"].map(t => `<option ${st.type === t ? "selected" : ""}>${t}</option>`).join("")}</select>
@@ -3122,9 +3148,12 @@ async function listingsView(el, st) {
   wireSelect(el, () => load(true));
   const ab = $("#alertBtn", el); if (ab) ab.onclick = () => saveAlert(st);
   const ids = { play: "#fp", type: "#ft", max: "#fm", lang: "#fl", cond: "#fc" };
+  const fcd = $("#fcd", el), condUI = () => { const v = condSet($("#fc", el).value); $$("input", fcd).forEach(c => c.checked = !!v?.includes(c.value)); $("summary", fcd).textContent = v ? "Cond: " + v.join(", ") : "Any condition"; };
+  $$("input", fcd).forEach(c => c.onchange = () => { $("#fc", el).value = $$("input:checked", fcd).map(x => x.value).join(","); condUI(); syncChips(); upd(); });
+  document.addEventListener("click", e => { if (fcd.open && !fcd.contains(e.target)) fcd.open = false; });
   const syncChips = () => $$("#quick [data-qi]", el).forEach(b => { const [, f] = QUICK[+b.dataset.qi]; b.classList.toggle("on", Object.entries(f).every(([k, v]) => $(ids[k], el).value === v)); });
   $$("#quick [data-qi]", el).forEach(b => b.onclick = () => { const [, f] = QUICK[+b.dataset.qi], on = b.classList.contains("on");
-    Object.entries(f).forEach(([k, v]) => { $(ids[k], el).value = on ? "" : v; }); syncChips(); upd(); });
+    Object.entries(f).forEach(([k, v]) => { $(ids[k], el).value = on ? "" : v; }); condUI(); syncChips(); upd(); });
   $$(".filters select, .filters input", el).forEach(i => i.addEventListener("change", syncChips)); syncChips();
   load(true);
 }
@@ -3297,7 +3326,7 @@ function renderDeck() {
         <span class="small">${g.seller.area ? "· " + esc(g.seller.area) : ""} · ${g.items.reduce((t, i) => t + i.qty, 0)} cards · ${sgd(sub)}</span></h3>
         ${g.seller.delivery ? `<div class="small">${esc(g.seller.delivery)}</div>` : ""}
         <ul>${g.items.map(i => `<li>${i.qty}× ${esc(i.l.card_name)} <span class="small">${esc(i.l.set_code || "")} ${esc(i.l.card_number || "")} · ${esc(i.l.condition)} · ${sgd(i.l.price)} ea</span></li>`).join("")}</ul>
-        ${contactButtons(g.seller, messageText(g.seller, g.items))} <button class="btn sm" data-tray="${esc(g.seller.id)}">Add to message tray</button></div>`; }).join("")}</div>
+        ${contactButtons(g.seller, messageText(g.seller, g.items))} <button class="btn sm" data-tray="${esc(g.seller.id)}">Add to basket</button></div>`; }).join("")}</div>
     <h2>Card by card</h2>
     <div class="panel tbl"><table><tr><th>Card</th><th class="right">Need</th><th class="right">Found</th><th>Status</th></tr>
       ${wanted.map(n => { const f = n.qty - left.get(n), st = f >= n.qty ? `<span class="chip ok">✓ covered</span>` : f ? `<span class="chip warn">partial</span>` : `<span class="chip bad">✕ none listed</span>`;

@@ -6,6 +6,7 @@
 //   ?twset=M6a      -> that set's card pictures from the official site, in card-number order: [{ img }]
 //   ?cnindex=1      -> every mainland (Simplified Chinese) set on tcgcollector.com: [{ tid, slug, name (English), code, date }]
 //   ?cnset=11824&slug=30th-celebration -> that set's cards: [{ num, name (English), img }]
+//   ?envar=sv08     -> English printings per card from TCGdex: [{ n: "1", v: ["normal","reverseHolofoil"] }]
 // Nothing else is fetched; responses are small JSON and cached in public.src_cache (RLS on, no policies).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -83,18 +84,32 @@ function parseCnSet(html: string) {
   }
   return out;
 }
+// English printings per card from TCGdex (normal / holo / reverse), for when pokemontcg.io is down.
+// The set list has no variants, so each card's page is read (24 at a time) and the result cached like everything else.
+const VKEY: Record<string, string> = { normal: "normal", holo: "holofoil", reverse: "reverseHolofoil" };
+async function enVariants(dexSet: string) {
+  const r = await fetch(`https://api.tcgdex.net/v2/en/sets/${encodeURIComponent(dexSet)}`); if (!r.ok) throw new Error(`tcgdex ${r.status}`);
+  const ids: string[] = ((await r.json()).cards || []).map((c: { id: string }) => c.id), out: { n: string; v: string[] }[] = [];
+  for (let i = 0; i < ids.length; i += 24) await Promise.all(ids.slice(i, i + 24).map(async id => {
+    try { const c = await (await fetch(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(id)}`)).json(), v = c.variants || {};
+      const keys = v.firstEdition ? [v.holo ? "1stEditionHolofoil" : "1stEditionNormal"] : [];
+      for (const k of ["normal", "holo", "reverse"]) if (v[k]) keys.push(VKEY[k]);
+      out.push({ n: String(c.localId).replace(/^0+(?=\d)/, ""), v: keys }); } catch { /* skip */ } }));
+  return out;
+}
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   const u = new URL(req.url), set = u.searchParams.get("jpset"), idx = u.searchParams.get("jpindex"), twi = u.searchParams.get("twindex"), tws = u.searchParams.get("twset");
   const cni = u.searchParams.get("cnindex"), cns = u.searchParams.get("cnset"), slug = u.searchParams.get("slug") || "";
   const okCode = (c: string | null) => !!c && /^[A-Za-z0-9.+-]{1,12}$/.test(c);
+  const env = u.searchParams.get("envar");
   const okCn = !!cns && /^\d{1,8}$/.test(cns) && /^[a-z0-9-]{1,120}$/.test(slug);
-  if (!idx && !twi && !cni && !okCn && !okCode(set) && !okCode(tws)) return json({ error: "bad request" }, 400);
-  const key = idx ? "jp:index" : twi ? "tw:index" : cni ? "cn:index" : okCn ? `cn:set:${cns}` : tws ? `tw:set:${tws}` : `jp:set:${set}`;
+  if (!idx && !twi && !cni && !okCn && !okCode(set) && !okCode(tws) && !okCode(env)) return json({ error: "bad request" }, 400);
+  const key = okCode(env) ? `en:var:${env}` : idx ? "jp:index" : twi ? "tw:index" : cni ? "cn:index" : okCn ? `cn:set:${cns}` : tws ? `tw:set:${tws}` : `jp:set:${set}`;
   const { data: hit } = await sb.from("src_cache").select("body, at").eq("key", key).maybeSingle();
   if (hit && Date.now() - new Date(hit.at).getTime() < TTL_MS) return json(hit.body);
   try {
-    const body = idx ? parseIndex(await page("/cards/jp")) : twi ? parseTwIndex(await page("/tw/card-search/", TW))
+    const body = okCode(env) ? await enVariants(env!) : idx ? parseIndex(await page("/cards/jp")) : twi ? parseTwIndex(await page("/tw/card-search/", TW))
       : cni ? parseCnIndex(await page("/sets/cn?cardCountMode=anyCardVariant&releaseDateOrder=newToOld&displayAs=list", TC))
       : okCn ? parseCnSet(await page(`/sets/${cns}/${slug}?setCardCountMode=anyCardVariant&displayAs=images`, TC)) : tws ? await twSet(tws)
       : parseSet(await page(`/cards/jp/${encodeURIComponent(set!)}?display=list`), set!);

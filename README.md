@@ -215,3 +215,9 @@ Sellers can add up to **4 photos** per listing (front, back, close-ups, high-qua
 - Tag each post with the card (🔍 searches the card database), check price/qty/condition, **Publish**. Or **Skip**.
 - Published listings carry `source` (`telegram`, later `carousell`, `tiktok`, …), `source_url` and `source_name`. They show a **✈ Telegram** pill and a **Claim on Telegram ↗** button that opens the original post instead of Add / Offer. Add new marketplaces to `SOURCES` in `index.html`.
 - Private groups would need a Telegram account login (Telethon) - not built.
+
+### Recent changes
+- **Sets:** the English backup card list (used when pokemontcg.io is down) now includes Holo and Reverse holo printings, read from TCGdex through the `cardsrc` proxy (`?envar=<set>`, cached for a week). The progress line reads "N left to collect". Condition chips (Any / NM / LP / MP / HP / DMG, pick several) choose which local listings count towards "Cheapest way to finish".
+- **Browse:** the condition filter is a multi-select. Tick any mix of NM, LP, MP, HP and DMG.
+- **Basket:** "Add to message" is now "Add to basket". The basket gathers cards by seller so you can message each one in one go. There is still no payment on the site.
+- **Imports:** each channel has a ✕ to remove it. Fetch latest explains when a source is a Telegram group or has no public preview. 🤖 Read photos also re-checks earlier readings against TCGdex when pokemontcg.io is down.

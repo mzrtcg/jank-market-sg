@@ -46,18 +46,38 @@ async function readCard(bytes: ArrayBuffer, mime: string, caption: string) {
   const txt = (j.content || []).map((c: { text?: string }) => c.text || "").join(""), m = txt.match(/\{[\s\S]*\}/);
   let out: Record<string, unknown> = {}; try { out = m ? JSON.parse(m[0]) : {}; } catch { return { error: "AI reply wasn't JSON" }; }
   out.tokens = (j.usage?.input_tokens || 0) + (j.usage?.output_tokens || 0);
-  // confirm against the card database (English cards): name + number -> exact set
-  const name = String(out.card_name || "").replace(/["*\\]/g, "").trim(), num = String(out.number || "").split("/")[0].replace(/^0+(?=\d)/, "").trim();
-  if (name && num && (out.lang || "EN") === "EN") {
-    try {
-      const q = encodeURIComponent(`name:"${name}" number:${num}`);
-      const d = await (await fetch(`https://api.pokemontcg.io/v2/cards?q=${q}&pageSize=10&select=id,name,number,set,images,supertype,regulationMark`)).json();
-      const hits = d?.data || [], hint = String(out.set_hint || "").toLowerCase();
-      const best = hits.find((c: { set: { name: string; ptcgoCode?: string; id: string } }) => hint && [c.set.name, c.set.ptcgoCode, c.set.id].some(x => x && String(x).toLowerCase() === hint)) || (hits.length === 1 ? hits[0] : null);
-      if (best) out.match = { id: best.id, name: best.name, number: best.number, set_name: best.set.name, set_code: best.set.ptcgoCode || "", image: best.images?.small || "", supertype: best.supertype, regulationMark: best.regulationMark || null };
-      else if (hits.length) out.candidates = hits.slice(0, 5).map((c: { id: string; set: { name: string; ptcgoCode?: string } }) => ({ id: c.id, set_name: c.set.name, set_code: c.set.ptcgoCode || "" }));
-    } catch { /* card database down - keep the AI reading */ }
-  }
+  await matchCard(out);
+  return out;
+}
+// confirm an AI reading against the card databases (English cards): name + number -> exact set.
+// pokemontcg.io first; TCGdex when it's down or has nothing.
+async function matchCard(out: Record<string, unknown>) {
+  delete out.match; delete out.candidates;
+  const name = String(out.card_name || "").replace(/["*\\]/g, "").trim(), raw = String(out.number || "").split("/")[0].trim(), num = raw.replace(/^0+(?=\d)/, "");
+  if (!name || !num || (out.lang || "EN") !== "EN") return out;
+  const hint = String(out.set_hint || "").toLowerCase(), hit = (xs: string[]) => !!hint && xs.some(x => x && x.toLowerCase() === hint);
+  try {
+    const q = encodeURIComponent(`name:"${name}" number:${num}`);
+    const r = await fetch(`https://api.pokemontcg.io/v2/cards?q=${q}&pageSize=10&select=id,name,number,set,images,supertype,regulationMark`, { signal: AbortSignal.timeout(8000) });
+    if (r.ok) {
+      const hits = (await r.json())?.data || [];
+      const best = hits.find((c: { set: { name: string; ptcgoCode?: string; id: string } }) => hit([c.set.name, c.set.ptcgoCode || "", c.set.id])) || (hits.length === 1 ? hits[0] : null);
+      if (best) { out.match = { id: best.id, name: best.name, number: best.number, set_name: best.set.name, set_code: best.set.ptcgoCode || "", image: best.images?.small || "", supertype: best.supertype, regulationMark: best.regulationMark || null }; return out; }
+      if (hits.length) { out.candidates = hits.slice(0, 5).map((c: { id: string; set: { name: string; ptcgoCode?: string } }) => ({ id: c.id, set_name: c.set.name, set_code: c.set.ptcgoCode || "" })); return out; }
+    }
+  } catch { /* down - try TCGdex */ }
+  try {
+    const ids = new Set<string>();
+    for (const n of new Set([num, raw])) {
+      const r = await fetch(`https://api.tcgdex.net/v2/en/cards?name=eq:${encodeURIComponent(name)}&localId=${encodeURIComponent(n)}`, { signal: AbortSignal.timeout(8000) });   // localId "eq:" misses plain numbers, so filter here
+      if (r.ok) for (const c of await r.json()) if (String(c.localId).replace(/^0+(?=\d)/, "").toLowerCase() === num.toLowerCase()) ids.add(c.id);
+    }
+    const full = await Promise.all([...ids].slice(0, 6).map(async id => (await fetch(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(8000) })).json()));
+    const best = full.find(c => hit([c.set?.name, c.set?.id])) || (full.length === 1 ? full[0] : null);
+    const SUP: Record<string, string> = { Pokemon: "Pokémon", Trainer: "Trainer", Energy: "Energy" };
+    if (best) out.match = { id: best.id, name: best.name, number: String(best.localId).replace(/^0+(?=\d)/, ""), set_name: best.set?.name || "", set_code: "", image: best.image ? `${best.image}/low.webp` : "", supertype: SUP[best.category] || best.category || null, regulationMark: best.regulationMark || null, via: "tcgdex" };
+    else if (full.length) out.candidates = full.map(c => ({ id: c.id, set_name: c.set?.name || "", set_code: "" }));
+  } catch { /* keep the AI reading */ }
   return out;
 }
 const qtyOf = (t: string) => { const m = t.match(/(\d+)\s*(?:pcs|pieces|copies|x\b|available|left)/i); return m ? Math.min(+m[1], 99) : null; };
@@ -75,13 +95,19 @@ Deno.serve(async req => {
   }
   if (!ok) return json({ error: "admins only" }, 403);
   const reread = new URL(req.url).searchParams.get("reread");
+  // re-check AI readings that have no card match yet against the card databases (no AI cost)
+  const rematch = async () => { const { data: todo } = await admin.from("import_inbox").select("id, ai").eq("status", "new").not("ai", "is", null).limit(60);
+    const list = (todo ?? []).filter(x => !x.ai?.error && x.ai?.is_card !== false && !x.ai?.match); let n = 0;
+    for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(async it => { const ai = await matchCard({ ...it.ai }); if (ai.match) { n++; await admin.from("import_inbox").update({ ai }).eq("id", it.id); } }));
+    return n; };
   if (reread) {   // read photos of inbox items that have no AI result yet
     const { data: todo } = await admin.from("import_inbox").select("id, text, images").eq("status", "new").or("ai.is.null,ai->>error.not.is.null").limit(25);
     let n = 0;
     await Promise.all((todo ?? []).map(async it => { const u = (it.images || [])[0]; if (!u) return;
       const img = await fetch(u); if (!img.ok) return; const ai = await readCard(await img.arrayBuffer(), img.headers.get("content-type") || "image/jpeg", it.text || "");
       if (ai) { await admin.from("import_inbox").update({ ai }).eq("id", it.id); n++; } }));
-    return json({ ok: true, reread: n, ai: !!KEY, key_shape: KEY ? `${KEY.slice(0, 7)}… (${KEY.length} chars)` : "missing" });
+    const matched = await rematch();
+    return json({ ok: true, reread: n, matched, ai: !!KEY, key_shape: KEY ? `${KEY.slice(0, 7)}… (${KEY.length} chars)` : "missing" });
   }
 
   const { data: sources } = await admin.from("import_sources").select("handle, label").eq("kind", "telegram").eq("active", true);
