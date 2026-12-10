@@ -2821,6 +2821,12 @@ async function loadChecklist() {
     else if (SST.mode === "set") cards = (await CardDB.setCards(SST.setId).catch(async e => { const alt = await enSetFromDex(set).catch(() => []); if (!alt.length) throw e; toast("English card database is down - using the backup list", 4000); return alt; }))
       .map(c => ({ ...c, L: "EN" })).sort(byNum);
     else cards = await cardsAnyLang(SST.q, SST.langs?.length ? SST.langs : ["en"]);
+    if (SST.mode === "set" && !dex && cards.some(c => !Object.keys(c.tcgplayer?.prices || {}).length)) {
+      // new sets often have no printing info on pokemontcg.io yet: fill Normal / Holo / Reverse from TCGdex
+      const vars = await LtcDB.enVariants(dexEnSetId(SST.setId)).catch(() => []), V = new Map((Array.isArray(vars) ? vars : []).map(x => [x.n, x.v]));
+      cards = cards.map(c => Object.keys(c.tcgplayer?.prices || {}).length || !V.get(String(c.number).replace(/^0+(?=\d)/, ""))?.length ? c
+        : { ...c, tcgplayer: { ...(c.tcgplayer || {}), prices: Object.fromEntries(V.get(String(c.number).replace(/^0+(?=\d)/, "")).map(k => [k, {}])) } });
+    }
     if (!cards.length) { body.innerHTML = `<div class="empty">${dex ? "This set's card list isn't in any card database yet." : "No cards found - try the English name (e.g. Raikou) or tick more languages."}</div>`; return; }
     const prints = cards.flatMap(printings);
     const inSet = SETCTX && SST.mode === "set" ? [...SETCTX.map].filter(([, s]) => s === SST.setId).map(([id]) => id) : [];
