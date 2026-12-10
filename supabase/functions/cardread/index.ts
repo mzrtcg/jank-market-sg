@@ -28,6 +28,9 @@ const TOOL = { name: "report_card", description: "Report which Pokemon TCG card 
   variant: { type: "string", description: "Normal, Holo, Reverse Holo, or empty" },
   graded: { type: "string", description: "grade if slabbed, e.g. 'PSA 10'; empty otherwise" },
   condition: { type: "string", enum: ["NM", "LP", "MP", "HP", "DMG", ""], description: "card condition. Go by the seller's own words first: mint / pack fresh / straight to sleeve / NM = NM; LP / light play / lightly played / binder condition / slight or minor whitening / small edge wear = LP; MP / moderately played / visible whitening or scratches = MP; HP / heavily played = HP; damaged / crease / bend / water damage = DMG. If the text says nothing, judge from the photo only when wear is clearly visible; a graded slab = NM. Empty if you can't tell." },
+  meet_lines: { type: "array", items: { type: "string", enum: ["EW", "NS", "NE", "CC", "DT", "TE"] }, description: "Only for a seller's listing description: Singapore MRT lines of the meet-up / self-collect spots it names (e.g. Woodlands = NS + TE, Marsiling = NS, Tampines = EW + DT, Bishan = NS + CC, Serangoon = NE + CC). Empty if none named." },
+  meet_region: { type: "string", enum: ["North", "North-East", "East", "West", "Central", ""], description: "Only for a seller's listing description: the Singapore region of those meet-up spots, if they're all in one; else empty" },
+  meet_spots: { type: "string", description: "Only for a seller's listing description: the meet-up / self-collect places it names, comma-separated, under 100 characters, e.g. 'Marsiling MRT, Woodlands MRT, Causeway Point'. Empty if none." },
   confidence: { type: "number", description: "0 to 1: how sure you are of BOTH the card name and the number" },
   summary: { type: "string", description: "Only when the caption is a seller's listing description: under 200 characters for buyers, in plain words - the card's condition/flaws, grading, how it's protected, meet-up spots or delivery. Leave out prices, phone numbers, usernames, links, payment details, refund disclaimers and hashtags. Empty if the caption says nothing useful." } },
   required: ["is_card", "card_name", "number", "set_code", "lang", "confidence"] } };
@@ -36,7 +39,7 @@ const b64 = (buf: ArrayBuffer) => { let s = ""; const u = new Uint8Array(buf); f
 async function readCard(bytes: ArrayBuffer, mime: string, caption: string, maxCaption = 500) {
   if (!KEY) return null;
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 500, tools: [TOOL], tool_choice: { type: "tool", name: TOOL.name }, messages: [{ role: "user", content: [
+    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 800, tools: [TOOL], tool_choice: { type: "tool", name: TOOL.name }, messages: [{ role: "user", content: [
       { type: "image", source: { type: "base64", media_type: /png|webp/.test(mime) ? mime : "image/jpeg", data: b64(bytes) } },
       { type: "text", text: `${PROMPT}\nThe seller's caption (may name the card): ${caption.slice(0, maxCaption) || "(none)"}` }] }] }) });
   const j = await r.json(); if (!r.ok) return { error: j?.error?.message || `AI ${r.status}` };
@@ -166,11 +169,16 @@ async function publishCarousell(url: string, raw: Record<string, unknown>, uid: 
   const { seller } = await peek(url);
   if (!seller) throw new Error("Couldn't find the seller on that Carousell listing");
   const pick = ["card_name", "set_name", "set_code", "card_number", "lang", "condition", "variant", "price", "qty", "ext_card_id", "market_usd", "supertype", "regulation_mark", "playable"];
+  const LINES = ["EW", "NS", "NE", "CC", "DT", "TE"], REG = ["North", "North-East", "East", "West", "Central"];
   const row: Record<string, unknown> = Object.fromEntries(pick.filter(k => raw[k] !== undefined).map(k => [k, raw[k]]));
   const photos = (Array.isArray(raw.photos) ? raw.photos : []).map(String).filter(u => u.startsWith(OUR_PHOTOS)).slice(0, 4);
   const img = String(raw.image_url || "");
   row.photos = photos.length ? photos : null;
   row.image_url = photos[0] || (CARD_IMG.test(img) ? img : null);
+  const ml = [...new Set((Array.isArray(raw.meet_lines) ? raw.meet_lines : []).map(String).filter(x => LINES.includes(x)))];
+  row.meet_lines = ml.length ? ml : null;
+  row.meet_region = REG.includes(String(raw.meet_region)) ? raw.meet_region : null;
+  row.meet_spots = String(raw.meet_spots || "").replace(/\s+/g, " ").trim().slice(0, 120) || null;
   const extra = String(raw.notes || "").trim();
   row.notes = `Carousell seller: @${seller}${extra ? ` · ${extra}` : ""}`.slice(0, 300);
   Object.assign(row, { source: "carousell", source_url: url, source_name: `@${seller}`, seller_id: await carousellAccount(), posted_by: uid });
@@ -222,7 +230,7 @@ Deno.serve(async req => {
     try {
       const { first, listing } = await fromCarousell(url, uid);
       const ai = await readCard(first.bytes, first.mime, `${listing.title}\n${listing.description}`, 2100);
-      if (ai && !("error" in ai)) ai.summary = String(ai.summary || "").replace(/\s+/g, " ").trim().slice(0, 240);
+      if (ai && !("error" in ai)) { ai.summary = String(ai.summary || "").replace(/\s+/g, " ").trim().slice(0, 240); ai.meet_spots = String(ai.meet_spots || "").replace(/\s+/g, " ").trim().slice(0, 120); }
       if (!ai) return json({ error: "Photo reading isn't set up" }, 503);
       return json({ ...ai, listing });
     } catch (e) { return json({ error: String((e as Error).message || e) }, 422); }

@@ -1431,7 +1431,7 @@ const toSGD = usd => usd == null ? null : Math.round(usd * FX * 100) / 100;
    Backends: Supabase (real) and Demo (this browser only)
    ========================================================================== */
 const PROFILE_COLS = "display_name,telegram,carousell,whatsapp,area,delivery,avatar_url,avatar_review,mrt_lines,region,meet_spots,away_until";
-const LISTING_FIELDS = ["card_name", "set_name", "set_code", "card_number", "lang", "condition", "variant", "price", "qty", "image_url", "photos", "source", "source_url", "source_name", "ext_card_id", "market_usd", "notes", "supertype", "regulation_mark", "playable", "carousell_url"];
+const LISTING_FIELDS = ["card_name", "set_name", "set_code", "card_number", "lang", "condition", "variant", "price", "qty", "image_url", "photos", "source", "source_url", "source_name", "ext_card_id", "market_usd", "notes", "supertype", "regulation_mark", "playable", "carousell_url", "meet_lines", "meet_region", "meet_spots"];
 // Standard-format facts for a card from the card database. Basic Energy is always legal; a Trainer/Energy
 // printing with an old mark is still legal if the same card has a legal reprint (checked in markReprints).
 function cardFacts(c) {
@@ -1477,9 +1477,9 @@ function SupabaseBackend(sb) {
     async getProfile(id) { const { data, error } = await sb.from("profiles").select("*").eq("id", id).maybeSingle(); if (error) throw error; return data; },
     async saveProfile(uid, p) { const { error } = await sb.from("profiles").upsert({ id: uid, ...p }); if (error) throw error; },
     async search({ q, lang, cond, max, sort, seller, play, type, meet, offset = 0, limit = 48 }) {
-      let x = live(sb.from("listings").select(`*, profiles${meet ? "!inner" : ""}(${PROFILE_COLS})`));
-      if (meet?.startsWith("L:")) x = x.contains("profiles.mrt_lines", [meet.slice(2)]);
-      if (meet?.startsWith("R:")) x = x.eq("profiles.region", meet.slice(2));
+      let x = live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`));
+      if (meet?.startsWith("L:")) x = x.contains("meet_lines", [meet.slice(2)]);   // each listing carries its meetups (seller's, or a Carousell listing's own)
+      if (meet?.startsWith("R:")) x = x.eq("meet_region", meet.slice(2));
       const sq = searchQuery(q, lang);
       for (const w of sq.words) x = x.ilike("search_key", `% ${w}%`);
       if (sq.lang) x = x.eq("lang", sq.lang);
@@ -1615,7 +1615,8 @@ function DemoBackend() {
   const withProfile = l => ({ ...l, profiles: db.profiles[l.seller_id] || null });
   const isLive = l => l.status === "active" && !l.mod_hold && new Date(l.expires_at) > new Date();
   const demoNotify = (uid, kind, title, link, body) => { db.notifs = db.notifs || []; db.notifs.unshift({ id: (db.nseq = (db.nseq || 0) + 1), user_id: uid, kind, title, body: body || null, link, read: false, created_at: new Date().toISOString() }); };
-  const demoAlerts = l => { const k = searchKey(l), lines = db.profiles[l.seller_id]?.mrt_lines || [], C = ["NM", "LP", "MP", "HP", "DMG"];
+  const meetOf = l => l.source === "carousell" ? { lines: l.meet_lines, region: l.meet_region } : { lines: db.profiles[l.seller_id]?.mrt_lines, region: db.profiles[l.seller_id]?.region };
+  const demoAlerts = l => { const k = searchKey(l), lines = meetOf(l).lines || [], C = ["NM", "LP", "MP", "HP", "DMG"];
     for (const a of db.alerts || []) { if (!a.active || a.user_id === l.seller_id) continue;
       if ((a.lang && a.lang !== l.lang) || (a.max_price != null && l.price > a.max_price) || (a.playable && !l.playable) || (a.supertype && a.supertype !== l.supertype)
         || (a.cond && C.indexOf(l.condition) > C.indexOf(a.cond)) || (a.mrt_line && !lines.includes(a.mrt_line)) || !(a.words || []).every(w => k.includes(" " + w))) continue;
@@ -1640,7 +1641,7 @@ function DemoBackend() {
       let r = db.listings.filter(isLive).filter(l => { const k = searchKey(l); return sq.words.every(w => k.includes(" " + w)); }).filter(l => (!sq.lang || l.lang === sq.lang)
         && (!condSet(cond) || condSet(cond).includes(l.condition)) && (!max || l.price <= max) && (!seller || l.seller_id === seller)
         && (!play || l.playable) && (!type || l.supertype === type) && !isAway(pr(l))
-        && (!meet || (meet.startsWith("L:") ? (pr(l).mrt_lines || []).includes(meet.slice(2)) : pr(l).region === meet.slice(2))));
+        && (!meet || (meet.startsWith("L:") ? (meetOf(l).lines || []).includes(meet.slice(2)) : meetOf(l).region === meet.slice(2))));
       r.sort(sort === "price_asc" ? (a, b) => a.price - b.price : sort === "price_desc" ? (a, b) => b.price - a.price : (a, b) => b.id - a.id);
       return r.slice(offset, offset + limit).map(withProfile);
     },
@@ -1661,7 +1662,7 @@ function DemoBackend() {
     async rereadImports() { return { ok: true, reread: 0, ai: false }; },
     async checkClaims() { return { ok: true, claims: { checked: (db.import_inbox || []).length, sold: 0, pending: 0 } }; },
     async publishCarousell(url, row) { const seller = "demo_seller"; await this.create(S.user.id, [{ ...row, notes: `Carousell seller: @${seller}${row.notes ? ` · ${row.notes}` : ""}`, source: "carousell", source_url: url, source_name: `@${seller}` }]); return { seller }; },
-    async readCarousell(url) { return { ...(await this.readCardPhoto()), summary: "Binder condition, slight whites (see photos). Meet-up at Woodlands MRT.", condition: "LP", listing: { url, title: "Pikachu ex 057/191 SSP", price: 12, description: "Pack fresh, binder kept", photos: [] } }; },
+    async readCarousell(url) { return { ...(await this.readCardPhoto()), summary: "Binder condition, slight whites (see photos). Meet-up at Woodlands MRT.", condition: "LP", meet_lines: ["NS", "TE"], meet_region: "North", meet_spots: "Woodlands MRT, Causeway Point", listing: { url, title: "Pikachu ex 057/191 SSP", price: 12, description: "Pack fresh, binder kept", photos: [] } }; },
     async readCardPhoto() { return { is_card: true, card_name: "Pikachu ex", number: "057/191", set_code: "SSP", lang: "EN", confidence: 0.95, match: { id: "sv8-57", name: "Pikachu ex", number: "57", set_name: "Surging Sparks", set_code: "SSP", lang: "EN" } }; },
     async publishImport(id, row) { const it = (db.import_inbox || []).find(x => x.id === id); await this.create(S.user.id, [{ ...row, source: it.source, source_url: it.source_url, source_name: it.source_name }]); it.status = "published"; save(); return { ok: true }; },
     async unlistImport(id) { const it = (db.import_inbox || []).find(x => x.id === id); if (it) { it.status = "skipped"; it.auto = false; save(); } return { ok: true }; },
@@ -2724,6 +2725,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
       <div class="qvchips"><span class="chip">${esc(l.lang || "EN")}</span><span class="chip">${esc(l.condition || "NM")}</span>${l.variant && l.variant !== "Normal" ? `<span class="chip">${esc(l.variant)}</span>` : ""}${l.playable ? `<span class="chip std">STD</span>` : ""}</div>
       <div class="qvpricebox"><span class="small">Listed at</span><div class="qvprice">${sgd(l.price)}</div>${l.qty > 1 ? `<span class="small">${l.qty} available</span>` : ""}</div>
       ${l.notes ? `<p class="small qvnotes">${esc(l.notes)}</p>` : ""}
+      ${(l.meet_lines || []).length || l.meet_spots ? `<div class="meet small qvmeet"><b>Meetup</b> ${lineBadges(l.meet_lines)}${l.meet_spots ? ` <span>${esc(l.meet_spots)}</span>` : ""}</div>` : ""}
       ${l.carousell_url ? `<a class="btn sm qvcarou" href="${esc(l.carousell_url)}" target="_blank" rel="noopener nofollow">🛍 Also on Carousell ↗</a><p class="small qvhint">Buy there if you'd like Carousell Protection.</p>` : ""}
       ${isExt(l) ? `<div class="qvoffer"><span class="small">Listed on <b>${esc(srcLabel(l))}</b>${l.source_name ? ` by <b>${esc(l.source_name)}</b>` : ""}. Claim it or message the seller there.</span>${l.claim_state === "pending" ? `<span class="small imclaim" style="display:block">⏳ Someone already commented Claim - you may be next in line if it falls through.</span>` : ""}</div>${claimBtn(l, "btn pri qvadd")}`
         : l.seller_id === S.user?.id ? "" : `<button class="btn pri qvadd" id="qvAdd">🧺 Add to basket</button><p class="small qvhint">Gather cards, then message each seller in one go. No payment on the site.</p>`}
@@ -3557,7 +3559,10 @@ function sellOne(el) {
       <p class="small">Paste the link to <b>your own</b> Carousell listing - we'll read the card from its photos and fill in the details, price and photos for you. It's listed here under <b>Carousell listings</b> with a "Claim on Carousell" button, and your Carousell username in the notes.</p>
       <div class="row" style="align-items:flex-end"><div class="field"><label for="cu">Your Carousell listing link</label><input type="url" id="cu" placeholder="https://www.carousell.sg/p/..." autocomplete="off"></div>
         <button type="button" class="btn" id="cuRead" style="flex:0 0 auto">✨ Fill in from my listing</button></div>
-      <p class="hint" id="cuMsg"></p></details>
+      <p class="hint" id="cuMsg"></p>
+      <div id="cuMeet" hidden><div class="field"><label>Meetup MRT lines (from the listing - fix if wrong)</label><div class="linepick">${MRT_LINES.map(([c, n, col]) => `<label class="lp" style="--lc:${col}"><input type="checkbox" value="${c}"> ${n}</label>`).join("")}</div></div>
+        <div class="row"><div class="field" style="flex:0 1 150px"><label for="cuRg">Region</label><select id="cuRg"><option value="">-</option>${REGIONS.map(r => `<option>${r}</option>`).join("")}</select></div>
+          <div class="field"><label for="cuSp">Meetup spots</label><input type="text" id="cuSp" maxlength="120" placeholder="e.g. Woodlands MRT, Causeway Point" autocomplete="off"></div></div></div></details>
     <div class="field"><label for="cs">Find the card</label>
       <div class="row" style="gap:8px;align-items:center;flex-wrap:nowrap"><input type="search" id="cs" placeholder="Type the English name, e.g. raikou or buddy-buddy poffin" autocomplete="off" style="flex:1">
         <span class="scond" id="csl" role="group" aria-label="Search languages" style="margin:0;flex-wrap:nowrap">${[["en", "EN"], ["ja", "JP"], ["zh-cn", "CN"]].map(([k, t], i) => `<button type="button" data-csl="${k}" class="${i ? "" : "on"}" title="${t === "EN" ? "English" : t === "JP" ? "Japanese" : "Chinese (Simplified)"} cards">${t}</button>`).join("")}</span></div>
@@ -3621,7 +3626,8 @@ function sellOne(el) {
         try { ai = await S.be.readCarousell(cu); } catch (e) { if (!ph) throw e; }   // listing unreadable: fall back to the seller's own photo if they added one
         const L = ai?.listing;
         if (L) { if (L.photos?.length) pp.add(L.photos); if (L.price != null && $("#pr").value === "") $("#pr").value = (+L.price).toFixed(2); }
-        if (ai?.summary && !$("#nt").value.trim()) $("#nt").value = ai.summary;   // short version of their Carousell description - editable before listing
+        if (ai?.summary && !$("#nt").value.trim()) $("#nt").value = ai.summary;
+        if (ai) { $("#cuMeet").hidden = false; $$("#cuMeet .linepick input").forEach(i => i.checked = (ai.meet_lines || []).includes(i.value)); $("#cuRg").value = REGIONS.includes(ai.meet_region) ? ai.meet_region : ""; $("#cuSp").value = ai.meet_spots || ""; }   // short version of their Carousell description - editable before listing
       }
       if (!ai) {
         const blob = ph.blob || await (await fetch(ph.url)).blob(), small = await shrink(blob, 1200);
@@ -3653,7 +3659,8 @@ function sellOne(el) {
     const btn = $("#sub"); btn.disabled = true;
     try {
       if (pp.count()) { toast("Uploading photos…"); row.photos = await pp.urls(S.user.id); row.image_url = row.photos[0]; }
-      if (cu) { const r = await S.be.publishCarousell(cu, row); toast(`Listed under Carousell listings (seller @${r.seller}) 🎉`, 4000); }
+      if (cu) { Object.assign(row, { meet_lines: $$("#cuMeet .linepick input:checked").map(i => i.value), meet_region: $("#cuRg").value || null, meet_spots: $("#cuSp").value.trim() || null });
+        const r = await S.be.publishCarousell(cu, row); toast(`Listed under Carousell listings (seller @${r.seller}) 🎉`, 4000); }
       else { await S.be.create(S.user.id, [row]); toast("Listed! 🎉"); }
       sellOne(el);
     } catch (e) { toast(e.message, 4000); btn.disabled = false; }
