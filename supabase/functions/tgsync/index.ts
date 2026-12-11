@@ -222,7 +222,7 @@ async function publishItem(it: Item, f?: Record<string, any>, auto = false) {
     card_number: clean(pick("card_number", mt.number || String(ai.number || "").split("/")[0].replace(/^0+(?=\d)/, "")), 16),
     set_name: clean(pick("set_name", mt.set_name || ai.set_hint), 80), ext_card_id: clean(pick("ext_card_id", mt.id), 40),
     lang: (x => ["EN", "JP", "CN", "KR", "OTHER"].includes(x) ? x : "EN")(String(pick("lang", mt.lang || ai.lang || "EN"))),
-    condition: (x => ["NM", "LP", "MP", "HP", "DMG"].includes(x) ? x : "NM")(String(pick("condition", ai.condition || "NM"))),
+    condition: (x => ["NM", "LP", "MP", "HP", "DMG", "UNK"].includes(x) ? x : "UNK")(String(pick("condition", ai.condition || "UNK"))),   // UNK = the post doesn't say
     variant: clean(pick("variant", ai.variant || "Normal"), 30) || "Normal", price: Math.max(0, Math.min(100000, +pick("price", it.price) || 0)),
     qty: Math.max(1, Math.min(999, +pick("qty", it.qty || 1) || 1)), image_url: imgs[0] || (/^https:\/\//.test(mt.image || "") ? mt.image : null), photos: imgs,
     notes: clean([it.text, ai.graded].filter(Boolean).join(" · "), 280),

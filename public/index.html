@@ -1287,13 +1287,15 @@ const searchKey = l => " " + norm([l.card_name, l.set_name, l.set_code, l.card_n
 const norm = s => String(s || "").toLowerCase().replace(/[éÉ]/g, "e").replace(/[’‘]/g, "'").replace(/[^a-z0-9]+/g, " ").trim();
 const sgd = n => n == null || isNaN(n) ? "–" : "S$" + Number(n).toFixed(2);
 const CONDS = ["NM", "LP", "MP", "HP", "DMG"];
+// UNK = the seller didn't say (imports/Carousell). Never counted as any real grade, so NM filters and alerts don't pick it up.
+const ALL_CONDS = [...CONDS, "UNK"], condLbl = c => c === "UNK" ? "Cond. ?" : c || "";
 const SETCODE_OK = x => /^[A-Za-z0-9.-]{1,12}$/.test(String(x || "").trim());   // what listings.set_code accepts ("CEL", "M2a", "CSV9.5C")
 // a seller's own Carousell listing link (the database only accepts real carousell.* listing links)
 const CAROUSELL_RE = /^https:\/\/(www\.)?carousell\.(sg|com\.my|com\.hk|ph|com)\/p\/[A-Za-z0-9._~%-]+\/?(\?[A-Za-z0-9._~%&=-]*)?$/;
 const cleanCarousell = u => { u = String(u || "").trim(); if (!u) return ""; if (!/^https?:\/\//.test(u)) u = "https://" + u; u = u.replace(/^http:/, "https:").replace(/[?#].*$/, ""); return CAROUSELL_RE.test(u) ? u : null; };
-const COND_NAME = { NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged" };
+const COND_NAME = { NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged", UNK: "Not stated by the seller" };
 // condition filter: "" = any, else a comma list of the conditions to show ("NM,LP")
-const condSet = c => { const v = (Array.isArray(c) ? c : String(c || "").split(",")).filter(x => CONDS.includes(x)); return v.length ? v : null; };
+const condSet = c => { const v = (Array.isArray(c) ? c : String(c || "").split(",")).filter(x => ALL_CONDS.includes(x)); return v.length ? v : null; };
 const LANGS = ["EN", "JP", "CN", "KR", "OTHER"];
 const VARIANTS = ["Normal", "Holo", "Reverse Holo", "1st Edition", "Full Art", "Poké Ball", "Master Ball", "Other"];
 const TG_RE = /^[A-Za-z0-9_]{5,32}$/, CAR_RE = /^[A-Za-z0-9._-]{2,40}$/, WA_RE = /^[0-9]{8,15}$/;
@@ -1619,7 +1621,7 @@ function DemoBackend() {
   const demoAlerts = l => { const k = searchKey(l), lines = meetOf(l).lines || [], C = ["NM", "LP", "MP", "HP", "DMG"];
     for (const a of db.alerts || []) { if (!a.active || a.user_id === l.seller_id) continue;
       if ((a.lang && a.lang !== l.lang) || (a.max_price != null && l.price > a.max_price) || (a.playable && !l.playable) || (a.supertype && a.supertype !== l.supertype)
-        || (a.cond && C.indexOf(l.condition) > C.indexOf(a.cond)) || (a.mrt_line && !lines.includes(a.mrt_line)) || !(a.words || []).every(w => k.includes(" " + w))) continue;
+        || (a.cond && (!C.includes(l.condition) || C.indexOf(l.condition) > C.indexOf(a.cond))) || (a.mrt_line && !lines.includes(a.mrt_line)) || !(a.words || []).every(w => k.includes(" " + w))) continue;
       demoNotify(a.user_id, "alert", `🔔 ${l.card_name} listed - S$${l.price}`, "#seller-" + l.seller_id, `Matches your alert "${a.label}"`); a.last_hit_at = new Date().toISOString(); } };
   let authCb = () => {};
   return {
@@ -2014,7 +2016,7 @@ async function renderImports(body) {
             <div class="field" style="flex:1 1 70px"><label>No.</label><input type="text" data-f="card_number" placeholder="7"></div></div>
           <div class="imfind"></div>
           <div class="row" style="gap:6px;align-items:flex-end"><div class="field" style="flex:1 1 80px"><label>Lang</label><select data-f="lang">${LANGS.map(x => `<option>${x}</option>`).join("")}</select></div>
-            <div class="field" style="flex:1 1 80px"><label>Cond.</label><select data-f="condition">${CONDS.map(x => `<option ${it.ai?.condition === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+            <div class="field" style="flex:1 1 80px"><label>Cond.</label><select data-f="condition">${ALL_CONDS.map(x => `<option value="${x}" ${(CONDS.includes(it.ai?.condition) ? it.ai.condition : "UNK") === x ? "selected" : ""}>${x === "UNK" ? "Not stated" : x}</option>`).join("")}</select></div>
             <div class="field" style="flex:1 1 90px"><label>Price S$</label><input type="number" step="0.05" data-f="price" value="${it.price ?? ""}"></div>
             <div class="field" style="flex:1 1 60px"><label>Qty</label><input type="number" min="1" data-f="qty" value="${it.qty || 1}"></div></div>
           <div class="cbtns"><button class="btn sm pri" data-pub>Publish</button><button class="btn sm ghost" data-skip>Skip</button></div></div>`;
@@ -2250,7 +2252,7 @@ function offerDialog(l) {
   if (l.seller_id === S.user.id) return toast("That's your own listing");
   const sug = Math.max(0.05, Math.round(l.price * 0.85 * 20) / 20);
   const m = modal("Make an offer", `<div class="row" style="align-items:center;flex-wrap:nowrap;gap:12px">${l.image_url ? `<img src="${esc(l.image_url)}" alt="" style="width:64px;border-radius:6px">` : ""}
-      <div><b>${esc(l.card_name)}</b><div class="small">${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))} · ${esc(l.condition)} · listed at ${sgd(l.price)}${l.qty > 1 ? ` (${l.qty} available)` : ""}</div></div></div>
+      <div><b>${esc(l.card_name)}</b><div class="small">${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))} · ${esc(condLbl(l.condition))} · listed at ${sgd(l.price)}${l.qty > 1 ? ` (${l.qty} available)` : ""}</div></div></div>
     <div class="row mt"><div class="field"><label for="ofp">Your offer (S$ each)</label><input type="number" id="ofp" min="0" step="0.05" value="${sug.toFixed(2)}"></div>
       <div class="field" style="max-width:110px"><label for="ofq">Qty</label><input type="number" id="ofq" min="1" max="${esc(l.qty)}" value="1"></div></div>
     <div class="field"><label for="ofm">Message (optional)</label><input type="text" id="ofm" maxlength="300" placeholder="e.g. Can meet at Tampines this weekend"></div>
@@ -2275,7 +2277,7 @@ async function viewOffers() {
       return `<div class="panel offer" data-oid="${esc(o.id)}"><div class="row" style="flex-wrap:nowrap;gap:12px;align-items:flex-start">
         ${l.image_url ? `<img src="${esc(l.image_url)}" alt="" style="width:56px;border-radius:6px;flex:none">` : ""}
         <div style="flex:1;min-width:0"><b>${esc(l.card_name || "(listing removed)")}</b> <span class="chip ost-${esc(o.status)}">${esc(o.status)}</span>
-          <div class="small">${esc([l.set_code || l.set_name, l.card_number, l.condition].filter(Boolean).join(" · "))} · listed ${l.price != null ? sgd(l.price) : "-"}</div>
+          <div class="small">${esc([l.set_code || l.set_name, l.card_number, condLbl(l.condition)].filter(Boolean).join(" · "))} · listed ${l.price != null ? sgd(l.price) : "-"}</div>
           <div class="oprice">${OST.tab === "in" ? `${esc(other?.display_name || "Someone")} offers` : "You offered"} <b>${sgd(o.price)}</b>${o.qty > 1 ? ` × ${esc(o.qty)}` : ""}${o.counter_price != null ? ` · counter <b>${sgd(o.counter_price)}</b>` : ""}</div>
           ${o.message ? `<div class="small">“${esc(o.message)}”</div>` : ""}
           <div class="cbtns mt">${OST.tab === "in"
@@ -2292,7 +2294,7 @@ async function viewOffers() {
 }
 function alertFromState(st) {
   const words = searchQuery(st.q || "", "").words, meet = st.meet || "";
-  const a = { words, lang: st.lang || null, max_price: st.max ? +st.max : null, playable: !!st.play, supertype: st.type || null, cond: condSet(st.cond) ? condSet(st.cond).reduce((a, b) => CONDS.indexOf(b) > CONDS.indexOf(a) ? b : a) : null, mrt_line: meet.startsWith("L:") ? meet.slice(2) : null };
+  const a = { words, lang: st.lang || null, max_price: st.max ? +st.max : null, playable: !!st.play, supertype: st.type || null, cond: (condSet(st.cond) || []).filter(x => CONDS.includes(x)).reduce((a, b) => !a || CONDS.indexOf(b) > CONDS.indexOf(a) ? b : a, null), mrt_line: meet.startsWith("L:") ? meet.slice(2) : null };
   const bits = [st.q && `"${st.q.trim()}"`, st.play && "Standard playables", st.type, st.lang, condSet(st.cond) && condSet(st.cond).join("/"), st.max && `≤ S$${st.max}`, a.mrt_line && a.mrt_line + " line"].filter(Boolean);
   return bits.length ? { ...a, label: bits.join(" · ").slice(0, 80) } : null;
 }
@@ -2722,7 +2724,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
     </div>
     <div class="qvinfo">
       <div><div class="qvname">${esc(l.card_name)}</div>${set ? `<div class="small">${esc(set)}</div>` : ""}</div>
-      <div class="qvchips"><span class="chip">${esc(l.lang || "EN")}</span><span class="chip">${esc(l.condition || "NM")}</span>${l.variant && l.variant !== "Normal" ? `<span class="chip">${esc(l.variant)}</span>` : ""}${l.playable ? `<span class="chip std">STD</span>` : ""}</div>
+      <div class="qvchips"><span class="chip">${esc(l.lang || "EN")}</span><span class="chip">${esc(l.condition === "UNK" ? "Condition not stated" : l.condition || "NM")}</span>${l.variant && l.variant !== "Normal" ? `<span class="chip">${esc(l.variant)}</span>` : ""}${l.playable ? `<span class="chip std">STD</span>` : ""}</div>
       <div class="qvpricebox"><span class="small">Listed at</span><div class="qvprice">${sgd(l.price)}</div>${l.qty > 1 ? `<span class="small">${l.qty} available</span>` : ""}</div>
       ${l.notes ? `<p class="small qvnotes">${esc(l.notes)}</p>` : ""}
       ${(l.meet_lines || []).length || l.meet_spots ? `<div class="meet small qvmeet"><b>Meetup</b> ${lineBadges(l.meet_lines)}${l.meet_spots ? ` <span>${esc(l.meet_spots)}</span>` : ""}</div>` : ""}
@@ -2966,16 +2968,16 @@ function cardVariant(l, showSeller, style) {
     ${showSeller ? `<div class="vtop">${sellerA("vseller")}<span class="vago">${ago(l.created_at)}</span></div>` : ""}
     <div class="vimg">${img}${gal}${pick}${adm}${off >= 10 ? `<span class="deal">${off}% under</span>` : ""}</div>
     <div class="vb"><div class="vprice">${sgd(l.price)}${l.qty > 1 ? `<small> · ${esc(l.qty)} left</small>` : ""}</div><div class="vname">${esc(l.card_name)}</div>
-      <div class="vmeta">${set}</div><div class="vtags"><span>${esc(l.condition)}</span><span>${esc(l.lang)}</span>${l.variant && l.variant !== "Normal" ? `<span>${esc(l.variant)}</span>` : ""}${std}</div>
+      <div class="vmeta">${set}</div><div class="vtags"><span>${esc(condLbl(l.condition))}</span><span>${esc(l.lang)}</span>${l.variant && l.variant !== "Normal" ? `<span>${esc(l.variant)}</span>` : ""}${std}</div>
       <div class="vact">${btns("+ Add", "Offer")}</div></div></article>`;
   if (style === "overlay") return `${head}
-    <div class="vimg">${img}${gal}${pick}${adm}<div class="vchips"><span class="chip">${esc(l.lang)}</span><span class="chip">${esc(l.condition)}</span>${std}</div>
+    <div class="vimg">${img}${gal}${pick}${adm}<div class="vchips"><span class="chip">${esc(l.lang)}</span><span class="chip">${esc(condLbl(l.condition))}</span>${std}</div>
       ${showSeller ? `<a class="vav" href="#seller-${encodeURIComponent(l.seller_id)}" title="${esc(p.display_name || "Seller")}">${avatar(p)}</a>` : ""}
       <div class="vfade"><div class="vname">${esc(l.card_name)}</div><div class="vmeta">${set}</div>
         <div class="vrow"><span class="vprice">${sgd(l.price)}</span>${off >= 10 ? `<span class="deal">${off}% under</span>` : ""}<span class="vgap"></span>
         ${isExt(l) ? claimBtn(l, "vic vo") : `<button class="vic pri" data-add="${id}" title="Add to basket" aria-label="Add to basket">+</button>${own ? "" : `<button class="vic vo" data-offer="${id}" title="Make an offer">Offer</button>`}`}</div></div></div></article>`;
   if (style === "slab") return `${head}
-    <div class="vlabel"><div class="vl1"><span class="vname">${esc(l.card_name)}</span><span class="vgrade">${esc(l.condition)}</span></div>
+    <div class="vlabel"><div class="vl1"><span class="vname">${esc(l.card_name)}</span><span class="vgrade">${esc(condLbl(l.condition))}</span></div>
       <div class="vl2">${set}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""} · ${esc(l.lang)} ${std}</div></div>
     <div class="vimg">${img}${gal}${pick}${adm}</div>
     <div class="vb"><div class="vrow"><span class="vprice">${sgd(l.price)}</span>${mkt != null ? `<span class="vmk">mkt ${sgd(mkt)}</span>` : ""}</div>
@@ -2983,14 +2985,14 @@ function cardVariant(l, showSeller, style) {
   if (style === "tag") { const pct = mkt ? Math.max(4, Math.min(100, Math.round(l.price / mkt * 100))) : null;
     return `${head}
     <div class="vimg">${img}${gal}${pick}${adm}<span class="vtag">${sgd(l.price)}</span>${std ? `<span class="vstd">${std}</span>` : ""}</div>
-    <div class="vb"><div class="vname">${esc(l.card_name)}</div><div class="vmeta">${set} · ${esc(l.condition)} · ${esc(l.lang)}</div>
+    <div class="vb"><div class="vname">${esc(l.card_name)}</div><div class="vmeta">${set} · ${esc(condLbl(l.condition))} · ${esc(l.lang)}</div>
       ${pct != null ? `<div class="vbar" title="Price vs market"><i style="width:${pct}%" class="${pct <= 90 ? "good" : pct > 110 ? "high" : ""}"></i></div><div class="vbl"><span>${off >= 0 ? `${off}% under` : `${-off}% over`} market</span><span>mkt ${sgd(mkt)}</span></div>` : ""}
       ${sellerA("vseller")}<div class="vact">${btns()}</div></div></article>`; }
   // minimal
   return `${head}
     <div class="vimg">${img}${gal}${pick}${adm}</div>
     <div class="vb"><div class="vrow"><span class="vname">${esc(l.card_name)}</span><span class="vprice">${sgd(l.price)}</span></div>
-      <div class="vhide">${showSeller ? `<div class="vmeta">${set} · ${esc(l.condition)} · ${sellerA("vseller")}</div>` : `<div class="vmeta">${set} · ${esc(l.condition)}</div>`}<div class="vact">${btns()}</div></div></div></article>`;
+      <div class="vhide">${showSeller ? `<div class="vmeta">${set} · ${esc(condLbl(l.condition))} · ${sellerA("vseller")}</div>` : `<div class="vmeta">${set} · ${esc(condLbl(l.condition))}</div>`}<div class="vact">${btns()}</div></div></div></article>`;
 }
 async function viewStyles() {
   const el = app();
@@ -3016,17 +3018,17 @@ function listingCard(l, opts = {}) {
 function listingCardClassic(l, { showSeller = true } = {}) {
   const p = l.profiles || {};
   const mkt = null;   // market prices hidden: no reliable SG price source
-  const condCls = l.condition === "NM" ? "ok" : l.condition === "LP" ? "" : "warn";
+  const condCls = l.condition === "NM" ? "ok" : l.condition === "LP" || l.condition === "UNK" ? "" : "warn";
   const off = mkt ? Math.round((1 - l.price / mkt) * 100) : 0;
   return `<article class="lcard" data-lid="${esc(l.id)}" data-own="${l.seller_id === S.user?.id ? 1 : ""}">
     <div class="img">${esc(l.card_name)}${l.image_url ? `<img loading="lazy" decoding="async" src="${esc(l.image_url)}" alt="${esc(l.card_name)}">` : ""}${galBadge(l)}
       <label class="lpick" title="Select"><input type="checkbox" data-pick="${esc(l.id)}" aria-label="Select ${esc(l.card_name)}"></label>
-      <div class="ov"><div class="chips"><span class="chip">${esc(l.lang)}</span><span class="chip ${condCls}">${esc(l.condition)}</span>${l.playable ? `<span class="chip std" title="Standard-legal">STD</span>` : ""}</div>${off >= 10 ? `<span class="deal" title="Below the reference market price">${off}% under</span>` : ""}</div>
+      <div class="ov"><div class="chips"><span class="chip">${esc(l.lang)}</span><span class="chip ${condCls}">${esc(condLbl(l.condition))}</span>${l.playable ? `<span class="chip std" title="Standard-legal">STD</span>` : ""}</div>${off >= 10 ? `<span class="deal" title="Below the reference market price">${off}% under</span>` : ""}</div>
       <span class="pp">${sgd(l.price)}</span>${isExt(l) ? `<a class="qa" href="${esc(l.source_url)}" target="_blank" rel="noopener" title="Claim on ${esc(srcLabel(l))}">↗</a>` : `<button class="qa" data-add="${esc(l.id)}" title="Add to basket" aria-label="Add ${esc(l.card_name)} to basket">+</button>`}
       ${S.isAdmin ? `<div class="admo"><button data-adm="hold" data-id="${esc(l.id)}" title="Pause listing (admin)" aria-label="Pause listing">⏸</button><button data-adm="remove" data-id="${esc(l.id)}" title="Delete listing (admin)" aria-label="Delete listing">✕</button></div>` : ""}</div>
     <div class="body">
       <div class="name">${esc(l.card_name)}</div>
-      <div class="meta"><span class="lc">${l.playable ? `<b class="stdt">STD</b> · ` : ""}${esc(l.lang)} · ${esc(l.condition)} · </span>${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""}</div>
+      <div class="meta"><span class="lc">${l.playable ? `<b class="stdt">STD</b> · ` : ""}${esc(l.lang)} · ${esc(condLbl(l.condition))} · </span>${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""}</div>
       <div class="price">${sgd(l.price)} <small>× ${esc(l.qty)}</small></div>
       ${mkt != null ? `<div class="mk">Market ~${sgd(mkt)}</div>` : ""}
       ${l.notes ? `<div class="note" title="${esc(l.notes)}">${esc(l.notes)}</div>` : ""}
@@ -3057,7 +3059,7 @@ function renderTray() {
 }
 $("#trayBtn").onclick = openTray;
 function messageText(seller, items) {
-  const lines = items.map(({ l, qty }) => `• ${qty}x ${l.card_name}${l.set_code ? ` (${l.set_code}${l.card_number ? " " + l.card_number : ""})` : ""}, ${l.condition} – ${sgd(l.price)} each`);
+  const lines = items.map(({ l, qty }) => `• ${qty}x ${l.card_name}${l.set_code ? ` (${l.set_code}${l.card_number ? " " + l.card_number : ""})` : ""}, ${l.condition === "UNK" ? "condition not stated" : l.condition} – ${sgd(l.price)} each`);
   const total = items.reduce((t, { l, qty }) => t + l.price * qty, 0);
   return `Hi ${seller.display_name || ""}! I saw your cards on ${CONFIG.SITE_NAME} and would like:\n${lines.join("\n")}\nTotal: ${sgd(total)}\nAre these still available? Thanks!`;
 }
@@ -3083,7 +3085,7 @@ function openTray() {
     const total = items.reduce((t, i) => t + i.l.price * i.qty, 0);
     return `<div class="sgroup" data-sid="${esc(g.seller.id)}"><h3><a href="#seller-${encodeURIComponent(g.seller.id)}" onclick="document.getElementById('tray')?.classList.remove('open')">${avatar(g.seller)}${esc(g.seller.display_name || "Seller")}</a>${g.seller.area ? ` <span class="small">· ${esc(g.seller.area)}</span>` : ""}</h3>
       ${g.seller.delivery ? `<div class="small">${esc(g.seller.delivery)}</div>` : ""}
-      <table>${items.map(i => `<tr><td>${esc(i.l.card_name)} <span class="small">${esc(i.l.set_code || "")} ${esc(i.l.card_number || "")} · ${esc(i.l.condition)}</span></td>
+      <table>${items.map(i => `<tr><td>${esc(i.l.card_name)} <span class="small">${esc(i.l.set_code || "")} ${esc(i.l.card_number || "")} · ${esc(condLbl(i.l.condition))}</span></td>
         <td class="n"><input class="qtyin" type="number" min="0" max="${esc(i.l.qty)}" value="${esc(i.qty)}" data-q="${esc(i.l.id)}"></td><td class="n">${sgd(i.l.price)}</td></tr>`).join("")}
         <tr><td><b>Total</b></td><td></td><td class="n"><b>${sgd(total)}</b></td></tr></table>
       <div class="mt">${contactButtons(g.seller, messageText(g.seller, items))}</div></div>`;
@@ -3174,7 +3176,7 @@ function filterBar(st) {
     <label class="searchbox" style="margin:0">${ICON_SEARCH}<input type="search" id="fq" placeholder="Search cards, sets or numbers (e.g. iono pal, raikou 114)" value="${esc(st.q || "")}" aria-label="Search" enterkeyhint="search"><kbd>/</kbd></label>
     <select id="fl" aria-label="Language"><option value="">Any language</option>${LANGS.map(x => `<option ${st.lang === x ? "selected" : ""}>${x}</option>`).join("")}</select>
     <details class="fcd" id="fcd"><summary>${condSet(st.cond) ? "Cond: " + condSet(st.cond).join(", ") : "Any condition"}</summary><div class="fcdm">
-      ${CONDS.map(x => `<label><input type="checkbox" value="${x}" ${condSet(st.cond)?.includes(x) ? "checked" : ""}> ${x} <small>${COND_NAME[x]}</small></label>`).join("")}</div></details>
+      ${ALL_CONDS.map(x => `<label><input type="checkbox" value="${x}" ${condSet(st.cond)?.includes(x) ? "checked" : ""}> ${x === "UNK" ? "?" : x} <small>${COND_NAME[x]}</small></label>`).join("")}</div></details>
     <input type="hidden" id="fc" value="${esc(condSet(st.cond)?.join(",") || "")}">
     <input type="number" id="fm" min="0" step="0.5" placeholder="Max S$" value="${esc(st.max || "")}" aria-label="Max price">
     <select id="fp" aria-label="Format"><option value="">Any format</option><option value="1" ${st.play ? "selected" : ""}>⚔ Standard playables</option></select>
@@ -3323,7 +3325,7 @@ async function runDeck() {
   let listings;
   try { listings = await S.be.forKeys([...new Set(wanted.map(n => n.key))]); } catch (e) { return fail(out, e); }
   const condMax = d.cond ? CONDS.indexOf(d.cond) : 9;
-  listings = listings.filter(l => (!d.lang || l.lang === d.lang) && CONDS.indexOf(l.condition) <= condMax && (!S.user || l.seller_id !== S.user.id));
+  listings = listings.filter(l => (!d.lang || l.lang === d.lang) && (!d.cond || (CONDS.includes(l.condition) && CONDS.indexOf(l.condition) <= condMax)) && (!S.user || l.seller_id !== S.user.id));
   const cands = new Map(wanted.map(n => [n, listings.filter(l => norm(l.card_name) === n.key && (!d.exact || !n.code ||
     (String(l.set_code || "").toUpperCase() === n.code.toUpperCase() && norm(l.card_number) === norm(n.num)))).sort((a, b) => a.price - b.price)]));
   d.result = { wanted, cands, bad, ownedCount };
@@ -3382,7 +3384,7 @@ function renderDeck() {
       return `<div class="sgroup" data-sid="${esc(g.seller.id)}"><h3><a href="#seller-${encodeURIComponent(g.seller.id)}">${esc(g.seller.display_name || "Seller")}</a>
         <span class="small">${g.seller.area ? "· " + esc(g.seller.area) : ""} · ${g.items.reduce((t, i) => t + i.qty, 0)} cards · ${sgd(sub)}</span></h3>
         ${g.seller.delivery ? `<div class="small">${esc(g.seller.delivery)}</div>` : ""}
-        <ul>${g.items.map(i => `<li>${i.qty}× ${esc(i.l.card_name)} <span class="small">${esc(i.l.set_code || "")} ${esc(i.l.card_number || "")} · ${esc(i.l.condition)} · ${sgd(i.l.price)} ea</span></li>`).join("")}</ul>
+        <ul>${g.items.map(i => `<li>${i.qty}× ${esc(i.l.card_name)} <span class="small">${esc(i.l.set_code || "")} ${esc(i.l.card_number || "")} · ${esc(condLbl(i.l.condition))} · ${sgd(i.l.price)} ea</span></li>`).join("")}</ul>
         ${contactButtons(g.seller, messageText(g.seller, g.items))} <button class="btn sm" data-tray="${esc(g.seller.id)}">Add to basket</button></div>`; }).join("")}</div>
     <h2>Card by card</h2>
     <div class="panel tbl"><table><tr><th>Card</th><th class="right">Need</th><th class="right">Found</th><th>Status</th></tr>
@@ -3575,7 +3577,7 @@ function sellOne(el) {
       <div class="field" style="flex:0 1 100px"><label for="no">No. in set</label><input type="text" id="no" name="pkm-setno" maxlength="16" autocomplete="off" inputmode="text" data-lpignore="true" data-1p-ignore></div></div>
     <div class="row">
       <div class="field"><label for="lg">Language</label><select id="lg">${LANGS.map(x => `<option>${x}</option>`).join("")}</select></div>
-      <div class="field"><label for="co">Condition</label><select id="co">${CONDS.map(x => `<option>${x}</option>`).join("")}</select></div>
+      <div class="field"><label for="co">Condition</label><select id="co">${ALL_CONDS.map(x => `<option value="${x}">${x === "UNK" ? "Not stated" : x}</option>`).join("")}</select></div>
       <div class="field"><label for="va">Version</label><select id="va">${VARIANTS.map(x => `<option>${x}</option>`).join("")}</select></div>
       <div class="field" style="flex:0 1 90px"><label for="q">Qty *</label><input type="number" id="q" min="1" max="999" value="1"></div>
       <div class="field"><label for="pr">Price each (S$) *</label><input type="number" id="pr" min="0" step="0.05"><div id="mh" class="hint"></div><div class="qp" id="qp"></div></div></div>
@@ -3641,6 +3643,7 @@ function sellOne(el) {
       if (LANGS.includes(m.lang || ai.lang)) $("#lg").value = m.lang || ai.lang;
       if (ai.variant && VARIANTS.includes(ai.variant)) $("#va").value = ai.variant;
       if (CONDS.includes(ai.condition)) $("#co").value = ai.condition;
+      else if (cu) $("#co").value = "UNK";   // someone else's Carousell listing that doesn't say: don't claim NM
       picked = m.id ? { id: m.id, name: $("#n").value, number: num, set: { name: m.set_name, ptcgoCode: m.set_code }, images: { small: m.image || "" }, supertype: m.supertype, regulationMark: m.regulationMark, L: m.lang || ai.lang, dex: true } : null;
       msg.textContent = m.id ? `Found it: ${$("#n").value} · ${m.set_name || ""} ${num} (${Math.round((+ai.confidence || 0) * 100)}% sure). Check the details, then set your price.`
         : `Read as ${ai.card_name || "?"} ${ai.number || ""} - couldn't confirm it in a card database, so please double-check.`;
