@@ -1,9 +1,10 @@
-// Price-list sheets (Google Sheets shared as "anyone with the link") -> listings.
-// Reads the Inventory tab as CSV, matches every row to a real card by set + number (the name has to agree),
-// and only lists rows that match. Everything else is reported, never guessed.
-//   ?dry=1[&off=0&n=40]         match rows and report (nothing is written)
-//   ?publish=1&pick=1,5,9       list those data rows (0-based, after skipping blank / sold-out rows)
-// Authorised with the x-hook-secret header (same secret the agents use).
+// Price-list sheets (Google Sheets shared as "anyone with the link") -> listings under the seller's own account.
+// Reads the Inventory tab as CSV and matches each row to a real card by SET + NUMBER (the name only has to agree; typos within 2 letters are fixed).
+// Rows that don't match are reported, never guessed. Safe to re-run: cards already listed are skipped.
+//   ?dry=1&off=0&n=400                match and report (nothing is written)
+//   ?publish=1&range=0,400            list rows off..off+n (400 at most per call; ~100 if the platform runs out of compute)
+//   ?publish=1&pick=1,5,9             list those data rows
+// Authorised with the x-hook-secret header (same secret the agents use). Listings: source 'sheet', condition UNK, no source_url (so they behave like a normal seller's).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -12,7 +13,7 @@ const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { a
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 
 const SHEET_ID = "18KgXXwbippPR0gjzVF7V5d1lMfTFuq5ZHsABIMDRefQ";
-const SELLER = { handle: "Josefuteo", name: "@Josefuteo" };   // his own account on the site, so his listings sit together in one binder
+const SELLER = { handle: "Josefuteo", name: "@Josefuteo" };
 const STANDARD = ["G", "H", "I"];
 
 function csv(t: string): string[][] {
@@ -52,44 +53,63 @@ async function inventory(): Promise<{ rows: Row[]; skipped: Record<string, numbe
 const norm = (s: string) => s.toLowerCase().replace(/[’‘`]/g, "'").replace(/[^a-z0-9' ]/g, " ").replace(/\s+/g, " ").trim();
 const first = (s: string) => norm(s).split(" ")[0] || "";
 const swap = (s: string) => s.includes("’") ? s.replace(/’/g, "'") : s.replace(/'/g, "’");
+const lev = (a: string, b: string) => { const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
 
 type Hit = { id: string; name: string; number: string; set: { name: string; ptcgoCode?: string; id: string }; images?: { small?: string }; supertype?: string; regulationMark?: string };
-async function api(q: string): Promise<Hit[]> {
-  for (let a = 0; a < 2; a++) {
+async function api(q: string, page = 1, size = 12): Promise<Hit[] | null> {
+  for (let a = 0; a < 3; a++) {
     try {
-      const r = await fetch(`https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(q)}&pageSize=12&select=id,name,number,set,images,supertype,regulationMark`, { signal: AbortSignal.timeout(15000) });
+      const r = await fetch(`https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(q)}&page=${page}&pageSize=${size}&select=id,name,number,set,images,supertype,regulationMark`, { signal: AbortSignal.timeout(40000) });
       if (r.ok) return (await r.json())?.data || [];
     } catch { /* retry */ }
+    await new Promise(res => setTimeout(res, 800 * (a + 1)));
   }
-  return [];
+  return null;   // the card database didn't answer - different from "no such card"
+}
+// one request per set instead of one per card: the whole set, matched here by number
+const setCache = new Map<string, Promise<Hit[] | null>>();
+function setCards(series: string) {
+  if (!setCache.has(series)) setCache.set(series, (async () => {
+    const all: Hit[] = [];
+    for (let p = 1; p <= 5; p++) { const h = await api(`set.name:"${series}"`, p, 250); if (h === null) return all.length ? all : null; all.push(...h); if (h.length < 250) break; }
+    return all;
+  })());
+  return setCache.get(series)!;
 }
 async function match(r: Row) {
   const num = r.code.split("/")[0].replace(/^0+(?=\d)/, ""), total = r.code.split("/")[1]?.replace(/^0+(?=\d)/, "") || "";
   if (!num) return { why: "no card number" };
   const series = r.series.replace(/"/g, "");
-  let hits = await api(`set.name:"${series}" number:${num}`);
+  const cards = await setCards(series);
+  let hits: Hit[] = (cards || []).filter(c => c.number.replace(/^0+(?=\d)/, "").toLowerCase() === num.toLowerCase());
   let via = "set+number";
-  if (!hits.length) { hits = [...await api(`name:"${r.name.replace(/"/g, "")}" number:${num}`), ...await api(`name:"${swap(r.name).replace(/"/g, "")}" number:${num}`)]; via = "name+number"; }
-  if (!hits.length) return { why: "not found in the card database" };
+  if (!hits.length) {
+    const a = await api(`name:"${r.name.replace(/"/g, "")}" number:${num}`), b = await api(`name:"${swap(r.name).replace(/"/g, "")}" number:${num}`);
+    if (a === null && b === null && cards === null) return { why: "the card database didn't answer - try again" };
+    hits = [...(a || []), ...(b || [])]; via = "name+number";
+  }
+  if (!hits.length) return { why: cards && cards.length ? `${series} has no card #${num} in the database` : "set not in the card database yet" };
   const inSet = hits.filter(c => norm(c.set.name) === norm(series));
   const pool = inSet.length ? inSet : hits;
-  const sameName = pool.find(c => norm(c.name) === norm(r.name)) || pool.find(c => first(c.name) === first(r.name));
+  const sameName = pool.find(c => norm(c.name) === norm(r.name)) || pool.find(c => first(c.name) === first(r.name))
+    || (inSet.length && norm(r.name).length >= 5 ? pool.find(c => lev(norm(c.name), norm(r.name)) <= 2) : undefined);   // a typo in the sheet: the set + number pin the card down
   if (!sameName) return { why: `${series} #${num} is "${pool[0].name}" in the database, not "${r.name}"`, cand: pool[0].name };
   if (!inSet.length && norm(sameName.set.name) !== norm(series)) return { why: `the name and number fit ${sameName.set.name}, not ${series}`, cand: sameName.name };
   const exact = norm(sameName.name) === norm(r.name);
   return { ok: sameName, exact, via, total };
 }
 async function sheetAccount(): Promise<string> {
-  const { data } = await admin.from("import_settings").select("value").eq("key", `sheet_${SELLER.handle.toLowerCase()}`).maybeSingle();
+  const key = `sheet_${SELLER.handle.toLowerCase()}`;
+  const { data } = await admin.from("import_settings").select("value").eq("key", key).maybeSingle();
   if (data?.value) return String(data.value).replace(/"/g, "");
   const email = `sheet-${SELLER.handle.toLowerCase()}@janksmarket.sg`;
   let id = (await admin.auth.admin.createUser({ email, email_confirm: true })).data?.user?.id;
   if (!id) { const { data: l } = await admin.auth.admin.listUsers({ perPage: 1000 }); id = l?.users?.find(u => u.email === email)?.id; }
-  if (!id) throw new Error("Couldn't set up the sheet account");
+  if (!id) throw new Error("Couldn't set up the seller account");
   const { error } = await admin.from("profiles").upsert({ id, display_name: SELLER.handle, telegram: SELLER.handle, is_system: true,
     bio: "Sells from his own price list (a spreadsheet) - we mirror it here. Add the cards you want to your basket, then copy the message and DM him on Telegram." });
   if (error) throw new Error(error.message);
-  await admin.from("import_settings").upsert({ key: `sheet_${SELLER.handle.toLowerCase()}`, value: id });
+  await admin.from("import_settings").upsert({ key, value: id });
   return id;
 }
 async function pool<T, R>(xs: T[], n: number, f: (x: T) => Promise<R>): Promise<R[]> {
@@ -108,22 +128,22 @@ Deno.serve(async (req) => {
     let minOrder = 0;
     try { const s = await tab("Settings"); minOrder = +(s.find(r => /^minimum order/i.test(r[0] || ""))?.[1] || 0) || 0; } catch { /* optional */ }
     if (u.searchParams.get("dry")) {
-      const off = +(u.searchParams.get("off") || 0), n = Math.min(+(u.searchParams.get("n") || 40), 80);
+      const off = +(u.searchParams.get("off") || 0), n = Math.min(+(u.searchParams.get("n") || 40), 400);
       const slice = rows.slice(off, off + n), res = await pool(slice, 6, async r => ({ r, m: await match(r) }));
       const good = res.filter(x => "ok" in x.m), bad = res.filter(x => !("ok" in x.m));
       return json({ rows: rows.length, skipped, minOrder, tried: slice.length, matched: good.length, exact: good.filter(x => (x.m as { exact?: boolean }).exact).length,
-        unmatched: bad.map(x => ({ i: x.r.i, series: x.r.series, name: x.r.name, code: x.r.code, why: (x.m as { why: string }).why })),
-        nameDiffers: good.filter(x => !(x.m as { exact?: boolean }).exact).map(x => ({ i: x.r.i, sheet: x.r.name, db: ((x.m as { ok: Hit }).ok).name })) });
+        unmatched: bad.map(x => `#${x.r.i} ${x.r.series} ${x.r.name} ${x.r.code}: ${(x.m as { why: string }).why}`),
+        nameDiffers: good.filter(x => !(x.m as { exact?: boolean }).exact).map(x => `${x.r.name} -> ${((x.m as { ok: Hit }).ok).name}`) });
     }
     if (u.searchParams.get("publish")) {
-      const pick = (u.searchParams.get("pick") || "").split(",").map(Number).filter(n => Number.isInteger(n));
-      const seller = await sheetAccount(), made: unknown[] = [], failed: unknown[] = [];
-      const chosen = rows.filter(r => pick.includes(r.i)), res = await pool(chosen, 6, async r => ({ r, m: await match(r) }));
+      const rg = (u.searchParams.get("range") || "").split(",").map(Number), pick = (u.searchParams.get("pick") || "").split(",").map(Number).filter(n => Number.isInteger(n));
+      const seller = await sheetAccount(), made: unknown[] = [], failed: string[] = [];
+      const chosen = rg.length === 2 && rg.every(Number.isFinite) ? rows.slice(rg[0], rg[0] + Math.min(rg[1], 400)) : rows.filter(r => pick.includes(r.i)), res = await pool(chosen, 6, async r => ({ r, m: await match(r) }));
       for (const { r, m } of res) {
-        if (!("ok" in m)) { failed.push({ i: r.i, name: r.name, why: (m as { why: string }).why }); continue; }
+        if (!("ok" in m)) { failed.push(`#${r.i} ${r.series} ${r.name} ${r.code}: ${(m as { why: string }).why}`); continue; }
         const c = m.ok as Hit, setName = c.set.name;
         const { data: dup } = await admin.from("listings").select("id").eq("source", "sheet").eq("seller_id", seller).eq("set_name", setName).eq("card_number", c.number).eq("status", "active").limit(1);
-        if (dup?.length) { failed.push({ i: r.i, name: r.name, why: "already listed" }); continue; }
+        if (dup?.length) continue;
         const row = { seller_id: seller, card_name: c.name.slice(0, 120), set_name: setName.slice(0, 80), set_code: /^[A-Za-z0-9.-]{1,12}$/.test(c.set.ptcgoCode || "") ? c.set.ptcgoCode : null,
           card_number: c.number.slice(0, 16), lang: "EN", condition: "UNK", variant: "Normal", price: r.price, qty: Math.min(999, r.qty),
           image_url: /^https:\/\//.test(c.images?.small || "") ? c.images!.small : null, photos: [], ext_card_id: c.id.slice(0, 40),
@@ -132,10 +152,10 @@ Deno.serve(async (req) => {
           regulation_mark: c.regulationMark && /^[A-Z]$/.test(c.regulationMark) ? c.regulationMark : null, playable: STANDARD.includes(String(c.regulationMark)),
           source: "sheet", source_url: null, source_name: SELLER.name };
         const { data, error } = await admin.from("listings").insert(row).select("id").single();
-        if (error) failed.push({ i: r.i, name: r.name, why: error.message }); else made.push({ id: data.id, name: row.card_name, set: setName, no: row.card_number, price: row.price, qty: row.qty });
+        if (error) failed.push(`#${r.i} ${r.name}: ${error.message}`); else made.push(data.id);
       }
-      return json({ listed: made.length, made, failed });
+      return json({ rows: rows.length, tried: chosen.length, listed: made.length, failed });
     }
-    return json({ rows: rows.length, skipped, minOrder, sample: rows.slice(0, 3) });
+    return json({ rows: rows.length, skipped, minOrder, sample: rows.slice(0, 3), account: await sheetAccount() });
   } catch (e) { return json({ error: String((e as Error).message || e) }, 500); }
 });
