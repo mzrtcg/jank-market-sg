@@ -2,6 +2,7 @@
 //   - Telegram webhook: the admin sends /stats (today + last 7 days) or /stats30. Only TG_ADMIN_CHAT gets answers.
 //   - ?digest=1  (pg_cron, every evening): yesterday's summary, sent to the admin.
 //   - ?setup=1   (run token): points the bot's webhook here.
+//   - ?notify=1  (database hook, x-hook-secret): one message per agent action written to public.agent_log.
 // Secrets: TG_BOT_TOKEN, TG_ADMIN_CHAT (shared with tgsync), GOATCOUNTER_TOKEN (GoatCounter API key with "Read statistics" only).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -59,9 +60,29 @@ async function report(kind: "today" | "yesterday" | "week" | "month") {
   return parts.join("\n\n");
 }
 
+// one agent action -> one short message
+async function agentPing(id: number) {
+  const { data: x } = await db.from("agent_log").select("*").eq("id", id).maybeSingle();
+  if (!x) return;
+  const sum = String(x.summary || "").slice(0, 300), conf = x.confidence != null ? ` (${Math.round(+x.confidence * 100)}% sure)` : "";
+  let card = "";
+  if (x.listing_id) { const { data: l } = await db.from("listings").select("card_name, price, source").eq("id", x.listing_id).maybeSingle(); if (l) card = `"${l.card_name}" S$${l.price}${l.source && l.source !== "site" ? ` (${l.source})` : ""}`; }
+  const ICON: Record<string, string> = { approve: "✅", import_run: "📥", dismiss_report: "🙅", hold_listing: "⛔", remove_listing: "🗑", warn: "⚠️", needs_human: "❓", error: "💥" };
+  const who = x.actor === "importer" ? "Importer" : "Moderator";
+  const what = x.action === "approve" ? `approved ${card || "a listing"}` : x.action === "import_run" ? "ran" : `${String(x.action || x.kind).replace(/_/g, " ")}${card ? ` ${card}` : ""}`;
+  await send(ADMIN, `${ICON[x.action] || (x.kind === "error" ? "💥" : "🤖")} ${who} ${what}${conf}\n${sum}`);
+}
+
 Deno.serve(async req => {
   const qp = new URL(req.url).searchParams;
   if (!BOT || !ADMIN) return new Response("bot not configured", { status: 500 });
+  if (qp.get("notify")) {
+    const { data: ok } = await db.rpc("agent_hook_ok", { s: req.headers.get("x-hook-secret") ?? "" });
+    if (ok !== true) return new Response("forbidden", { status: 403 });
+    const b = await req.json().catch(() => ({}));
+    await agentPing(+b.id).catch(() => {});
+    return new Response("ok");
+  }
   // scheduled / admin jobs need a run token
   if (qp.get("digest") || qp.get("setup")) {
     const { data: ok } = await db.rpc("check_run_token", { t: req.headers.get("x-run-token") || "" });
@@ -83,7 +104,7 @@ Deno.serve(async req => {
   const cmd = text.split(/[\s@]/)[0];
   const reply = cmd === "/stats" || cmd === "/today" ? await report("today")
     : cmd === "/yesterday" ? await report("yesterday") : cmd === "/week" || cmd === "/stats7" ? await report("week") : cmd === "/stats30" || cmd === "/month" ? await report("month")
-    : "Commands:\n/stats - today so far\n/yesterday\n/week - last 7 days\n/month - last 30 days\n\nYou also get a summary every evening, plus pings when listings need you.";
+    : "Commands:\n/stats - today so far\n/yesterday\n/week - last 7 days\n/month - last 30 days\n\nYou also get a summary every evening, plus a ping whenever an agent does something.";
   await send(ADMIN, reply);
   return new Response("ok");
 });
