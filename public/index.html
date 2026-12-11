@@ -3061,7 +3061,7 @@ $("#trayBtn").onclick = openTray;
 function messageText(seller, items) {
   const lines = items.map(({ l, qty }) => `${qty}x ${l.card_name}${l.set_code ? ` (${l.set_code}${l.card_number ? " " + l.card_number : ""})` : ""}${l.condition === "UNK" ? "" : `, ${l.condition}`} - ${sgd(l.price)}${qty > 1 ? ` each (${sgd(l.price * qty)})` : ""}`);
   const total = items.reduce((t, { l, qty }) => t + l.price * qty, 0);
-  return `Hi ${seller.display_name || ""}! I'd like to order from ${CONFIG.SITE_NAME}:\n\n${lines.join("\n")}\n\nTotal: ${sgd(total)}\nAre these still available? Thanks!`;
+  return `Hi ${seller.display_name || ""}! I'd like to order from ${CONFIG.SITE_NAME} (janksmarket.sg):\n\n${lines.join("\n")}\n\nTotal: ${sgd(total)}\nAre these still available? Thanks!`;
 }
 function contactButtons(seller, text) {
   const b = [];
