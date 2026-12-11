@@ -1288,12 +1288,12 @@ const norm = s => String(s || "").toLowerCase().replace(/[éÉ]/g, "e").replace(
 const sgd = n => n == null || isNaN(n) ? "–" : "S$" + Number(n).toFixed(2);
 const CONDS = ["NM", "LP", "MP", "HP", "DMG"];
 // UNK = the seller didn't say (imports/Carousell). Never counted as any real grade, so NM filters and alerts don't pick it up.
-const ALL_CONDS = [...CONDS, "UNK"], condLbl = c => c === "UNK" ? "Cond. ?" : c || "";
+const ALL_CONDS = [...CONDS, "UNK"], condLbl = c => c === "UNK" ? "See pics" : c || "";
 const SETCODE_OK = x => /^[A-Za-z0-9.-]{1,12}$/.test(String(x || "").trim());   // what listings.set_code accepts ("CEL", "M2a", "CSV9.5C")
 // a seller's own Carousell listing link (the database only accepts real carousell.* listing links)
 const CAROUSELL_RE = /^https:\/\/(www\.)?carousell\.(sg|com\.my|com\.hk|ph|com)\/p\/[A-Za-z0-9._~%-]+\/?(\?[A-Za-z0-9._~%&=-]*)?$/;
 const cleanCarousell = u => { u = String(u || "").trim(); if (!u) return ""; if (!/^https?:\/\//.test(u)) u = "https://" + u; u = u.replace(/^http:/, "https:").replace(/[?#].*$/, ""); return CAROUSELL_RE.test(u) ? u : null; };
-const COND_NAME = { NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged", UNK: "Not stated by the seller" };
+const COND_NAME = { NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged", UNK: "Seller didn't say - check the photos" };
 // condition filter: "" = any, else a comma list of the conditions to show ("NM,LP")
 const condSet = c => { const v = (Array.isArray(c) ? c : String(c || "").split(",")).filter(x => ALL_CONDS.includes(x)); return v.length ? v : null; };
 const LANGS = ["EN", "JP", "CN", "KR", "OTHER"];
@@ -2016,7 +2016,7 @@ async function renderImports(body) {
             <div class="field" style="flex:1 1 70px"><label>No.</label><input type="text" data-f="card_number" placeholder="7"></div></div>
           <div class="imfind"></div>
           <div class="row" style="gap:6px;align-items:flex-end"><div class="field" style="flex:1 1 80px"><label>Lang</label><select data-f="lang">${LANGS.map(x => `<option>${x}</option>`).join("")}</select></div>
-            <div class="field" style="flex:1 1 80px"><label>Cond.</label><select data-f="condition">${ALL_CONDS.map(x => `<option value="${x}" ${(CONDS.includes(it.ai?.condition) ? it.ai.condition : "UNK") === x ? "selected" : ""}>${x === "UNK" ? "Not stated" : x}</option>`).join("")}</select></div>
+            <div class="field" style="flex:1 1 80px"><label>Cond.</label><select data-f="condition">${ALL_CONDS.map(x => `<option value="${x}" ${(CONDS.includes(it.ai?.condition) ? it.ai.condition : "UNK") === x ? "selected" : ""}>${x === "UNK" ? "See pics (not stated)" : x}</option>`).join("")}</select></div>
             <div class="field" style="flex:1 1 90px"><label>Price S$</label><input type="number" step="0.05" data-f="price" value="${it.price ?? ""}"></div>
             <div class="field" style="flex:1 1 60px"><label>Qty</label><input type="number" min="1" data-f="qty" value="${it.qty || 1}"></div></div>
           <div class="cbtns"><button class="btn sm pri" data-pub>Publish</button><button class="btn sm ghost" data-skip>Skip</button></div></div>`;
@@ -2724,7 +2724,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
     </div>
     <div class="qvinfo">
       <div><div class="qvname">${esc(l.card_name)}</div>${set ? `<div class="small">${esc(set)}</div>` : ""}</div>
-      <div class="qvchips"><span class="chip">${esc(l.lang || "EN")}</span><span class="chip">${esc(l.condition === "UNK" ? "Condition not stated" : l.condition || "NM")}</span>${l.variant && l.variant !== "Normal" ? `<span class="chip">${esc(l.variant)}</span>` : ""}${l.playable ? `<span class="chip std">STD</span>` : ""}</div>
+      <div class="qvchips"><span class="chip">${esc(l.lang || "EN")}</span><span class="chip">${esc(l.condition === "UNK" ? "Condition: see photos" : l.condition || "NM")}</span>${l.variant && l.variant !== "Normal" ? `<span class="chip">${esc(l.variant)}</span>` : ""}${l.playable ? `<span class="chip std">STD</span>` : ""}</div>
       <div class="qvpricebox"><span class="small">Listed at</span><div class="qvprice">${sgd(l.price)}</div>${l.qty > 1 ? `<span class="small">${l.qty} available</span>` : ""}</div>
       ${l.notes ? `<p class="small qvnotes">${esc(l.notes)}</p>` : ""}
       ${(l.meet_lines || []).length || l.meet_spots ? `<div class="meet small qvmeet"><b>Meetup</b> ${lineBadges(l.meet_lines)}${l.meet_spots ? ` <span>${esc(l.meet_spots)}</span>` : ""}</div>` : ""}
@@ -3059,7 +3059,7 @@ function renderTray() {
 }
 $("#trayBtn").onclick = openTray;
 function messageText(seller, items) {
-  const lines = items.map(({ l, qty }) => `• ${qty}x ${l.card_name}${l.set_code ? ` (${l.set_code}${l.card_number ? " " + l.card_number : ""})` : ""}, ${l.condition === "UNK" ? "condition not stated" : l.condition} – ${sgd(l.price)} each`);
+  const lines = items.map(({ l, qty }) => `• ${qty}x ${l.card_name}${l.set_code ? ` (${l.set_code}${l.card_number ? " " + l.card_number : ""})` : ""}, ${l.condition === "UNK" ? "condition as pictured" : l.condition} – ${sgd(l.price)} each`);
   const total = items.reduce((t, { l, qty }) => t + l.price * qty, 0);
   return `Hi ${seller.display_name || ""}! I saw your cards on ${CONFIG.SITE_NAME} and would like:\n${lines.join("\n")}\nTotal: ${sgd(total)}\nAre these still available? Thanks!`;
 }
@@ -3176,7 +3176,7 @@ function filterBar(st) {
     <label class="searchbox" style="margin:0">${ICON_SEARCH}<input type="search" id="fq" placeholder="Search cards, sets or numbers (e.g. iono pal, raikou 114)" value="${esc(st.q || "")}" aria-label="Search" enterkeyhint="search"><kbd>/</kbd></label>
     <select id="fl" aria-label="Language"><option value="">Any language</option>${LANGS.map(x => `<option ${st.lang === x ? "selected" : ""}>${x}</option>`).join("")}</select>
     <details class="fcd" id="fcd"><summary>${condSet(st.cond) ? "Cond: " + condSet(st.cond).join(", ") : "Any condition"}</summary><div class="fcdm">
-      ${ALL_CONDS.map(x => `<label><input type="checkbox" value="${x}" ${condSet(st.cond)?.includes(x) ? "checked" : ""}> ${x === "UNK" ? "?" : x} <small>${COND_NAME[x]}</small></label>`).join("")}</div></details>
+      ${ALL_CONDS.map(x => `<label><input type="checkbox" value="${x}" ${condSet(st.cond)?.includes(x) ? "checked" : ""}> ${x === "UNK" ? "See pics" : x} <small>${COND_NAME[x]}</small></label>`).join("")}</div></details>
     <input type="hidden" id="fc" value="${esc(condSet(st.cond)?.join(",") || "")}">
     <input type="number" id="fm" min="0" step="0.5" placeholder="Max S$" value="${esc(st.max || "")}" aria-label="Max price">
     <select id="fp" aria-label="Format"><option value="">Any format</option><option value="1" ${st.play ? "selected" : ""}>⚔ Standard playables</option></select>
@@ -3577,7 +3577,7 @@ function sellOne(el) {
       <div class="field" style="flex:0 1 100px"><label for="no">No. in set</label><input type="text" id="no" name="pkm-setno" maxlength="16" autocomplete="off" inputmode="text" data-lpignore="true" data-1p-ignore></div></div>
     <div class="row">
       <div class="field"><label for="lg">Language</label><select id="lg">${LANGS.map(x => `<option>${x}</option>`).join("")}</select></div>
-      <div class="field"><label for="co">Condition</label><select id="co">${ALL_CONDS.map(x => `<option value="${x}">${x === "UNK" ? "Not stated" : x}</option>`).join("")}</select></div>
+      <div class="field"><label for="co">Condition</label><select id="co">${ALL_CONDS.map(x => `<option value="${x}">${x === "UNK" ? "See pics (not stated)" : x}</option>`).join("")}</select></div>
       <div class="field"><label for="va">Version</label><select id="va">${VARIANTS.map(x => `<option>${x}</option>`).join("")}</select></div>
       <div class="field" style="flex:0 1 90px"><label for="q">Qty *</label><input type="number" id="q" min="1" max="999" value="1"></div>
       <div class="field"><label for="pr">Price each (S$) *</label><input type="number" id="pr" min="0" step="0.05"><div id="mh" class="hint"></div><div class="qp" id="qp"></div></div></div>
