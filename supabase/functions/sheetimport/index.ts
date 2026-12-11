@@ -12,7 +12,7 @@ const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { a
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 
 const SHEET_ID = "18KgXXwbippPR0gjzVF7V5d1lMfTFuq5ZHsABIMDRefQ";
-const SELLER = { name: "@Josefuteo", url: "https://t.me/Josefuteo" };
+const SELLER = { handle: "Josefuteo", name: "@Josefuteo" };   // his own account on the site, so his listings sit together in one binder
 const STANDARD = ["G", "H", "I"];
 
 function csv(t: string): string[][] {
@@ -80,16 +80,16 @@ async function match(r: Row) {
   return { ok: sameName, exact, via, total };
 }
 async function sheetAccount(): Promise<string> {
-  const { data } = await admin.from("import_settings").select("value").eq("key", "sheet_id").maybeSingle();
+  const { data } = await admin.from("import_settings").select("value").eq("key", `sheet_${SELLER.handle.toLowerCase()}`).maybeSingle();
   if (data?.value) return String(data.value).replace(/"/g, "");
-  const email = "sheet-listings@janksmarket.sg";
+  const email = `sheet-${SELLER.handle.toLowerCase()}@janksmarket.sg`;
   let id = (await admin.auth.admin.createUser({ email, email_confirm: true })).data?.user?.id;
   if (!id) { const { data: l } = await admin.auth.admin.listUsers({ perPage: 1000 }); id = l?.users?.find(u => u.email === email)?.id; }
   if (!id) throw new Error("Couldn't set up the sheet account");
-  const { error } = await admin.from("profiles").upsert({ id, display_name: "Price-list sellers", is_system: true,
-    bio: "Bulk and price-list sellers whose stock we mirror from their own spreadsheet. Tap Message on Telegram to order from the seller directly." });
+  const { error } = await admin.from("profiles").upsert({ id, display_name: SELLER.handle, telegram: SELLER.handle, is_system: true,
+    bio: "Sells from his own price list (a spreadsheet) - we mirror it here. Add the cards you want to your basket, then copy the message and DM him on Telegram." });
   if (error) throw new Error(error.message);
-  await admin.from("import_settings").upsert({ key: "sheet_id", value: id });
+  await admin.from("import_settings").upsert({ key: `sheet_${SELLER.handle.toLowerCase()}`, value: id });
   return id;
 }
 async function pool<T, R>(xs: T[], n: number, f: (x: T) => Promise<R>): Promise<R[]> {
@@ -127,10 +127,10 @@ Deno.serve(async (req) => {
         const row = { seller_id: seller, card_name: c.name.slice(0, 120), set_name: setName.slice(0, 80), set_code: /^[A-Za-z0-9.-]{1,12}$/.test(c.set.ptcgoCode || "") ? c.set.ptcgoCode : null,
           card_number: c.number.slice(0, 16), lang: "EN", condition: "UNK", variant: "Normal", price: r.price, qty: Math.min(999, r.qty),
           image_url: /^https:\/\//.test(c.images?.small || "") ? c.images!.small : null, photos: [], ext_card_id: c.id.slice(0, 40),
-          notes: `${minOrder ? `Min order S$${minOrder} · ` : ""}Message ${SELLER.name} on Telegram with your picks - he confirms the total and postage`.slice(0, 280),
+          notes: `${minOrder ? `Min order S$${minOrder} · ` : ""}Add cards to your basket, copy the message and DM ${SELLER.name} on Telegram - he confirms the total and postage`.slice(0, 280),
           supertype: ((st: string) => ["Pokémon", "Trainer", "Energy"].includes(st) ? st : null)(c.supertype === "Pokemon" ? "Pokémon" : String(c.supertype)),
           regulation_mark: c.regulationMark && /^[A-Z]$/.test(c.regulationMark) ? c.regulationMark : null, playable: STANDARD.includes(String(c.regulationMark)),
-          source: "sheet", source_url: SELLER.url, source_name: SELLER.name };
+          source: "sheet", source_url: null, source_name: SELLER.name };
         const { data, error } = await admin.from("listings").insert(row).select("id").single();
         if (error) failed.push({ i: r.i, name: r.name, why: error.message }); else made.push({ id: data.id, name: row.card_name, set: setName, no: row.card_number, price: row.price, qty: row.qty });
       }
