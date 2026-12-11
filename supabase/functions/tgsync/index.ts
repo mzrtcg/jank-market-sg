@@ -360,5 +360,10 @@ Deno.serve(async req => {
   }
   const claims = await checkClaims();   // new and old posts: anything claimed or sold since?
   const auto = await autopilot();       // list what it's sure of, ping about the rest
+  // one line in the Agent log per run, so Admin shows the importer is alive even when the channels are quiet
+  const chans = Object.values(report), added = chans.reduce((n, r) => n + r.added, 0), off = Object.entries(report).filter(([, r]) => r.note).map(([h]) => h);
+  const bits = [`Checked ${chans.length} channel${chans.length === 1 ? "" : "s"}, ${added} new post${added === 1 ? "" : "s"}`, `${claims.checked} claims checked${claims.sold ? `, ${claims.sold} sold` : ""}`,
+    auto.listed ? `listed ${auto.listed}` : "", auto.ask ? `${auto.ask} waiting for you` : "", off.length ? `can't read ${off.join(", ")}` : ""].filter(Boolean);
+  await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "import_run", summary: bits.join(" · "), detail: { report, claims, auto } }).then(() => {}, () => {});
   return json({ ok: true, report, claims, auto, ai: !!KEY });
 });
