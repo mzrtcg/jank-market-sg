@@ -102,16 +102,25 @@ Deno.serve(async (req) => {
   try {
     const found = await search();
     const urls = [...found.keys()];
-    const [{ data: seen }, { data: have }, { data: opt }] = await Promise.all([
-      admin.from("scout_seen").select("url").in("url", urls.length ? urls : ["-"]), admin.from("listings").select("source_url").eq("source", "carousell").in("source_url", urls.length ? urls : ["-"]),
-      admin.from("carousell_optout").select("username")]);
-    const known = new Set([...(seen || []).map(x => x.url), ...(have || []).map(x => x.source_url)]), blocked = new Set((opt || []).map(x => x.username));
+    // look the URLs up in small chunks: one .in() with ~150 long URLs overflows the request-URL limit and silently returns nothing
+    const knownUrls: string[] = [];
+    for (let i = 0; i < urls.length; i += 20) {
+      const part = urls.slice(i, i + 20);
+      const [a, b] = await Promise.all([admin.from("scout_seen").select("url").in("url", part), admin.from("listings").select("source_url").eq("source", "carousell").in("source_url", part)]);
+      if (a.error || b.error) throw new Error(`Couldn't check which listings are new: ${(a.error || b.error)!.message}`);
+      for (const x of a.data || []) knownUrls.push(x.url); for (const x of b.data || []) knownUrls.push(x.source_url);
+    }
+    const { data: opt } = await admin.from("carousell_optout").select("username");
+    const known = new Set(knownUrls), blocked = new Set((opt || []).map(x => x.username));
     const fresh = urls.filter(u => !known.has(u)), skipped: Record<string, number> = {}, queue: string[] = [];
     for (const u of fresh) {
       const title = found.get(u) || "";
       if (NOT_SINGLE.test(title) || (title.match(/\b\d{1,3} \d{2,3}\b/g) || []).length >= 3) { skipped["not a single card (title)"] = (skipped["not a single card (title)"] || 0) + 1; if (!dry) await admin.from("scout_seen").upsert({ url: u, verdict: "title: not a single card" }); }
       else queue.push(u);
     }
+    // spend the few reads on the likeliest single cards first: a card number like "076 095" or a rarity word beats a vague title
+    const score = (u: string) => { const t = found.get(u) || ""; return (/\b\d{1,3} \d{2,3}\b/.test(t) ? 2 : 0) + (/\b(ex|vmax|vstar|sar|sr|ar|ur|hr|rr|holo|promo|full art|illustration)\b/i.test(t) ? 1 : 0) - (/\b(cards|singles|collection|assorted|various)\b/i.test(t) && !/\b\d{1,3} \d{2,3}\b/.test(t) ? 1 : 0); };
+    queue.sort((a, b) => score(b) - score(a));
     if (dry) return json({ found: urls.length, fresh: fresh.length, skippedByTitle: skipped, wouldRead: queue.slice(0, PER_RUN), titles: queue.slice(0, 12).map(u => found.get(u)) });
     const { token } = await session(), listed: unknown[] = []; let read = 0;
     for (const u of queue.slice(0, PER_RUN)) {
