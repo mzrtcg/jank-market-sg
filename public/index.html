@@ -592,6 +592,16 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 /* ===== set completer ===== */
 .shero{margin:4px 0 14px}.shero h1{font-size:clamp(28px,5vw,40px);margin:2px 0 4px;letter-spacing:-.02em}.shero h1 .acc{color:var(--acc)}
 .eyebrow{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
+.flinks{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.flinks a{display:inline-flex;align-items:center;padding:7px 13px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink2);font-size:13px;font-weight:600;text-decoration:none}
+.flinks a:hover{border-color:var(--acc);color:var(--acc)}
+.fdisc{margin:0;font-size:12px;line-height:1.6;color:var(--mut);max-width:64ch}
+.apanel h2{margin:2px 0 0}.apanel p{margin:6px 0 0;font-size:14px;line-height:1.55;color:var(--ink2)}
+.rows{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.rows li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2);font-size:14px;line-height:1.5;color:var(--ink2)}
+.rows li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-top:8px}
+.alinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.alinks a.btn{text-decoration:none}
+
 .sgrid2{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-areas:"pick side" "body side";gap:14px;align-items:start}
 .spick{grid-area:pick;margin:0;display:flex;flex-direction:column;gap:10px}.spr{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .spr .pill{border-radius:99px;flex:0 1 auto;font-weight:700;max-width:100%}
@@ -1889,9 +1899,8 @@ async function boot() {
   if (!/Jank Market SG/.test(document.title)) document.title = CONFIG.SITE_NAME;   // keep the SEO title from the page head
   const parts = CONFIG.SITE_NAME.split(" ");
   $("#brand").innerHTML = parts.length > 1 ? `${esc(parts.slice(0, -1).join(" "))} <span>${esc(parts.at(-1))}</span>` : esc(CONFIG.SITE_NAME);
-  $("#foot").innerHTML = `Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data: pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector.
-    ${CONFIG.REPO_URL ? ` · <a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}
-    · <a href="#feedback">Report a bug / feedback</a> · <a href="#" id="footRm">Carousell seller? Remove my listings</a><span id="footDon"></span>`;
+  $("#foot").innerHTML = `<div class="flinks"><a href="#feedback">Report a bug / feedback</a><a href="#" id="footRm">Remove my Carousell listings</a>${CONFIG.REPO_URL ? `<a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}<span id="footDon" style="display:contents"></span></div>
+    <p class="fdisc">Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data from pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector.</p>`;
   $("#footRm").onclick = e => { e.preventDefault(); removalDialog(); };
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
     try {
@@ -1901,8 +1910,8 @@ async function boot() {
   }
   if (!S.be) { S.be = DemoBackend(); window.__jmDemo = S; /* demo-only test hook */ if (!$("#banner").innerHTML) $("#banner").innerHTML = `<div class="banner">Demo mode — listings are stored only in this browser. Connect Supabase (see README) to go live.</div>`; }
   initChrome();
-  if (contactCfg()) { $("#footDon").insertAdjacentHTML("beforebegin", ` · <a href="#" id="footCon">Contact us</a>`); $("#footCon").onclick = e => { e.preventDefault(); viewContact(); }; }
-  if (donateCfg()) { $("#footDon").innerHTML = ` · <a href="#" id="footDonA">Support the site ♥</a>`; $("#footDonA").onclick = e => { e.preventDefault(); viewDonate(); }; }
+  if (contactCfg()) { $("#footDon").insertAdjacentHTML("beforebegin", `<a href="#" id="footCon">Contact us</a>`); $("#footCon").onclick = e => { e.preventDefault(); viewContact(); }; }
+  if (donateCfg()) { $("#footDon").innerHTML = `<a href="#" id="footDonA">Support the site ♥</a>`; $("#footDonA").onclick = e => { e.preventDefault(); viewDonate(); }; }
   S.be.onAuth(async u => { S.user = u; S.profile = u ? await S.be.getProfile(u.id).catch(() => null) : null; S.isAdmin = u ? await S.be.isAdmin().catch(() => false) : false; S.sanction = undefined; renderWho(); route(); });
   S.settings = await S.be.settings().catch(() => ({}));
   S.user = await S.be.session();
@@ -2079,7 +2088,7 @@ async function renderImports(body) {
 /* ---------- bug reports / feedback ---------- */
 function viewFeedback() {
   const el = app(), from = sessionStorage.getItem("jm_lastpage") || "";
-  el.innerHTML = `<h1>Report a bug / feedback</h1><p class="sub">Something broken, confusing or missing? Tell us - every message is read. No account needed.</p>
+  el.innerHTML = `<div class="shero"><div class="eyebrow">Feedback</div><h1>Report a bug <span class="acc">or idea</span></h1><p style="margin:0;font-size:15px;color:var(--ink2)">Something broken, confusing or missing? Tell us - every message is read. No account needed.</p></div>
     <div class="panel" style="max-width:640px">
       <div class="field"><label>What is it?</label><div class="quick" id="fbK">${[["bug", "🐞 Bug"], ["idea", "💡 Idea"], ["other", "💬 Other"]].map(([k, t], i) => `<button type="button" data-fk="${k}" class="${i ? "" : "on"}">${t}</button>`).join("")}</div></div>
       <div class="field"><label for="fbM">What happened? *</label><textarea id="fbM" rows="5" maxlength="2000" placeholder="e.g. On Sets, choosing Surging Sparks shows no pictures on my phone (Safari)…"></textarea><div class="hint" id="fbC">0 / 2000</div></div>
@@ -4056,30 +4065,31 @@ async function viewMe() {
    About / safety / privacy
    ========================================================================== */
 function viewAbout() {
-  app().innerHTML = `<h1>About ${esc(CONFIG.SITE_NAME)}</h1>
-  <div class="panel"><h2 style="margin-top:0">How it works</h2>
-    <p>Anyone in Singapore can list Pokémon TCG cards for free. Buyers browse, or paste a decklist, then message sellers directly on Telegram, WhatsApp or Carousell.
-    The site never holds money or cards — you deal with each other directly.</p></div>
-  <div class="panel"><h2 style="margin-top:0">Ideas and suggestions</h2>
-    <p>Something you'd like the site to do, or something that's annoying? Tell us on the <a href="#feedback">feedback page</a> - every message is read.</p></div>
-  <div class="panel"><h2 style="margin-top:0">Stay safe</h2><ul>
-    <li>Prefer meetups in public places, or tracked mail for anything over ~S$20.</li>
-    <li>For mailed orders, pay with something that gives you buyer protection, or deal with sellers who have reviews elsewhere (e.g. Carousell).</li>
-    <li>Ask for a photo with today's date or your name for higher-value cards.</li>
-    <li>Be wary of prices that look too good to be true and of anyone pushing you to pay quickly.</li>
-    <li>Use the ⚑ button to report fake cards, scams or spam.</li></ul></div>
-  <div class="panel"><h2 style="margin-top:0">Privacy</h2>
-    <p>To sell, you log in with your email. Your email is used only for logging in and is never shown. Your display name, area, delivery notes and the contacts you choose
-    (Telegram, Carousell, WhatsApp) are public so buyers can reach you. You can edit them, or delete your listings, at any time from My listings.
-    To delete your account and everything you listed, go to <a href="#profile">My profile</a> and use <b>Delete account</b> at the bottom.</p>
-    <p>We count visits with <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>: which pages are opened and roughly where visitors come from. It uses no cookies and stores nothing that identifies you.</p></div>`;
+  const rows = xs => `<ul class="rows">${xs.map(x => `<li><span>${x}</span></li>`).join("")}</ul>`;
+  app().innerHTML = `<div class="shero"><div class="eyebrow">About</div><h1>Jank Market <span class="acc">SG</span></h1>
+    <p style="margin:0;font-size:15px;color:var(--ink2)">A free place to find Pokémon cards for sale in Singapore. No fees, no ads, and the site never holds money or cards.</p></div>
+  <div class="panel apanel ssteps-wrap"><div class="eyebrow">How it works</div><h2>Find it, message them, meet up</h2>
+    <div class="ssteps">${[["Browse or paste a decklist", "Filter by set, language, condition or MRT line."], ["Message the seller", "Telegram, WhatsApp or Carousell. The basket writes the message for you."], ["Meet or post", "You agree price, delivery and payment directly with the seller."]]
+      .map(([t, d], i) => `<div class="sstep"><span class="num">${i + 1}</span><b>${t}</b><span class="small">${d}</span></div>`).join("")}</div></div>
+  <div class="panel apanel"><div class="eyebrow">Stay safe</div><h2>Before you pay</h2>${rows([
+    "Prefer meetups in public places, or tracked mail for anything over ~S$20.",
+    "For mailed orders, pay with something that gives you buyer protection, or deal with sellers who have reviews elsewhere (e.g. Carousell).",
+    "Ask for a photo with today's date or your name for higher-value cards.",
+    "Be wary of prices that look too good to be true, and of anyone pushing you to pay quickly.",
+    "Use the ⚑ button to report fake cards, scams or spam."])}</div>
+  <div class="panel apanel"><div class="eyebrow">Privacy</div><h2>What we keep</h2>${rows([
+    "Your email is only used to log you in. It is never shown.",
+    "Your display name, area, delivery notes and the contacts you choose (Telegram, Carousell, WhatsApp) are public so buyers can reach you. Edit them, or delete your listings, any time from My listings.",
+    "Delete your account and everything you listed from My profile, under <b>Delete account</b>.",
+    "Visits are counted with GoatCounter: which pages are opened and roughly where visitors come from. No cookies, nothing that identifies you."])}
+    <div class="alinks"><a class="btn sm" href="#profile">My profile</a><a class="btn sm" href="https://www.goatcounter.com" target="_blank" rel="noopener">About GoatCounter ↗</a></div></div>
+  <div class="panel apanel"><div class="eyebrow">Ideas</div><h2>Something annoying, or missing?</h2><p>Tell us what you'd like the site to do. Every message is read.</p>
+    <div class="alinks"><a class="btn sm pri" href="#feedback">Send feedback</a></div></div>`;
   const con = contactCfg();
-  if (con) app().insertAdjacentHTML("beforeend", `<div class="panel"><h2 style="margin-top:0">Contact us</h2>
-    <p>Questions, bugs, a dodgy listing, or a data request - message us.${con.demo ? " <i>(Example details in the demo.)</i>" : ""}</p><div class="cbtns">${contactLinks(con)}</div></div>`);
-  if (donateCfg()) { app().insertAdjacentHTML("beforeend", `<div class="panel"><h2 style="margin-top:0">Support the site</h2>
-    <p>It's free to list and free to buy - no fees, no ads. If it saved you a trip or a few dollars, a small tip keeps it running.</p>
-    <p class="small">For PayNow donations, please contact <a href="https://t.me/xalaex" target="_blank" rel="noopener">@xalaex</a> on Telegram.</p>
-    <button class="btn pri" id="aboutDon">♥ Support</button></div>`); $("#aboutDon").onclick = viewDonate; }
+  if (con) app().insertAdjacentHTML("beforeend", `<div class="panel apanel"><div class="eyebrow">Contact</div><h2>Questions, bugs or a dodgy listing</h2><p>Message us.${con.demo ? " <i>(Example details in the demo.)</i>" : ""}</p><div class="cbtns" style="margin-top:12px">${contactLinks(con)}</div></div>`);
+  if (donateCfg()) { app().insertAdjacentHTML("beforeend", `<div class="panel apanel"><div class="eyebrow">Support</div><h2>Free to list, free to buy</h2>
+    <p>If the site saved you a trip or a few dollars, a small tip keeps it running.</p>
+    <div class="alinks"><button class="btn sm pri" id="aboutDon">♥ Support the site</button><a class="btn sm" href="https://t.me/xalaex" target="_blank" rel="noopener">PayNow: message @xalaex</a></div></div>`); $("#aboutDon").onclick = viewDonate; }
 }
 
 boot();
