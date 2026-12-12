@@ -1,0 +1,140 @@
+// Carousell scout: searches Carousell for Pokémon single cards, reads each new listing with the same reader the Sell form uses
+// (cardread), and lists only the ones it is sure about under the "Carousell listings" account, with a Claim on Carousell link.
+// Also checks that listings it brought over are still up (a 404/410 marks them sold).
+// Sure = a single card (not graded, not a bundle), >= 90% confident, found in the card database by name + number, has a price and photos.
+// Caps: cardread allows 30 reads and 30 listings a day per account, so the scout can never flood the site.
+// Sellers who asked to be removed (carousell_optout) are never listed again.
+// Auth: x-run-token (pg_cron) or x-hook-secret. ?dry=1 searches and filters only.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const URL_ = Deno.env.get("SUPABASE_URL")!;
+const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
+const UA = "Mozilla/5.0 (compatible; JankMarketSG scout; +https://janksmarket.sg)";
+const QUERIES = ["pokemon tcg single", "pokemon card", "japanese pokemon card", "pokemon holo rare card"];
+const PER_RUN = 8, MIN_CONF = 0.9, STANDARD = ["H", "I", "J"], MAX_PRICE = 2000;
+// titles that aren't one raw single card
+const NOT_SINGLE = /\b(wtb|want to buy|wanted|buyback|buying|bulk|lots?|bundles?|booster|packs?|boxe?s?|etb|tins?|sealed|decks?|sleeves?|binders?|toploaders?|playmats?|dice|plush|figures?|psa|bgs|cgc|slabs?|graded|albums?|mystery|random|proxy|proxies|custom|fake|replica|orica|digimon|yu-?gi-?oh|one piece|lorcana|mtg|magic the gathering|dragon ball|collection|set of|cards? set|full set|complete set|\d+\s?(pcs|pieces|cards))\b/i;
+
+const run = async (c: string, f: () => Promise<unknown>) => { try { return await f(); } catch (e) { return { error: `${c}: ${(e as Error).message || e}` }; } };
+
+async function authed(req: Request) {
+  const tok = req.headers.get("x-run-token"), sec = req.headers.get("x-hook-secret");
+  if (tok) { const { data } = await admin.rpc("check_run_token", { t: tok }); if (data === true) return true; }
+  if (sec) { const { data } = await admin.rpc("agent_hook_ok", { s: sec }); if (data === true) return true; }
+  return false;
+}
+// a session for the "Carousell listings" system account, so cardread's own limits and checks apply to the scout like to any poster
+async function session() {
+  const { data: s } = await admin.from("import_settings").select("value").eq("key", "carousell_id").maybeSingle();
+  const id = String(s?.value || "").replace(/"/g, ""); if (!id) throw new Error("The Carousell account isn't set up yet");
+  const { data: u } = await admin.auth.admin.getUserById(id); const email = u?.user?.email; if (!email) throw new Error("Carousell account has no email");
+  const { data: l, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+  if (error || !l?.properties?.hashed_token) throw new Error("Couldn't start the scout's session");
+  const anon = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false } });
+  const { data: v, error: e2 } = await anon.auth.verifyOtp({ token_hash: l.properties.hashed_token, type: "magiclink" });
+  if (e2 || !v?.session) throw new Error("Couldn't start the scout's session");
+  return { token: v.session.access_token, id };
+}
+async function search() {
+  const found = new Map<string, string>();   // url -> slug title
+  for (const q of QUERIES) {
+    try {
+      const r = await fetch(`https://www.carousell.sg/search/${encodeURIComponent(q)}?sort_by=3`, { headers: { "User-Agent": UA, "Accept-Language": "en-SG" }, signal: AbortSignal.timeout(25000) });
+      if (!r.ok) continue;
+      const html = await r.text();
+      for (const m of html.matchAll(/href="\/p\/([a-z0-9-]+?)-(\d{8,})\//g)) found.set(`https://www.carousell.sg/p/${m[1]}-${m[2]}/`.replace(/\/$/, ""), m[1].replace(/-/g, " "));
+    } catch { /* next query */ }
+  }
+  return found;
+}
+async function cardread(token: string, body: unknown) {
+  const r = await fetch(`${URL_}/functions/v1/cardread`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json", apikey: Deno.env.get("SUPABASE_ANON_KEY")! }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+}
+const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+
+async function consider(token: string, url: string, sellerBlocked: Set<string>) {
+  const rd = await cardread(token, { carousell: url });
+  if (rd.status === 429) return { stop: true, verdict: "daily read limit reached" };
+  if (rd.status !== 200) return { verdict: `couldn't read it (${clean((rd.body as { error?: string }).error, 80)})` };
+  const ai = rd.body as Record<string, any>, L = ai.listing || {};
+  const conf = +(ai.confidence || 0), m = ai.match;
+  if (ai.error) return { verdict: "reading failed" };
+  if (ai.is_card === false) return { verdict: "not a single card" };
+  if (ai.graded) return { verdict: "graded" };
+  if (!m) return { verdict: "couldn't confirm the card in the database" };
+  if (conf < MIN_CONF) return { verdict: `only ${Math.round(conf * 100)}% sure` };
+  if (!(+L.price > 0) || +L.price > MAX_PRICE) return { verdict: "no usable price" };
+  if (!Array.isArray(L.photos) || !L.photos.length) return { verdict: "no photos" };
+  if (sellerBlocked.has(String(L.seller || "").toLowerCase())) return { verdict: "seller asked to be removed" };
+  const reg = clean(m.regulationMark, 1), cond = ["NM", "LP", "MP", "HP", "DMG"].includes(String(ai.condition)) ? ai.condition : "UNK";
+  const row: Record<string, unknown> = {
+    card_name: clean(m.name, 120), set_name: clean(m.set_name, 80), set_code: /^[A-Za-z0-9.-]{1,12}$/.test(String(m.set_code || "")) ? m.set_code : null, card_number: clean(m.number, 16),
+    ext_card_id: clean(m.id, 40), lang: ["EN", "JP", "CN", "KR", "OTHER"].includes(String(ai.lang)) ? ai.lang : "EN", condition: cond, variant: clean(ai.variant || "Normal", 30) || "Normal",
+    price: +L.price, qty: 1, supertype: ["Pokémon", "Trainer", "Energy"].includes(String(m.supertype)) ? m.supertype : null,
+    regulation_mark: /^[A-Z]$/.test(reg) ? reg : null, playable: STANDARD.includes(reg), notes: clean(ai.summary, 200) || null, photos: L.photos,
+    meet_lines: ai.meet_lines, meet_region: ai.meet_region, meet_spots: ai.meet_spots };
+  const pub = await cardread(token, { publish: { carousell: url, row } });
+  if (pub.status !== 200) return { verdict: `couldn't list it (${clean((pub.body as { error?: string }).error, 80)})` };
+  return { listed: { id: (pub.body as { id: number }).id, name: row.card_name, price: row.price, seller: L.seller, conf }, verdict: `listed #${(pub.body as { id: number }).id}` };
+}
+// listings we brought over that Carousell says are gone
+async function stillUp() {
+  const { data } = await admin.from("listings").select("id, card_name, source_url, source_name").eq("source", "carousell").eq("status", "active").not("source_url", "is", null)
+    .order("source_checked_at", { ascending: true, nullsFirst: true }).limit(12);
+  let gone = 0;
+  for (const l of data || []) {
+    try {
+      const r = await fetch(l.source_url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15000) });
+      if (r.status === 404 || r.status === 410) { await admin.from("listings").update({ status: "sold", source_checked_at: new Date().toISOString() }).eq("id", l.id); gone++;
+        await admin.from("agent_log").insert({ actor: "scout", kind: "listing", action: "scout_gone", listing_id: l.id, summary: `${l.card_name} (${l.source_name}) is gone from Carousell - marked sold` }); }
+      else await admin.from("listings").update({ source_checked_at: new Date().toISOString() }).eq("id", l.id);
+    } catch { /* try next time */ }
+  }
+  return { checked: (data || []).length, gone };
+}
+
+Deno.serve(async (req) => {
+  if (!(await authed(req))) return json({ error: "no" }, 401);
+  const dry = !!new URL(req.url).searchParams.get("dry"), t0 = Date.now();
+  try {
+    const found = await search();
+    const urls = [...found.keys()];
+    const [{ data: seen }, { data: have }, { data: opt }] = await Promise.all([
+      admin.from("scout_seen").select("url").in("url", urls.length ? urls : ["-"]), admin.from("listings").select("source_url").eq("source", "carousell").in("source_url", urls.length ? urls : ["-"]),
+      admin.from("carousell_optout").select("username")]);
+    const known = new Set([...(seen || []).map(x => x.url), ...(have || []).map(x => x.source_url)]), blocked = new Set((opt || []).map(x => x.username));
+    const fresh = urls.filter(u => !known.has(u)), skipped: Record<string, number> = {}, queue: string[] = [];
+    for (const u of fresh) {
+      const title = found.get(u) || "";
+      if (NOT_SINGLE.test(title) || (title.match(/\b\d{1,3} \d{2,3}\b/g) || []).length >= 3) { skipped["not a single card (title)"] = (skipped["not a single card (title)"] || 0) + 1; if (!dry) await admin.from("scout_seen").upsert({ url: u, verdict: "title: not a single card" }); }
+      else queue.push(u);
+    }
+    if (dry) return json({ found: urls.length, fresh: fresh.length, skippedByTitle: skipped, wouldRead: queue.slice(0, PER_RUN), titles: queue.slice(0, 12).map(u => found.get(u)) });
+    const { token } = await session(), listed: unknown[] = []; let read = 0;
+    for (const u of queue.slice(0, PER_RUN)) {
+      if (Date.now() - t0 > 110000) break;
+      read++;
+      const res = await run("consider", () => consider(token, u, blocked)) as { stop?: boolean; verdict?: string; listed?: { id: number; name: string; price: number; seller: string; conf: number }; error?: string };
+      const verdict = res.verdict || res.error || "error";
+      await admin.from("scout_seen").upsert({ url: u, verdict: verdict.slice(0, 120) });
+      if (res.listed) {
+        listed.push(res.listed);
+        await admin.from("agent_log").insert({ actor: "scout", kind: "listing", action: "scout_list", listing_id: res.listed.id, confidence: res.listed.conf,
+          summary: `Found "${res.listed.name}" S$${res.listed.price} on Carousell (@${res.listed.seller}) and listed it` });
+      } else skipped[verdict.replace(/\d+%/, "N%").replace(/#\d+/, "")] = (skipped[verdict.replace(/\d+%/, "N%").replace(/#\d+/, "")] || 0) + 1;
+      if (res.stop) break;
+    }
+    const up = await run("stillUp", stillUp) as { checked?: number; gone?: number };
+    const why = Object.entries(skipped).map(([k, v]) => `${v} ${k}`).join(", ");
+    await admin.from("agent_log").insert({ actor: "scout", kind: "scout", action: "scout_run",
+      summary: `Searched Carousell: ${urls.length} results, ${fresh.length} new · read ${read}, listed ${listed.length}${why ? ` (skipped: ${why})` : ""}${up.checked ? ` · checked ${up.checked} listings still up${up.gone ? `, ${up.gone} gone` : ""}` : ""}`,
+      detail: { found: urls.length, fresh: fresh.length, read, listed, skipped, stillUp: up } });
+    return json({ found: urls.length, fresh: fresh.length, read, listed, skipped, stillUp: up });
+  } catch (e) {
+    await admin.from("agent_log").insert({ actor: "scout", kind: "error", action: "error", summary: `Scout failed: ${String((e as Error).message || e).slice(0, 200)}` });
+    return json({ error: String((e as Error).message || e) }, 500);
+  }
+});

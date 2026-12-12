@@ -1310,6 +1310,18 @@ async function copy(text) {
   catch { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
     let ok = false; try { ok = document.execCommand("copy"); } catch {} ta.remove(); return ok; }
 }
+async function requestRemoval(link) {
+  if (!CONFIG.SUPABASE_URL || S.be?.demo) return { ok: true, hidden: 0, seller: "demo" };
+  const r = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/optout`, { method: "POST", headers: { "content-type": "application/json", apikey: CONFIG.SUPABASE_ANON_KEY || "" }, body: JSON.stringify({ link }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok && !j.error) throw new Error("Couldn't send that - try again"); if (j.error) throw new Error(j.error); return j;
+}
+function removalDialog(prefill = "") {
+  const b = modal("Remove my Carousell listings", `<p class="small" style="margin-top:0">We list Carousell cards so buyers can find them in one place, with a link back to you. If you'd rather not be here, paste your Carousell listing link or username. We'll take down everything of yours straight away and won't list you again.</p>
+    <input id="rmLink" class="in" placeholder="carousell.sg/p/... or your username" value="${esc(prefill)}" style="width:100%"><div class="mt"><button class="btn pri" id="rmGo">Remove my listings</button></div><p class="small" id="rmMsg" style="margin-bottom:0"></p>`);
+  $("#rmGo", b).onclick = async () => { const v = $("#rmLink", b).value.trim(); if (!v) return; $("#rmGo", b).disabled = true; $("#rmMsg", b).textContent = "Removing...";
+    try { const j = await requestRemoval(v); $("#rmMsg", b).textContent = `Done - ${j.hidden ? `${j.hidden} listing${j.hidden === 1 ? "" : "s"} taken down and ` : ""}@${j.seller} won't be listed again.`; }
+    catch (e) { $("#rmMsg", b).textContent = e.message; $("#rmGo", b).disabled = false; } };
+}
 function modal(title, html) { $("#mTitle").textContent = title; $("#mBody").innerHTML = html; const d = $("#modal"); if (!d.open) d.showModal(); return $("#mBody"); }
 $("#mClose").onclick = () => $("#modal").close();
 document.addEventListener("error", e => { if (e.target.tagName === "IMG") e.target.classList.add("noimg"); }, true);
@@ -1879,7 +1891,8 @@ async function boot() {
   $("#brand").innerHTML = parts.length > 1 ? `${esc(parts.slice(0, -1).join(" "))} <span>${esc(parts.at(-1))}</span>` : esc(CONFIG.SITE_NAME);
   $("#foot").innerHTML = `Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data: pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector.
     ${CONFIG.REPO_URL ? ` · <a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}
-    · <a href="#feedback">Report a bug / feedback</a><span id="footDon"></span>`;
+    · <a href="#feedback">Report a bug / feedback</a> · <a href="#" id="footRm">Carousell seller? Remove my listings</a><span id="footDon"></span>`;
+  $("#footRm").onclick = e => { e.preventDefault(); removalDialog(); };
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
     try {
       const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
@@ -2729,7 +2742,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
       ${l.notes ? `<p class="small qvnotes">${esc(l.notes)}</p>` : ""}
       ${(l.meet_lines || []).length || l.meet_spots ? `<div class="meet small qvmeet"><b>Meetup</b> ${lineBadges(l.meet_lines)}${l.meet_spots ? ` <span>${esc(l.meet_spots)}</span>` : ""}</div>` : ""}
       ${l.carousell_url ? `<a class="btn sm qvcarou" href="${esc(l.carousell_url)}" target="_blank" rel="noopener nofollow">🛍 Also on Carousell ↗</a><p class="small qvhint">Buy there if you'd like Carousell Protection.</p>` : ""}
-      ${isExt(l) ? `<div class="qvoffer"><span class="small">Listed on <b>${esc(srcLabel(l))}</b>${l.source_name ? ` by <b>${esc(l.source_name)}</b>` : ""}. Claim it or message the seller there.</span>${l.claim_state === "pending" ? `<span class="small imclaim" style="display:block">⏳ Someone already commented Claim - you may be next in line if it falls through.</span>` : ""}</div>${claimBtn(l, "btn pri qvadd")}`
+      ${isExt(l) ? `<div class="qvoffer"><span class="small">Listed on <b>${esc(srcLabel(l))}</b>${l.source_name ? ` by <b>${esc(l.source_name)}</b>` : ""}. Claim it or message the seller there.${l.source === "carousell" ? ` <a href="#" data-rm="1">Are you the seller? Request removal</a>` : ""}</span>${l.claim_state === "pending" ? `<span class="small imclaim" style="display:block">⏳ Someone already commented Claim - you may be next in line if it falls through.</span>` : ""}</div>${claimBtn(l, "btn pri qvadd")}`
         : l.seller_id === S.user?.id ? "" : `<button class="btn pri qvadd" id="qvAdd">🧺 Add to basket</button><p class="small qvhint">Gather cards, then message each seller in one go. No payment on the site.</p>`}
       ${isExt(l) ? "" : own ? `<div class="qvoffer qvmine"><span>This is your listing - offers people make on it show up under <a href="#offers">Offers</a></span></div>`
         : `<div class="qvoffer"><label for="qvO">Or make an offer</label>
@@ -2743,6 +2756,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
   const show = k => { i = (k + pics.length) % pics.length; $("#qvImg", body).src = pics[i]; $("#qvFull", body).href = pics[i];
     if (many) { $("#qvC", body).textContent = `${i + 1} / ${pics.length}`; $("#mTitle").textContent = `Photo ${i + 1} of ${pics.length}`; $$("[data-gi]", body).forEach(b => b.classList.toggle("on", +b.dataset.gi === i)); } };
   $$("[data-gi]", body).forEach(b => b.onclick = () => show(+b.dataset.gi));
+  $$("[data-rm]", body).forEach(b => b.onclick = e => { e.preventDefault(); removalDialog(l.source_url || ""); });
   if (many) { $("#qvP", body).onclick = () => show(i - 1); $("#qvN", body).onclick = () => show(i + 1);
     let x0 = null; const f = $(".qvframe", body); f.ontouchstart = e => x0 = e.touches[0].clientX; f.ontouchend = e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); x0 = null; }; }
   dlg.onkeydown = e => { if (!dlg.classList.contains("qvmode")) return; if (e.key === "ArrowLeft") show(i - 1); if (e.key === "ArrowRight") show(i + 1); };

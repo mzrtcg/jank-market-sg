@@ -14,7 +14,7 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 
 const SHEET_ID = "18KgXXwbippPR0gjzVF7V5d1lMfTFuq5ZHsABIMDRefQ";
 const SELLER = { handle: "Josefuteo", name: "@Josefuteo" };
-const STANDARD = ["G", "H", "I"];
+const STANDARD = ["H", "I", "J"];
 
 function csv(t: string): string[][] {
   const rows: string[][] = []; let r: string[] = [], c = "", q = false;

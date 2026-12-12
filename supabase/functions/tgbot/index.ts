@@ -67,9 +67,9 @@ async function agentPing(id: number) {
   const sum = String(x.summary || "").slice(0, 300), conf = x.confidence != null ? ` (${Math.round(+x.confidence * 100)}% sure)` : "";
   let card = "";
   if (x.listing_id) { const { data: l } = await db.from("listings").select("card_name, price, source").eq("id", x.listing_id).maybeSingle(); if (l) card = `"${l.card_name}" S$${l.price}${l.source && l.source !== "site" ? ` (${l.source})` : ""}`; }
-  const ICON: Record<string, string> = { approve: "✅", import_run: "📥", dismiss_report: "🙅", hold_listing: "⛔", remove_listing: "🗑", warn: "⚠️", needs_human: "❓", error: "💥" };
-  const who = x.actor === "importer" ? "Importer" : "Moderator";
-  const what = x.action === "approve" ? `approved ${card || "a listing"}` : x.action === "import_run" ? "ran" : `${String(x.action || x.kind).replace(/_/g, " ")}${card ? ` ${card}` : ""}`;
+  const ICON: Record<string, string> = { approve: "✅", import_run: "📥", dismiss_report: "🙅", hold_listing: "⛔", remove_listing: "🗑", warn: "⚠️", needs_human: "❓", error: "💥", scout_run: "🔎", scout_list: "🛍", scout_gone: "💤", optout_request: "🙋" };
+  const who = x.actor === "importer" ? "Importer" : x.actor === "scout" ? "Scout" : "Moderator";
+  const what = x.action === "approve" ? `approved ${card || "a listing"}` : x.action === "import_run" || x.action === "scout_run" ? "ran" : x.action === "scout_list" ? `listed ${card || "a card"}` : x.action === "scout_gone" ? "found a listing gone" : x.action === "optout_request" ? "handled a removal request" : `${String(x.action || x.kind).replace(/_/g, " ")}${card ? ` ${card}` : ""}`;
   await send(ADMIN, `${ICON[x.action] || (x.kind === "error" ? "💥" : "🤖")} ${who} ${what}${conf}\n${sum}`);
 }
 
