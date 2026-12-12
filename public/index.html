@@ -248,6 +248,14 @@ label{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:0 0 
 .seller{font-size:13px}
 .empty{color:var(--mut);text-align:center;padding:40px 10px}
 .tabs{display:flex;gap:6px;margin-bottom:12px}
+h1.ph{font-size:clamp(28px,5vw,40px);margin:2px 0 6px;letter-spacing:-.02em}h1.ph .acc{color:var(--acc)}.eyebrow.ph{margin-top:4px}
+.tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-left:-2px;padding:2px}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:0 0 auto;white-space:nowrap}
+@media(max-width:640px){
+ .stats.stats{grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 12px}.stats .stat{padding:8px 10px}.stats .stat b{font-size:18px}.stats .stat span{font-size:11px;line-height:1.25;display:block}
+ .tabs button{padding:6px 11px;font-size:13px}
+ #guestBox,#agentBox{padding:12px}#agentBox .row{gap:8px}#agentBox .row>div{flex:1 1 100%}#agentBox label{flex:1 1 auto!important}
+}
+
 .tabs button{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:7px 12px;font-weight:600;cursor:pointer}
 .tabs button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -2141,7 +2149,7 @@ async function viewAdmin() {
   if (!S.user) { try { sessionStorage.setItem("jm_after_login", "#admin"); } catch {} location.hash = "#login"; return; }
   if (!S.isAdmin) { app().innerHTML = `<div class="empty">Admins only.</div>`; return; }
   const el = app();
-  el.innerHTML = `<h1>Moderation</h1><p class="sub">Every report goes to the AI agent first. It acts alone on clear cases (confidence ≥ 85%) and leaves the rest here. Everything it does is logged.</p>
+  el.innerHTML = `<div class="eyebrow ph">Admin</div><h1 class="ph">Moderation</h1><p class="sub">Every report goes to the AI agent first. It acts alone on clear cases (confidence ≥ 85%) and leaves the rest here. Everything it does is logged.</p>
     ${S.be.demo ? `<div class="banner" style="margin:0 0 12px">Demo: a simple rule-based stand-in plays the agent here. On the live site it's Claude.</div>` : ""}
     <div class="panel" id="guestBox"></div>
     <div class="panel" id="agentBox">Loading…</div><div class="stats" id="mstats"></div>
@@ -2288,7 +2296,7 @@ function offerDialog(l) {
 const OST = { tab: "in" };
 async function viewOffers() {
   if (needLogin("#offers")) return;
-  const el = app(); el.innerHTML = `<h1>Offers</h1><p class="sub">Offers you've sent and received. Once one is accepted, contact each other to arrange payment and meetup.</p>
+  const el = app(); el.innerHTML = `<div class="eyebrow ph">Your deals</div><h1 class="ph">Offers</h1><p class="sub">Offers you've sent and received. Once one is accepted, contact each other to arrange payment and meetup.</p>
     <div class="tabs"><button data-t="in" class="${OST.tab === "in" ? "on" : ""}">Received</button><button data-t="out" class="${OST.tab === "out" ? "on" : ""}">Sent</button></div><div id="ob"><div class="empty">Loading…</div></div>`;
   $$(".tabs [data-t]", el).forEach(b => b.onclick = () => { OST.tab = b.dataset.t; viewOffers(); });
   try {
@@ -2328,7 +2336,7 @@ async function saveAlert(st) {
 async function viewAlerts() {
   if (needLogin("#alerts")) return;
   const el = app();
-  el.innerHTML = `<h1>Alerts</h1><p class="sub">Get pinged (🔔 top right) the moment someone lists a card you want. Save a search with <b>Alert me</b> on the browse page, or paste a want list below.</p>
+  el.innerHTML = `<div class="eyebrow ph">Stay notified</div><h1 class="ph">Alerts</h1><p class="sub">Get pinged (🔔 top right) the moment someone lists a card you want. Save a search with <b>Alert me</b> on the browse page, or paste a want list below.</p>
     <div class="panel"><h2 style="margin-top:0">Add from a want list</h2><p class="small">One card per line, deck lists work too (e.g. <code>4 Buddy-Buddy Poffin</code>). Set codes and numbers are ignored so any printing matches.</p>
       <textarea id="wl" rows="4" style="min-height:96px" placeholder="Iono&#10;Boss's Orders&#10;2 Dusknoir PRE 38"></textarea>
       <div class="row mt" style="align-items:flex-end"><div class="field" style="max-width:160px"><label for="wlm">Max S$ each (optional)</label><input type="number" id="wlm" min="0" step="0.5"></div>
@@ -3021,7 +3029,7 @@ async function viewStyles() {
   const el = app();
   if (!S.isAdmin) { el.innerHTML = `<div class="empty">Card design trials are for the site admin. <a href="#browse">Back to browse</a></div>`; return; }
   document.documentElement.dataset.lay = "cards"; window.addEventListener("hashchange", () => { document.documentElement.dataset.lay = LAY; }, { once: true });
-  el.innerHTML = `<h1>Card designs</h1><p class="sub">The same listings shown six different ways. Tap <b>Use this design</b> to try one across the site (it applies to the Cards layout on this device). You can switch back here anytime.</p><div id="styl"><div class="empty">Loading…</div></div>`;
+  el.innerHTML = `<div class="eyebrow ph">Admin</div><h1 class="ph">Card <span class="acc">designs</span></h1><p class="sub">The same listings shown six different ways. Tap <b>Use this design</b> to try one across the site (it applies to the Cards layout on this device). You can switch back here anytime.</p><div id="styl"><div class="empty">Loading…</div></div>`;
   try {
     let rows = await S.be.search({ q: "", sort: "new", offset: 0, limit: 48 });
     const pickN = [...rows.filter(l => l.image_url && l.market_usd).slice(0, 2), ...rows.filter(l => l.playable).slice(0, 1), ...rows.filter(l => !l.image_url).slice(0, 1), ...rows];
@@ -3306,7 +3314,7 @@ const deckState = { deck: "", have: "", skipEnergy: true, exact: false, lang: ""
 
 function viewDeck() {
   const d = deckState;
-  app().innerHTML = `<h1>Deck import</h1>
+  app().innerHTML = `<div class="eyebrow ph">Decklist</div><h1 class="ph">Deck <span class="acc">import</span></h1>
     <p class="sub">Paste a decklist from Pokémon TCG Live or Limitless. We'll find which local sellers have the cards and build one message per seller.</p>
     <div class="panel">
       <div class="row">
@@ -3445,7 +3453,7 @@ function viewLogin() {
     location.hash = next || (!S.profile ? "#me" : S.isAdmin ? "#admin" : "#sell"); return; }
   let email = ""; try { email = sessionStorage.getItem("jm_login_email") || ""; } catch {}
   const step2 = !!email && !S.be.demo;
-  app().innerHTML = `<h1>Log in</h1><p class="sub">Only needed to sell or report. Browsing and deck import work without an account.</p>
+  app().innerHTML = `<div class="eyebrow ph">Account</div><h1 class="ph">Log <span class="acc">in</span></h1><p class="sub">Only needed to sell or report. Browsing and deck import work without an account.</p>
     ${S.settings?.guest_mode ? `<div class="panel guestp" style="max-width:440px"><h2 style="margin-top:0">Just testing?</h2>
       <p class="small">Try everything - listing, offers, alerts, Sets - with a throwaway guest account. No email needed. Guest accounts are deleted after testing, and you lose access if you log out or clear your browser.</p>
       <button class="btn pri" id="guestGo">Continue as a guest</button></div>` : ""}
@@ -3563,15 +3571,15 @@ function wireProfile(root, after) {
    ========================================================================== */
 let sellTab = "one";
 function viewSell() {
-  if (!S.user) { app().innerHTML = `<h1>Sell your cards</h1><div class="panel">Log in to list cards. <a class="btn sm pri" href="#login">Log in</a></div>`; return; }
+  if (!S.user) { app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1><div class="panel">Log in to list cards. <a class="btn sm pri" href="#login">Log in</a></div>`; return; }
   if (!S.profile) {
     app().innerHTML = `<h1>Set up your seller profile</h1><p class="sub">Buyers contact you directly — no fees, no payments through the site.</p><div class="panel">${profileForm()}</div>`;
     wireProfile(app(), viewSell); return;
   }
   if (S.sanction === undefined) { sanctionBanner().then(() => viewSell()); return; }
   if (S.sanction && !S._sancChecked) { sanctionBanner().then(b => { if (!b) { S._sancChecked = true; viewSell(); S._sancChecked = false; return; }
-    app().innerHTML = `<h1>Sell your cards</h1>${b}`; wireAppeal(app(), () => { S.sanction = undefined; viewSell(); }); }); return; }
-  app().innerHTML = `<h1>Sell your cards</h1><p class="sub">Listings stay up for ${CONFIG.LISTING_DAYS} days; renew them from <a href="#me">My listings</a>.</p>
+    app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1>${b}`; wireAppeal(app(), () => { S.sanction = undefined; viewSell(); }); }); return; }
+  app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1><p class="sub">Listings stay up for ${CONFIG.LISTING_DAYS} days; renew them from <a href="#me">My listings</a>.</p>
     <div class="tabs"><button data-t="one" class="${sellTab === "one" ? "on" : ""}">One card</button><button data-t="bulk" class="${sellTab === "bulk" ? "on" : ""}">Bulk import (any list or file)</button></div><div id="sv"></div>`;
   $$("[data-t]").forEach(b => b.onclick = () => { sellTab = b.dataset.t; viewSell(); });
   sellTab === "one" ? sellOne($("#sv")) : sellBulk($("#sv"));
@@ -3987,7 +3995,7 @@ function wireAppeal(root, again) {
 async function viewProfile() {   // edit profile + account settings; "see it as buyers do" goes to the public binder page
   if (!S.user) { location.hash = "#login"; return; }
   const el = app(); const banner = await sanctionBanner();
-  el.innerHTML = `<h1>My profile</h1>${banner}<p class="sub">This is what buyers see on your binder page.</p>
+  el.innerHTML = `<div class="eyebrow ph">Account</div><h1 class="ph">My <span class="acc">profile</span></h1>${banner}<p class="sub">This is what buyers see on your binder page.</p>
     ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm" href="#seller-${encodeURIComponent(S.user.id)}">👤 See it as buyers do</a><a class="btn sm" href="#me">My listings</a></div>` : ""}
     <div class="panel">${profileForm(S.profile || {})}</div>
     <details class="panel danger" style="margin-top:18px"><summary><b>Delete account</b></summary>
@@ -4006,7 +4014,7 @@ async function viewProfile() {   // edit profile + account settings; "see it as 
 async function viewMe() {
   if (!S.user) { location.hash = "#login"; return; }
   const el = app(); const banner = await sanctionBanner();
-  el.innerHTML = `<h1>My listings</h1>${banner}
+  el.innerHTML = `<div class="eyebrow ph">Your binder</div><h1 class="ph">My <span class="acc">listings</span></h1>${banner}
     ${S.profile ? "" : `<div class="panel"><h2 style="margin-top:0">Set up your seller profile</h2><p class="small">Needed before you list. You can change it any time under <b>My profile</b>.</p>${profileForm({})}</div>`}
     ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm pri" href="#sell">+ List cards</a><button class="btn sm" id="share">Copy my binder link</button><button class="btn sm" id="renew">Renew all for ${CONFIG.LISTING_DAYS} days</button><button class="btn sm" id="exp">Export my listings (CSV)</button></div>` : ""}
     <div id="ml"><div class="empty">Loading…</div></div>`;
