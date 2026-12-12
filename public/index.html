@@ -3248,9 +3248,9 @@ async function listingsView(el, st) {
 }
 const browseState = { q: "", lang: "", cond: "", max: null, sort: "new" };
 function viewBrowse() {
-  app().innerHTML = `<div class="hero"><h1>Pokémon cards from local players</h1>
-    <p class="sub">Playables, janks and binder pulls from collectors around Singapore. Building a deck? <a href="#deck">Paste your list</a> to see who has what.</p>
-    <p class="sub herolinks">Chasing a master set? <a href="#sets">Track it in Sets</a> and see which missing cards locals have. Got cards to sell? <a href="#sell">List them here</a> - it's free.</p></div>
+  app().innerHTML = `<div class="shero"><div class="eyebrow">Singapore · Pokémon TCG</div><h1>Pokémon cards from <span class="acc">local players</span></h1>
+    <p style="margin:0 0 12px;font-size:15px;color:var(--ink2);max-width:640px">Playables, janks and binder pulls from collectors around Singapore.</p>
+    <div class="flinks" style="margin:0"><a href="#deck">📋 Paste a decklist</a><a href="#sets">✓ Master sets</a><a href="#sell">＋ Sell, it's free</a></div></div>
     ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick">${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="#styles" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
 }
