@@ -105,7 +105,15 @@ async function handlePost(p: Record<string, any>) {
     const r = await fetch(String(u)); if (r.ok) { const buf = new Uint8Array(await r.arrayBuffer()); let t = ""; for (let i = 0; i < buf.length; i += 0x8000) t += String.fromCharCode(...buf.subarray(i, i + 0x8000)); fromUrls.push(btoa(t)); } }
   const images = [...(Array.isArray(p.images) ? p.images : []), ...fromUrls].filter((x: unknown) => typeof x === "string" && x.length > 1000).slice(0, 4) as string[];
   if (!images.length) return done("no photo");
-  const model = String(p.model || (await admin.from("import_settings").select("value").eq("key", "tg_model").maybeSingle()).data?.value || "claude-haiku-5-5").replace(/"/g, "");
+  // Haiku only (cheap). A monthly spend cap (import_settings tg_budget, US$, default 1.5) stops reading until next month; nothing is marked seen so those posts are read later.
+  const model = "claude-haiku-5-5";
+  if (!p.dry) {
+    const budget = +String((await admin.from("import_settings").select("value").eq("key", "tg_budget").maybeSingle()).data?.value ?? "1.5").replace(/"/g, "") || 1.5;
+    const m0 = new Date(); m0.setUTCDate(1); m0.setUTCHours(0, 0, 0, 0);
+    const { data: rows } = await admin.from("tg_seen").select("in_tok,out_tok,gate_tok").gte("at", m0.toISOString()).not("in_tok", "is", null);
+    const spent = (rows || []).reduce((t, r) => t + ((+r.in_tok || 0) * 0.1 + (+r.out_tok || 0) * 0.5 + (+r.gate_tok || 0) * 0.15) / 1e6, 0);
+    if (spent >= budget) return { verdict: `monthly AI budget reached (US$${spent.toFixed(2)})`, budget: true };
+  }
   if (!p.dry) { const g = await gate(images, String(p.caption || "")); use.gate_tok = g.tok; if (!g.ok) return done("not a sale post (quick check)"); }
   const ai = await readPost(images, String(p.caption || ""), model);
   use = { ...use, model, in_tok: ai.usage.in, out_tok: ai.usage.out };
