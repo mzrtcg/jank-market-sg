@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
 
     if (Array.isArray(body.listing_ids) && body.listing_ids.length) {
       const { data: rows } = await sb.from("listings").select("id, card_name, set_name, set_code, card_number, notes, image_url, photos, price, review_state, review_reason")
-        .in("id", body.listing_ids.slice(0, 50)).eq("review_state", "unverified");
+        .in("id", body.listing_ids.slice(0, 50)).eq("review_state", "unverified").neq("source", "tgphoto");   // mirrored group posts are checked by their own reader, not scam-judged here
       if (!rows?.length) return new Response("nothing to scan");
       for (let i = 0; i < rows.length; i += 20) {
         const chunk = rows.slice(i, i + 20);
