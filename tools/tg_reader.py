@@ -122,6 +122,28 @@ async def main():
             except Exception as e:
                 stats["errors"] += 1; print(f"error {title} #{mid}: {e}")
             time.sleep(1)
+        # keep the site in step with Telegram: posts the seller deleted come down (free), edited posts are re-read once (cheap) to catch crossed-out cards
+        if not DISCOVER:
+            try:
+                live = call({"live": True}).get("live", []); gone, redo = [], []
+                by = {}
+                for x in live: by.setdefault(x["c"], []).append(x)
+                for gid, xs in by.items():
+                    if gid not in GROUPS: continue
+                    got = await tg.get_messages(gid, ids=[x["m"] for x in xs])
+                    for x, m in zip(xs, got):
+                        if m is None or getattr(m, "empty", False) or type(m).__name__ == "MessageEmpty": gone.append({"c": gid, "m": x["m"]}); continue
+                        seen_at = datetime.fromisoformat(x["at"].replace("Z", "+00:00")) if x.get("at") else None
+                        if m.edit_date and seen_at and m.edit_date > seen_at and len(redo) < 10: redo.append((gid, m, x))
+                if gone: print("deleted in Telegram:", call({"gone": gone}))
+                for gid, m, x in redo:
+                    raw = await tg.download_media(m, bytes)
+                    if raw:
+                        r = call({"post": {"chat_id": gid, "msg_id": m.id, "chat_title": "", "username": "recheck", "caption": m.message or "", "images": [shrink(raw)], "recheck": True}})
+                        print(f"re-read edited #{m.id}: {r.get('verdict', r)}")
+                    time.sleep(1)
+            except Exception as e:
+                print(f"(sold-check skipped: {type(e).__name__}: {str(e)[:100]})")
     if not DISCOVER:
         call({"done": stats}); print(stats)
 
