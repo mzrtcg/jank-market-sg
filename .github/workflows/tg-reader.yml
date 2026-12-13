@@ -1,7 +1,9 @@
 name: Read Telegram groups
 on:
   schedule: [{ cron: "17 */3 * * *" }]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      discover: { description: "Only print what each group looks like (reads nothing)", type: boolean, default: false }
 concurrency: { group: tg-reader, cancel-in-progress: false }
 jobs:
   read:
@@ -19,3 +21,4 @@ jobs:
           TG_SESSION: ${{ secrets.TG_SESSION }}
           INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
           TG_GROUPS: ${{ vars.TG_GROUPS }}
+          DISCOVER: ${{ inputs.discover && '1' || '' }}

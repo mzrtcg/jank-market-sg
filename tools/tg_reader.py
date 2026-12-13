@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from telethon import TelegramClient
 from telethon.sessions import StringSession
 from PIL import Image
+from telethon.tl import functions
 
 SB = os.environ.get("SUPABASE_URL", "https://zxbnbssnxctzyghhwjxx.supabase.co").rstrip("/")
 TOKEN = os.environ["INGEST_TOKEN"]
@@ -18,7 +19,12 @@ if not os.environ["TG_API_ID"].strip().isdigit(): sys.exit("TG_API_ID must be th
 GROUPS = [int(x) for x in os.environ["TG_GROUPS"].replace("\n", ",").split(",") if x.strip()]
 LOOKBACK = timedelta(hours=int(os.environ.get("LOOKBACK_HOURS", "72")))   # only posts this recent are looked at
 DEAD_AFTER = timedelta(days=14)                                         # a group with nothing newer than this is skipped
-MAX_POSTS = int(os.environ.get("MAX_POSTS", "30"))                      # AI reads per run (cost cap), newest first
+MAX_POSTS = int(os.environ.get("MAX_POSTS", "60"))                      # AI reads per run (cost cap)
+PER_GROUP = int(os.environ.get("PER_GROUP", "12"))                      # so one busy group can't use up the whole run
+DISCOVER = os.environ.get("DISCOVER") == "1"                            # just print what each group looks like, read nothing
+import re
+SALE_T = re.compile(r"sell|sale|wts|claim|listing|market|trade|auction|clearance|inventory|shop|store|singles|cards for", re.I)   # topics that carry sales
+NOT_T = re.compile(r"wtb|want to buy|looking for|\bbuy\b|chat|general|off.?topic|rules|announce|meme|banter|proof|feedback|vouch|trusted", re.I)
 
 def call(body, timeout=170):
     req = urllib.request.Request(f"{SB}/functions/v1/tgphoto", data=json.dumps(body).encode(), method="POST",
@@ -31,6 +37,20 @@ def shrink(raw):
     im.thumbnail((1600, 1600))
     out = io.BytesIO(); im.save(out, "JPEG", quality=85)
     return base64.b64encode(out.getvalue()).decode()
+
+def topic_of(m):
+    r = getattr(m, "reply_to", None)
+    if r is None or not getattr(r, "forum_topic", False): return 1          # General
+    return getattr(r, "reply_to_top_id", None) or getattr(r, "reply_to_msg_id", None) or 1
+
+async def topics_of(tg, ent):
+    """{topic_id: title} for a forum group, {} otherwise"""
+    if not getattr(ent, "forum", False): return {}
+    try:
+        res = await tg(functions.channels.GetForumTopicsRequest(channel=ent, offset_date=None, offset_id=0, offset_topic=0, limit=100))
+        return {t.id: t.title for t in res.topics}
+    except Exception as e:
+        print(f"  (couldn't list topics: {type(e).__name__})"); return {}
 
 async def main():
     cutoff = datetime.now(timezone.utc) - LOOKBACK
@@ -46,12 +66,25 @@ async def main():
                 msgs = [m async for m in tg.iter_messages(ent, limit=120)]
             except Exception as e:
                 print(f"skip {gid}: {e}"); stats["errors"] += 1; continue
+            tops = await topics_of(tg, ent)
+            if DISCOVER:
+                kind = "forum" if tops else "channel" if broadcast else "group"
+                newest = msgs[0].date.strftime("%Y-%m-%d") if msgs else "none"
+                recent = [m for m in msgs if m.date >= cutoff and m.photo]
+                print(f"[{kind}] {title} | newest {newest} | {len(msgs)} msgs fetched | {len(recent)} photo posts in range" + (f" | public @{chan_user}" if chan_user else ""))
+                for tid, tt in tops.items():
+                    n = sum(1 for m in recent if topic_of(m) == tid)
+                    print(f"    topic {tid}: {tt!r} - {n} photo posts - {'READ' if SALE_T.search(tt) and not NOT_T.search(tt) else 'skip'}")
+                continue
             if not msgs or datetime.now(timezone.utc) - msgs[0].date > DEAD_AFTER:
                 print(f"dead/empty: {title}"); continue
             stats["groups"] += 1
             albums = {}
             for m in msgs:
                 if m.date < cutoff or not m.photo or m.out: continue
+                if tops:   # a forum group: only the topics that carry sales
+                    tt = tops.get(topic_of(m), "")
+                    if not SALE_T.search(tt) or NOT_T.search(tt): continue
                 key = m.grouped_id or m.id
                 albums.setdefault(key, []).append(m)
             for ms in albums.values():
@@ -63,10 +96,14 @@ async def main():
                 if not user: continue
                 cap = next((m.message for m in ms if m.message), "")
                 posts.append((first.date, gid, title, first.id, user, cap, ms))
+        if DISCOVER: return
         posts.sort(key=lambda p: p[0], reverse=True)
         fresh = call({"check": [{"c": p[1], "m": p[3]} for p in posts]})["fresh"] if posts else []
         want = {(f["c"], f["m"]) for f in fresh}
-        todo = [p for p in posts if (p[1], p[3]) in want][:MAX_POSTS]
+        todo, per = [], {}
+        for p in posts:
+            if (p[1], p[3]) in want and per.get(p[1], 0) < PER_GROUP and len(todo) < MAX_POSTS:
+                todo.append(p); per[p[1]] = per.get(p[1], 0) + 1
         print(f"{len(posts)} photo posts in range, {len(want)} new, reading {len(todo)}")
         for date, gid, title, mid, user, cap, ms in todo:
             try:
@@ -82,7 +119,7 @@ async def main():
             except Exception as e:
                 stats["errors"] += 1; print(f"error {title} #{mid}: {e}")
             time.sleep(1)
-    call({"done": stats})
-    print(stats)
+    if not DISCOVER:
+        call({"done": stats}); print(stats)
 
 asyncio.run(main())
