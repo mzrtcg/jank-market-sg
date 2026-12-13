@@ -23,8 +23,8 @@ MAX_POSTS = int(os.environ.get("MAX_POSTS", "60"))                      # AI rea
 PER_GROUP = int(os.environ.get("PER_GROUP", "12"))                      # so one busy group can't use up the whole run
 DISCOVER = os.environ.get("DISCOVER") == "1"                            # just print what each group looks like, read nothing
 import re
-SALE_T = re.compile(r"sell|sale|wts|claim|listing|market|trade|auction|clearance|inventory|shop|store|singles|cards for", re.I)   # topics that carry sales
-NOT_T = re.compile(r"wtb|want to buy|looking for|\bbuy\b|chat|general|off.?topic|rules|announce|meme|banter|proof|feedback|vouch|trusted", re.I)
+SALE_T = re.compile(r"sell|sale|wts|claim|listing|market|trade|auction|clearance|inventory|shop|store|singles|cards for|price|stock|slab|vault", re.I)   # topics that carry sales
+NOT_T = re.compile(r"wtb|want to buy|looking for|chat|general|off.?topic|rules|announce|meme|banter|proof|feedback|vouch|trusted|group buy|giveaway|lounge", re.I)
 
 def call(body, timeout=170):
     req = urllib.request.Request(f"{SB}/functions/v1/tgphoto", data=json.dumps(body).encode(), method="POST",

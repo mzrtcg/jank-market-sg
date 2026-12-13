@@ -14,8 +14,10 @@ const MIN_CONF = 0.75, MAX_CARDS = 25, MAX_PRICE = 2000, DAYS = 7, STANDARD = ["
 const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
 const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards offered for sale in this chat post.", input_schema: { type: "object", properties: {
+  visible_cards: { type: "integer", description: "how many separate cards you can count in the photo(s) - count carefully, this is checked against your list" },
   is_sale: { type: "boolean", description: "true if the post offers Pokemon TCG cards for sale with prices; false for wanted/buying posts, chatter, proof of purchase, memes, sealed product only, or non-Pokemon items" },
   cards: { type: "array", description: "every single card visible in the photo(s) that is offered for sale, one entry per card (cards listed in the caption but not in a photo also count)", items: { type: "object", properties: {
+    where: { type: "string", description: "where this card is in the photo, e.g. 'photo 1, top row, 2nd from left'. Every card needs its own distinct position." },
     card_name: { type: "string", description: "English card name, e.g. 'Ninetales ex'. Japanese/Chinese cards: the English name." },
     number: { type: "string", description: "collector number as printed, e.g. '080/063'. Empty if you can't read it." },
     set_hint: { type: "string", description: "set name or code if printed or you recognise it; else empty" },
@@ -26,9 +28,9 @@ const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards o
     price: { type: "number", description: "the price in S$ written on or next to THIS card, or the shared price the caption gives (e.g. 'all $2'). 0 if none." },
     crossed_out: { type: "boolean", description: "true if this card's price or the card itself is struck through, crossed out, circled as sold, or marked SOLD" },
     confidence: { type: "number", description: "0 to 1: how sure you are of the card name AND its price" } },
-    required: ["card_name", "price", "crossed_out", "confidence"] } } },
-  required: ["is_sale", "cards"] } };
-const PROMPT = "These photos are from a Singapore Pokemon TCG buy/sell chat. Sellers often post one photo with several cards and a price written next to or on each card, and cross the price out (or write SOLD) once a card is bought. List each single card offered for sale with its price. Mark crossed-out / sold cards as crossed_out. Prices are in Singapore dollars. Don't guess unreadable cards: leave them out. Ignore sleeves, hands and backgrounds. Answer by calling report_post.";
+    required: ["where", "card_name", "price", "crossed_out", "confidence"] } } },
+  required: ["visible_cards", "is_sale", "cards"] } };
+const PROMPT = "These photos are from a Singapore Pokemon TCG buy/sell chat. Sellers often post one photo with several cards and a price written next to or on each card, and cross the price out (or write SOLD) once a card is bought. List each single card offered for sale with its price. Mark crossed-out / sold cards as crossed_out. Prices are in Singapore dollars. Only list a card you can actually see in the photo: never add cards from memory, from the caption alone, or because a set usually has them. Don't guess unreadable cards: leave them out. Ignore sleeves, hands and backgrounds. Answer by calling report_post.";
 
 async function readPost(images: string[], caption: string) {
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -38,7 +40,18 @@ async function readPost(images: string[], caption: string) {
   const j = await r.json(); if (!r.ok) throw new Error(j?.error?.message || `AI ${r.status}`);
   const use = (j.content || []).find((c: { type: string }) => c.type === "tool_use");
   if (!use?.input) throw new Error("AI gave no reading");
-  return use.input as { is_sale: boolean; cards: Array<Record<string, any>> };
+  return use.input as { is_sale: boolean; visible_cards?: number; cards: Array<Record<string, any>> };
+}
+// a cheap first look (small model): is this photo post cards for sale at all? Saves the full read on chat photos, memes, proof of purchase.
+const GATE = { name: "gate", description: "Say whether this chat post shows Pokemon TCG cards offered for sale.", input_schema: { type: "object", properties: { for_sale: { type: "boolean", description: "true only if the photo shows Pokemon TCG cards (one or more) that the poster is selling, usually with prices or a sale caption. false for chat, memes, wanted/buying posts, pulls just shown off, proof of purchase, sealed product only, or non-Pokemon items." } }, required: ["for_sale"] } };
+async function gate(images: string[], caption: string): Promise<boolean> {
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 100, tools: [GATE], tool_choice: { type: "tool", name: GATE.name }, messages: [{ role: "user", content: [
+        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: images[0] } }, { type: "text", text: `Is this post selling Pokemon TCG cards? Caption: ${caption.slice(0, 400) || "(none)"}` }] }] }), signal: AbortSignal.timeout(40000) });
+    const j = await r.json(); const use = (j.content || []).find((c: { type: string }) => c.type === "tool_use");
+    return use?.input?.for_sale !== false;   // if the check itself fails, do the full read
+  } catch { return true; }
 }
 // confirm a card in the English database: name + number -> exact set; name + set hint when no number is readable
 async function match(c: Record<string, any>) {
@@ -89,11 +102,18 @@ async function handlePost(p: Record<string, any>) {
     const r = await fetch(String(u)); if (r.ok) { const buf = new Uint8Array(await r.arrayBuffer()); let t = ""; for (let i = 0; i < buf.length; i += 0x8000) t += String.fromCharCode(...buf.subarray(i, i + 0x8000)); fromUrls.push(btoa(t)); } }
   const images = [...(Array.isArray(p.images) ? p.images : []), ...fromUrls].filter((x: unknown) => typeof x === "string" && x.length > 1000).slice(0, 4) as string[];
   if (!images.length) return done("no photo");
+  if (!(await gate(images, String(p.caption || "")))) return done("not a sale post (quick check)");
   const ai = await readPost(images, String(p.caption || ""));
   if (!ai.is_sale) return done("not a sale post");
   const cards = Array.isArray(ai.cards) ? ai.cards : [];
   const sold = cards.filter(c => c.crossed_out).length;
-  const keep = cards.filter(c => !c.crossed_out && +c.price > 0 && +c.price <= MAX_PRICE && +c.confidence >= MIN_CONF && clean(c.card_name, 120)).slice(0, MAX_CARDS);
+  // grounding: no two cards in the same spot, and no more cards than the AI counted in the photo (the least sure ones go first)
+  const spots = new Set<string>();
+  let keep = cards.filter(c => !c.crossed_out && +c.price > 0 && +c.price <= MAX_PRICE && +c.confidence >= MIN_CONF && clean(c.card_name, 120) && clean(c.where, 80))
+    .filter(c => { const k = clean(c.where, 80).toLowerCase(); if (spots.has(k)) return false; spots.add(k); return true; });
+  const seenCount = Math.max(+ai.visible_cards || 0, 0);
+  if (seenCount && keep.length + cards.filter(c => c.crossed_out).length > seenCount) keep = [...keep].sort((a, b) => +b.confidence - +a.confidence).slice(0, Math.max(seenCount - cards.filter(c => c.crossed_out).length, 0));
+  keep = keep.slice(0, MAX_CARDS);
   const unsure = cards.length - sold - keep.length;
   if (!keep.length) return done(`0 listed (${sold} sold, ${unsure} unsure)`);
   // photos: copy the post's photos to our storage once

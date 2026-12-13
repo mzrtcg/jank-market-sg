@@ -1584,7 +1584,7 @@ function SupabaseBackend(sb) {
     async accounts() { const { data, error } = await sb.rpc("admin_accounts"); if (error) throw error; return data; },
     async toCheck() {
       const [a, b] = await Promise.all([
-        sb.from("listings").select("id, card_name, set_name, set_code, card_number, price, image_url, notes, review_state, review_reason, mod_hold, seller_id, profiles(display_name)").neq("review_state", "ok").order("created_at", { ascending: false }).limit(200),
+        sb.from("listings").select("id, card_name, set_name, set_code, card_number, price, image_url, photos, notes, review_state, review_reason, mod_hold, seller_id, profiles(display_name)").neq("review_state", "ok").order("created_at", { ascending: false }).limit(200),
         sb.from("profiles").select("id, display_name, bio, avatar_url, avatar_review").eq("avatar_review", "pending").limit(100)]);
       if (a.error) throw a.error; if (b.error) throw b.error; return { listings: a.data, avatars: b.data };
     },
@@ -2198,7 +2198,7 @@ async function viewAdmin() {
       <p class="small">Listings whose card name isn't in the Pokémon card database, plus anything the rules or AI paused. ${cfg.enabled ? "The AI agent checks new ones automatically." : "The AI agent is off, so these wait for you."}</p>
       ${chk.listings.length > 1 ? `<div class="panel bulkbar" id="bulkbar"><label><input type="checkbox" id="bkAll"> Select all</label><span class="small" id="bkN">0 selected</span>
         <span style="flex:1"></span><button class="btn sm pri" data-bk="approve" disabled>Looks fine</button><button class="btn sm" data-bk="hold" disabled>Pause</button><button class="btn sm" data-bk="remove" disabled>Delete</button></div>` : ""}
-      ${chk.listings.map(l => `<div class="panel modrow" data-cid="${esc(l.id)}" style="display:flex;gap:12px;align-items:flex-start"><input type="checkbox" class="bk" data-bid="${esc(l.id)}" aria-label="Select ${esc(l.card_name)}" style="margin-top:4px">${l.image_url ? `<img src="${esc(l.image_url)}" alt="" style="width:56px;border-radius:6px">` : ""}
+      ${chk.listings.map(l => `<div class="panel modrow" data-cid="${esc(l.id)}" style="display:flex;gap:12px;align-items:flex-start"><input type="checkbox" class="bk" data-bid="${esc(l.id)}" aria-label="Select ${esc(l.card_name)}" style="margin-top:4px">${photosOf(l).length ? `<img src="${esc(photosOf(l)[0])}" alt="Enlarge photo" data-zoom="${esc(l.id)}" title="Tap to enlarge" style="width:56px;height:76px;object-fit:cover;border-radius:6px;cursor:zoom-in;flex:none">` : ""}
         <div style="flex:1"><b>${esc(l.card_name)}</b> <span class="small">${esc(l.set_code || l.set_name || "")} ${esc(l.card_number || "")} · ${sgd(l.price)} · by ${esc(l.profiles?.display_name || "?")}</span>
         <div class="mt"><span class="chip ${l.review_state === "held" ? "bad" : "warn"}">${esc(l.review_state)}</span> <span class="small">${esc(l.review_reason || "")}</span></div>
         ${l.notes ? `<div class="small mt">Notes: ${esc(l.notes)}</div>` : ""}
@@ -2245,6 +2245,9 @@ async function viewAdmin() {
       });
     });
     const again = m => { toast(m); viewAdmin(); };
+    body.querySelectorAll("[data-zoom]").forEach(im => im.onclick = () => { const l = chk.listings.find(x => String(x.id) === im.dataset.zoom); if (!l) return; const pics = photosOf(l);
+      const m = modal(`${l.card_name} - photo${pics.length > 1 ? "s" : ""}`, `<div class="bigph">${pics.map(u => `<img src="${esc(u)}" alt="">`).join("")}</div>`);
+      m.closest("dialog")?.classList.add("bigdlg"); $("#modal").addEventListener("close", () => $("#modal").classList.remove("bigdlg"), { once: true }); });
     const gone = el => { if (!el) return; el.classList.add("gone"); setTimeout(() => { el.remove(); if (!body.querySelector(".modrow, [data-rid]")) { $("#bulkbar")?.remove(); body.insertAdjacentHTML("beforeend", `<div class="empty">All done 🎉</div>`); } }, 220); };
     body.querySelectorAll("[data-rv]").forEach(b => b.onclick = async () => { if (b.dataset.rv === "remove" && !(await ask("Delete this listing for good?", "Delete"))) return;
       b.disabled = true; try { await S.be.reviewListing(+b.dataset.id, b.dataset.rv); toast("Done - logged", 1500); gone(b.closest(".modrow")); } catch (e) { b.disabled = false; toast(e.message); } });
