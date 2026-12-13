@@ -23,12 +23,14 @@ const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards o
     set_hint: { type: "string", description: "set name or code if printed or you recognise it; else empty" },
     lang: { type: "string", enum: ["EN", "JP", "CN", "KR", "OTHER"] },
     variant: { type: "string", description: "Normal, Holo, Reverse Holo, or empty" },
+    photo: { type: "integer", description: "which photo (1, 2, 3...) this card is in" },
+    slab: { type: "string", enum: ["yes", "no", "unsure"], description: "yes if the card is inside a graded slab (PSA/BGS/CGC plastic case with a label), no if it is a raw card (loose, sleeved, in a toploader or binder page), unsure if you cannot tell" },
     graded: { type: "string", description: "the grade if the card is in a graded slab, e.g. 'PSA 10'; empty otherwise" },
     condition: { type: "string", enum: ["NM", "LP", "MP", "HP", "DMG", ""], description: "only if the seller states it (caption or label); else empty" },
     price: { type: "number", description: "the price in S$ written on or next to THIS card, or the shared price the caption gives (e.g. 'all $2'). 0 if none." },
     crossed_out: { type: "boolean", description: "true if this card's price or the card itself is struck through, crossed out, circled as sold, or marked SOLD" },
     confidence: { type: "number", description: "0 to 1: how sure you are of the card name AND its price" } },
-    required: ["where", "card_name", "price", "crossed_out", "confidence"] } } },
+    required: ["where", "photo", "slab", "card_name", "price", "crossed_out", "confidence"] } } },
   required: ["visible_cards", "is_sale", "cards"] } };
 const PROMPT = "These photos are from a Singapore Pokemon TCG buy/sell chat. Sellers often post one photo with several cards and a price written next to or on each card, and cross the price out (or write SOLD) once a card is bought. List each single card offered for sale with its price. Mark crossed-out / sold cards as crossed_out. Prices are in Singapore dollars. Only list a card you can actually see in the photo: never add cards from memory, from the caption alone, or because a set usually has them. Don't guess unreadable cards: leave them out. Ignore sleeves, hands and backgrounds. Answer by calling report_post.";
 
@@ -107,48 +109,54 @@ async function handlePost(p: Record<string, any>) {
   if (!p.dry) { const g = await gate(images, String(p.caption || "")); use.gate_tok = g.tok; if (!g.ok) return done("not a sale post (quick check)"); }
   const ai = await readPost(images, String(p.caption || ""), model);
   use = { ...use, model, in_tok: ai.usage.in, out_tok: ai.usage.out };
-  if (p.dry) return { model, usage: ai.usage, is_sale: ai.is_sale, visible_cards: ai.visible_cards, cards: (ai.cards || []).map(c => `${c.where} | ${c.card_name} ${c.number || ""} | $${c.price} | ${c.crossed_out ? "CROSSED" : "ok"} | ${c.confidence}`) };
+  if (p.dry) return { model, usage: ai.usage, is_sale: ai.is_sale, visible_cards: ai.visible_cards, cards: (ai.cards || []).map(c => `p${c.photo} ${c.slab} | ${c.where} | ${c.card_name} ${c.number || ""} | $${c.price} | ${c.crossed_out ? "CROSSED" : "ok"} | ${c.confidence}`) };
   if (!ai.is_sale) return done("not a sale post");
   const cards = Array.isArray(ai.cards) ? ai.cards : [];
   const sold = cards.filter(c => c.crossed_out).length;
+  const isSlab = (c: Record<string, any>) => c.slab === "yes" || !!clean(c.graded, 20);   // graded slabs are not listed
+  const slabs = cards.filter(c => !c.crossed_out && isSlab(c)).length;
   // grounding: no two cards in the same spot, and no more cards than the AI counted in the photo (the least sure ones go first)
   const spots = new Set<string>();
-  let keep = cards.filter(c => !c.crossed_out && +c.price > 0 && +c.price <= MAX_PRICE && +c.confidence >= MIN_CONF && clean(c.card_name, 120) && clean(c.where, 80))
+  let keep = cards.filter(c => !c.crossed_out && !isSlab(c) && +c.price > 0 && +c.price <= MAX_PRICE && +c.confidence >= MIN_CONF && clean(c.card_name, 120) && clean(c.where, 80))
     .filter(c => { const k = clean(c.where, 80).toLowerCase(); if (spots.has(k)) return false; spots.add(k); return true; });
   const seenCount = Math.max(+ai.visible_cards || 0, 0);
-  if (seenCount && keep.length + cards.filter(c => c.crossed_out).length > seenCount) keep = [...keep].sort((a, b) => +b.confidence - +a.confidence).slice(0, Math.max(seenCount - cards.filter(c => c.crossed_out).length, 0));
+  if (seenCount && keep.length + sold + slabs > seenCount) keep = [...keep].sort((a, b) => +b.confidence - +a.confidence).slice(0, Math.max(seenCount - sold - slabs, 0));
   keep = keep.slice(0, MAX_CARDS);
-  const unsure = cards.length - sold - keep.length;
-  if (!keep.length) return done(`0 listed (${sold} sold, ${unsure} unsure)`);
+  const unsure = cards.length - sold - slabs - keep.length;
+  if (!keep.length) return done(`0 listed (${sold} sold, ${slabs} slabs skipped, ${unsure} unsure)`);
   // photos: copy the post's photos to our storage once
   const photos: string[] = [];
+  const idx = (c: Record<string, any>) => { const n = Math.round(+c.photo); return n >= 1 && n <= images.length ? n - 1 : -1; };
+  const used = new Set(keep.map(idx).filter(i => i >= 0));
+  if (!used.size) used.add(0);
   for (const [i, d] of images.entries()) {
+    if (!used.has(i)) { photos.push(""); continue; }
     const path = `tgphoto/${user.toLowerCase()}/${chat}-${msg}-${i}.jpg`;
     const { error } = await admin.storage.from("photos").upload(path, b64bytes(d), { contentType: "image/jpeg", upsert: true });
-    if (!error) photos.push(admin.storage.from("photos").getPublicUrl(path).data.publicUrl);
+    photos.push(error ? "" : admin.storage.from("photos").getPublicUrl(path).data.publicUrl);
   }
-  if (!photos.length) return done("couldn't store the photo");
+  if (!photos.some(Boolean)) return done("couldn't store the photo");
   const seller = await posterAccount(user), rows: Record<string, unknown>[] = [], seen = new Map<string, number>();
   for (const c of keep) {
     const k = `${String(c.card_name).toLowerCase()}|${String(c.number || "")}|${+c.price}`;
     if (seen.has(k)) { (rows[seen.get(k)!] as { qty: number }).qty++; continue; }
     const { data: dup } = await admin.from("listings").select("id").eq("seller_id", seller).eq("source", "tgphoto").eq("status", "active").ilike("card_name", clean(c.card_name, 120)).eq("price", +c.price).limit(1);
     if (dup?.length) continue;
-    const m = await match(c), reg = String(m?.regulationMark || "").slice(0, 1), cond = ["NM", "LP", "MP", "HP", "DMG"].includes(String(c.condition)) ? c.condition : "UNK";
+    const own = photos[idx(c) >= 0 ? idx(c) : 0] || photos.find(Boolean)!, m = await match(c), reg = String(m?.regulationMark || "").slice(0, 1), cond = ["NM", "LP", "MP", "HP", "DMG"].includes(String(c.condition)) ? c.condition : "UNK";
     const code = String(m?.set?.ptcgoCode || "");
     seen.set(k, rows.length);
     rows.push({ seller_id: seller, card_name: clean(m?.name || c.card_name, 120), set_name: clean(m?.set?.name || c.set_hint, 80) || null, set_code: /^[A-Za-z0-9.-]{1,12}$/.test(code) ? code : null,
       card_number: clean(m?.number || c.number, 16) || null, ext_card_id: m ? clean(m.id, 40) : null, lang: ["EN", "JP", "CN", "KR", "OTHER"].includes(String(c.lang)) ? c.lang : "EN",
       condition: cond, variant: clean(c.variant || "Normal", 30) || "Normal", price: +c.price, qty: 1, supertype: ["Pokémon", "Trainer", "Energy"].includes(String(m?.supertype)) ? m.supertype : null,
-      regulation_mark: /^[A-Z]$/.test(reg) ? reg : null, playable: STANDARD.includes(reg), image_url: m?.images?.small || photos[0], photos,
-      notes: `${clean(c.graded, 20) ? `Graded: ${clean(c.graded, 20)} · ` : ""}${cond === "UNK" ? "Condition not stated by the seller · " : ""}From a Telegram group post, price as written on the photo · message @${user} to buy`.slice(0, 300),
-      source: "tgphoto", source_url: null, source_name: `@${user}`, expires_at: new Date(Date.now() + DAYS * 864e5).toISOString() });
+      regulation_mark: /^[A-Z]$/.test(reg) ? reg : null, playable: STANDARD.includes(reg), image_url: m?.images?.small || own, photos: [own],
+      notes: `${cond === "UNK" ? "Condition not stated by the seller · " : ""}From a Telegram group post, price as written on the photo · message @${user} to buy`.slice(0, 300),
+      ...(c.slab === "unsure" ? { review_state: "held", mod_hold: true, review_reason: "Might be a graded slab - check the photo" } : {}), source: "tgphoto", source_url: null, source_name: `@${user}`, expires_at: new Date(Date.now() + DAYS * 864e5).toISOString() });
   }
   if (!rows.length) return done("0 new (already listed)");
   const { error } = await admin.from("listings").insert(rows);
   if (error) throw new Error(error.message);
-  const v = `listed ${rows.length} (${sold} sold, ${unsure} unsure)`;
-  await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "import_run", summary: `Telegram group "${clean(p.chat_title, 60)}": listed ${rows.length} card${rows.length === 1 ? "" : "s"} from @${user}'s photo post (${sold} crossed out, ${unsure} unsure). They expire in ${DAYS} days; @${user} can remove them with /remove on the bot.` });
+  const v = `listed ${rows.length} (${sold} sold, ${slabs} slabs skipped, ${unsure} unsure)`;
+  await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "import_run", summary: `Telegram group "${clean(p.chat_title, 60)}": listed ${rows.length} card${rows.length === 1 ? "" : "s"} from @${user}'s photo post (${sold} crossed out, ${slabs} slabs skipped, ${unsure} unsure). They expire in ${DAYS} days; @${user} can remove them with /remove on the bot.` });
   return done(v);
 }
 
