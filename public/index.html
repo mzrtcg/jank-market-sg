@@ -165,7 +165,8 @@ dialog.qvmode #mTitle{font-size:13px;letter-spacing:.06em;text-transform:upperca
 .qv{display:grid;grid-template-columns:auto minmax(240px,1fr);gap:22px;align-items:start}
 .qvframe{position:relative;aspect-ratio:5/7;height:min(58vh,520px);width:auto;max-width:100%;margin:0 auto;border-radius:16px;overflow:hidden;display:grid;place-items:center;
   background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--acc) 22%,var(--card2)),var(--card2) 70%);border:1px solid color-mix(in srgb,var(--acc) 35%,var(--line))}
-.qvframe img{width:100%;height:100%;object-fit:contain}
+.qvframe img{width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+.bigph img{cursor:zoom-in}
 .qvnav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.5);color:#fff;padding:0;display:grid;place-items:center;cursor:pointer;opacity:.85}.qvnav svg{width:16px;height:16px;display:block}
 .qvnav:hover{opacity:1;background:var(--acc)}.qvnav.prev{left:8px}.qvnav.next{right:8px}
 .qvcount{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.62);color:#fff;font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 9px}
@@ -207,6 +208,17 @@ dialog.qvmode #mTitle{font-size:13px;letter-spacing:.06em;text-transform:upperca
 .padd small{font-size:10.5px;color:var(--mut);font-weight:500}.padd:hover{border-color:var(--acc)}
 .imrow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px}.imrow .imgs{display:flex;flex-direction:column;gap:6px}.imrow .imgs img{width:100%;border-radius:8px;cursor:zoom-in}
 dialog.bigdlg{max-width:min(900px,96vw)!important;width:min(900px,96vw)}
+dialog#zoomdlg{border:0;padding:0;background:rgba(20,10,18,.94);max-width:100vw;max-height:100vh;width:100vw;height:100vh;overflow:hidden;color:#fff}
+dialog#zoomdlg::backdrop{background:transparent}
+#zoomdlg .zst{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:zoom-in;display:flex;align-items:center;justify-content:center}
+#zoomdlg .zst.zin{cursor:grab}#zoomdlg .zst.drag{cursor:grabbing}
+#zoomdlg img{max-width:96vw;max-height:92vh;object-fit:contain;transform-origin:center;user-select:none;-webkit-user-drag:none;will-change:transform;border-radius:6px}
+#zoomdlg .zx,#zoomdlg .zbar button{all:unset;cursor:pointer;color:#fff;background:rgba(255,255,255,.16);border-radius:99px;font:700 15px system-ui;text-align:center}
+#zoomdlg .zx{position:absolute;top:14px;right:14px;width:40px;height:40px;line-height:40px;font-size:20px;z-index:2}
+#zoomdlg .zbar{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:2;align-items:center;font:600 12px system-ui;opacity:.95}
+#zoomdlg .zbar button{width:40px;height:40px;line-height:40px;font-size:20px}
+#zoomdlg .zbar span{background:rgba(0,0,0,.4);padding:6px 10px;border-radius:99px}
+#zoomdlg .zx:hover,#zoomdlg .zbar button:hover,#zoomdlg .zx:focus-visible,#zoomdlg .zbar button:focus-visible{background:rgba(255,255,255,.3)}
 .bigph{display:flex;flex-direction:column;gap:10px;align-items:center}.bigph img{max-width:100%;max-height:78vh;border-radius:10px;object-fit:contain}
 .imform [data-find]{flex:0 0 auto!important;width:auto!important;min-width:0;padding:6px 10px}
 .imai{font-size:13px;padding:7px 10px;border-radius:9px;background:var(--acc2);margin-bottom:6px}
@@ -2759,6 +2771,40 @@ function galBadge(l) {
   if (!n) return src;
   return src + `<button type="button" class="galb" data-gal="${esc(l.id)}" title="${n > 1 ? `See all ${n} photos` : "Zoom in"}" aria-label="${n > 1 ? `See all ${n} photos` : "Zoom in"}">${LENS}${n > 1 ? ` ${n}` : ""}</button>`;
 }
+/* in-page photo zoom: click a photo (or "Open photo full size") to view it here - wheel / pinch / buttons to zoom, drag to pan, Esc or click outside to close */
+function zoomPic(url) {
+  if (!url) return;
+  let d = $("#zoomdlg"); if (d) d.remove();
+  d = document.createElement("dialog"); d.id = "zoomdlg"; d.setAttribute("aria-label", "Photo zoom");
+  d.innerHTML = `<div class="zst"><img alt=""></div><button class="zx" aria-label="Close">✕</button><div class="zbar"><button data-z="-" aria-label="Zoom out">−</button><span>Scroll or pinch to zoom · drag to move</span><button data-z="+" aria-label="Zoom in">+</button></div>`;
+  document.body.appendChild(d);
+  const st = d.querySelector(".zst"), im = d.querySelector("img"); im.src = url;
+  let z = 1, x = 0, y = 0; const pts = new Map(); let pd = 0, moved = false, sx = 0, sy = 0;
+  const apply = () => { if (z <= 1) { x = 0; y = 0; } im.style.transform = `translate(${x}px,${y}px) scale(${z})`; st.classList.toggle("zin", z > 1); };
+  const setZ = (nz, cx = 0, cy = 0) => { nz = Math.max(1, Math.min(8, nz)); const k = nz / z; x = cx - (cx - x) * k; y = cy - (cy - y) * k; z = nz; apply(); };
+  const rel = e => { const r = st.getBoundingClientRect(); return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2]; };
+  st.addEventListener("wheel", e => { e.preventDefault(); const [cx, cy] = rel(e); setZ(z * (e.deltaY < 0 ? 1.2 : 1 / 1.2), cx, cy); }, { passive: false });
+  st.addEventListener("pointerdown", e => { st.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); moved = false; sx = e.clientX; sy = e.clientY;
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } if (z > 1) st.classList.add("drag"); });
+  st.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return; const o = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (Math.hypot(e.clientX - sx, e.clientY - sy) > 5) moved = true;
+    if (pts.size === 2) { const [a, b] = [...pts.values()], nd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) setZ(z * nd / pd, (a[0] + b[0]) / 2 - st.getBoundingClientRect().left - st.clientWidth / 2, (a[1] + b[1]) / 2 - st.getBoundingClientRect().top - st.clientHeight / 2); pd = nd; }
+    else if (z > 1) { x += e.clientX - o[0]; y += e.clientY - o[1]; apply(); } });
+  const up = e => { pts.delete(e.pointerId); pd = 0; st.classList.remove("drag");
+    if (!pts.size && !moved && e.type === "pointerup") { if (e.target === im) { if (z > 1) setZ(1); else { const [cx, cy] = rel(e); setZ(2.5, cx, cy); } } else d.close(); } };
+  st.addEventListener("pointerup", up); st.addEventListener("pointercancel", up);
+  d.querySelector(".zx").onclick = () => d.close();
+  d.querySelectorAll("[data-z]").forEach(b => b.onclick = () => setZ(z * (b.dataset.z === "+" ? 1.5 : 1 / 1.5)));
+  d.addEventListener("keydown", e => { if (e.key === "+" || e.key === "=") setZ(z * 1.5); if (e.key === "-") setZ(z / 1.5); });
+  d.addEventListener("close", () => d.remove());
+  d.showModal();
+}
+// any photo shown in a viewer opens in the zoom view: the quick-view photo, the big-photo lists, and every "Open photo full size" link
+document.addEventListener("click", e => {
+  const t = e.target; if (!t.closest || t.closest("#zoomdlg")) return;
+  const full = t.closest("#qvFull"); if (full) { e.preventDefault(); zoomPic(full.href); return; }
+  const im = t.closest("#qvImg, .bigph img"); if (im && im.src) { e.preventDefault(); zoomPic(im.currentSrc || im.src); }
+}, true);
 function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the listing's details
   const pics = photosOf(l); if (!pics.length) return; let i = Math.min(start, pics.length - 1);
   const p = l.profiles || {}, own = l.seller_id === S.user?.id, many = pics.length > 1;
