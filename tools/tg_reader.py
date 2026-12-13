@@ -71,9 +71,12 @@ async def main():
             except Exception as e:
                 print(f"skip {gid}: {e}"); stats["errors"] += 1; continue
             tops = await topics_of(tg, ent)
-            if not DISCOVER:   # price-list sheets: any message in the last day that links a Google Sheet is announced to the admin once
+            if not DISCOVER:   # price-list sheets: a message in a buy/sell topic (or a group with no topics) in the last day that links a Google Sheet is announced to the admin once
                 for m in msgs:
                     if m.date < datetime.now(timezone.utc) - timedelta(hours=24) or not m.message: continue
+                    if tops:   # forum groups: only the buy/sell topics, same as the photo posts
+                        tt = tops.get(topic_of(m), "")
+                        if not SALE_T.search(tt) or NOT_T.search(tt): continue
                     for sid in set(re.findall(r"docs\.google\.com/spreadsheets/d/([A-Za-z0-9_-]{20,})", m.message)):
                         try: u = getattr(await m.get_sender(), "username", None)
                         except Exception: u = None
