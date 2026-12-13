@@ -19,7 +19,7 @@ const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards o
   cards: { type: "array", description: "every single card visible in the photo(s) that is offered for sale, one entry per card (cards listed in the caption but not in a photo also count)", items: { type: "object", properties: {
     where: { type: "string", description: "where this card is in the photo, e.g. 'photo 1, top row, 2nd from left'. Every card needs its own distinct position." },
     card_name: { type: "string", description: "English card name, e.g. 'Ninetales ex'. Japanese/Chinese cards: the English name." },
-    number: { type: "string", description: "collector number as printed, e.g. '080/063'. Empty if you can't read it." },
+    number: { type: "string", description: "collector number as printed at the bottom of the card, e.g. '080/063'. Read it whenever it is legible, also on small cards in a multi-card photo; empty only if you really can't read it." },
     set_hint: { type: "string", description: "set name or code if printed or you recognise it; else empty" },
     lang: { type: "string", enum: ["EN", "JP", "CN", "KR", "OTHER"] },
     variant: { type: "string", description: "Normal, Holo, Reverse Holo, or empty" },
@@ -172,7 +172,7 @@ async function handlePost(p: Record<string, any>) {
       condition: cond, variant: clean(c.variant || "Normal", 30) || "Normal", price: +c.price, qty: 1, supertype: ["Pokémon", "Trainer", "Energy"].includes(String(m?.supertype)) ? m.supertype : null,
       regulation_mark: /^[A-Z]$/.test(reg) ? reg : null, playable: STANDARD.includes(reg), image_url: m?.images?.small || own, photos: [own],
       notes: `${cond === "UNK" ? "Condition not stated by the seller · " : ""}From a Telegram group post, price as written on the photo · message @${user} to buy`.slice(0, 300),
-      ...(c.slab === "unsure" ? { review_state: "held", mod_hold: true, review_reason: "Might be a graded slab - check the photo" } : {}), source: "tgphoto", source_url: null, source_name: `@${user}`, expires_at: new Date(Date.now() + DAYS * 864e5).toISOString() });
+      ...(c.slab === "unsure" ? { review_state: "held", mod_hold: true, review_reason: "Might be a graded slab - check the photo" } : !m && !(clean(c.set_hint, 80) && clean(c.number, 16)) ? { review_state: "held", mod_hold: true, review_reason: "No set or card number - check the photo" } : {}), source: "tgphoto", source_url: null, source_name: `@${user}`, expires_at: new Date(Date.now() + DAYS * 864e5).toISOString() });
   }
   if (!rows.length) return done("0 new (already listed)");
   const { error } = await admin.from("listings").insert(rows);
