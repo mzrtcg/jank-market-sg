@@ -47,7 +47,10 @@ async def topics_of(tg, ent):
     """{topic_id: title} for a forum group, {} otherwise"""
     if not getattr(ent, "forum", False): return {}
     try:
-        res = await tg(functions.channels.GetForumTopicsRequest(channel=ent, offset_date=None, offset_id=0, offset_topic=0, limit=100))
+        if hasattr(functions.messages, "GetForumTopicsRequest"):
+            res = await tg(functions.messages.GetForumTopicsRequest(peer=ent, offset_date=None, offset_id=0, offset_topic=0, limit=100))
+        else:
+            res = await tg(functions.channels.GetForumTopicsRequest(channel=ent, offset_date=None, offset_id=0, offset_topic=0, limit=100))
         return {t.id: t.title for t in res.topics if getattr(t, 'title', None)}
     except Exception as e:
         print(f"  (couldn't list topics: {type(e).__name__}: {str(e)[:80]})"); return {}
