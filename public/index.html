@@ -1328,17 +1328,22 @@ async function copy(text) {
   catch { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
     let ok = false; try { ok = document.execCommand("copy"); } catch {} ta.remove(); return ok; }
 }
-async function requestRemoval(link) {
-  if (!CONFIG.SUPABASE_URL || S.be?.demo) return { ok: true, hidden: 0, seller: "demo" };
-  const r = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/optout`, { method: "POST", headers: { "content-type": "application/json", apikey: CONFIG.SUPABASE_ANON_KEY || "" }, body: JSON.stringify({ link }) });
+async function requestRemoval(link, verify = false) {
+  if (!CONFIG.SUPABASE_URL || S.be?.demo) return verify ? { ok: true, step: "done", hidden: 0, seller: "demo" } : { ok: true, step: "verify", seller: "demo", code: "JM-DEMO01", listings: 0 };
+  const r = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/optout`, { method: "POST", headers: { "content-type": "application/json", apikey: CONFIG.SUPABASE_ANON_KEY || "" }, body: JSON.stringify({ link, verify }) });
   const j = await r.json().catch(() => ({})); if (!r.ok && !j.error) throw new Error("Couldn't send that - try again"); if (j.error) throw new Error(j.error); return j;
 }
 function removalDialog(prefill = "") {
-  const b = modal("Remove my Carousell listings", `<p class="small" style="margin-top:0">We list Carousell cards so buyers can find them in one place, with a link back to you. If you'd rather not be here, paste your Carousell listing link or username. We'll take down everything of yours straight away and won't list you again.</p>
-    <input id="rmLink" class="in" placeholder="carousell.sg/p/... or your username" value="${esc(prefill)}" style="width:100%"><div class="mt"><button class="btn pri" id="rmGo">Remove my listings</button></div><p class="small" id="rmMsg" style="margin-bottom:0"></p>`);
-  $("#rmGo", b).onclick = async () => { const v = $("#rmLink", b).value.trim(); if (!v) return; $("#rmGo", b).disabled = true; $("#rmMsg", b).textContent = "Removing...";
-    try { const j = await requestRemoval(v); $("#rmMsg", b).textContent = `Done - ${j.hidden ? `${j.hidden} listing${j.hidden === 1 ? "" : "s"} taken down and ` : ""}@${j.seller} won't be listed again.`; }
-    catch (e) { $("#rmMsg", b).textContent = e.message; $("#rmGo", b).disabled = false; } };
+  const b = modal("Remove my Carousell listings", `<p class="small" style="margin-top:0">We list Carousell cards so buyers can find them in one place, with a link back to you. To make sure only the real seller can take them down, we ask you to add a short code to your Carousell profile or one of your listings.</p>
+    <input id="rmLink" class="in" placeholder="carousell.sg/p/... or your username" value="${esc(prefill)}" style="width:100%"><div class="mt"><button class="btn pri" id="rmGo">Next</button></div><p class="small" id="rmMsg" style="margin-bottom:0"></p>`);
+  const msg = t => { $("#rmMsg", b).innerHTML = t; };
+  let step = 1;
+  $("#rmGo", b).onclick = async () => { const v = $("#rmLink", b).value.trim(); if (!v) return; $("#rmGo", b).disabled = true; msg(step === 1 ? "Checking..." : "Looking for your code...");
+    try { const j = await requestRemoval(v, step === 2); $("#rmGo", b).disabled = false;
+      if (j.step === "verify") { step = 2; $("#rmGo", b).textContent = "I've added it - check now";
+        msg(`${j.error ? `<b>${esc(j.error)}</b><br>` : ""}1. Copy this code: <b style="font-size:16px;user-select:all">${esc(j.code)}</b><br>2. Paste it into your Carousell <b>bio</b>, or the <b>description of one of your listings</b>, and save.<br>3. Tap the button. We'll remove ${j.listings ? `your ${j.listings} listing${j.listings === 1 ? "" : "s"}` : "your listings"} straight away and you can delete the code afterwards.`); }
+      else { $("#rmGo", b).style.display = "none"; msg(`Done - ${j.hidden ? `${j.hidden} listing${j.hidden === 1 ? "" : "s"} taken down and ` : ""}@${esc(j.seller)} won't be listed again.`); } }
+    catch (e) { msg(esc(e.message)); $("#rmGo", b).disabled = false; } };
 }
 function modal(title, html) { $("#mTitle").textContent = title; $("#mBody").innerHTML = html; const d = $("#modal"); if (!d.open) d.showModal(); return $("#mBody"); }
 $("#mClose").onclick = () => $("#modal").close();

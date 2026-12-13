@@ -1,7 +1,7 @@
 // Carousell scout: searches Carousell for Pokémon single cards, reads each new listing with the same reader the Sell form uses
 // (cardread), and lists only the ones it is sure about under the "Carousell listings" account, with a Claim on Carousell link.
 // Also checks that listings it brought over are still up (a 404/410 marks them sold).
-// Sure = a single card (not graded, not a bundle), >= 90% confident, found in the card database by name + number, has a price and photos.
+// Sure = a single card (not graded, not a bundle), >= 75% confident, found in the card database by name + number, has a price and photos.
 // Caps: cardread allows 30 reads and 30 listings a day per account, so the scout can never flood the site.
 // Sellers who asked to be removed (carousell_optout) are never listed again.
 // Auth: x-run-token (pg_cron) or x-hook-secret. ?dry=1 searches and filters only.
@@ -13,7 +13,7 @@ const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { a
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 const UA = "Mozilla/5.0 (compatible; JankMarketSG scout; +https://janksmarket.sg)";
 const QUERIES = ["pokemon tcg single", "pokemon card", "japanese pokemon card", "pokemon holo rare card"];
-const PER_RUN = 8, MIN_CONF = 0.9, STANDARD = ["H", "I", "J"], MAX_PRICE = 2000;
+const PER_RUN = 8, MIN_CONF = 0.75, STANDARD = ["H", "I", "J"], MAX_PRICE = 2000;
 // titles that aren't one raw single card
 const NOT_SINGLE = /\b(wtb|want to buy|wanted|buyback|buying|bulk|lots?|bundles?|booster|packs?|boxe?s?|etb|tins?|sealed|decks?|sleeves?|binders?|toploaders?|playmats?|dice|plush|figures?|psa|bgs|cgc|slabs?|graded|albums?|mystery|random|proxy|proxies|custom|fake|replica|orica|digimon|yu-?gi-?oh|one piece|lorcana|mtg|magic the gathering|dragon ball|collection|set of|cards? set|full set|complete set|\d+\s?(pcs|pieces|cards))\b/i;
 
