@@ -17,7 +17,7 @@ for _k in ("TG_API_ID", "TG_API_HASH", "TG_SESSION", "TG_GROUPS"):
     if not os.environ.get(_k, "").strip(): sys.exit(f"{_k} is not set")
 if not os.environ["TG_API_ID"].strip().isdigit(): sys.exit("TG_API_ID must be the number from my.telegram.org (digits only) - check the secrets weren't entered in the wrong boxes")
 GROUPS = [int(x) for x in os.environ["TG_GROUPS"].replace("\n", ",").split(",") if x.strip()]
-LOOKBACK = timedelta(hours=int(os.environ.get("LOOKBACK_HOURS", "72")))   # only posts this recent are looked at
+LOOKBACK = timedelta(hours=int(os.environ.get("LOOKBACK_HOURS", "24")))   # only posts this recent are looked at
 DEAD_AFTER = timedelta(days=14)                                         # a group with nothing newer than this is skipped
 MAX_POSTS = int(os.environ.get("MAX_POSTS", "60"))                      # AI reads per run (cost cap)
 PER_GROUP = int(os.environ.get("PER_GROUP", "12"))                      # so one busy group can't use up the whole run
@@ -34,8 +34,8 @@ def call(body, timeout=170):
 
 def shrink(raw):
     im = Image.open(io.BytesIO(raw)).convert("RGB")
-    im.thumbnail((1600, 1600))
-    out = io.BytesIO(); im.save(out, "JPEG", quality=85)
+    im.thumbnail((1280, 1280))
+    out = io.BytesIO(); im.save(out, "JPEG", quality=80)
     return base64.b64encode(out.getvalue()).decode()
 
 def topic_of(m):
