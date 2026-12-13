@@ -11,6 +11,10 @@ from PIL import Image
 
 SB = os.environ.get("SUPABASE_URL", "https://zxbnbssnxctzyghhwjxx.supabase.co").rstrip("/")
 TOKEN = os.environ["INGEST_TOKEN"]
+# fail with a plain message that never echoes a secret's value (run logs of a public repo are public)
+for _k in ("TG_API_ID", "TG_API_HASH", "TG_SESSION", "TG_GROUPS"):
+    if not os.environ.get(_k, "").strip(): sys.exit(f"{_k} is not set")
+if not os.environ["TG_API_ID"].strip().isdigit(): sys.exit("TG_API_ID must be the number from my.telegram.org (digits only) - check the secrets weren't entered in the wrong boxes")
 GROUPS = [int(x) for x in os.environ["TG_GROUPS"].replace("\n", ",").split(",") if x.strip()]
 LOOKBACK = timedelta(hours=int(os.environ.get("LOOKBACK_HOURS", "72")))   # only posts this recent are looked at
 DEAD_AFTER = timedelta(days=14)                                         # a group with nothing newer than this is skipped
