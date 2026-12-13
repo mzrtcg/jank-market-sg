@@ -34,11 +34,11 @@ const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards o
   required: ["visible_cards", "is_sale", "cards"] } };
 const PROMPT = "These photos are from a Singapore Pokemon TCG buy/sell chat. Sellers often post one photo with several cards and a price written next to or on each card, and cross the price out (or write SOLD) once a card is bought. List each single card offered for sale with its price. Mark crossed-out / sold cards as crossed_out. Prices are in Singapore dollars. Only list a card you can actually see in the photo: never add cards from memory, from the caption alone, or because a set usually has them. Don't guess unreadable cards: leave them out. Ignore sleeves, hands and backgrounds. Answer by calling report_post.";
 
-async function readPost(images: string[], caption: string, model: string) {
+async function readPost(images: string[], caption: string, model: string, lessons = "") {
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model, max_tokens: 3500, tools: [TOOL], tool_choice: /haiku/i.test(model) ? { type: "tool", name: TOOL.name } : { type: "auto" }, messages: [{ role: "user", content: [
       ...images.slice(0, 4).map(d => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: d } })),
-      { type: "text", text: `${PROMPT}\nCaption: ${caption.slice(0, 800) || "(none)"}` }] }] }), signal: AbortSignal.timeout(100000) });
+      { type: "text", text: `${PROMPT}${lessons}\nCaption: ${caption.slice(0, 800) || "(none)"}` }] }] }), signal: AbortSignal.timeout(100000) });
   const j = await r.json(); if (!r.ok) throw new Error(j?.error?.message || `AI ${r.status}`);
   const use = (j.content || []).find((c: { type: string }) => c.type === "tool_use");
   if (!use?.input) throw new Error("AI gave no reading");
@@ -120,7 +120,10 @@ async function handlePost(p: Record<string, any>) {
     if (spent >= budget) return { verdict: `monthly AI budget reached (US$${spent.toFixed(2)})`, budget: true };
   }
   if (!p.dry && !p.recheck) { const g = await gate(images, String(p.caption || "")); use.gate_tok = g.tok; if (!g.ok) return done("not a sale post (quick check)"); }
-  const ai = await readPost(images, String(p.caption || ""), model);
+  // what the admin said about earlier listings they reviewed (review_feedback): a few recent corrections go into the prompt
+  const { data: fb } = await admin.from("review_feedback").select("verdict,card_name,price,reason").eq("source", "tgphoto").not("reason", "is", null).order("at", { ascending: false }).limit(10);
+  const lessons = fb?.length ? `\nCorrections from the site admin about earlier posts (apply them): ${fb.map(f => `${f.verdict === "approve" ? "accepted" : "rejected"} ${clean(f.card_name, 40)} S$${f.price}: ${clean(f.reason, 160)}`).join("; ")}.` : "";
+  const ai = await readPost(images, String(p.caption || ""), model, lessons);
   use = { ...use, model, in_tok: ai.usage.in, out_tok: ai.usage.out };
   if (p.dry) return { model, usage: ai.usage, is_sale: ai.is_sale, visible_cards: ai.visible_cards, cards: (ai.cards || []).map(c => `p${c.photo} ${c.slab} | ${c.where} | ${c.card_name} ${c.number || ""} | $${c.price} | ${c.crossed_out ? "CROSSED" : "ok"} | ${c.confidence}`) };
   if (p.recheck) {   // the seller edited the post: any card of ours that now shows crossed out / SOLD at the same price is marked sold

@@ -1588,7 +1588,9 @@ function SupabaseBackend(sb) {
         sb.from("profiles").select("id, display_name, bio, avatar_url, avatar_review").eq("avatar_review", "pending").limit(100)]);
       if (a.error) throw a.error; if (b.error) throw b.error; return { listings: a.data, avatars: b.data };
     },
-    async reviewListing(id, verdict) {
+    async reviewListing(id, verdict, reason) {
+      try { const { data: l } = await sb.from("listings").select("card_name, price, source, source_name, review_reason").eq("id", id).maybeSingle();
+        if (l) await sb.from("review_feedback").insert({ listing_id: id, source: l.source, source_name: l.source_name, card_name: l.card_name, price: l.price, ai_reason: l.review_reason, verdict, reason: (reason || "").trim().slice(0, 300) || null }); } catch {}
       if (verdict === "remove") { const { error } = await sb.from("listings").delete().eq("id", id); if (error) throw error; }
       else { const ok = verdict === "approve"; const { error } = await sb.from("listings").update(ok ? { review_state: "ok", review_reason: null, mod_hold: false, mod_note: null } : { review_state: "held", mod_hold: true, mod_note: "Paused by a moderator." }).eq("id", id); if (error) throw error; }
       await sb.from("agent_log").insert({ actor: "admin", kind: "listing", listing_id: id, action: verdict, summary: "Admin review" });
@@ -2202,7 +2204,7 @@ async function viewAdmin() {
         <div style="flex:1"><b>${esc(l.card_name)}</b> <span class="small">${esc(l.set_code || l.set_name || "")} ${esc(l.card_number || "")} · ${sgd(l.price)} · by ${esc(l.profiles?.display_name || "?")}</span>
         <div class="mt"><span class="chip ${l.review_state === "held" ? "bad" : "warn"}">${esc(l.review_state)}</span> <span class="small">${esc(l.review_reason || "")}</span></div>
         ${l.notes ? `<div class="small mt">Notes: ${esc(l.notes)}</div>` : ""}
-        <div class="cbtns mt"><button class="btn sm" data-rv="approve" data-id="${esc(l.id)}">Looks fine</button>${l.review_state !== "held" ? `<button class="btn sm" data-rv="hold" data-id="${esc(l.id)}">Pause</button>` : ""}<button class="btn sm" data-rv="remove" data-id="${esc(l.id)}">Delete</button>
+        <input class="rvwhy" maxlength="300" placeholder="Why? (optional - the agent learns from it)" aria-label="Reason" style="width:100%;margin-top:8px;font-size:13px"><div class="cbtns mt"><button class="btn sm" data-rv="approve" data-id="${esc(l.id)}">Looks fine</button>${l.review_state !== "held" ? `<button class="btn sm" data-rv="hold" data-id="${esc(l.id)}">Pause</button>` : ""}<button class="btn sm" data-rv="remove" data-id="${esc(l.id)}">Delete</button>
         <button class="btn sm ghost" data-mute="${esc(l.seller_id)}" data-name="${esc(l.profiles?.display_name || "")}">Mute seller…</button></div></div></div>`).join("")}
       ${chk.avatars.length ? `<h2>New profile photos</h2><div class="grid">${chk.avatars.map(p => `<div class="panel modrow" data-aid="${esc(p.id)}" style="text-align:center">${avatar(p, true)}<div class="mt"><b>${esc(p.display_name)}</b></div>${p.bio ? `<div class="small">${esc(p.bio)}</div>` : ""}
         <div class="cbtns mt" style="justify-content:center"><button class="btn sm" data-av="1" data-id="${esc(p.id)}">OK</button><button class="btn sm" data-av="0" data-id="${esc(p.id)}">Remove</button></div></div>`).join("")}</div>` : ""}`
@@ -2250,7 +2252,7 @@ async function viewAdmin() {
       m.closest("dialog")?.classList.add("bigdlg"); $("#modal").addEventListener("close", () => $("#modal").classList.remove("bigdlg"), { once: true }); });
     const gone = el => { if (!el) return; el.classList.add("gone"); setTimeout(() => { el.remove(); if (!body.querySelector(".modrow, [data-rid]")) { $("#bulkbar")?.remove(); body.insertAdjacentHTML("beforeend", `<div class="empty">All done 🎉</div>`); } }, 220); };
     body.querySelectorAll("[data-rv]").forEach(b => b.onclick = async () => { if (b.dataset.rv === "remove" && !(await ask("Delete this listing for good?", "Delete"))) return;
-      b.disabled = true; try { await S.be.reviewListing(+b.dataset.id, b.dataset.rv); toast("Done - logged", 1500); gone(b.closest(".modrow")); } catch (e) { b.disabled = false; toast(e.message); } });
+      b.disabled = true; try { await S.be.reviewListing(+b.dataset.id, b.dataset.rv, b.closest(".modrow")?.querySelector(".rvwhy")?.value); toast("Done - logged", 1500); gone(b.closest(".modrow")); } catch (e) { b.disabled = false; toast(e.message); } });
     body.querySelectorAll("[data-av]").forEach(b => b.onclick = async () => { b.disabled = true; try { await S.be.reviewAvatar(b.dataset.id, b.dataset.av === "1"); toast("Done - logged", 1500); gone(b.closest(".modrow")); } catch (e) { b.disabled = false; toast(e.message); } });
     // bulk actions on "To check"
     const bkSync = () => { const n = body.querySelectorAll(".bk:checked").length, t = $("#bkN"); if (!t) return; t.textContent = `${n} selected`;
