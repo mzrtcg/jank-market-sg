@@ -1,0 +1,42 @@
+// Telegram groups: a seller posts a link to their Google Sheets price list ("janks and playables sheet").
+// The reader (tools/tg_reader.py) sends every sheet link it sees in the last day; each sheet is announced to the admin once on the Telegram bot,
+// so the admin can check it and give the go-ahead to import it (the sheet importer is run on request, never automatically).
+// Auth: x-run-token or x-hook-secret. Body: {sheets:[{id,url,user,chat_title,msg_id,text}]}. Already-imported sheets and ones announced before are skipped.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
+const IMPORTED = ["18KgXXwbippPR0gjzVF7V5d1lMfTFuq5ZHsABIMDRefQ"];   // sheets already imported (@Josefuteo)
+const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+
+async function authed(req: Request) {
+  const tok = req.headers.get("x-run-token"), sec = req.headers.get("x-hook-secret");
+  if (tok) { const { data } = await admin.rpc("check_run_token", { t: tok }); if (data === true) return true; }
+  if (sec) { const { data } = await admin.rpc("agent_hook_ok", { s: sec }); if (data === true) return true; }
+  return false;
+}
+async function ping(text: string) {
+  const t = Deno.env.get("TG_BOT_TOKEN"), chat = Deno.env.get("TG_ADMIN_CHAT"); if (!t || !chat) return;
+  await fetch(`https://api.telegram.org/bot${t}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }), signal: AbortSignal.timeout(8000) }).catch(() => {});
+}
+
+Deno.serve(async (req) => {
+  if (!(await authed(req))) return json({ error: "no" }, 401);
+  const b = await req.json().catch(() => ({}));
+  const out = { new: 0, skipped: 0 };
+  for (const x of (Array.isArray(b.sheets) ? b.sheets : []).slice(0, 20)) {
+    const id = String(x.id || "").replace(/[^A-Za-z0-9_-]/g, "");
+    if (id.length < 20 || IMPORTED.includes(id)) { out.skipped++; continue; }
+    const key = `sheet_seen_${id}`;
+    const { data: had } = await admin.from("import_settings").select("key").eq("key", key).maybeSingle();
+    if (had) { out.skipped++; continue; }
+    await admin.from("import_settings").upsert({ key, value: `https://docs.google.com/spreadsheets/d/${id}` });
+    const who = /^[A-Za-z0-9_]{4,32}$/.test(String(x.user || "")) ? `@${x.user}` : "someone";
+    await ping(`📄 Price-list sheet spotted\n${who} posted a Google Sheet in "${clean(x.chat_title, 60)}":\nhttps://docs.google.com/spreadsheets/d/${id}\n\n"${clean(x.text, 280)}"\n\nTake a look; if it's one you want, tell Claude to import it.`);
+    await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "sheet_spotted", summary: `Sheet link from ${who} in "${clean(x.chat_title, 60)}": waiting for your go-ahead to import.` });
+    out.new++;
+  }
+  return json(out);
+});

@@ -3,7 +3,7 @@ tgphoto edge function, which reads the photo with AI and lists the cards (see su
 Runs on GitHub Actions every few hours (.github/workflows/tg-reader.yml). Needs these secrets/variables:
   TG_API_ID, TG_API_HASH, TG_SESSION (secrets), INGEST_TOKEN (secret), TG_GROUPS (variable: comma-separated group ids).
 It only reads. It never posts, joins, reacts or marks anything as read."""
-import asyncio, base64, io, json, os, sys, time, urllib.request
+import re, asyncio, base64, io, json, os, sys, time, urllib.request
 from datetime import datetime, timedelta, timezone
 from telethon import TelegramClient
 from telethon.sessions import StringSession
@@ -60,6 +60,7 @@ async def main():
     stats = dict(groups=0, new=0, listed=0, errors=0)
     async with TelegramClient(StringSession(os.environ["TG_SESSION"]), int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"]) as tg:
         await tg.get_dialogs()          # fills the cache so group ids resolve
+        sheets = {}
         posts = []                      # (date, chat_id, title, msg_id, username, caption, [messages])
         for gid in GROUPS:
             try:
@@ -70,6 +71,13 @@ async def main():
             except Exception as e:
                 print(f"skip {gid}: {e}"); stats["errors"] += 1; continue
             tops = await topics_of(tg, ent)
+            if not DISCOVER:   # price-list sheets: any message in the last day that links a Google Sheet is announced to the admin once
+                for m in msgs:
+                    if m.date < datetime.now(timezone.utc) - timedelta(hours=24) or not m.message: continue
+                    for sid in set(re.findall(r"docs\.google\.com/spreadsheets/d/([A-Za-z0-9_-]{20,})", m.message)):
+                        try: u = getattr(await m.get_sender(), "username", None)
+                        except Exception: u = None
+                        sheets[sid] = {"id": sid, "user": u or "", "chat_title": title, "msg_id": m.id, "text": m.message}
             if DISCOVER:
                 kind = "forum" if tops else "channel" if broadcast else "group"
                 newest = msgs[0].date.strftime("%Y-%m-%d") if msgs else "none"
@@ -100,6 +108,12 @@ async def main():
                 cap = next((m.message for m in ms if m.message), "")
                 posts.append((first.date, gid, title, first.id, user, cap, ms))
         if DISCOVER: return
+        if sheets:
+            try:
+                req = urllib.request.Request(f"{SB}/functions/v1/tgsheet", data=json.dumps({"sheets": list(sheets.values())}).encode(), method="POST",
+                                             headers={"content-type": "application/json", "x-run-token": TOKEN})
+                with urllib.request.urlopen(req, timeout=60) as r: print("sheet links:", json.loads(r.read()))
+            except Exception as e: print(f"(sheet links skipped: {type(e).__name__})")
         posts.sort(key=lambda p: p[0], reverse=True)
         fresh = call({"check": [{"c": p[1], "m": p[3]} for p in posts]})["fresh"] if posts else []
         want = {(f["c"], f["m"]) for f in fresh}
