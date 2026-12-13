@@ -4,11 +4,11 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 const BASE = "https://janksmarket.sg/";
 const PAGES = {
-  sets: ["Pokémon TCG master set tracker - Jank Market SG", "Track your Pokémon TCG master sets - English, Japanese and Chinese - including holos and reverse holos, and see which missing cards players in Singapore are selling."],
-  sell: ["Sell your Pokémon cards in Singapore - Jank Market SG", "List your Pokémon TCG cards for free in Singapore. Search English, Japanese and Chinese cards, add photos, and buyers message you directly."],
-  deck: ["Find cards for your Pokémon TCG deck in Singapore - Jank Market SG", "Paste a decklist and see which local players in Singapore have the cards you need."],
-  about: ["About Jank Market SG - free Pokémon TCG marketplace in Singapore", "How Jank Market SG works: free listings, no fees, buyers and sellers deal directly. Safety tips and privacy."],
-  feedback: ["Feedback - Jank Market SG", "Report a bug or suggest an idea for Jank Market SG."],
+  sets: ["Pokémon TCG master set tracker - Janks Market SG", "Track your Pokémon TCG master sets - English, Japanese and Chinese - including holos and reverse holos, and see which missing cards players in Singapore are selling."],
+  sell: ["Sell your Pokémon cards in Singapore - Janks Market SG", "List your Pokémon TCG cards for free in Singapore. Search English, Japanese and Chinese cards, add photos, and buyers message you directly."],
+  deck: ["Find cards for your Pokémon TCG deck in Singapore - Janks Market SG", "Paste a decklist and see which local players in Singapore have the cards you need."],
+  about: ["About Janks Market SG - free Pokémon TCG marketplace in Singapore", "How Janks Market SG works: free listings, no fees, buyers and sellers deal directly. Safety tips and privacy."],
+  feedback: ["Feedback - Janks Market SG", "Report a bug or suggest an idea for Janks Market SG."],
 };
 const html = readFileSync("public/index.html", "utf8");
 const esc = s => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");

@@ -1,4 +1,4 @@
-# Jank Market SG
+# Janks Market SG
 
 An open-source marketplace for Pokémon TCG cards in Singapore.
 
