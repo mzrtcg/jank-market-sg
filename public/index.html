@@ -1912,7 +1912,7 @@ async function boot() {
   if (!/Jank Market SG/.test(document.title)) document.title = CONFIG.SITE_NAME;   // keep the SEO title from the page head
   const parts = CONFIG.SITE_NAME.split(" ");
   $("#brand").innerHTML = parts.length > 1 ? `${esc(parts.slice(0, -1).join(" "))} <span>${esc(parts.at(-1))}</span>` : esc(CONFIG.SITE_NAME);
-  $("#foot").innerHTML = `<div class="flinks"><a href="#feedback">Report a bug / feedback</a><a href="#" id="footRm">Remove my Carousell listings</a>${CONFIG.REPO_URL ? `<a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}<span id="footDon" style="display:contents"></span></div>
+  $("#foot").innerHTML = `<div class="flinks"><a href="#feedback">Report a bug / feedback</a><a href="#" id="footRm">Remove my Carousell listings</a><a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Remove my Telegram listings</a>${CONFIG.REPO_URL ? `<a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}<span id="footDon" style="display:contents"></span></div>
     <p class="fdisc">Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data from pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector.</p>`;
   $("#footRm").onclick = e => { e.preventDefault(); removalDialog(); };
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
@@ -2764,6 +2764,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
       ${l.notes ? `<p class="small qvnotes">${esc(l.notes)}</p>` : ""}
       ${(l.meet_lines || []).length || l.meet_spots ? `<div class="meet small qvmeet"><b>Meetup</b> ${lineBadges(l.meet_lines)}${l.meet_spots ? ` <span>${esc(l.meet_spots)}</span>` : ""}</div>` : ""}
       ${l.carousell_url ? `<a class="btn sm qvcarou" href="${esc(l.carousell_url)}" target="_blank" rel="noopener nofollow">🛍 Also on Carousell ↗</a><p class="small qvhint">Buy there if you'd like Carousell Protection.</p>` : ""}
+      ${l.source === "tgphoto" ? `<div class="qvoffer"><span class="small">Posted in a Singapore Telegram group by <b>${esc(l.source_name || "")}</b> - we mirror it here and it expires after a week. Are you the seller? <a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Message our bot /remove</a> to take it down.</span></div>` : ""}
       ${isExt(l) ? `<div class="qvoffer"><span class="small">Listed on <b>${esc(srcLabel(l))}</b>${l.source_name ? ` by <b>${esc(l.source_name)}</b>` : ""}. Claim it or message the seller there.${l.source === "carousell" ? ` <a href="#" data-rm="1">Are you the seller? Request removal</a>` : ""}</span>${l.claim_state === "pending" ? `<span class="small imclaim" style="display:block">⏳ Someone already commented Claim - you may be next in line if it falls through.</span>` : ""}</div>${claimBtn(l, "btn pri qvadd")}`
         : l.seller_id === S.user?.id ? "" : `<button class="btn pri qvadd" id="qvAdd">🧺 Add to basket</button><p class="small qvhint">Gather cards, then message each seller in one go. No payment on the site.</p>`}
       ${isExt(l) ? "" : own ? `<div class="qvoffer qvmine"><span>This is your listing - offers people make on it show up under <a href="#offers">Offers</a></span></div>`
@@ -4094,6 +4095,7 @@ function viewAbout() {
     "Your email is only used to log you in. It is never shown.",
     "Your display name, area, delivery notes and the contacts you choose (Telegram, Carousell, WhatsApp) are public so buyers can reach you. Edit them, or delete your listings, any time from My listings.",
     "Delete your account and everything you listed from My profile, under <b>Delete account</b>.",
+    "Cards posted in Singapore Telegram groups, and Carousell listings, may be mirrored here with a link back to the seller. Sellers can remove theirs any time: Telegram posters message <a href=\"https://t.me/jnksmrkt_bot?start=remove\" target=\"_blank\" rel=\"noopener\">our bot</a> /remove, Carousell sellers use the footer link.",
     "Visits are counted with GoatCounter: which pages are opened and roughly where visitors come from. No cookies, nothing that identifies you."])}
     <div class="alinks"><a class="btn sm" href="#profile">My profile</a><a class="btn sm" href="https://www.goatcounter.com" target="_blank" rel="noopener">About GoatCounter ↗</a></div></div>
   <div class="panel apanel"><div class="eyebrow">Ideas</div><h2>Something annoying, or missing?</h2><p>Tell us what you'd like the site to do. Every message is read.</p>
