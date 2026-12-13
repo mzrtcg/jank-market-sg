@@ -21,6 +21,7 @@ const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards o
     set_hint: { type: "string", description: "set name or code if printed or you recognise it; else empty" },
     lang: { type: "string", enum: ["EN", "JP", "CN", "KR", "OTHER"] },
     variant: { type: "string", description: "Normal, Holo, Reverse Holo, or empty" },
+    graded: { type: "string", description: "the grade if the card is in a graded slab, e.g. 'PSA 10'; empty otherwise" },
     condition: { type: "string", enum: ["NM", "LP", "MP", "HP", "DMG", ""], description: "only if the seller states it (caption or label); else empty" },
     price: { type: "number", description: "the price in S$ written on or next to THIS card, or the shared price the caption gives (e.g. 'all $2'). 0 if none." },
     crossed_out: { type: "boolean", description: "true if this card's price or the card itself is struck through, crossed out, circled as sold, or marked SOLD" },
@@ -90,9 +91,10 @@ async function handlePost(p: Record<string, any>) {
   if (!images.length) return done("no photo");
   const ai = await readPost(images, String(p.caption || ""));
   if (!ai.is_sale) return done("not a sale post");
-  const sold = ai.cards.filter(c => c.crossed_out).length;
-  const keep = ai.cards.filter(c => !c.crossed_out && +c.price > 0 && +c.price <= MAX_PRICE && +c.confidence >= MIN_CONF && clean(c.card_name, 120)).slice(0, MAX_CARDS);
-  const unsure = ai.cards.length - sold - keep.length;
+  const cards = Array.isArray(ai.cards) ? ai.cards : [];
+  const sold = cards.filter(c => c.crossed_out).length;
+  const keep = cards.filter(c => !c.crossed_out && +c.price > 0 && +c.price <= MAX_PRICE && +c.confidence >= MIN_CONF && clean(c.card_name, 120)).slice(0, MAX_CARDS);
+  const unsure = cards.length - sold - keep.length;
   if (!keep.length) return done(`0 listed (${sold} sold, ${unsure} unsure)`);
   // photos: copy the post's photos to our storage once
   const photos: string[] = [];
@@ -115,7 +117,7 @@ async function handlePost(p: Record<string, any>) {
       card_number: clean(m?.number || c.number, 16) || null, ext_card_id: m ? clean(m.id, 40) : null, lang: ["EN", "JP", "CN", "KR", "OTHER"].includes(String(c.lang)) ? c.lang : "EN",
       condition: cond, variant: clean(c.variant || "Normal", 30) || "Normal", price: +c.price, qty: 1, supertype: ["Pokémon", "Trainer", "Energy"].includes(String(m?.supertype)) ? m.supertype : null,
       regulation_mark: /^[A-Z]$/.test(reg) ? reg : null, playable: STANDARD.includes(reg), image_url: m?.images?.small || photos[0], photos,
-      notes: `${cond === "UNK" ? "Condition not stated by the seller · " : ""}From a Telegram group post, price as written on the photo · message @${user} to buy`.slice(0, 300),
+      notes: `${clean(c.graded, 20) ? `Graded: ${clean(c.graded, 20)} · ` : ""}${cond === "UNK" ? "Condition not stated by the seller · " : ""}From a Telegram group post, price as written on the photo · message @${user} to buy`.slice(0, 300),
       source: "tgphoto", source_url: null, source_name: `@${user}`, expires_at: new Date(Date.now() + DAYS * 864e5).toISOString() });
   }
   if (!rows.length) return done("0 new (already listed)");
