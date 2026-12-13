@@ -374,7 +374,8 @@ input[type=text],input[type=email],input[type=number],input[type=search],select,
 .lcard .seller .chev{margin-left:auto;color:var(--mut);font-weight:700;flex:none}
 .lcard .adminbar{margin-top:0}
 .lcard .actions .btn.pri{border-radius:10px}
-.lcard .actions [data-report]{flex:0 0 36px;border-color:transparent;background:transparent;color:var(--mut)}
+.lcard .actions .btn{min-width:0}
+.lcard .actions [data-report]{flex:0 0 36px;margin-left:auto;border-color:transparent;background:transparent;color:var(--mut)}
 .lcard .actions [data-report]:hover{color:var(--bad)}
 .lcard.added{border-color:var(--acc)}
 .sk{border-radius:16px;background:var(--card);border:1px solid var(--line);overflow:hidden}
@@ -488,7 +489,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .tog{display:inline-flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}
 .tog input{width:18px;height:18px;accent-color:var(--acc)}
 .lcard .actions{gap:5px}
-.lcard .actions .btn{white-space:nowrap}
+.lcard .actions .btn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lcard .actions [data-offer]{flex:0 0 auto;padding-left:9px;padding-right:9px}
 .lcard .actions [data-report]{flex:0 0 28px!important;padding-left:0;padding-right:0}
 .oprice{margin:6px 0 2px}
@@ -2763,7 +2764,7 @@ const LENS = `<img class="lens" alt="" aria-hidden="true" src="data:image/png;ba
 const SOURCES = { telegram: { label: "Telegram", icon: "✈" }, sheet: { label: "Telegram", icon: "✈" }, tgphoto: { label: "Telegram", icon: "✈" }, carousell: { label: "Carousell", icon: "🛍" }, tiktok: { label: "TikTok Shop", icon: "♪" }, facebook: { label: "Facebook", icon: "f" }, instagram: { label: "Instagram", icon: "◎" } };
 const isExt = l => !!l && !!l.source && l.source !== "site" && !!l.source_url;
 const srcLabel = l => SOURCES[l.source]?.label || (l.source ? l.source[0].toUpperCase() + l.source.slice(1) : "");
-const claimBtn = (l, cls = "btn sm pri") => `<a class="${cls} claimb" href="${esc(l.source_url)}" target="_blank" rel="noopener" title="This listing lives on ${esc(srcLabel(l))}${l.source_name ? ` (${esc(l.source_name)})` : ""} - claim or message the seller there">Claim on ${esc(srcLabel(l))} ↗</a>`;   // listings drawn on screen, for the gallery
+const claimBtn = (l, cls = "btn sm pri", short = false) => `<a class="${cls} claimb" href="${esc(l.source_url)}" target="_blank" rel="noopener" title="This listing lives on ${esc(srcLabel(l))}${l.source_name ? ` (${esc(l.source_name)})` : ""} - claim or message the seller there">${short ? "Claim" : `Claim on ${esc(srcLabel(l))}`} ↗</a>`;   // listings drawn on screen, for the gallery
 const photosOf = l => [...new Set([...(l.photos || []), l.image_url].filter(Boolean))];
 function galBadge(l) {
   LSEEN.set(String(l.id), l); const n = photosOf(l).length, src = isExt(l) || ["sheet", "tgphoto"].includes(l.source) ? `<span class="srcb s-${esc(l.source)}" title="Listed on ${esc(srcLabel(l))}${l.source_name ? ` by ${esc(l.source_name)}` : ""}">${SOURCES[l.source]?.icon || "↗"} ${esc(srcLabel(l))}</span>${l.claim_state === "pending" ? `<span class="srcb s-claim" title="Someone commented Claim on ${esc(srcLabel(l))} - the seller hasn't confirmed yet">⏳ Claim pending</span>` : ""}` : "";
@@ -3055,7 +3056,7 @@ function cardVariant(l, showSeller, style) {
   const adm = S.isAdmin ? `<div class="admo"><button data-adm="hold" data-id="${id}" title="Pause listing (admin)" aria-label="Pause listing">⏸</button><button data-adm="remove" data-id="${id}" title="Delete listing (admin)" aria-label="Delete listing">✕</button></div>` : "";
   const std = l.playable ? `<span class="chip std" title="Standard-legal">STD</span>` : "";
   const sellerA = cls => showSeller ? `<a class="${cls}" href="#seller-${encodeURIComponent(l.seller_id)}">${avatar(p)}<span>${esc(p.display_name || "Seller")}</span></a>` : "";
-  const btns = (a = "+ Add", o = "Offer") => isExt(l) ? `${claimBtn(l)}<button class="btn sm ghost" data-report="${id}" title="Report listing" aria-label="Report listing">⚑</button>`
+  const btns = (a = "+ Add", o = "Offer") => isExt(l) ? `${claimBtn(l, "btn sm pri", true)}<button class="btn sm ghost" data-report="${id}" title="Report listing" aria-label="Report listing">⚑</button>`
     : `<button class="btn sm pri" data-add="${id}">${a}</button>${own || ["sheet", "tgphoto"].includes(l.source) ? "" : `<button class="btn sm" data-offer="${id}">${o}</button>`}<button class="btn sm ghost" data-report="${id}" title="Report listing" aria-label="Report listing">⚑</button>`;
   const head = `<article class="lcard v v-${style}" data-lid="${id}" data-own="${own ? 1 : ""}">`;
   if (style === "market") return `${head}
@@ -3128,7 +3129,7 @@ function listingCardClassic(l, { showSeller = true } = {}) {
       ${l.notes ? `<div class="note" title="${esc(l.notes)}">${esc(l.notes)}</div>` : ""}
       <div class="foot">
       ${showSeller ? `<a class="seller" href="#seller-${encodeURIComponent(l.seller_id)}" title="View ${esc(p.display_name || "seller")}'s profile">${avatar(p)}<span class="sn">${esc(p.display_name || "Seller")}</span>${(p.mrt_lines || []).length ? `<span class="dots">${(p.mrt_lines || []).map(c => `<i style="--lc:${(MRT_LINES.find(x => x[0] === c) || [])[2]}" title="${c} line"></i>`).join("")}</span>` : ""}<span class="sa">${esc(p.area || "")}</span><span class="chev" aria-hidden="true">›</span></a>` : ""}
-      <div class="actions">${isExt(l) ? claimBtn(l) : `<button class="btn sm pri" data-add="${esc(l.id)}">+ Add</button>${l.seller_id !== S.user?.id && l.source !== "sheet" ? `<button class="btn sm" data-offer="${esc(l.id)}" title="Make an offer">Offer</button>` : ""}`}<button class="btn sm" data-report="${esc(l.id)}" title="Report listing" aria-label="Report listing">⚑</button></div>
+      <div class="actions">${isExt(l) ? claimBtn(l, "btn sm pri", true) : `<button class="btn sm pri" data-add="${esc(l.id)}">+ Add</button>${l.seller_id !== S.user?.id && l.source !== "sheet" ? `<button class="btn sm" data-offer="${esc(l.id)}" title="Make an offer">Offer</button>` : ""}`}<button class="btn sm" data-report="${esc(l.id)}" title="Report listing" aria-label="Report listing">⚑</button></div>
     </div></div></article>`;
 }
 function wireCards(root, list) {
