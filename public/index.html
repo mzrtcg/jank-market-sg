@@ -1906,6 +1906,13 @@ function viewDonate() {
 }
 function initChrome() {
   setTheme(curTheme());
+  // only one header popup open at a time: opening the bell, the account menu or the theme menu closes the other two
+  document.addEventListener("click", e => {
+    const t = e.target, from = t.closest?.(".bellw") ? "bell" : t.closest?.(".acct") ? "acct" : t.closest?.("#themeBtn,#themeMenu") ? "theme" : "";
+    if (from !== "bell") { const m = $("#bellMenu"); if (m) m.hidden = true; }
+    if (from !== "acct") { const m = $("#acctMenu"); if (m && !m.hidden) { m.hidden = true; $("#acctBtn")?.setAttribute("aria-expanded", "false"); } }
+    if (from !== "theme") $("#themeMenu")?.remove();
+  }, true);
   $("#themeBtn").onclick = themeMenu;
   const d = donateCfg(); $("#donBtn").hidden = !d || !!S.user; $("#donBtn").onclick = viewDonate;
 }
