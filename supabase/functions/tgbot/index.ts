@@ -60,6 +60,16 @@ async function report(kind: "today" | "yesterday" | "week" | "month") {
   return parts.join("\n\n");
 }
 
+// A poster from a Telegram group messages the bot /remove: Telegram itself tells us their username, so no one else can do this for them.
+async function tgRemove(chat: string, un: string, isPrivate: boolean) {
+  if (!isPrivate) return;
+  if (!/^[A-Za-z0-9_]{4,32}$/.test(un)) { await send(chat, "To remove your listings I need your Telegram username (Settings > Username). Set one and send /remove again."); return; }
+  const u = un.toLowerCase();
+  await db.from("tg_optout").upsert({ username: u, note: "asked the bot" });
+  const { data: hid } = await db.from("listings").update({ status: "hidden" }).eq("source", "tgphoto").ilike("source_name", `@${u}`).in("status", ["active", "sold"]).select("id");
+  await db.from("agent_log").insert({ actor: "importer", kind: "optout", action: "optout_request", summary: `Telegram poster @${u} asked to be removed: hid ${hid?.length || 0} listing${hid?.length === 1 ? "" : "s"}, won't list them again. (Undo: delete their row in tg_optout and unhide.)` });
+  await send(chat, `Done. ${hid?.length ? `I took down ${hid.length} listing${hid.length === 1 ? "" : "s"} of yours and ` : ""}I won't list your posts again. Thanks for letting me know.`);
+}
 // one agent action -> one short message
 async function agentPing(id: number) {
   const { data: x } = await db.from("agent_log").select("*").eq("id", id).maybeSingle();
@@ -100,7 +110,12 @@ Deno.serve(async req => {
   const u = await req.json().catch(() => ({}));
   const msg = u?.message, chat = String(msg?.chat?.id ?? ""), text = String(msg?.text || "").trim().toLowerCase();
   if (!chat) return new Response("ok");
-  if (chat !== ADMIN) { await send(chat, "This bot only answers the Jank Market admin."); return new Response("ok"); }
+  if (chat !== ADMIN) {
+    const c0 = text.split(/[\s@]/)[0];
+    if (c0 === "/remove" || c0 === "/stop") await tgRemove(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private");
+    else if (msg?.chat?.type === "private") await send(chat, "Jank Market SG (janksmarket.sg) lists cards that people post for sale in Singapore Pokémon Telegram groups, with a link back to you. If you'd rather not be listed, send /remove from your own Telegram account and I'll take your listings down and stop listing you.");
+    return new Response("ok");
+  }
   const cmd = text.split(/[\s@]/)[0];
   const reply = cmd === "/stats" || cmd === "/today" ? await report("today")
     : cmd === "/yesterday" ? await report("yesterday") : cmd === "/week" || cmd === "/stats7" ? await report("week") : cmd === "/stats30" || cmd === "/month" ? await report("month")

@@ -1,0 +1,152 @@
+// Telegram buy/sell group reader, server side. A small job (tools/tg_reader.py, GitHub Actions) reads the groups with a spare Telegram account
+// and sends each new photo post here. We read the photo with AI (many cards per photo, a price written on or next to each, crossed out = sold),
+// and list the cards we're >= 75% sure of under a small account for the poster (like the price-list sheets), expiring after 7 days.
+// A poster can take everything down by messaging the bot /remove from their own Telegram account (tgbot), which also stops future listings (tg_optout).
+// Auth: x-run-token or x-hook-secret. Calls: {check:[{c,m}]} -> ids not seen yet; {post:{...}} -> read + list; {done:{...}} -> log one line.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const URL_ = Deno.env.get("SUPABASE_URL")!;
+const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
+const KEY = (Deno.env.get("ANTHROPIC_API_KEY") || "").trim().replace(/^["'`]+|["'`]+$/g, "").replace(/^ANTHROPIC_API_KEY\s*=\s*/, "").trim();
+const MIN_CONF = 0.75, MAX_CARDS = 25, MAX_PRICE = 2000, DAYS = 7, STANDARD = ["H", "I", "J"];
+const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+
+const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards offered for sale in this chat post.", input_schema: { type: "object", properties: {
+  is_sale: { type: "boolean", description: "true if the post offers Pokemon TCG cards for sale with prices; false for wanted/buying posts, chatter, proof of purchase, memes, sealed product only, or non-Pokemon items" },
+  cards: { type: "array", description: "every single card visible in the photo(s) that is offered for sale, one entry per card (cards listed in the caption but not in a photo also count)", items: { type: "object", properties: {
+    card_name: { type: "string", description: "English card name, e.g. 'Ninetales ex'. Japanese/Chinese cards: the English name." },
+    number: { type: "string", description: "collector number as printed, e.g. '080/063'. Empty if you can't read it." },
+    set_hint: { type: "string", description: "set name or code if printed or you recognise it; else empty" },
+    lang: { type: "string", enum: ["EN", "JP", "CN", "KR", "OTHER"] },
+    variant: { type: "string", description: "Normal, Holo, Reverse Holo, or empty" },
+    condition: { type: "string", enum: ["NM", "LP", "MP", "HP", "DMG", ""], description: "only if the seller states it (caption or label); else empty" },
+    price: { type: "number", description: "the price in S$ written on or next to THIS card, or the shared price the caption gives (e.g. 'all $2'). 0 if none." },
+    crossed_out: { type: "boolean", description: "true if this card's price or the card itself is struck through, crossed out, circled as sold, or marked SOLD" },
+    confidence: { type: "number", description: "0 to 1: how sure you are of the card name AND its price" } },
+    required: ["card_name", "price", "crossed_out", "confidence"] } } },
+  required: ["is_sale", "cards"] } };
+const PROMPT = "These photos are from a Singapore Pokemon TCG buy/sell chat. Sellers often post one photo with several cards and a price written next to or on each card, and cross the price out (or write SOLD) once a card is bought. List each single card offered for sale with its price. Mark crossed-out / sold cards as crossed_out. Prices are in Singapore dollars. Don't guess unreadable cards: leave them out. Ignore sleeves, hands and backgrounds. Answer by calling report_post.";
+
+async function readPost(images: string[], caption: string) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 3500, tools: [TOOL], tool_choice: { type: "auto" }, messages: [{ role: "user", content: [
+      ...images.slice(0, 4).map(d => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: d } })),
+      { type: "text", text: `${PROMPT}\nCaption: ${caption.slice(0, 800) || "(none)"}` }] }] }), signal: AbortSignal.timeout(100000) });
+  const j = await r.json(); if (!r.ok) throw new Error(j?.error?.message || `AI ${r.status}`);
+  const use = (j.content || []).find((c: { type: string }) => c.type === "tool_use");
+  if (!use?.input) throw new Error("AI gave no reading");
+  return use.input as { is_sale: boolean; cards: Array<Record<string, any>> };
+}
+// confirm a card in the English database: name + number -> exact set; name + set hint when no number is readable
+async function match(c: Record<string, any>) {
+  if ((c.lang || "EN") !== "EN") return null;
+  const name = String(c.card_name || "").replace(/["*\\]/g, "").trim(), num = String(c.number || "").split("/")[0].trim().replace(/^0+(?=\d)/, ""), hint = String(c.set_hint || "").toLowerCase();
+  if (!name) return null;
+  try {
+    const q = encodeURIComponent(num ? `name:"${name}" number:${num}` : `name:"${name}"`);
+    const r = await fetch(`https://api.pokemontcg.io/v2/cards?q=${q}&pageSize=20&select=id,name,number,set,images,supertype,regulationMark`, { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return null;
+    const hits = (await r.json())?.data || [];
+    const hit = hint ? hits.find((x: any) => [x.set.name, x.set.ptcgoCode, x.set.id].some((s: string) => s && s.toLowerCase() === hint)) : null;
+    return hit || (num && hits.length === 1 ? hits[0] : null);
+  } catch { return null; }
+}
+async function posterAccount(user: string): Promise<string> {
+  const key = `tgposter_${user.toLowerCase()}`;
+  const { data } = await admin.from("import_settings").select("value").eq("key", key).maybeSingle();
+  if (data?.value) return String(data.value).replace(/"/g, "");
+  const email = `tg-${user.toLowerCase()}@janksmarket.sg`;
+  let id = (await admin.auth.admin.createUser({ email, email_confirm: true })).data?.user?.id;
+  if (!id) { const { data: l } = await admin.auth.admin.listUsers({ perPage: 1000 }); id = l?.users?.find(u => u.email === email)?.id; }
+  if (!id) throw new Error("Couldn't set up the poster account");
+  const { error } = await admin.from("profiles").upsert({ id, display_name: user, telegram: user, is_system: true,
+    bio: "Posts cards for sale in a Singapore Telegram group - we mirror them here. Add cards to your basket, copy the message and DM them on Telegram. Are you this seller? Message our bot /remove from your Telegram account to take everything down." });
+  if (error) throw new Error(error.message);
+  await admin.from("import_settings").upsert({ key, value: id });
+  return id;
+}
+async function authed(req: Request) {
+  const tok = req.headers.get("x-run-token"), sec = req.headers.get("x-hook-secret");
+  if (tok) { const { data } = await admin.rpc("check_run_token", { t: tok }); if (data === true) return true; }
+  if (sec) { const { data } = await admin.rpc("agent_hook_ok", { s: sec }); if (data === true) return true; }
+  return false;
+}
+const b64bytes = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+async function handlePost(p: Record<string, any>) {
+  const chat = +p.chat_id, msg = +p.msg_id, user = String(p.username || "").replace(/^@/, "");
+  const done = async (verdict: string) => { await admin.from("tg_seen").upsert({ chat_id: chat, msg_id: msg, verdict: verdict.slice(0, 120) }); return { verdict }; };
+  if (!chat || !msg) return { error: "bad post" };
+  if (!/^[A-Za-z0-9_]{4,32}$/.test(user)) return done("poster has no public username");
+  const { data: oo } = await admin.from("tg_optout").select("username").ilike("username", user).maybeSingle();
+  if (oo) return done("poster asked to be removed");
+  // test hook: photos already in our storage can be named instead of uploaded
+  const fromUrls: string[] = [];
+  for (const u of (Array.isArray(p.image_urls) ? p.image_urls : []).slice(0, 4)) if (String(u).startsWith(`${URL_}/storage/v1/object/public/photos/`)) {
+    const r = await fetch(String(u)); if (r.ok) { const buf = new Uint8Array(await r.arrayBuffer()); let t = ""; for (let i = 0; i < buf.length; i += 0x8000) t += String.fromCharCode(...buf.subarray(i, i + 0x8000)); fromUrls.push(btoa(t)); } }
+  const images = [...(Array.isArray(p.images) ? p.images : []), ...fromUrls].filter((x: unknown) => typeof x === "string" && x.length > 1000).slice(0, 4) as string[];
+  if (!images.length) return done("no photo");
+  const ai = await readPost(images, String(p.caption || ""));
+  if (!ai.is_sale) return done("not a sale post");
+  const sold = ai.cards.filter(c => c.crossed_out).length;
+  const keep = ai.cards.filter(c => !c.crossed_out && +c.price > 0 && +c.price <= MAX_PRICE && +c.confidence >= MIN_CONF && clean(c.card_name, 120)).slice(0, MAX_CARDS);
+  const unsure = ai.cards.length - sold - keep.length;
+  if (!keep.length) return done(`0 listed (${sold} sold, ${unsure} unsure)`);
+  // photos: copy the post's photos to our storage once
+  const photos: string[] = [];
+  for (const [i, d] of images.entries()) {
+    const path = `tgphoto/${user.toLowerCase()}/${chat}-${msg}-${i}.jpg`;
+    const { error } = await admin.storage.from("photos").upload(path, b64bytes(d), { contentType: "image/jpeg", upsert: true });
+    if (!error) photos.push(admin.storage.from("photos").getPublicUrl(path).data.publicUrl);
+  }
+  if (!photos.length) return done("couldn't store the photo");
+  const seller = await posterAccount(user), rows: Record<string, unknown>[] = [], seen = new Map<string, number>();
+  for (const c of keep) {
+    const k = `${String(c.card_name).toLowerCase()}|${String(c.number || "")}|${+c.price}`;
+    if (seen.has(k)) { (rows[seen.get(k)!] as { qty: number }).qty++; continue; }
+    const { data: dup } = await admin.from("listings").select("id").eq("seller_id", seller).eq("source", "tgphoto").eq("status", "active").ilike("card_name", clean(c.card_name, 120)).eq("price", +c.price).limit(1);
+    if (dup?.length) continue;
+    const m = await match(c), reg = String(m?.regulationMark || "").slice(0, 1), cond = ["NM", "LP", "MP", "HP", "DMG"].includes(String(c.condition)) ? c.condition : "UNK";
+    const code = String(m?.set?.ptcgoCode || "");
+    seen.set(k, rows.length);
+    rows.push({ seller_id: seller, card_name: clean(m?.name || c.card_name, 120), set_name: clean(m?.set?.name || c.set_hint, 80) || null, set_code: /^[A-Za-z0-9.-]{1,12}$/.test(code) ? code : null,
+      card_number: clean(m?.number || c.number, 16) || null, ext_card_id: m ? clean(m.id, 40) : null, lang: ["EN", "JP", "CN", "KR", "OTHER"].includes(String(c.lang)) ? c.lang : "EN",
+      condition: cond, variant: clean(c.variant || "Normal", 30) || "Normal", price: +c.price, qty: 1, supertype: ["Pokémon", "Trainer", "Energy"].includes(String(m?.supertype)) ? m.supertype : null,
+      regulation_mark: /^[A-Z]$/.test(reg) ? reg : null, playable: STANDARD.includes(reg), image_url: m?.images?.small || photos[0], photos,
+      notes: `${cond === "UNK" ? "Condition not stated by the seller · " : ""}From a Telegram group post, price as written on the photo · message @${user} to buy`.slice(0, 300),
+      source: "tgphoto", source_url: null, source_name: `@${user}`, expires_at: new Date(Date.now() + DAYS * 864e5).toISOString() });
+  }
+  if (!rows.length) return done("0 new (already listed)");
+  const { error } = await admin.from("listings").insert(rows);
+  if (error) throw new Error(error.message);
+  const v = `listed ${rows.length} (${sold} sold, ${unsure} unsure)`;
+  await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "import_run", summary: `Telegram group "${clean(p.chat_title, 60)}": listed ${rows.length} card${rows.length === 1 ? "" : "s"} from @${user}'s photo post (${sold} crossed out, ${unsure} unsure). They expire in ${DAYS} days; @${user} can remove them with /remove on the bot.` });
+  return done(v);
+}
+
+Deno.serve(async (req) => {
+  if (!(await authed(req))) return json({ error: "no" }, 401);
+  const b = await req.json().catch(() => ({}));
+  try {
+    if (Array.isArray(b.check)) {
+      const by = new Map<number, number[]>(); for (const x of b.check) { const c = +x.c, m = +x.m; if (c && m) by.set(c, [...(by.get(c) || []), m]); }
+      const fresh: { c: number; m: number }[] = [];
+      for (const [c, ms] of by) for (let i = 0; i < ms.length; i += 100) {
+        const part = ms.slice(i, i + 100), { data, error } = await admin.from("tg_seen").select("msg_id").eq("chat_id", c).in("msg_id", part);
+        if (error) throw new Error(error.message); const have = new Set((data || []).map(x => +x.msg_id)); for (const m of part) if (!have.has(m)) fresh.push({ c, m });
+      }
+      return json({ fresh });
+    }
+    if (b.post) return json(await handlePost(b.post));
+    if (b.done) {
+      const d = b.done; await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "import_run", summary: `Read ${+d.groups || 0} Telegram group${+d.groups === 1 ? "" : "s"}: ${+d.new || 0} new photo post${+d.new === 1 ? "" : "s"}, ${+d.listed || 0} listed${d.errors ? `, ${+d.errors} errors` : ""}` });
+      return json({ ok: true });
+    }
+    return json({ error: "nothing to do" }, 400);
+  } catch (e) {
+    await admin.from("agent_log").insert({ actor: "importer", kind: "error", action: "error", summary: `Telegram photo reader failed: ${String((e as Error).message || e).slice(0, 200)}` });
+    return json({ error: String((e as Error).message || e) }, 500);
+  }
+});
