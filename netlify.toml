@@ -1,6 +1,8 @@
-# The site is one static file - no build step.
+# The site is one static file. The build step only adds the search-engine pages and sitemap
+# (same as the GitHub Pages workflow), so deploy previews match the live site.
 [build]
   publish = "public"
+  command = "node scripts/section-pages.mjs"
 
 [[headers]]
   for = "/*"
