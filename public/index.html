@@ -1412,6 +1412,9 @@ const CardDB = {
   async sets() {
     if (this._sets) return this._sets;
     let s = store.get("jm_sets3", 24 * 7);
+    if (!s) {   // daily snapshot built with the site: same data, served from our own domain, so no wait on pokemontcg.io
+      try { const r = await fetch("/data/sets.json", { signal: AbortSignal.timeout(4000) }); const d = r.ok ? await r.json() : null; if (Array.isArray(d) && d.length > 100) { s = d; store.set("jm_sets3", s); } } catch {}
+    }
     if (!s) {
       try { s = (await this.json(`${API}/sets?pageSize=250&select=id,name,series,ptcgoCode,releaseDate,printedTotal,total`)).data; store.set("jm_sets3", s); }
       catch (e) {   // pokemontcg.io down: same sets from TCGdex, with ids translated to pokemontcg.io's so ticks and listings still line up
@@ -2972,8 +2975,14 @@ async function loadChecklist() {
       if (!cards.length && set.src !== "ltc" && SST.lang === "ja") cards = await fromLtc(set.dexId || set.id).catch(() => []);
       cards = cards.map(c => ({ ...c, L })).slice().sort(byNum);
     }
-    else if (SST.mode === "set") cards = (await CardDB.setCards(SST.setId).catch(async e => { const alt = await enSetFromDex(set).catch(() => []); if (!alt.length) throw e; toast("English card database is down - using the backup list", 4000); return alt; }))
-      .map(c => ({ ...c, L: "EN" })).sort(byNum);
+    else if (SST.mode === "set") {
+      LtcDB.enVariants(dexEnSetId(SST.setId)).catch(() => {});   // start the printing info now rather than after the card list
+      // pokemontcg.io can take 20s+; if it hasn't answered in 7s, use the same set from TCGdex (it keeps loading for next time)
+      const main = CardDB.setCards(SST.setId), slow = new Promise(r => setTimeout(() => r(null), 7000));
+      cards = await Promise.race([main.catch(() => null), slow]);
+      if (!cards) { const alt = await enSetFromDex(set).catch(() => []); cards = alt.length ? alt : await main; }
+      cards = cards.map(c => ({ ...c, L: "EN" })).sort(byNum);
+    }
     else cards = await cardsAnyLang(SST.q, SST.langs?.length ? SST.langs : ["en"]);
     if (SST.mode === "set" && !dex && cards.some(c => !Object.keys(c.tcgplayer?.prices || {}).length)) {
       // new sets often have no printing info on pokemontcg.io yet: fill Normal / Holo / Reverse from TCGdex
