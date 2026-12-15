@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-SG">
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#000000">
@@ -18,8 +18,13 @@ var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunit
 <meta property="og:title" content="Janks Market SG | Buy &amp; Sell Pokémon Cards in Singapore">
 <meta property="og:description" content="Buy and sell Pokémon cards and janks with Singapore players. Free to list, no fees.">
 <meta property="og:url" content="https://janksmarket.sg/">
-<meta name="twitter:card" content="summary">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Janks Market SG","url":"https://janksmarket.sg/","description":"Free Pokémon TCG card marketplace for players in Singapore"}</script>
+<meta property="og:locale" content="en_SG">
+<meta property="og:image" content="https://janksmarket.sg/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Janks Market SG: buy and sell Pokémon cards with players in Singapore">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Janks Market SG","alternateName":["Janks Market","JanksMarket SG"],"url":"https://janksmarket.sg/","inLanguage":"en-SG","description":"Free Pokémon TCG card marketplace for players in Singapore"}</script>
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#0c0c0c;--ink:#f2f2f2;--ink2:#bdbdbd;--mut:#8a8a8a;--line:#262626;
  --acc:#34d399;--acc2:#0b2a20;--ok:#5fc47e;--okbg:#0f2416;--warn:#e7b34a;--warnbg:#2a210b;--bad:#ff8a80;--badbg:#2e1412;--r:12px}
@@ -708,6 +713,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 <p>Janks Market SG is a free marketplace for Pokémon Trading Card Game cards in Singapore. Local players and collectors list English, Japanese and Chinese cards - playables, janks, binder pulls, promos and graded slabs. Buyers message sellers directly on Telegram, WhatsApp or Carousell and meet up or arrange delivery. There are no fees and no ads, and the site never holds money or cards.</p>
 <h2>What you can do</h2>
 <ul>
+<li><a href="/cards/">Pokémon cards for sale in Singapore</a>: every card locals have listed right now, by set, with prices in SGD. Also <a href="/cards/japanese/">Japanese cards</a> and <a href="/cards/chinese/">Chinese cards</a>.</li>
 <li><a href="/sets/">Master set tracker</a>: tick off the cards you own in any English, Japanese or Chinese set, including holos and reverse holos, and see which missing cards locals are selling.</li>
 <li><a href="/sell/">Sell your cards</a>: list single cards for free with photos, or import a whole list or spreadsheet at once.</li>
 <li><a href="/deck/">Build a deck</a>: paste a decklist and see which players in Singapore have the cards you need.</li>
@@ -2000,7 +2006,11 @@ document.addEventListener("click", async e => {
 });
 document.addEventListener("click", e => { const c = e.target.closest("[data-contact]"); if (c) { e.preventDefault(); viewContact(); } });
 // janksmarket.sg/sets/ etc. (indexable copies of this page made at deploy) open that section
-{ const seg = location.pathname.match(/\/(sets|sell|about|deck|feedback|browse)\/?(index\.html)?$/); if (seg && !location.hash) history.replaceState(null, "", location.pathname + "#" + seg[1]); }
+{ const seg = location.pathname.match(/\/(sets|sell|about|deck|feedback|browse)\/?(index\.html)?$/); if (seg && !location.hash) history.replaceState(null, "", location.pathname + "#" + seg[1]);
+  // janksmarket.sg/cards/<set>/ pages open Browse already searched for that set (or language)
+  if (!seg && !location.hash && /\/cards\//.test(location.pathname)) { const d = document.querySelector(".seo-static")?.dataset || {};
+    const p = new URLSearchParams(); if (d.q) p.set("q", d.q); if (d.lang) p.set("lang", d.lang);
+    history.replaceState(null, "", location.pathname + "#browse" + (p.toString() ? "?" + p : "")); } }
 // one page view per screen; seller pages are grouped so no one's profile id ends up in the stats
 function countView(h) {
   if (!CONFIG.SUPABASE_URL) return;   // demo copies don't count
@@ -3312,6 +3322,8 @@ async function listingsView(el, st) {
 }
 const browseState = { q: "", lang: "", cond: "", max: null, sort: "new" };
 function viewBrowse() {
+  // links like #browse?q=charizard&lang=JP (used by the /cards/ pages and shareable searches)
+  const hp = location.hash.split("?")[1]; if (hp) { const p = new URLSearchParams(hp); if (p.has("q")) browseState.q = p.get("q"); if (LANGS.includes(p.get("lang"))) browseState.lang = p.get("lang"); }
   app().innerHTML = `<div class="shero"><div class="eyebrow">Singapore · Pokémon TCG</div><h1>Pokémon cards from <span class="acc">local players</span></h1>
     <p style="margin:0 0 12px;font-size:15px;color:var(--ink2);max-width:640px">Playables, janks and binder pulls from collectors around Singapore.</p>
     <div class="flinks" style="margin:0"><a href="#deck">📋 Paste a decklist</a><a href="#sets">✓ Master sets</a><a href="#sell">＋ Sell, it's free</a></div></div>

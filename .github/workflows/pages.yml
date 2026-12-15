@@ -4,6 +4,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "0 20 * * *"   # 4am Singapore time: rebuild the /cards/ pages with the day's listings
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - name: Section pages + sitemap for search engines
+      - name: Section pages, card pages + sitemap for search engines
         run: node scripts/section-pages.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
