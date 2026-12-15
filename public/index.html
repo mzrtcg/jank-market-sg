@@ -109,6 +109,7 @@ var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunit
 .av.ph{display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:var(--acc);font-size:11px}
 .av.lg.ph{font-size:28px}
 .shead{display:flex;gap:14px;align-items:center;margin-bottom:6px}
+.sfilter{margin:0 0 14px;max-width:420px}
 .shead h1{margin:0}
 .bio{white-space:pre-line;max-width:640px;margin:6px 0 10px;color:var(--ink2)}
 .sanc{border:1px solid var(--warn);background:var(--warnbg);border-radius:12px;padding:12px 14px;margin:0 0 14px}
@@ -2942,7 +2943,7 @@ async function viewSets() {
       btn.onclick = () => open(pop.hidden);
       find.oninput = fill;
       find.onkeydown = e => { if (e.key === "Escape") open(false); if (e.key === "Enter") { const f = list.querySelector(".combo-opt"); if (f) f.click(); } };
-      list.onclick = e => { const o = e.target.closest("[data-set]"); if (!o) return; SST.setId = o.dataset.set; open(false); setBtn(); loadChecklist(); };
+      list.onclick = e => { const o = e.target.closest("[data-set]"); if (!o) return; SST.setId = o.dataset.set; SST.f = ""; open(false); setBtn(); loadChecklist(); };
       document.addEventListener("click", function off(e) { if (!document.body.contains(btn)) return document.removeEventListener("click", off); if (!e.target.closest("#scombo")) open(false); });
       setBtn();
       $("#sonly").onchange = e => { SST.onlyListed = e.target.checked; saveSST(); fill(); if (SST.onlyListed) open(true); };
@@ -2954,8 +2955,10 @@ async function viewSets() {
     if (SST.q) loadChecklist();
   }
 }
+let CL_RUN = 0;
 async function loadChecklist() {
   saveSST();
+  const run = ++CL_RUN, stale = () => run !== CL_RUN || !document.body.contains(body);
   const body = $("#sbody"), side = $("#sside"); body.innerHTML = `<div class="empty">Loading every card…</div>`;
   try {
     let cards, listings;
@@ -2979,9 +2982,10 @@ async function loadChecklist() {
     else if (SST.mode === "set") {
       LtcDB.enVariants(dexEnSetId(SST.setId)).catch(() => {});   // start the printing info now rather than after the card list
       // pokemontcg.io can take 20s+; if it hasn't answered in 7s, use the same set from TCGdex (it keeps loading for next time)
-      const main = CardDB.setCards(SST.setId), slow = new Promise(r => setTimeout(() => r(null), 7000));
+      const main = CardDB.setCards(SST.setId), slow = new Promise(r => setTimeout(() => r(null), 5000));
       cards = await Promise.race([main.catch(() => null), slow]);
-      if (!cards) { const alt = await enSetFromDex(set).catch(() => []); cards = alt.length ? alt : await main; }
+      if (!cards) { const alt = await enSetFromDex(set).catch(() => []);
+        cards = alt.length ? alt : await main.catch(() => CardDB.setCards(SST.setId)); }   // a cold first request to pokemontcg.io often fails; the second usually works
       cards = cards.map(c => ({ ...c, L: "EN" })).sort(byNum);
     }
     else cards = await cardsAnyLang(SST.q, SST.langs?.length ? SST.langs : ["en"]);
@@ -2991,11 +2995,13 @@ async function loadChecklist() {
       cards = cards.map(c => Object.keys(c.tcgplayer?.prices || {}).length || !V.get(String(c.number).replace(/^0+(?=\d)/, ""))?.length ? c
         : { ...c, tcgplayer: { ...(c.tcgplayer || {}), prices: Object.fromEntries(V.get(String(c.number).replace(/^0+(?=\d)/, "")).map(k => [k, {}])) } });
     }
+    if (stale()) return;
     if (!cards.length) { body.innerHTML = `<div class="empty">${dex ? "This set's card list isn't in any card database yet." : "No cards found - try the English name (e.g. Raikou) or tick more languages."}</div>`; return; }
     const prints = cards.flatMap(printings);
     const inSet = SETCTX && SST.mode === "set" ? [...SETCTX.map].filter(([, s]) => s === SST.setId).map(([id]) => id) : [];
     const [owned, byName, bySet, byQ] = await Promise.all([loadOwned(), dex ? [] : S.be.forKeys([...new Set(cards.filter(c => !c.dex).map(c => norm(c.name)))]).catch(() => []), S.be.byIds(inSet).catch(() => []),
       SST.mode === "name" ? S.be.search({ q: SST.q, sort: "new", offset: 0, limit: 300 }).catch(() => []) : []]);
+    if (stale()) return;
     const seen = new Set(); listings = [...bySet, ...byName, ...byQ].filter(l => !seen.has(l.id) && seen.add(l.id));
     let local = matchLocal(prints, listings); const title = set ? `${set.name}${set.code ? ` (${set.code})` : ""}${set.en && set.en !== set.name ? ` · ${set.en}` : ""}${set.viaJp ? " - card list from the Japanese release" : ""}` : `Every “${SST.q}” printing · ${(SST.langs || ["en"]).map(k => SET_LANGS.find(x => x[0] === k)[2] + (k === "zh-tw" ? " trad." : k === "zh-cn" ? " simpl." : "")).join(" + ")}`;
     const tag = c => `${c.name} ${c.set.ptcgoCode || c.set.name} ${c.number}`;
@@ -3009,7 +3015,9 @@ async function loadChecklist() {
       const kindOf = x => x.card.dex ? "Cards" : /reverse/i.test(x.variant) ? "Reverse holo" : /holo/i.test(x.variant) ? "Holo" : "Normal";
       const kinds = ["Normal", "Holo", "Reverse holo", "Cards"].map(k => { const all = prints.filter(x => kindOf(x) === k); return { k, all: all.length, have: all.filter(has).length }; }).filter(k => k.all);
       if (SST.show.startsWith("miss:") && !kinds.some(k => "miss:" + k.k === SST.show)) SST.show = "all";
-      const show = SST.show.startsWith("miss:") ? miss.filter(x => kindOf(x) === SST.show.slice(5)) : ({ all: prints, missing: miss, owned: prints.filter(has), local: missLocal }[SST.show] || prints);
+      const fq = norm(SST.f || ""), fnum = (SST.f || "").trim().replace(/^#/, "").replace(/^0+(?=\d)/, "").toLowerCase();
+      const hit = x => !fq || norm(x.card.name).includes(fq) || (fnum && String(x.card.number).replace(/^0+(?=\d)/, "").toLowerCase() === fnum);
+      const show0 = SST.show.startsWith("miss:") ? miss.filter(x => kindOf(x) === SST.show.slice(5)) : ({ all: prints, missing: miss, owned: prints.filter(has), local: missLocal }[SST.show] || prints), show = show0.filter(hit);
       const pct = Math.round(have / prints.length * 100);
       side.innerHTML = `<div class="eyebrow">Your progress</div>
         <div class="sbig">${have}<span class="sof">/${prints.length}</span></div>
@@ -3023,12 +3031,15 @@ async function loadChecklist() {
         <div class="cbtns">${miss.length ? `<button class="btn sm ghost" id="sCopy">⧉ Copy missing list</button>` : ""}<button class="btn sm ghost" id="sAllOwn">${miss.length ? "Mark all owned" : "Clear all ticks"}</button></div>
         <p class="small">Totals use what Singapore sellers are asking.</p>`;
       body.innerHTML = `<div class="shead"><h2>${esc(title)}</h2><div class="quick">${[["all", "All"], ["missing", "Missing"], ["local", "Missing + local"], ["owned", "Owned"], ...(kinds.length > 1 ? kinds.map(k => ["miss:" + k.k, `Missing ${k.k.toLowerCase()}s (${k.all - k.have})`]) : [])].map(([k, t]) => `<button type="button" data-sh="${esc(k)}" class="${SST.show === k ? "on" : ""}">${t}</button>`).join("")}</div></div>
+        <label class="searchbox sfilter">${ICON_SEARCH}<input type="search" id="sfilter" placeholder="Find a card in this set: name or number" value="${esc(SST.f || "")}" autocomplete="off" enterkeyhint="search"></label>
         <div class="cgrid">${show.map(x => { const l = local.get(x.key), own = has(x), c = x.card;
           return `<button type="button" class="ctile ${own ? "own" : ""}" data-k="${esc(x.key)}" aria-pressed="${own}" title="${own ? "Owned - tap to untick" : "Tap if you own it"}">
             <span class="cimg">${tileImg(c)}<span class="ck">✓</span>${SST.mode === "name" && c.L ? `<span class="lb">${c.L}</span>` : ""}${x.variant === "reverseHolofoil" ? `<span class="rh">Reverse</span>` : ""}</span>
             <span class="cn">${esc(c.name)}</span><span class="cm">${SST.mode === "name" ? esc((c.set.ptcgoCode || c.set.name) + " · ") : ""}#${esc(c.number)}${x.label ? ` · ${esc(x.label)}` : ""}</span>
             <span class="cp">${l && !own ? `<b class="loc" data-lid="${esc(l.id)}">Local ${sgd(l.price)}</b>` : ""}</span></button>`; }).join("") || `<div class="empty">Nothing here.</div>`}</div>`;
       $$("[data-sh]", body).forEach(b => b.onclick = () => { SST.show = b.dataset.sh; render(); });
+      const fi = $("#sfilter", body); let ft;
+      fi.oninput = () => { clearTimeout(ft); ft = setTimeout(() => { const pos = fi.selectionStart; SST.f = fi.value; render(); const n = $("#sfilter", body); n.focus(); try { n.setSelectionRange(pos, pos); } catch {} }, 150); };
       $$("[data-sk]", side).forEach(b => b.onclick = () => { SST.show = SST.show === "miss:" + b.dataset.sk ? "all" : "miss:" + b.dataset.sk; render(); });
       $$(".ctile", body).forEach(t => t.onclick = async e => {
         if (e.target.closest(".loc")) { const l = listings.find(z => String(z.id) === e.target.closest(".loc").dataset.lid); if (l) { addToTray(l, 1); toast(`Added ${l.card_name} to your basket`); } return; }
@@ -3037,14 +3048,14 @@ async function loadChecklist() {
         try { await saveOwned(ks, on); } catch (er) { ks.forEach(q => on ? owned.delete(q) : owned.add(q)); render(); toast(er.message); } });
       $$("[data-sc]", side).forEach(b => b.onclick = () => { const c = b.dataset.sc, cur = condSet(SST.conds) || [];
         SST.conds = !c ? [] : cur.includes(c) ? cur.filter(x => x !== c) : CONDS.filter(x => x === c || cur.includes(x)); saveSST(); render(); });
-      const b1 = $("#sAdd"); if (b1) b1.onclick = () => { missLocal.forEach(x => addToTray(local.get(x.key), 1)); toast(`Added ${missLocal.length} cards to your basket, grouped by seller`, 4000); };
-      const b2 = $("#sAlert"); if (b2) b2.onclick = async () => { if (needLogin("#sets")) return;
+      const b1 = $("#sAdd", side); if (b1) b1.onclick = () => { missLocal.forEach(x => addToTray(local.get(x.key), 1)); toast(`Added ${missLocal.length} cards to your basket, grouped by seller`, 4000); };
+      const b2 = $("#sAlert", side); if (b2) b2.onclick = async () => { if (needLogin("#sets")) return;
         const seen2 = new Set(), rows = missFar.filter(x => !seen2.has(x.card.id) && seen2.add(x.card.id)).slice(0, 40)
           .map(x => ({ label: tag(x.card).slice(0, 80), words: searchQuery(x.card.dex ? `${x.card.set.id} ${x.card.number}` : `${x.card.name} ${x.card.number}`, "").words }));
         try { await S.be.addAlerts(S.user.id, rows); toast(`🔔 ${rows.length} alerts set${missFar.length > 40 ? " (the first 40)" : ""} - you'll be pinged when they're listed`, 4500); } catch (er) { toast(er.message, 5000); } };
-      const b3 = $("#sCopy"); if (b3) b3.onclick = async () => { const txt = miss.map(x => `1 ${tag(x.card)}${x.variant === "reverseHolofoil" ? " (Reverse Holo)" : ""}`.replace(/\s+/g, " ").trim()).join("\n");
+      const b3 = $("#sCopy", side); if (b3) b3.onclick = async () => { const txt = miss.map(x => `1 ${tag(x.card)}${x.variant === "reverseHolofoil" ? " (Reverse Holo)" : ""}`.replace(/\s+/g, " ").trim()).join("\n");
         toast(await copy(txt) ? `Copied ${miss.length} cards - paste into Deck import or Alerts` : "Couldn't copy"); };
-      $("#sAllOwn").onclick = async () => { const keys = miss.length ? miss.map(x => x.key) : prints.map(x => x.key), on = !!miss.length;
+      $("#sAllOwn", side).onclick = async () => { const keys = miss.length ? miss.map(x => x.key) : prints.map(x => x.key), on = !!miss.length;
         if (!(await ask(on ? `Mark all ${keys.length} as owned?` : `Untick all ${keys.length}?`, on ? "Mark owned" : "Untick"))) return;
         keys.forEach(k => on ? owned.add(k) : owned.delete(k)); render(); try { await saveOwned(keys, on); } catch (er) { toast(er.message); } };
     };

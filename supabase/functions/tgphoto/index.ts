@@ -12,6 +12,8 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 const KEY = (Deno.env.get("ANTHROPIC_API_KEY") || "").trim().replace(/^["'`]+|["'`]+$/g, "").replace(/^ANTHROPIC_API_KEY\s*=\s*/, "").trim();
 const MIN_CONF = 0.75, MAX_CARDS = 25, MAX_PRICE = 2000, DAYS = 7, STANDARD = ["H", "I", "J"];
 const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+// a set hint is a set name or code only: drop a hint that reads like reasoning ("X? No: Y"), and long notes in brackets
+const setHint = (s: unknown) => { const t = clean(s, 120); if (!t || /\?|\bno:|\bmaybe\b|\bprobably\b|\bor\b.*\bera\b/i.test(t)) return ""; return clean(t.replace(/\s*\(([^)]{25,})\)?\s*$/, ""), 80); };
 
 const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards offered for sale in this chat post.", input_schema: { type: "object", properties: {
   visible_cards: { type: "integer", description: "how many separate cards you can count in the photo(s) - count carefully, this is checked against your list" },
@@ -20,7 +22,7 @@ const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards o
     where: { type: "string", description: "where this card is in the photo, e.g. 'photo 1, top row, 2nd from left'. Every card needs its own distinct position." },
     card_name: { type: "string", description: "English card name, e.g. 'Ninetales ex'. Japanese/Chinese cards: the English name." },
     number: { type: "string", description: "collector number as printed at the bottom of the card, e.g. '080/063'. Read it whenever it is legible, also on small cards in a multi-card photo; empty only if you really can't read it." },
-    set_hint: { type: "string", description: "set name or code if printed or you recognise it; else empty" },
+    set_hint: { type: "string", description: "just the set name or set code, e.g. 'Surging Sparks' or 'SSP', if printed or you recognise it; else empty. Never write reasoning, guesses or question marks here." },
     lang: { type: "string", enum: ["EN", "JP", "CN", "KR", "OTHER"] },
     variant: { type: "string", description: "Normal, Holo, Reverse Holo, or empty" },
     photo: { type: "integer", description: "which photo (1, 2, 3...) this card is in" },
@@ -28,15 +30,16 @@ const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards o
     graded: { type: "string", description: "the grade if the card is in a graded slab, e.g. 'PSA 10'; empty otherwise" },
     condition: { type: "string", enum: ["NM", "LP", "MP", "HP", "DMG", ""], description: "only if the seller states it (caption or label); else empty" },
     price: { type: "number", description: "the price in S$ written on or next to THIS card, or the shared price the caption gives (e.g. 'all $2'). 0 if none." },
+    price_from: { type: "string", enum: ["photo", "caption"], description: "photo if this price is written in the photo, caption if it comes from the post text" },
     crossed_out: { type: "boolean", description: "true if this card's price or the card itself is struck through, crossed out, circled as sold, or marked SOLD" },
     confidence: { type: "number", description: "0 to 1: how sure you are of the card name AND its price" } },
     required: ["where", "photo", "slab", "card_name", "price", "crossed_out", "confidence"] } } },
   required: ["visible_cards", "is_sale", "cards"] } };
-const PROMPT = "These photos are from a Singapore Pokemon TCG buy/sell chat. Sellers often post one photo with several cards and a price written next to or on each card, and cross the price out (or write SOLD) once a card is bought. List each single card offered for sale with its price. Mark crossed-out / sold cards as crossed_out. Prices are in Singapore dollars. Only list a card you can actually see in the photo: never add cards from memory, from the caption alone, or because a set usually has them. Don't guess unreadable cards: leave them out. Ignore sleeves, hands and backgrounds. Answer by calling report_post.";
+const PROMPT = "These photos are from a Singapore Pokemon TCG buy/sell chat. Sellers often post one photo with several cards and a price written next to or on each card, and cross the price out (or write SOLD) once a card is bought. List each single card offered for sale with its price. Mark crossed-out / sold cards as crossed_out. Prices are in Singapore dollars. Only list a card you can actually see in the photo: never add cards from memory, from the caption alone, or because a set usually has them. Don't guess unreadable cards: leave them out. Read the whole card name including its suffix (V, VMAX, VSTAR, ex, GX): a VMAX is not a V. Ignore sleeves, hands and backgrounds. Answer by calling report_post.";
 
 async function readPost(images: string[], caption: string, model: string, lessons = "") {
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model, max_tokens: 3500, tools: [TOOL], tool_choice: /haiku/i.test(model) ? { type: "tool", name: TOOL.name } : { type: "auto" }, messages: [{ role: "user", content: [
+    body: JSON.stringify({ model, max_tokens: 3500, tools: [TOOL], tool_choice: { type: "tool", name: TOOL.name }, messages: [{ role: "user", content: [
       ...images.slice(0, 4).map(d => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: d } })),
       { type: "text", text: `${PROMPT}${lessons}\nCaption: ${caption.slice(0, 800) || "(none)"}` }] }] }), signal: AbortSignal.timeout(100000) });
   const j = await r.json(); if (!r.ok) throw new Error(j?.error?.message || `AI ${r.status}`);
@@ -58,7 +61,7 @@ async function gate(images: string[], caption: string): Promise<{ ok: boolean; t
 // confirm a card in the English database: name + number -> exact set; name + set hint when no number is readable
 async function match(c: Record<string, any>) {
   if ((c.lang || "EN") !== "EN") return null;
-  const name = String(c.card_name || "").replace(/["*\\]/g, "").trim(), num = String(c.number || "").split("/")[0].trim().replace(/^0+(?=\d)/, ""), hint = String(c.set_hint || "").toLowerCase();
+  const name = String(c.card_name || "").replace(/["*\\]/g, "").trim(), num = String(c.number || "").split("/")[0].trim().replace(/^0+(?=\d)/, ""), hint = setHint(c.set_hint).toLowerCase();
   if (!name) return null;
   try {
     const q = encodeURIComponent(num ? `name:"${name}" number:${num}` : `name:"${name}"`);
@@ -167,12 +170,12 @@ async function handlePost(p: Record<string, any>) {
     const own = photos[idx(c) >= 0 ? idx(c) : 0] || photos.find(Boolean)!, m = await match(c), reg = String(m?.regulationMark || "").slice(0, 1), cond = ["NM", "LP", "MP", "HP", "DMG"].includes(String(c.condition)) ? c.condition : "UNK";
     const code = String(m?.set?.ptcgoCode || "");
     seen.set(k, rows.length);
-    rows.push({ seller_id: seller, card_name: clean(m?.name || c.card_name, 120), set_name: clean(m?.set?.name || c.set_hint, 80) || null, set_code: /^[A-Za-z0-9.-]{1,12}$/.test(code) ? code : null,
+    rows.push({ seller_id: seller, card_name: clean(m?.name || c.card_name, 120), set_name: clean(m?.set?.name || setHint(c.set_hint), 80) || null, set_code: /^[A-Za-z0-9.-]{1,12}$/.test(code) ? code : null,
       card_number: clean(m?.number || c.number, 16) || null, ext_card_id: m ? clean(m.id, 40) : null, lang: ["EN", "JP", "CN", "KR", "OTHER"].includes(String(c.lang)) ? c.lang : "EN",
       condition: cond, variant: clean(c.variant || "Normal", 30) || "Normal", price: +c.price, qty: 1, supertype: ["Pokémon", "Trainer", "Energy"].includes(String(m?.supertype)) ? m.supertype : null,
       regulation_mark: /^[A-Z]$/.test(reg) ? reg : null, playable: STANDARD.includes(reg), image_url: m?.images?.small || own, photos: [own],
-      notes: `${cond === "UNK" ? "Condition not stated by the seller · " : ""}From a Telegram group post, price as written on the photo · message @${user} to buy`.slice(0, 300),
-      ...(c.slab === "unsure" ? { review_state: "held", mod_hold: true, review_reason: "Might be a graded slab - check the photo" } : !m && !(clean(c.set_hint, 80) && clean(c.number, 16)) ? { review_state: "held", mod_hold: true, review_reason: "No set or card number - check the photo" } : { review_state: "ok", review_reason: null, mod_hold: false }), source: "tgphoto", source_url: null, source_name: `@${user}`, expires_at: new Date(Date.now() + DAYS * 864e5).toISOString() });
+      notes: `${cond === "UNK" ? "Condition not stated by the seller · " : ""}From a Telegram group post, price as written ${c.price_from === "caption" ? "in the post" : "on the photo"} · message @${user} to buy`.slice(0, 300),
+      ...(c.slab === "unsure" ? { review_state: "held", mod_hold: true, review_reason: "Might be a graded slab - check the photo" } : !m && !(setHint(c.set_hint) && clean(c.number, 16)) && +c.confidence < 0.9 ? { review_state: "held", mod_hold: true, review_reason: "No set or card number - check the photo" } : { review_state: "ok", review_reason: null, mod_hold: false }), source: "tgphoto", source_url: null, source_name: `@${user}`, expires_at: new Date(Date.now() + DAYS * 864e5).toISOString() });
   }
   if (!rows.length) return done("0 new (already listed)");
   const { error } = await admin.from("listings").insert(rows);
