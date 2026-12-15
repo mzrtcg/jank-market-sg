@@ -127,6 +127,15 @@ ${langPages.map(([s, code, l]) => `<li><a href="/cards/${s}/">${LANG[code]} card
 ${small.map(([n, l]) => `<h2>${esc(n)}</h2>\n${table(l)}`).join("\n")}\n${NAV}`,
 });
 
+/* ---------- English set list snapshot, so the set tracker opens without waiting on pokemontcg.io ---------- */
+try {
+  const r = await fetch("https://api.pokemontcg.io/v2/sets?pageSize=250&select=id,name,series,ptcgoCode,releaseDate,printedTotal,total", { signal: AbortSignal.timeout(60000) });
+  if (!r.ok) throw new Error(`pokemontcg.io said ${r.status}`);
+  const d = (await r.json()).data || []; if (d.length < 100) throw new Error(`only ${d.length} sets`);
+  mkdirSync("public/data", { recursive: true }); writeFileSync("public/data/sets.json", JSON.stringify(d));
+  console.log(`sets snapshot: ${d.length} sets`);
+} catch (e) { console.warn("sets snapshot skipped:", e.message); }
+
 writeFileSync("public/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${written.map(p => `  <url><loc>${BASE}${p}</loc><lastmod>${today}</lastmod></url>`).join("\n")}
