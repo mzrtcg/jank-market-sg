@@ -2670,7 +2670,7 @@ async function cardsAnyLang(q, langs) {
   return out;
 }
 // set ids differ between pokemontcg.io and TCGdex (sv8 / sv08, sv3pt5 / sv03.5, swsh45 / swsh4.5, zsv10pt5 / sv10.5b)
-const ID_SPECIAL = { "sv10.5b": "zsv10pt5", "sv10.5w": "rsv10pt5", "swsh4.5": "swsh45", "swsh3.5": "swsh35", "sm3.5": "sm35", "sm7.5": "sm75", "swsh10.5": "pgo", "swsh4.5sv": "swsh45sv" };
+const ID_SPECIAL = { "sv10.5b": "zsv10pt5", "sv10.5w": "rsv10pt5", "swsh4.5": "swsh45", "swsh3.5": "swsh35", "sm3.5": "sm35", "sm7.5": "sm75", "swsh10.5": "pgo", "swsh4.5sv": "swsh45sv", "30th": "me55", "30th-c": "me55c" };
 const ID_SPECIAL_R = Object.fromEntries(Object.entries(ID_SPECIAL).map(([a, b]) => [b, a]));
 function ptcgSetId(id) {   // TCGdex -> pokemontcg.io
   if (ID_SPECIAL[id]) return ID_SPECIAL[id];
