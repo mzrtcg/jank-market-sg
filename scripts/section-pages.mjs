@@ -78,8 +78,8 @@ async function liveListings() {
 }
 const LANG = { EN: "English", JP: "Japanese", CN: "Chinese", KR: "Korean", OTHER: "Other" };
 const money = n => "S$" + (+n).toFixed(2).replace(/\.00$/, "");
-const table = rows => `<table><thead><tr><th>Card</th><th>No.</th><th>Printing</th><th>Language</th><th>Condition</th><th>Price</th></tr></thead><tbody>
-${rows.map(r => `<tr><td><a href="/card/${slug(r.card_name)}/">${esc(r.card_name)}</a></td><td>${esc(r.card_number)}</td><td>${esc(r.variant)}</td><td>${esc(LANG[r.lang] || r.lang)}</td><td>${r.condition === "UNK" ? "Not stated" : esc(r.condition)}</td><td>${money(r.price)}</td></tr>`).join("\n")}
+const table = (rows, withSet = false) => `<table><thead><tr><th>Card</th>${withSet ? "<th>Set</th>" : ""}<th>No.</th><th>Printing</th><th>Language</th><th>Condition</th><th>Price</th></tr></thead><tbody>
+${rows.map(r => `<tr><td><a href="/card/${slug(r.card_name)}/">${esc(r.card_name)}</a></td>${withSet ? `<td>${esc(r.set_name || "")}</td>` : ""}<td>${esc(r.card_number)}</td><td>${esc(r.variant)}</td><td>${esc(LANG[r.lang] || r.lang)}</td><td>${r.condition === "UNK" ? "Not stated" : esc(r.condition)}</td><td>${money(r.price)}</td></tr>`).join("\n")}
 </tbody></table>`;
 const range = rows => { const p = rows.map(r => +r.price); return `${money(Math.min(...p))} to ${money(Math.max(...p))}`; };
 
@@ -186,7 +186,7 @@ for (const [k, list] of byName) {
 <h1>${esc(name)} for sale in Singapore</h1>
 <p>${cards} of ${esc(name)} listed by players in Singapore right now, ${lo === hi ? `at ${money(lo)}` : `from ${money(lo)} to ${money(hi)}`}${inSets.length ? `. Sets: ${inSets.map(s => setPage.has(s) ? `<a href="${setPage.get(s)}">${esc(s)}</a>` : esc(s)).join(", ")}` : ""}. Prices are in Singapore dollars and you deal with the seller directly, with no fees.</p>
 <p><a class="cta" href="${q}">See photos and message the seller</a><a class="cta alt" href="/sell/">Sell yours free</a></p>
-${table(list)}
+${table(list, true)}
 <p><small>Listings change daily. This page was updated ${today}.</small></p>
 <p><a href="/cheap-pokemon-cards/">Cheap Pokémon cards and janks under S$1</a> · <a href="/guides/where-to-buy-pokemon-cards-singapore/">Where to buy Pokémon cards in Singapore</a></p>`,
   });
@@ -201,7 +201,7 @@ writeLight("cheap-pokemon-cards/", {
   body: `<h1>Cheap Pokémon cards in Singapore: janks under S$1</h1>
 <p>Building a deck does not have to cost much. These ${cheap.length} playable cards are listed by players in Singapore for S$1 or less. "Janks" is local slang for cheap cards that still see play. Tap a card to see every copy for sale, then message the seller to meet up or mail.</p>
 <p><a class="cta" href="/deck/">Paste a decklist to find all your cards</a><a class="cta alt" href="/sell/">Sell your janks free</a></p>
-${cheap.length ? table(cheap) : "<p>No cards under S$1 right now. <a href=\"/cards/\">See every card for sale</a>.</p>"}
+${cheap.length ? table(cheap, true) : "<p>No cards under S$1 right now. <a href=\"/cards/\">See every card for sale</a>.</p>"}
 <p><small>Updated ${today}.</small></p>`,
 });
 
