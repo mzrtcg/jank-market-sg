@@ -77,7 +77,7 @@ async function liveListings() {
 const LANG = { EN: "English", JP: "Japanese", CN: "Chinese", KR: "Korean", OTHER: "Other" };
 const money = n => "S$" + (+n).toFixed(2).replace(/\.00$/, "");
 const table = rows => `<table><thead><tr><th>Card</th><th>No.</th><th>Printing</th><th>Language</th><th>Condition</th><th>Price</th></tr></thead><tbody>
-${rows.map(r => `<tr><td><a href="/#browse?q=${encodeURIComponent(r.card_name)}">${esc(r.card_name)}</a></td><td>${esc(r.card_number)}</td><td>${esc(r.variant)}</td><td>${esc(LANG[r.lang] || r.lang)}</td><td>${esc(r.condition)}</td><td>${money(r.price)}</td></tr>`).join("\n")}
+${rows.map(r => `<tr><td><a href="/#browse?q=${encodeURIComponent(r.card_name)}">${esc(r.card_name)}</a></td><td>${esc(r.card_number)}</td><td>${esc(r.variant)}</td><td>${esc(LANG[r.lang] || r.lang)}</td><td>${r.condition === "UNK" ? "Not stated" : esc(r.condition)}</td><td>${money(r.price)}</td></tr>`).join("\n")}
 </tbody></table>`;
 const range = rows => { const p = rows.map(r => +r.price); return `${money(Math.min(...p))} to ${money(Math.max(...p))}`; };
 
