@@ -8,7 +8,7 @@
 window.__setFont=function(k){var f=F[k]||F.nunito,l=document.getElementById("fontLink");if(f[1]){if(!l){l=document.createElement("link");l.rel="stylesheet";l.id="fontLink";document.head.appendChild(l)}l.href="https://fonts.googleapis.com/css2?family="+f[1]+"&display=swap"}else if(l)l.remove();document.documentElement.style.setProperty("--font",f[0]?'"'+f[0]+'",':" ")};
 var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunito")})()</script>
 <meta name="color-scheme" content="dark light">
-<script>try{var t=localStorage.getItem("jm_theme"),d=document.documentElement,b=/^(pokeball|masterball|dreamball|greatball|ultraball|premierball|luxuryball|duskball)$/.test(t);if(t==="light"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
+<script>try{var t=localStorage.getItem("jm_theme"),d=document.documentElement,b=/^(pokeball|masterball|dreamball|greatball|ultraball|premierball|luxuryball|duskball|netball|nestball|repeatball|timerball|quickball|healball|fastball|moonball|loveball|safariball)$/.test(t);if(t==="light"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Janks Market SG | Buy &amp; Sell Pokémon Cards in Singapore</title>
 <meta name="description" content="Buy and sell Pokémon TCG cards and janks with Singapore players. English, Japanese &amp; Chinese cards. Free to list, no fees, no middleman.">
@@ -48,6 +48,16 @@ var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunit
  --topbg:linear-gradient(180deg,#1a1a1a 0 64%,#d4a017 64% 69%,#c8102e 69% 86%,#d4a017 86% 91%,#1a1a1a 91%)}
 :root[data-ball][data-skin=duskball]{--bg:#f1f6f2;--card2:#eaf3ec;--ink:#111a13;--ink2:#2c3a2f;--mut:#5d6b60;--line:#d3e3d6;--acc:#1f8a3e;--acc2:#e3f4e8;--top:#1f8a3e;
  --topbg:radial-gradient(ellipse 120px 50px at 10% -20%,#1a1a1a 0 98%,transparent),radial-gradient(ellipse 120px 50px at 90% -20%,#1a1a1a 0 98%,transparent),radial-gradient(ellipse 90px 16px at 50% 118%,#f0a020 0 98%,transparent),#1f8a3e}
+:root[data-ball][data-skin=netball]{--bg:#f0f8f9;--card2:#e8f4f6;--ink:#141414;--ink2:#333;--mut:#666;--line:#d0e6ea;--acc:#127685;--acc2:#dff1f3;--top:#1c8c9c;--topbg:radial-gradient(circle at 12% 40%,#111 0 7px,transparent 8px),radial-gradient(circle at 30% 80%,#111 0 6px,transparent 7px),radial-gradient(circle at 70% 20%,#111 0 6px,transparent 7px),radial-gradient(circle at 90% 70%,#111 0 8px,transparent 9px),#1c8c9c}
+:root[data-ball][data-skin=nestball]{--bg:#f6f8ec;--card2:#eff3de;--ink:#141414;--ink2:#333;--mut:#666;--line:#dde5bf;--acc:#587008;--acc2:#eaf1c9;--top:#6f8c10;--topbg:radial-gradient(ellipse 120px 40px at 10% -20%,#e8d44a 0 98%,transparent),radial-gradient(ellipse 120px 40px at 90% -20%,#e8d44a 0 98%,transparent),#6f8c10}
+:root[data-ball][data-skin=repeatball]{--bg:#fdf6ee;--card2:#faeedf;--ink:#141414;--ink2:#333;--mut:#666;--line:#f0dcc3;--acc:#b85200;--acc2:#fde8d0;--top:#e8761a;--topbg:linear-gradient(90deg,#111 0 8px,transparent 8px 20px,#111 20px 28px,transparent 28px calc(100% - 28px),#111 calc(100% - 28px) calc(100% - 20px),transparent calc(100% - 20px) calc(100% - 8px),#111 calc(100% - 8px)),#e8761a}
+:root[data-ball][data-skin=timerball]{--bg:#f6f4f4;--card2:#f0eded;--ink:#141414;--ink2:#333;--mut:#666;--line:#e0d9d9;--acc:#c8102e;--acc2:#fbe7ea;--top:#2a2a2a;--topbg:radial-gradient(ellipse 150px 50px at 50% -26%,#e0303a 0 98%,transparent),#2a2a2a}
+:root[data-ball][data-skin=quickball]{--bg:#f1f6fd;--card2:#eaf1fb;--ink:#141414;--ink2:#333;--mut:#666;--line:#d3e2f6;--acc:#1a5fb4;--acc2:#e0ecfb;--top:#2b7fe0;--topbg:linear-gradient(90deg,transparent 0 25%,#f2c200 25% 27%,transparent 27% 73%,#f2c200 73% 75%,transparent 75%),#2b7fe0}
+:root[data-ball][data-skin=healball]{--bg:#fff6fa;--card2:#fdeef4;--ink:#141414;--ink2:#333;--mut:#666;--line:#f2d6e3;--acc:#b83a73;--acc2:#fde3ee;--top:#e0709f;--topbg:radial-gradient(ellipse 130px 28px at 50% 125%,#fff 0 98%,transparent),radial-gradient(circle at 14% 50%,#7fb8f0 0 8px,transparent 9px),radial-gradient(circle at 86% 50%,#7fb8f0 0 8px,transparent 9px),#e0709f}
+:root[data-ball][data-skin=fastball]{--bg:#fdf5f3;--card2:#fbeceb;--ink:#141414;--ink2:#333;--mut:#666;--line:#f0d5d2;--acc:#b02420;--acc2:#fde4e2;--top:#c9302c;--topbg:linear-gradient(180deg,transparent 0 30%,#f2c200 30% 40%,transparent 40% 60%,#f2c200 60% 70%,transparent 70%),#c9302c}
+:root[data-ball][data-skin=moonball]{--bg:#f3f4fb;--card2:#ecedf8;--ink:#141414;--ink2:#333;--mut:#666;--line:#d6d9ef;--acc:#3a4cb0;--acc2:#e3e6f8;--top:#23306b;--topbg:radial-gradient(circle at 30% 128%,#f4d03f 0 22px,transparent 23px),radial-gradient(circle at 33% 120%,#23306b 0 20px,transparent 21px),radial-gradient(circle at 70% 128%,#f4d03f 0 22px,transparent 23px),radial-gradient(circle at 73% 120%,#23306b 0 20px,transparent 21px),#23306b}
+:root[data-ball][data-skin=loveball]{--bg:#fff5f8;--card2:#fdeaf0;--ink:#141414;--ink2:#333;--mut:#666;--line:#f3d3de;--acc:#c02b5c;--acc2:#fde0ea;--top:#e75480;--topbg:radial-gradient(circle at 14% 50%,#fff 0 9px,transparent 10px),radial-gradient(circle at 20% 62%,#fff 0 9px,transparent 10px),radial-gradient(circle at 86% 50%,#fff 0 9px,transparent 10px),radial-gradient(circle at 80% 62%,#fff 0 9px,transparent 10px),#e75480}
+:root[data-ball][data-skin=safariball]{--bg:#f5f7ee;--card2:#eef2e0;--ink:#141414;--ink2:#333;--mut:#666;--line:#dbe3c2;--acc:#55661a;--acc2:#e8eed2;--top:#6b7d2a;--topbg:radial-gradient(ellipse 90px 30px at 12% 30%,#8a9a45 0 98%,transparent),radial-gradient(ellipse 70px 24px at 40% 90%,#4a5a18 0 98%,transparent),radial-gradient(ellipse 90px 30px at 75% 20%,#4a5a18 0 98%,transparent),radial-gradient(ellipse 80px 26px at 95% 85%,#8a9a45 0 98%,transparent),#6b7d2a}
 /* pixel-art ball for dropdown arrows and Poké-style icons, one per theme (drawn by tools/ball-icons.mjs) */
 :root{--ball:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23111' d='M4 0h4v1h-4zM2 1h2v1h-2zM8 1h2v1h-2zM1 2h1v1h-1zM10 2h1v1h-1zM1 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM4 4h4v1h-4zM11 4h1v1h-1zM0 5h5v1h-5zM7 5h5v1h-5zM0 6h5v1h-5zM7 6h5v1h-5zM0 7h1v1h-1zM4 7h4v1h-4zM11 7h1v1h-1zM1 8h1v1h-1zM10 8h1v1h-1zM1 9h1v1h-1zM10 9h1v1h-1zM2 10h2v1h-2zM8 10h2v1h-2zM4 11h4v1h-4z'/%3E%3Cpath fill='%23e3350d' d='M4 1h4v1h-4zM2 2h1v1h-1zM4 2h6v1h-6zM2 3h8v1h-8zM1 4h3v1h-3zM8 4h3v1h-3z'/%3E%3Cpath fill='%23fff' d='M3 2h1v1h-1zM5 5h2v1h-2zM5 6h2v1h-2zM1 7h3v1h-3zM8 7h3v1h-3zM2 8h8v1h-8zM2 9h8v1h-8zM4 10h4v1h-4z'/%3E%3C/svg%3E")}
 :root[data-skin=greatball]{--ball:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23111' d='M4 0h4v1h-4zM2 1h2v1h-2zM8 1h2v1h-2zM1 2h1v1h-1zM10 2h1v1h-1zM1 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM4 4h4v1h-4zM11 4h1v1h-1zM0 5h5v1h-5zM7 5h5v1h-5zM0 6h5v1h-5zM7 6h5v1h-5zM0 7h1v1h-1zM4 7h4v1h-4zM11 7h1v1h-1zM1 8h1v1h-1zM10 8h1v1h-1zM1 9h1v1h-1zM10 9h1v1h-1zM2 10h2v1h-2zM8 10h2v1h-2zM4 11h4v1h-4z'/%3E%3Cpath fill='%231f63c6' d='M4 1h4v1h-4zM4 2h4v1h-4zM4 3h5v1h-5zM1 4h3v1h-3zM8 4h3v1h-3z'/%3E%3Cpath fill='%23e0303a' d='M2 2h2v1h-2zM8 2h2v1h-2zM2 3h1v1h-1zM9 3h1v1h-1z'/%3E%3Cpath fill='%23fff' d='M3 3h1v1h-1zM5 5h2v1h-2zM5 6h2v1h-2zM1 7h3v1h-3zM8 7h3v1h-3zM2 8h8v1h-8zM2 9h8v1h-8zM4 10h4v1h-4z'/%3E%3C/svg%3E")}
@@ -75,6 +85,7 @@ var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunit
 :root[data-ball] header .btn:not(.ghost){background:#fff;color:#111;border-color:#111}
 @media (min-width:641px){:root[data-ball] nav a{color:rgba(255,255,255,.9)}:root[data-ball] nav a:hover{color:#fff;background:rgba(255,255,255,.14)}
  :root[data-ball] nav a.on{background:#fff;color:var(--acc)}}
+@media (min-width:641px){:root[data-ball] .bar{padding-top:8px;padding-bottom:22px}}
 @media (max-width:640px){:root[data-ball] nav{border-top:5px solid #111;background:#fff}:root[data-ball] nav a.on{color:var(--acc)}:root[data-ball] header::after{display:none}}
 :root[data-ball] .panel,:root[data-ball] .lcard{border-color:color-mix(in srgb,var(--line) 70%,#999)}
 :root[data-ball] .eyebrow,:root[data-ball] .shero h1 .acc{color:var(--acc)}
@@ -296,7 +307,7 @@ td input{padding:5px 7px;min-width:70px}
 .stat span{font-size:12.5px;color:var(--ink2)}
 .sgroup{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:10px;background:var(--card)}
 .sgroup ul{margin:6px 0 10px;padding-left:18px}
-.cbtns{display:flex;gap:6px;flex-wrap:wrap}
+.cbtns{display:flex;gap:10px;flex-wrap:wrap}
 .results{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:10px 0}
 .pick{border:2px solid transparent;border-radius:9px;background:var(--bg);padding:4px;cursor:pointer;text-align:center;font-size:11.5px}
 .pick img{width:100%;aspect-ratio:63/88;object-fit:contain;display:block}
@@ -745,7 +756,7 @@ nav a.navpk{display:inline-flex;align-items:center;gap:6px}
 .seo-static[data-pk]{line-height:inherit}
 .pkpage h2{font-size:19px;margin:22px 0 10px}.pkpage .panel>h2:first-child,.pkpage .panel>.about+h2{margin-top:6px}
 .pkpage .panel{margin:0 0 14px}.pkpage .about{color:var(--ink2);margin:0 0 4px}.pkpage .upd{color:var(--mut);font-size:13px;margin:14px 0 0}.pkpage .upd a{color:inherit}
-.pkpage .cbtns{margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px}.pkpage .pkgrid+.cbtns{margin:14px 0 0}.pkpage .cbtns .btn{padding:9px 15px;font-size:14px}
+.pkpage .cbtns{margin:0 0 14px;display:flex;flex-wrap:wrap;gap:14px}.pkpage .pkgrid+.cbtns{margin:14px 0 0}.pkpage .cbtns .btn{padding:9px 15px;font-size:14px}
 .pksearch{display:flex;gap:8px;align-items:center;margin:0 0 14px}.pksearch .searchbox{flex:1 1 auto;margin:0}.pksearch .btn{padding:9px 16px;font-size:14px}
 .pkhits{font-size:13px;color:var(--mut);margin:-6px 0 12px}.pkhits a{color:var(--acc);font-weight:700}
 .pkpage .dex{display:grid;grid-template-columns:230px 1fr;gap:22px;align-items:start}
@@ -1937,8 +1948,8 @@ const S = { be: null, user: null, profile: null, tray: new Map() };   // tray: s
 /* ===== theme + donations ===== */
 // themes: dark, light, and three Poké Ball skins (light base + coloured header). Picked from the header menu.
 const THEMES = [["dark", "Dark", "#000", "#000"], ["light", "Light", "#fff", "#fff"], ["pokeball", "Poké Ball", "#e3350d", "#fff"], ["masterball", "Master Ball", "#6b2fa0", "#fff"], ["dreamball", "Dream Ball", "#e0569b", "#ffe3f0"],
-  ["greatball", "Great Ball", "#1f63c6", "#fff", "#e0303a"], ["ultraball", "Ultra Ball", "#1b1b1b", "#fff", "#f2c200"], ["premierball", "Premier Ball", "#f4f4f4", "#fff", "#d62828"], ["luxuryball", "Luxury Ball", "#1a1a1a", "#1a1a1a", "#c8102e"], ["duskball", "Dusk Ball", "#1f8a3e", "#1a1a1a", "#f0a020"]];
-const BALLS = ["pokeball", "masterball", "dreamball", "greatball", "ultraball", "premierball", "luxuryball", "duskball"];
+  ["greatball", "Great Ball", "#1f63c6", "#fff", "#e0303a"], ["ultraball", "Ultra Ball", "#1b1b1b", "#fff", "#f2c200"], ["premierball", "Premier Ball", "#f4f4f4", "#fff", "#d62828"], ["luxuryball", "Luxury Ball", "#1a1a1a", "#1a1a1a", "#c8102e"], ["duskball", "Dusk Ball", "#1f8a3e", "#1a1a1a", "#f0a020"], ["netball", "Net Ball", "#1c8c9c", "#111"], ["nestball", "Nest Ball", "#6f8c10", "#e8d44a"], ["repeatball", "Repeat Ball", "#e8761a", "#111"], ["timerball", "Timer Ball", "#2a2a2a", "#e0303a"], ["quickball", "Quick Ball", "#2b7fe0", "#f2c200"], ["healball", "Heal Ball", "#e0709f", "#7fb8f0"], ["fastball", "Fast Ball", "#c9302c", "#f2c200"], ["moonball", "Moon Ball", "#23306b", "#f4d03f"], ["loveball", "Love Ball", "#e75480", "#fff"], ["safariball", "Safari Ball", "#6b7d2a", "#4a5a18"]];
+const BALLS = ["pokeball", "masterball", "dreamball", "greatball", "ultraball", "premierball", "luxuryball", "duskball", "netball", "nestball", "repeatball", "timerball", "quickball", "healball", "fastball", "moonball", "loveball", "safariball"];
 function setTheme(t) {
   if (!THEMES.some(x => x[0] === t)) t = "dark";
   const de = document.documentElement, ball = BALLS.includes(t);
