@@ -2044,7 +2044,9 @@ function themeMenu() {
   m = document.createElement("div"); m.id = "themeMenu"; m.setAttribute("role", "menu");
   let fk = "nunito"; try { fk = localStorage.getItem("jm_font") || "nunito"; } catch {}
   const FONT_NAMES = [["nunito", "Nunito"], ["fredoka", "Fredoka"], ["outfit", "Outfit"], ["jakarta", "Plus Jakarta Sans"], ["grotesk", "Space Grotesk"], ["system", "System default"]];
-  m.innerHTML = `<div class="mgrp">Theme</div><div class="tgrid">` + THEMES.map(([k, t]) => `<button type="button" role="menuitemradio" aria-checked="${curTheme() === k}" aria-label="${t}" title="${t}" data-th="${k}"><span class="ti" style="background-image:var(--ti-${k})"></span></button>`).join("") + `</div>`
+  const tbtn = ([k, t]) => `<button type="button" role="menuitemradio" aria-checked="${curTheme() === k}" aria-label="${t}" title="${t}" data-th="${k}"><span class="ti" style="background-image:var(--ti-${k})"></span></button>`;
+  const grp = (names, test) => `<div class="mgrp">${names}</div><div class="tgrid">` + THEMES.filter(x => test(x[0])).map(tbtn).join("") + `</div>`;
+  m.innerHTML = grp("Poké Balls", k => BALLS.includes(k)) + grp("Pokémon", k => !BALLS.includes(k))
     + `<div class="mgrp">Font</div>` + FONT_NAMES.map(([k, t]) => `<button type="button" role="menuitemradio" aria-checked="${fk === k}" data-fn="${k}" style="font-family:${window.__FONTS[k][0] ? `'${window.__FONTS[k][0]}',` : ""}system-ui">${t}${fk === k ? " ✓" : ""}</button>`).join("");
   // preview every font in the menu itself (only while it's open)
   if (!document.getElementById("fontPreview")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.id = "fontPreview"; l.href = "https://fonts.googleapis.com/css2?" + FONT_NAMES.filter(([k]) => window.__FONTS[k][1]).map(([k]) => "family=" + window.__FONTS[k][1].split(":")[0] + ":wght@600").join("&") + "&display=swap"; document.head.appendChild(l); }
