@@ -739,6 +739,43 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 nav a.navpk{display:inline-flex;align-items:center;gap:6px}
 @media (max-width:640px){nav a.navpk{display:none}}
 .flinks a .pkb{width:18px;height:18px;margin:-2px 6px -2px -3px}
+/* Pokémon pages (/pokemon/ and /pokemon/<name>/): built at deploy into the search-engine block, shown as the page by viewPoke */
+.seo-static[data-pk]{max-width:none;opacity:1}
+.pkpage .crumb{font-size:13px;color:var(--mut);margin:2px 0 0}.pkpage .crumb a{color:inherit}
+.pkpage h1{margin:4px 0 6px}.pkpage h2{font-size:19px;margin:26px 0 10px}.pkpage .lead{color:var(--ink2);margin:0;max-width:760px}
+.pkpage .panel{margin:16px 0}
+.pkpage .cbtns{margin:14px 0 0}.pkpage .cbtns .btn{padding:9px 15px;font-size:14px}
+.pksearch{display:flex;gap:8px;align-items:center;margin:0 0 14px}.pksearch .searchbox{flex:1 1 auto;margin:0}.pksearch .btn{padding:9px 16px;font-size:14px}
+.pkhits{font-size:13px;color:var(--mut);margin:-6px 0 12px}.pkhits a{color:var(--acc);font-weight:700}
+.pkpage .dex{display:grid;grid-template-columns:230px 1fr;gap:22px;align-items:start}
+.pkpage .art{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--t1) 60%,transparent),color-mix(in srgb,var(--t2) 22%,transparent) 60%,transparent 70%)}
+.pkpage .art img{width:86%;height:auto;filter:drop-shadow(0 8px 12px rgba(0,0,0,.28))}
+.pkpage .no{color:var(--mut);font-weight:800;font-size:14px;letter-spacing:.04em}.pkpage .dex h2{margin:2px 0 0;font-size:26px}.pkpage .genus{color:var(--ink2);margin:0}
+.pkpage .tys{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.pkpage .ty{padding:3px 12px;border-radius:99px;font-size:13px;font-weight:800;text-transform:capitalize;background:var(--c);color:var(--fg)}
+.pkpage .rank{padding:3px 10px;border-radius:99px;font-size:13px;font-weight:800;border:1px solid var(--acc);color:var(--acc)}
+.pkpage .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 16px}.pkpage .facts div{background:var(--card2);border-radius:10px;padding:8px 10px;font-weight:700}
+.pkpage .facts b{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.pkpage .stats{display:grid;grid-template-columns:max-content 30px 1fr;gap:5px 10px;align-items:center;font-size:13px}.pkpage .stats .k{color:var(--mut);font-weight:700}.pkpage .stats .v{font-weight:800;text-align:right}
+.pkpage .bar{height:9px;border-radius:99px;background:var(--card2);overflow:hidden}.pkpage .bar i{display:block;height:100%;border-radius:99px;background:var(--c)}
+.pkpage .evo{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:16px}.pkpage .evo .st{display:flex;flex-wrap:wrap}.pkpage .evo .ar{color:var(--mut);font-weight:800}
+.pkpage .evo a,.pkpage .evo span.m{display:flex;flex-direction:column;align-items:center;font-size:12px;font-weight:700;text-decoration:none;color:var(--ink2);padding:2px 6px 6px;border-radius:10px;min-width:64px}
+.pkpage .evo a{color:var(--acc)}.pkpage .evo img{width:60px;height:60px;image-rendering:pixelated}.pkpage .evo .cur{color:var(--ink);background:var(--card2)}
+.pkpage .vers{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.pkpage .ver{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px;text-decoration:none;color:var(--ink2);font-size:13px}
+.pkpage .ver:hover{border-color:var(--acc)}.pkpage .ver img,.pkpage .ver .ph{width:62px;height:86px;border-radius:5px;flex:none;object-fit:cover;background:var(--card2)}
+.pkpage .ver .ph{display:grid;place-items:center;background:linear-gradient(150deg,color-mix(in srgb,var(--t1) 55%,var(--card2)),color-mix(in srgb,var(--t2) 35%,var(--card2)))}
+.pkpage .ver .ph img{width:56px;height:56px;border-radius:0;background:none;image-rendering:pixelated}
+.pkpage .ver b{display:block;color:var(--acc);font-size:15px}.pkpage .ver .pr{display:block;color:var(--ink);font-weight:800}
+.pkpage .tw{overflow-x:auto}.pkpage td{white-space:nowrap}
+.pkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:16px}
+.pkgrid a{display:flex;flex-direction:column;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;text-decoration:none;color:var(--ink);font-weight:800;font-size:14px;transition:border-color .15s,transform .15s}
+.pkgrid a[hidden]{display:none}
+.pkgrid a:hover{border-color:var(--acc);transform:translateY(-2px)}.pkgrid img{width:72px;height:72px;image-rendering:pixelated}.pkgrid small{color:var(--mut);font-weight:600}
+.pkpage>p:last-child{font-size:13.5px;color:var(--ink2);margin-top:26px;padding-top:12px;border-top:1px solid var(--line)}
+:root[data-ball] .pkpage .ver,:root[data-ball] .pkgrid a{border-color:color-mix(in srgb,var(--line) 70%,#999)}
+:root[data-ball] .pkpage .dex.panel{border:2px solid #111;box-shadow:0 4px 0 #111}
+@media (max-width:640px){.pkpage .dex{grid-template-columns:1fr;gap:10px}.pkpage .art{width:200px;margin:0 auto}.pkpage .dex .head{text-align:center}.pkpage .tys{justify-content:center}
+ .pkpage .facts{grid-template-columns:repeat(2,1fr)}.pkpage .facts div:last-child{grid-column:span 2}.pkpage .vers{grid-template-columns:1fr}.pkgrid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <!-- visit counter: GoatCounter (open source, no cookies, no personal data). Pages are counted by hand from the router below. -->
@@ -2066,6 +2103,8 @@ document.addEventListener("click", async e => {
 });
 document.addEventListener("click", e => { const c = e.target.closest("[data-contact]"); if (c) { e.preventDefault(); viewContact(); } });
 // janksmarket.sg/sets/ etc. (indexable copies of this page made at deploy) open that section
+// janksmarket.sg/pokemon/... pages: keep their content (built at deploy) to show as the page, with the site around it
+const PKP = /\/pokemon\//.test(location.pathname) ? document.querySelector(".seo-static[data-pk] .pkpage")?.outerHTML || null : null;
 { const seg = location.pathname.match(/\/(sets|sell|about|deck|feedback|browse)\/?(index\.html)?$/); if (seg && !location.hash) history.replaceState(null, "", location.pathname + "#" + seg[1]);
   // janksmarket.sg/cards/<set>/ pages open Browse already searched for that set (or language)
   if (!seg && !location.hash && /\/cards\//.test(location.pathname)) { const d = document.querySelector(".seo-static")?.dataset || {};
@@ -2080,7 +2119,9 @@ function countView(h) {
 function route() {
   const h = location.hash.replace(/^#\/?/, ""); countView(h);
   const [r, arg] = h.startsWith("seller-") ? ["seller", h.slice(7)] : [h, ""];
-  $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === (r || "browse")));
+  const pk = r === "" && PKP;
+  $$("#nav a").forEach(a => a.classList.toggle("on", pk ? a.classList.contains("navpk") : a.dataset.r === (r || "browse")));
+  if (pk) { viewPoke(); window.scrollTo(0, 0); return; }
   const views = { "": viewBrowse, browse: viewBrowse, deck: viewDeck, sell: viewSell, me: viewMe, about: viewAbout, admin: viewAdmin, offers: viewOffers, alerts: viewAlerts, styles: viewStyles, sets: viewSets, feedback: viewFeedback, profile: viewProfile, login: viewLogin, seller: () => viewSeller(decodeURIComponent(arg || "")) };
   (views[r] || viewBrowse)();
   window.scrollTo(0, 0);
@@ -3351,7 +3392,7 @@ document.addEventListener("click", e => { const b = e.target.closest("button[dat
 // quick filter chips: [label, state patch]
 const QUICK = [["⚔ Playables", { play: "1" }, "Standard-legal (regulation H, I, J + basic Energy)"], ["Trainers", { type: "Trainer" }], ["Pokémon", { type: "Pokémon" }], ["Energy", { type: "Energy" }],
   ["Under S$1", { max: "1" }], ["Japanese", { lang: "JP" }], ["NM", { cond: "NM" }]];
-document.addEventListener("keydown", e => { if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement.tagName)) { const q = $("#fq"); if (q) { e.preventDefault(); q.focus(); } } });
+document.addEventListener("keydown", e => { if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement.tagName)) { const q = $("#fq") || $("#pkq"); if (q) { e.preventDefault(); q.focus(); } } });
 function filterBar(st) {
   return `<div class="filters">
     <label class="searchbox" style="margin:0">${ICON_SEARCH}<input type="search" id="fq" placeholder="Search cards, sets or numbers (e.g. iono pal, raikou 114)" value="${esc(st.q || "")}" aria-label="Search" enterkeyhint="search"><kbd>/</kbd></label>
@@ -3397,6 +3438,22 @@ async function listingsView(el, st) {
   load(true);
 }
 const browseState = { q: "", lang: "", cond: "", max: null, sort: "new" };
+// a Pokémon page: its content plus the site's search bar. On the /pokemon/ list, typing narrows the Pokémon shown;
+// Enter (or the link under the bar) searches every card on sale, like the search on Browse.
+function viewPoke() {
+  const el = app(), list = PKP.includes('class="pkgrid"');
+  el.innerHTML = `<form class="pksearch" role="search"><label class="searchbox">${ICON_SEARCH}<input type="search" id="pkq" placeholder="${list ? "Find a Pokémon, or search every card for sale" : "Search cards, sets or numbers (e.g. iono pal, raikou 114)"}" aria-label="Search" enterkeyhint="search"><kbd>/</kbd></label><button class="btn pri">Search</button></form>
+    <p class="pkhits" id="pkhits" hidden></p>${PKP}`;
+  const q = $("#pkq", el), hits = $("#pkhits", el), cards = $$(".pkgrid a", el);
+  const fold = t => t.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
+  $(".pksearch", el).onsubmit = e => { e.preventDefault(); const v = q.value.trim(); location.hash = "browse" + (v ? "?q=" + encodeURIComponent(v) : ""); };
+  if (list) q.oninput = () => {
+    const raw = q.value.trim(), v = fold(raw); let n = 0;
+    cards.forEach(a => { const show = !v || fold(a.textContent).includes(v); a.hidden = !show; n += show; });
+    hits.hidden = !v;
+    hits.innerHTML = v ? `${n ? `${n} Pokémon ${n === 1 ? "matches" : "match"}` : "No Pokémon page matches"}. <a href="#browse?q=${encodeURIComponent(raw)}">Search every card for “${esc(raw)}” ›</a>` : "";
+  };
+}
 function viewBrowse() {
   // links like #browse?q=charizard&lang=JP (used by the /cards/ pages and shareable searches)
   const hp = location.hash.split("?")[1]; if (hp) { const p = new URLSearchParams(hp); if (p.has("q")) browseState.q = p.get("q"); if (LANGS.includes(p.get("lang"))) browseState.lang = p.get("lang"); }
