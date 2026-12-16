@@ -2083,10 +2083,11 @@ async function boot() {
   initChrome();
   if (contactCfg()) { $("#footDon").insertAdjacentHTML("beforebegin", `<a href="#" id="footCon">Contact us</a>`); $("#footCon").onclick = e => { e.preventDefault(); viewContact(); }; }
   if (donateCfg()) { $("#footDon").innerHTML = `<a href="#" id="footDonA">Support the site ♥</a>`; $("#footDonA").onclick = e => { e.preventDefault(); viewDonate(); }; }
-  S.be.onAuth(async u => { S.user = u; S.profile = u ? await S.be.getProfile(u.id).catch(() => null) : null; S.isAdmin = u ? await S.be.isAdmin().catch(() => false) : false; S.sanction = undefined; renderWho(); route(); });
+  S.be.onAuth(async u => { S.user = u; S.profile = u ? await S.be.getProfile(u.id).catch(() => null) : null; await loadTgUser(); S.isAdmin = u ? await S.be.isAdmin().catch(() => false) : false; S.sanction = undefined; renderWho(); route(); });
   S.settings = await S.be.settings().catch(() => ({}));
   S.user = await S.be.session();
   S.profile = S.user ? await S.be.getProfile(S.user.id).catch(() => null) : null;
+  await loadTgUser();
   S.isAdmin = S.user ? await S.be.isAdmin().catch(() => false) : false;
   if (/[?&]code=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash);
   const linkErr = /error_code=|error_description=/.test(location.hash + location.search);
@@ -3739,6 +3740,11 @@ function mountTgWidget(el) {
   el.appendChild(sc);
 }
 // profile: link a Telegram account (code sent to the bot), then take over the listings copied from that @username
+async function loadTgUser() {
+  S.tgUser = null;
+  if (!S.user || S.user.guest || S.be.demo) return;
+  try { const i = await S.be.tgInfo(); S.tgUser = (i && i.linked && i.username) || null; } catch {}
+}
 async function loadTgPanel() {
   const box = $("#tgpanel"); if (!box || S.be.demo || S.user?.guest) return;
   let info = null; try { info = await S.be.tgInfo(); } catch {}
@@ -3839,7 +3845,7 @@ function profileForm(p = {}) {
     <div class="field"><label for="pn">Display name *</label><input type="text" id="pn" maxlength="40" value="${esc(p.display_name || "")}"></div>
     <div class="field"><label for="pa">Area / nearest MRT</label><input type="text" id="pa" maxlength="60" value="${esc(p.area || "")}" placeholder="e.g. Tampines"></div></div>
     <div class="row">
-    <div class="field"><label for="pt">Telegram username</label><input type="text" id="pt" maxlength="33" value="${esc(p.telegram || "")}" placeholder="without @"></div>
+    <div class="field"><label for="pt">Telegram username</label>${S.tgUser ? `<input type="text" id="pt" maxlength="33" value="${esc(S.tgUser)}" readonly aria-readonly="true" style="opacity:.8;cursor:not-allowed"><div class="hint">Verified through Telegram, so this can't be changed.</div>` : `<input type="text" id="pt" maxlength="33" value="${esc(p.telegram || "")}" placeholder="without @">`}</div>
     <div class="field"><label for="pc">Carousell username</label><input type="text" id="pc" maxlength="40" value="${esc(p.carousell || "")}"></div>
     <div class="field"><label for="pw">WhatsApp number (optional)</label><input type="text" id="pw" maxlength="15" value="${esc(p.whatsapp || "")}" placeholder="65XXXXXXXX - shown publicly"></div></div>
     <div class="field"><label for="pb">Bio <span class="small">(optional, 300 characters)</span></label><textarea id="pb" maxlength="300" rows="3" placeholder="What you collect, what you're looking for, meetup spots…">${esc(p.bio || "")}</textarea></div>
@@ -3859,7 +3865,7 @@ function profileForm(p = {}) {
 }
 function readProfile() {
   const v = id => $(id).value.trim();
-  const p = { display_name: v("#pn"), area: v("#pa") || null, telegram: v("#pt").replace(/^@/, "") || null, carousell: v("#pc") || null,
+  const p = { display_name: v("#pn"), area: v("#pa") || null, telegram: (S.tgUser || v("#pt").replace(/^@/, "")) || null, carousell: v("#pc") || null,
     whatsapp: v("#pw").replace(/[^0-9]/g, "") || null, delivery: v("#pd") || null, bio: v("#pb") || null, avatar_url: v("#avu") || null,
     mrt_lines: $$(".linepick input:checked").map(i => i.value), region: v("#prg") || null, meet_spots: v("#pms") || null, away_until: null };
   if ($("#pvac").checked) { const d = v("#pvd"); if (!d || d < sgToday()) throw new Error("Pick the date you're back for vacation mode"); p.away_until = d; }
