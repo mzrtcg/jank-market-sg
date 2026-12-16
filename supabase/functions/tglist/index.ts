@@ -2,7 +2,7 @@
 // The admin pastes the post to Claude, Claude turns it into rows and calls this once. Listings go under the seller's small account
 // (like tgphoto): source 'tgphoto', @handle shown, message-the-seller / /remove note, expiring after `days` (default 14). No photos: Japanese cards use the
 // official card picture from the set code + number (limitlesstcg), others none. Safe to re-run: a card already listed by this seller (same name, number, variant, price) is skipped.
-// Auth: x-hook-secret. Body: {user, set:{code,name}, lang, condition, days, rows:[{n:name, no:number, p:price, q:qty, v:variant, r:rarity, note}]}
+// Auth: x-hook-secret. Body: {user, set:{code,name}, lang, condition, days, hold, rows:[{n:name, no:number, p:price, q:qty, v:variant, r:rarity, note, c:condition, l:lang}]}  (hold:true = no set/number known: listed as held for the admin to identify)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -42,14 +42,14 @@ Deno.serve(async (req) => {
     const rows: Record<string, unknown>[] = [];
     for (const x of (Array.isArray(b.rows) ? b.rows : []).slice(0, 400)) {
       const name = clean(x.n, 120), no = clean(x.no, 16), price = +x.p, variant = clean(x.v || "Normal", 30), qty = Math.max(1, Math.min(99, Math.round(+x.q || 1)));
-      const note = clean(x.note, 60), key = `${name}|${no}|${variant}|${price}|${note}`;
+      const note = clean(x.note, 60), key = `${name}|${no}|${variant}|${price}|${note}`, rc = ["NM", "LP", "MP", "HP", "DMG"].includes(x.c) ? x.c : cond, rl = ["EN", "JP", "CN", "KR"].includes(x.l) ? x.l : lang;
       if (!name || !(price > 0) || price > 2000 || had.has(key) || (have || []).some(l => l.card_name === name && l.card_number === (no || null) && l.variant === variant && +l.price === price && String(l.notes || "").includes(note))) continue;
       had.add(key);
       const n = no.split("/")[0].replace(/^0+(?=\d)/, "");
-      rows.push({ seller_id: seller, card_name: name, set_name: setName || null, set_code: /^[A-Za-z0-9.-]{1,12}$/.test(code) ? code : null, card_number: no || null, lang, condition: cond, variant, price, qty,
-        image_url: lang === "JP" && code && n ? `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${encodeURIComponent(code)}/${encodeURIComponent(code)}_${n}_R_JP_SM.png` : null,
+      rows.push({ seller_id: seller, card_name: name, set_name: setName || null, set_code: /^[A-Za-z0-9.-]{1,12}$/.test(code) ? code : null, card_number: no || null, lang: rl, condition: rc, variant, price, qty,
+        image_url: rl === "JP" && code && n ? `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${encodeURIComponent(code)}/${encodeURIComponent(code)}_${n}_R_JP_SM.png` : null,
         photos: [], notes: [clean(x.r, 10) ? `${clean(x.r, 10)} · ` : "", clean(x.note, 60) ? `${clean(x.note, 60)} · ` : "", "From a Telegram group post, price as written there · message @" + user + " to buy"].join("").slice(0, 300),
-        source: "tgphoto", source_url: null, source_name: `@${user}`, expires_at: exp, review_state: "ok", review_reason: null, mod_hold: false });
+        source: "tgphoto", source_url: null, source_name: `@${user}`, expires_at: exp, review_state: b.hold ? "held" : "ok", review_reason: b.hold ? "No set or card number - from the seller's text list" : null, mod_hold: !!b.hold });
     }
     let ids: number[] = [];
     for (let i = 0; i < rows.length; i += 100) {
@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
       ids = ids.concat((data || []).map(r => r.id));
     }
     // the admin approved this import, so the card-database check ("name not found", JP cards) doesn't send them to the To-check queue
-    for (let i = 0; i < ids.length; i += 100) await admin.from("listings").update({ review_state: "ok", review_reason: null }).in("id", ids.slice(i, i + 100));
+    for (let i = 0; i < ids.length; i += 100) await admin.from("listings").update(b.hold ? { review_state: "held", review_reason: "No set or card number - from the seller's text list", mod_hold: true } : { review_state: "ok", review_reason: null }).in("id", ids.slice(i, i + 100));
     if (ids.length) await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "import_run", summary: `Listed ${ids.length} cards from @${user}'s Telegram group price-list post (admin approved). They expire in ${+b.days || 14} days; @${user} can remove them with /remove on the bot.` });
     return json({ listed: ids.length, skipped: (b.rows?.length || 0) - ids.length });
   } catch (e) {
