@@ -163,6 +163,8 @@ const ver = t => createHash("sha1").update(t).digest("hex").slice(0, 10);
 writeFileSync("public/site.css", APP_CSS);
 writeFileSync("public/shell.js", SHELL_JS);
 const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
+// Same heading as the site's main pages (Deck import, Sell your cards): a small coloured label, a two-tone title, an intro line.
+const head = (label, title, acc, sub) => `<div class="eyebrow ph">${label}</div><h1 class="ph">${title} <span class="acc">${acc}</span></h1>\n<p class="sub">${sub}</p>`;
 function writeLight(path, { title, desc, body, crumbs = [], ld = [] }) {
   const url = BASE + path;
   const out = `<!doctype html>
@@ -185,9 +187,7 @@ ${HEADER}
 <main id="app">
 <form class="pksearch" role="search" action="/"><label class="searchbox">${SEARCH_ICON}<input type="search" id="pkq" name="q" placeholder="Search cards, sets or numbers (e.g. iono pal, raikou 114)" aria-label="Search" enterkeyhint="search"><kbd>/</kbd></label><button class="btn pri">Search</button></form>
 <div class="seo-static" data-pk><div class="pkpage cardpage">
-${crumbs.length ? `<p class="crumb">${[["Home", ""], ...crumbs].map(([n, p], i, a) => i < a.length - 1 ? `<a href="/${p}">${esc(n)}</a>` : esc(n)).join(" › ")}</p>` : ""}
 ${body}
-${NAV}
 </div></div>
 </main>
 <footer id="foot"><div class="flinks"><a href="/#feedback">Report a bug / feedback</a><a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Remove my Telegram listings</a></div>
@@ -251,14 +251,12 @@ for (const [k, list] of byName) {
     ld: [{ "@context": "https://schema.org", "@type": "Product", name: `${name} (Pokémon TCG)`, ...(img ? { image: img } : {}),
       brand: { "@type": "Brand", name: "Pokémon TCG" }, category: "Trading cards",
       offers: { "@type": "AggregateOffer", priceCurrency: "SGD", lowPrice: lo.toFixed(2), highPrice: hi.toFixed(2), offerCount: n, availability: "https://schema.org/InStock", url: BASE + `card/${k}/` } }],
-    body: `${img ? `<img class="card" src="${esc(img)}" alt="${esc(name)} Pokémon card" width="150" height="209">` : ""}
-<h1>${esc(name)} for sale in Singapore</h1>
-<p>${cards} of ${esc(name)} listed by players in Singapore right now, ${lo === hi ? `at ${money(lo)}` : `from ${money(lo)} to ${money(hi)}`}${inSets.length ? `. Sets: ${inSets.map(s => setPage.has(s) ? `<a href="${setPage.get(s)}">${esc(s)}</a>` : esc(s)).join(", ")}` : ""}. Prices are in Singapore dollars and you deal with the seller directly, with no fees.</p>
-<p class="cbtns"><a class="btn pri" href="${q}">See photos and message the seller</a><a class="btn" href="/sell/">Sell yours free</a></p>
+    body: `${head("Card", esc(name), "for sale", `${cards} of ${esc(name)} listed by players in Singapore right now, ${lo === hi ? `at ${money(lo)}` : `from ${money(lo)} to ${money(hi)}`}${inSets.length ? `. Sets: ${inSets.map(s => setPage.has(s) ? `<a href="${setPage.get(s)}">${esc(s)}</a>` : esc(s)).join(", ")}` : ""}. Prices are in Singapore dollars and you deal with the seller directly, with no fees.`)}
+<div class="panel">${img ? `<img class="card" src="${esc(img)}" alt="${esc(name)} Pokémon card" width="150" height="209">` : ""}
+<p class="cbtns"><a class="btn pri" href="${q}">See photos and message the seller</a>${(pokeLinks.get(k) || []).map(p => `<a class="btn" href="/pokemon/${p.slug}/">All ${esc(p.name)} cards</a>`).join("")}<a class="btn" href="/sell/">Sell yours free</a></p>
 <h2>Every copy for sale</h2>
 <div class="tw">${table(list, true)}</div>
-<p class="upd">Listings change daily. This page was updated ${today}.</p>
-<p class="more">${(pokeLinks.get(k) || []).map(p => `<a href="/pokemon/${p.slug}/">All ${esc(p.name)} cards</a> · `).join("")}<a href="/cheap-pokemon-cards/">Cheap Pokémon cards and janks under S$1</a> · <a href="/guides/where-to-buy-pokemon-cards-singapore/">Where to buy Pokémon cards in Singapore</a></p>`,
+<p class="upd">Listings change daily. This page was updated ${today}.</p></div>`,
   });
 }
 
@@ -266,7 +264,7 @@ for (const [k, list] of byName) {
 // The page is the app (index.html) with the Pokémon content in its search-engine block; the app shows that block as the
 // page (see viewPoke in index.html) instead of opening Browse. Its styles are the .pkpage rules in index.html.
 const writePoke = (path, { body, crumbs = [], ...o }) => write(path, { ...o, crumbs, data: { pk: path },
-  body: `<div class="pkpage">${crumbs.length ? `<p class="crumb">${[["Home", ""], ...crumbs].map(([n, p], i, a) => i < a.length - 1 ? `<a href="/${p}">${esc(n)}</a>` : esc(n)).join(" › ")}</p>` : ""}\n${body}\n${NAV}</div>` });
+  body: `<div class="pkpage">\n${body}\n</div>` });
 const TYPE_COLOR = { normal: "#a8a77a", fire: "#ee8130", water: "#6390f0", electric: "#f7d02c", grass: "#7ac74c", ice: "#96d9d6", fighting: "#c22e28",
   poison: "#a33ea1", ground: "#e2bf65", flying: "#a98ff3", psychic: "#f95587", bug: "#a6b91a", rock: "#b6a136", ghost: "#735797", dragon: "#6f35fc",
   dark: "#705746", steel: "#b7b7ce", fairy: "#d685ad" };
@@ -311,8 +309,7 @@ for (const { p, cards } of pokePages) {
     ld: [{ "@context": "https://schema.org", "@type": "CollectionPage", name: `${p.name} cards for sale in Singapore`, url: BASE + path,
       mainEntity: { "@type": "ItemList", numberOfItems: versions.length,
         itemListElement: versions.map((v, i) => ({ "@type": "ListItem", position: i + 1, name: `${v.name} (Pokémon TCG)`, url: BASE + `card/${v.k}/` })) } }],
-    body: `<h1>${esc(p.name)} cards for sale in Singapore</h1>
-<p class="lead">${n} ${esc(p.name)} ${n === 1 ? "card" : "cards"} listed by players in Singapore right now, across ${versions.length} versions, ${range(all)}. Pick a version to see every copy, then message the seller directly. No fees.</p>
+    body: `${head("Pokédex", esc(p.name), "cards", `${n} ${esc(p.name)} ${n === 1 ? "card" : "cards"} for sale from players in Singapore right now, across ${versions.length} versions, ${range(all)}. Pick a version to see every copy, then message the seller directly. No fees.`)}
 <section class="panel dex" style="--t1:${t1};--t2:${t2}">
 <div class="art"><img src="${artwork(p.id)}" alt="${esc(p.name)} official artwork" width="200" height="200" fetchpriority="low"></div>
 <div><div class="head"><span class="no">#${String(p.id).padStart(4, "0")}</span><h2>${esc(p.name)}</h2>${p.genus ? `<p class="genus">${esc(p.genus)}</p>` : ""}
@@ -322,24 +319,23 @@ for (const { p, cards } of pokePages) {
 <span class="k">Total</span><span class="v">${p.stats.reduce((a, b) => a + b, 0)}</span><span></span></div>
 ${evo}</div>
 </section>
-<p class="muted">${about}</p>
+<div class="panel"><p class="about">${about}</p>
 <h2>${versions.length} versions on sale</h2>
 <div class="vers" style="--t1:${t1};--t2:${t2}">${versions.map(v => `<a class="ver" href="/card/${v.k}/">${v.img ? `<img src="${esc(v.img)}" alt="${esc(v.name)} card" width="62" height="86" loading="lazy">` : `<span class="ph" aria-hidden="true"><img src="${sprite(p.id)}" alt="" width="56" height="56" loading="lazy"></span>`}
 <span><b>${esc(v.name)}</b><span class="pr">${v.lo === v.hi ? money(v.lo) : `${money(v.lo)} to ${money(v.hi)}`}</span>${v.l.length === 1 ? "1 copy" : `${v.l.length} copies`}${v.sets.length ? ` · ${esc(v.sets.slice(0, 2).join(", "))}${v.sets.length > 2 ? ` +${v.sets.length - 2}` : ""}` : ""}</span></a>`).join("\n")}</div>
 <p class="cbtns"><a class="btn pri" href="/#browse?q=${encodeURIComponent(p.name)}">See photos and message sellers</a><a class="btn" href="/sell/">Sell your ${esc(p.name)} free</a></p>
 <h2>Every ${esc(p.name)} listing</h2>
 <div class="tw">${table([...all].sort((a, b) => a.price - b.price || a.card_name.localeCompare(b.card_name)), true)}</div>
-<p><small>Listings change daily. This page was updated ${today}. Pokémon facts from <a href="https://pokeapi.co/">PokéAPI</a>.</small></p>`,
+<p class="upd">Listings change daily. This page was updated ${today}. Pokémon facts from <a href="https://pokeapi.co/">PokéAPI</a>.</p></div>`,
   });
 }
 if (pokePages.length) writePoke("pokemon/", {
   title: "Pokémon Cards for Sale in Singapore by Pokémon | Janks Market SG",
   desc: `Find every card of your favourite Pokémon on sale in Singapore: ${pokePages.map(x => x.p.name).slice(0, 6).join(", ")} and ${pokePages.length - 6} more. Free to list, no fees.`,
   crumbs: [["Pokémon", "pokemon/"]],
-  body: `<h1>Pokémon cards for sale in Singapore, by Pokémon</h1>
-<p class="lead">Every card of one Pokémon in one place, from cheap janks to chase cards. ${pokePages.length} Pokémon have more than one card on sale right now.</p>
-<div class="pkgrid">${pokePages.map(({ p, cards }) => `<a href="/pokemon/${p.slug}/"><img src="${sprite(p.id)}" alt="" width="72" height="72" loading="lazy">${esc(p.name)}<small>${cards.size} versions</small></a>`).join("\n")}</div>
-<p class="cbtns"><a class="btn pri" href="/cards/">Every card for sale</a><a class="btn" href="/cheap-pokemon-cards/">Cheap cards under S$1</a></p>`,
+  body: `${head("Pokédex", "Cards by", "Pokémon", `Every card of one Pokémon in one place, from cheap janks to chase cards, all for sale from players in Singapore. ${pokePages.length} Pokémon have more than one card on sale right now.`)}
+<div class="panel"><div class="pkgrid">${pokePages.map(({ p, cards }) => `<a href="/pokemon/${p.slug}/"><img src="${sprite(p.id)}" alt="" width="72" height="72" loading="lazy">${esc(p.name)}<small>${cards.size} versions</small></a>`).join("\n")}</div>
+<p class="cbtns"><a class="btn pri" href="/cards/">Every card for sale</a><a class="btn" href="/cheap-pokemon-cards/">Cheap cards under S$1</a></p></div>`,
 });
 
 // cheap playables, the searches janks are for
@@ -348,11 +344,10 @@ writeLight("cheap-pokemon-cards/", {
   title: "Cheap Pokémon Cards in Singapore: Janks Under S$1 | Janks Market SG",
   desc: `${cheap.length || "Hundreds of"} playable Pokémon TCG cards under S$1 from Singapore sellers. Cheap trainers, Pokémon and deck staples. Free to list, no fees.`,
   crumbs: [["Cards for sale", "cards/"], ["Cheap Pokémon cards", "cheap-pokemon-cards/"]],
-  body: `<h1>Cheap Pokémon cards in Singapore: janks under S$1</h1>
-<p>Building a deck does not have to cost much. These ${cheap.length} playable cards are listed by players in Singapore for S$1 or less. "Janks" is local slang for cheap cards that still see play. Tap a card to see every copy for sale, then message the seller to meet up or mail.</p>
-<p class="cbtns"><a class="btn pri" href="/deck/">Paste a decklist to find all your cards</a><a class="btn" href="/sell/">Sell your janks free</a></p>
+  body: `${head("Janks under S$1", "Cheap Pokémon", "cards", `Building a deck does not have to cost much. These ${cheap.length} playable cards are listed by players in Singapore for S$1 or less. "Janks" is local slang for cheap cards that still see play. Tap a card to see every copy for sale, then message the seller to meet up or mail.`)}
+<div class="panel"><p class="cbtns"><a class="btn pri" href="/deck/">Paste a decklist to find all your cards</a><a class="btn" href="/sell/">Sell your janks free</a></p>
 ${cheap.length ? `<div class="tw">${table(cheap, true)}</div>` : "<p>No cards under S$1 right now. <a href=\"/cards/\">See every card for sale</a>.</p>"}
-<p class="upd">Updated ${today}.</p>`,
+<p class="upd">Updated ${today}.</p></div>`,
 });
 
 // where-to-buy guide: evergreen, no dates that go stale
@@ -362,9 +357,8 @@ writeLight("guides/where-to-buy-pokemon-cards-singapore/", {
   crumbs: [["Where to buy Pokémon cards", "guides/where-to-buy-pokemon-cards-singapore/"]],
   ld: [{ "@context": "https://schema.org", "@type": "Article", headline: "Where to buy Pokémon cards in Singapore", dateModified: today,
     author: { "@type": "Organization", name: "Janks Market SG", url: BASE }, publisher: { "@type": "Organization", name: "Janks Market SG", url: BASE } }],
-  body: `<h1>Where to buy Pokémon cards in Singapore</h1>
-<p>Singapore has three good places to buy Pokémon TCG cards: card shops that also run play nights, weekend card shows, and online groups where players sell singles. Which one suits you depends on whether you want sealed packs, a specific single, or cheap cards for a deck.</p>
-<h2>Card shops and play spaces</h2>
+  body: `${head("Guide", "Where to buy", "Pokémon cards", `Singapore has three good places to buy Pokémon TCG cards: card shops that also run play nights, weekend card shows, and online groups where players sell singles. Which one suits you depends on whether you want sealed packs, a specific single, or cheap cards for a deck.`)}
+<div class="panel"><h2>Card shops and play spaces</h2>
 <p>Local game stores sell booster packs and boxes, and many have binders of singles. Shops that run weekly battles or tournaments are also the best place to trade and meet players. Pokémon's own <a href="https://asia.pokemon-card.com/sg/">Singapore event search</a> lists the shops running official events near you, including beginner sessions.</p>
 <ul>
 <li><strong>Play spaces</strong> such as Rowell TCG at *SCAPE and Card Arena at Suntec City run regular battles and tournaments.</li>
@@ -384,7 +378,7 @@ writeLight("guides/where-to-buy-pokemon-cards-singapore/", {
 <li>Pay with PayNow only once you are sure who you are dealing with. Avoid paying a deposit to hold a card from a stranger.</li>
 <li>Check that the name on the PayNow account matches the seller.</li>
 </ul>
-<p><small>Updated ${today}.</small></p>`,
+<p class="upd">Updated ${today}.</p></div>`,
 });
 
 /* ---------- English set list snapshot, so the set tracker opens without waiting on pokemontcg.io ---------- */

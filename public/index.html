@@ -742,9 +742,10 @@ nav a.navpk{display:inline-flex;align-items:center;gap:6px}
 /* Pokémon pages (/pokemon/ and /pokemon/<name>/): built at deploy into the search-engine block, shown as the page by viewPoke */
 .seo-static[data-pk]{max-width:none;opacity:1}
 .pkpage .crumb{font-size:13px;color:var(--mut);margin:2px 0 0}.pkpage .crumb a{color:inherit}
-.pkpage h1{margin:4px 0 6px}.pkpage h2{font-size:19px;margin:26px 0 10px}.pkpage .lead{color:var(--ink2);margin:0;max-width:760px}
-.pkpage .panel{margin:16px 0}
-.pkpage .cbtns{margin:14px 0 0}.pkpage .cbtns .btn{padding:9px 15px;font-size:14px}
+.seo-static[data-pk]{line-height:inherit}
+.pkpage h2{font-size:19px;margin:22px 0 10px}.pkpage .panel>h2:first-child,.pkpage .panel>.about+h2{margin-top:6px}
+.pkpage .panel{margin:0 0 14px}.pkpage .about{color:var(--ink2);margin:0 0 4px}.pkpage .upd{color:var(--mut);font-size:13px;margin:14px 0 0}.pkpage .upd a{color:inherit}
+.pkpage .cbtns{margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px}.pkpage .pkgrid+.cbtns{margin:14px 0 0}.pkpage .cbtns .btn{padding:9px 15px;font-size:14px}
 .pksearch{display:flex;gap:8px;align-items:center;margin:0 0 14px}.pksearch .searchbox{flex:1 1 auto;margin:0}.pksearch .btn{padding:9px 16px;font-size:14px}
 .pkhits{font-size:13px;color:var(--mut);margin:-6px 0 12px}.pkhits a{color:var(--acc);font-weight:700}
 .pkpage .dex{display:grid;grid-template-columns:230px 1fr;gap:22px;align-items:start}
@@ -768,15 +769,14 @@ nav a.navpk{display:inline-flex;align-items:center;gap:6px}
 .pkpage .ver b{display:block;color:var(--acc);font-size:15px}.pkpage .ver .pr{display:block;color:var(--ink);font-weight:800}
 .pkpage .tw{overflow-x:auto}.pkpage td{white-space:nowrap}
 /* card pages (/card/<name>/), cheap cards and guides: small pages that use these styles from /site.css */
-.cardpage img.card{float:right;width:150px;height:auto;margin:4px 0 12px 18px;border-radius:8px;box-shadow:0 6px 16px rgba(0,0,0,.25)}
-.cardpage .upd{color:var(--mut);font-size:13px}.cardpage .more{font-size:14px;color:var(--ink2);clear:both}.cardpage .more a,.cardpage p a:not(.btn){color:var(--acc)}
+.cardpage img.card{float:right;width:150px;height:auto;margin:0 0 12px 18px;border-radius:8px;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.cardpage p a:not(.btn){color:var(--acc)}.cardpage .panel::after{content:"";display:block;clear:both}
 .cardpage ul,.cardpage ol{padding-left:22px}.cardpage li{margin:4px 0}
 @media (max-width:640px){.cardpage img.card{width:110px;margin-left:12px}}
-.pkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:16px}
+.pkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
 .pkgrid a{display:flex;flex-direction:column;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;text-decoration:none;color:var(--ink);font-weight:800;font-size:14px;transition:border-color .15s,transform .15s}
 .pkgrid a[hidden]{display:none}
 .pkgrid a:hover{border-color:var(--acc);transform:translateY(-2px)}.pkgrid img{width:72px;height:72px;image-rendering:pixelated}.pkgrid small{color:var(--mut);font-weight:600}
-.pkpage>p:last-child{font-size:13.5px;color:var(--ink2);margin-top:26px;padding-top:12px;border-top:1px solid var(--line)}
 :root[data-ball] .pkpage .ver,:root[data-ball] .pkgrid a{border-color:color-mix(in srgb,var(--line) 70%,#999)}
 :root[data-ball] .pkpage .dex.panel{border:2px solid #111;box-shadow:0 4px 0 #111}
 @media (max-width:640px){.pkpage .dex{grid-template-columns:1fr;gap:10px}.pkpage .art{width:200px;margin:0 auto}.pkpage .dex .head{text-align:center}.pkpage .tys{justify-content:center}
