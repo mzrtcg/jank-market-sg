@@ -8,7 +8,7 @@
 window.__setFont=function(k){var f=F[k]||F.nunito,l=document.getElementById("fontLink");if(f[1]){if(!l){l=document.createElement("link");l.rel="stylesheet";l.id="fontLink";document.head.appendChild(l)}l.href="https://fonts.googleapis.com/css2?family="+f[1]+"&display=swap"}else if(l)l.remove();document.documentElement.style.setProperty("--font",f[0]?'"'+f[0]+'",':" ")};
 var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunito")})()</script>
 <meta name="color-scheme" content="dark light">
-<script>try{var t=localStorage.getItem("jm_theme")||"pokeball",d=document.documentElement,b=/^(pokeball|masterball|dreamball|greatball|ultraball|premierball|luxuryball|duskball|netball|nestball|repeatball|timerball|quickball|healball|fastball|moonball|loveball|safariball)$/.test(t);if(t==="light"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
+<script>try{var t=localStorage.getItem("jm_theme")||"pokeball",d=document.documentElement,b=/^(pokeball|masterball|dreamball|greatball|ultraball|premierball|luxuryball|duskball|netball|nestball|repeatball|timerball|quickball|healball|fastball|moonball|loveball|safariball)$/.test(t);if(t==="raikou")d.dataset.skin="raikou";if(t==="light"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Janks Market SG | Buy &amp; Sell Pokémon Cards in Singapore</title>
 <meta name="description" content="Buy and sell Pokémon TCG cards and janks with Singapore players. English, Japanese &amp; Chinese cards. Free to list, no fees, no middleman.">
@@ -89,14 +89,18 @@ var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunit
 :root[data-ball]{--card:#fff;--ok:#1c7c3c;--okbg:#e6f4ea;--bad:#b3261e;--badbg:#fde8e7}
 :root:not([data-ball]) header{position:sticky}
 :root:not([data-ball]) header::after{content:"";position:absolute;left:50%;bottom:-24px;width:46px;height:46px;transform:translateX(-50%);border-radius:50%;pointer-events:none;z-index:1;background-position:center;background-repeat:no-repeat;background-size:82%;box-sizing:border-box}
-:root:not([data-theme]):not([data-ball]) header::after{background-color:#050505;background-image:url("/emblem-dark.webp");border:3px solid #3fb4ff;box-shadow:0 0 14px rgba(63,180,255,.55)}
+:root:not([data-theme]):not([data-ball]):not([data-skin]) header::after{background-color:#050505;background-image:url("/emblem-dark.webp");border:3px solid #3fb4ff;box-shadow:0 0 14px rgba(63,180,255,.55)}
 :root[data-theme=light]:not([data-ball]) header::after{background-color:#fff;background-image:url("/emblem-light.webp");border:3px solid #ff7a1a;box-shadow:0 0 14px rgba(255,122,26,.4)}
 @media (min-width:641px){:root:not([data-ball]) .bar{padding-bottom:28px}}
 @media (max-width:640px){:root:not([data-ball]) header::after{display:none}}
 :root:not([data-ball]) header::before{content:"";position:absolute;left:50%;bottom:-14px;width:190px;height:26px;transform:translateX(-50%);background:center/contain no-repeat;pointer-events:none;z-index:0}
-:root:not([data-theme]):not([data-ball]) header::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 22'%3E%3Cg fill='%231a6fa8' stroke='%233fb4ff' stroke-width='1' stroke-linejoin='round'%3E%3Cpolygon points='62,9 44,4 26,0 31,7 12,5 20,11 3,12 26,15 48,14'/%3E%3Cpolygon points='88,9 106,4 124,0 119,7 138,5 130,11 147,12 124,15 102,14'/%3E%3C/g%3E%3C/svg%3E");filter:drop-shadow(0 0 6px rgba(63,180,255,.6))}
+:root:not([data-theme]):not([data-ball]):not([data-skin]) header::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 22'%3E%3Cg fill='%231a6fa8' stroke='%233fb4ff' stroke-width='1' stroke-linejoin='round'%3E%3Cpolygon points='62,9 44,4 26,0 31,7 12,5 20,11 3,12 26,15 48,14'/%3E%3Cpolygon points='88,9 106,4 124,0 119,7 138,5 130,11 147,12 124,15 102,14'/%3E%3C/g%3E%3C/svg%3E");filter:drop-shadow(0 0 6px rgba(63,180,255,.6))}
 :root[data-theme=light]:not([data-ball]) header::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 22'%3E%3Cg fill='%23ff9a4a' stroke='%23c2410c' stroke-width='1' stroke-linejoin='round'%3E%3Cpolygon points='62,9 44,4 26,0 31,7 12,5 20,11 3,12 26,15 48,14'/%3E%3Cpolygon points='88,9 106,4 124,0 119,7 138,5 130,11 147,12 124,15 102,14'/%3E%3C/g%3E%3C/svg%3E");filter:drop-shadow(0 0 6px rgba(255,122,26,.45))}
 @media (max-width:640px){:root:not([data-ball]) header::before{display:none}}
+:root[data-skin=raikou]:not([data-ball]){--bg:#0d0716;--card:#160d24;--card2:#1d1230;--ink:#f4efff;--ink2:#cbbfe6;--mut:#9486b3;--line:#2f2150;--acc:#ffd60a;--acc2:#2b2300;--ok:#7fdc9a;--okbg:#10261a}
+:root[data-skin=raikou]:not([data-ball]) header{background:linear-gradient(90deg,#150a28,#2b1654 50%,#150a28)!important;border-bottom:2px solid #ffd60a;backdrop-filter:none}
+:root[data-skin=raikou]:not([data-ball]) header::after{background-color:#0d0716;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffd60a' stroke='%23fff3a0' stroke-width='.8' stroke-linejoin='round' d='M13.5 1.5 4.5 13.5h6l-1.5 9 10.5-13h-6.5z'/%3E%3C/svg%3E");border:3px solid #ffd60a;box-shadow:0 0 16px rgba(255,214,10,.55)}
+:root[data-skin=raikou]:not([data-ball]) header::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 22'%3E%3Cg fill='%23b98a00' stroke='%23ffd60a' stroke-width='1' stroke-linejoin='round'%3E%3Cpolygon points='62,9 44,4 26,0 31,7 12,5 20,11 3,12 26,15 48,14'/%3E%3Cpolygon points='88,9 106,4 124,0 119,7 138,5 130,11 147,12 124,15 102,14'/%3E%3C/g%3E%3C/svg%3E");filter:drop-shadow(0 0 6px rgba(255,214,10,.5))}
 :root[data-ball] header{background:var(--topbg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-bottom:6px solid #111;color:#fff}
 :root[data-ball] header::after{content:"";position:absolute;left:50%;bottom:-17px;width:20px;height:20px;transform:translateX(-50%);border-radius:50%;background:#fff;border:6px solid #111;box-shadow:0 0 0 3px #fff inset;pointer-events:none;z-index:1}
 :root[data-ball] .brand,:root[data-ball] .brand span{color:#fff}
@@ -1989,14 +1993,14 @@ const S = { be: null, user: null, profile: null, tray: new Map() };   // tray: s
 
 /* ===== theme + donations ===== */
 // themes: dark, light, and three Poké Ball skins (light base + coloured header). Picked from the header menu.
-const THEMES = [["pokeball", "Poké Ball", "#e3350d", "#fff"], ["dark", "Dark", "#000", "#3fb4ff"], ["light", "Light", "#fff", "#ff7a1a"], ["masterball", "Master Ball", "#6b2fa0", "#fff"], ["dreamball", "Dream Ball", "#e0569b", "#ffe3f0"],
+const THEMES = [["pokeball", "Poké Ball", "#e3350d", "#fff"], ["raikou", "Raikou", "#2b1654", "#ffd60a"], ["dark", "Dark", "#000", "#3fb4ff"], ["light", "Light", "#fff", "#ff7a1a"], ["masterball", "Master Ball", "#6b2fa0", "#fff"], ["dreamball", "Dream Ball", "#e0569b", "#ffe3f0"],
   ["greatball", "Great Ball", "#1f63c6", "#fff", "#e0303a"], ["ultraball", "Ultra Ball", "#1b1b1b", "#fff", "#f2c200"], ["premierball", "Premier Ball", "#f4f4f4", "#fff", "#d62828"], ["luxuryball", "Luxury Ball", "#1a1a1a", "#1a1a1a", "#c8102e"], ["duskball", "Dusk Ball", "#1f8a3e", "#1a1a1a", "#f0a020"], ["netball", "Net Ball", "#1c8c9c", "#111"], ["nestball", "Nest Ball", "#6f8c10", "#e8d44a"], ["repeatball", "Repeat Ball", "#e8761a", "#111"], ["timerball", "Timer Ball", "#2a2a2a", "#e0303a"], ["quickball", "Quick Ball", "#2b7fe0", "#f2c200"], ["healball", "Heal Ball", "#e0709f", "#7fb8f0"], ["fastball", "Fast Ball", "#c9302c", "#f2c200"], ["moonball", "Moon Ball", "#23306b", "#f4d03f"], ["loveball", "Love Ball", "#e75480", "#fff"], ["safariball", "Safari Ball", "#6b7d2a", "#4a5a18"]];
 const BALLS = ["pokeball", "masterball", "dreamball", "greatball", "ultraball", "premierball", "luxuryball", "duskball", "netball", "nestball", "repeatball", "timerball", "quickball", "healball", "fastball", "moonball", "loveball", "safariball"];
 function setTheme(t) {
   if (!THEMES.some(x => x[0] === t)) t = "pokeball";
   const de = document.documentElement, ball = BALLS.includes(t);
   if (t === "dark") delete de.dataset.theme; else de.dataset.theme = "light";
-  if (ball) { de.dataset.skin = t; de.dataset.ball = ""; } else { delete de.dataset.skin; delete de.dataset.ball; }
+  if (ball) { de.dataset.skin = t; de.dataset.ball = ""; } else if (t === "raikou") { de.dataset.skin = t; delete de.dataset.ball; } else { delete de.dataset.skin; delete de.dataset.ball; }
   try { localStorage.setItem("jm_theme", t); } catch {}
   const th = THEMES.find(x => x[0] === t), m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = th[2];
   const btn = $("#themeBtn"); btn.innerHTML = `<span class="tsw" style="--t1:${th[2]};--t2:${th[3]}${th[4] ? `;--t3:${th[4]}` : ""}"></span>`; btn.title = btn.ariaLabel = `Theme: ${th[1]} (change)`;
