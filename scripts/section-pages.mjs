@@ -195,7 +195,7 @@ ${body}
 </div></div>
 </main>
 <footer id="foot"><div class="flinks"><a href="/feedback/">Report a bug / feedback</a><a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Remove my Telegram listings</a></div>
-<p class="fdisc">Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data from pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector.</p></footer>
+<p class="fdisc">Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data from pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector. Theme emblem artwork: Raikou by Dragon-Dance (DeviantArt), Zekrom line art from DragoArt.com, used with credit.</p></footer>
 <script src="/shell.js?v=${ver(SHELL_JS)}" defer></script>
 </body></html>
 `;
