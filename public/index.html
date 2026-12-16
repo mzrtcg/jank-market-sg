@@ -879,7 +879,7 @@ nav a.navpk{display:inline-flex;align-items:center;gap:6px}
     <a href="/" data-r="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/></svg>Browse</a>
     <a href="/deck/" data-r="deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>Deck import</a>
     <a href="/sets/" data-r="sets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/></svg>Sets</a>
-    <a href="/pokemon/" class="navpk" title="Cards on sale, sorted by Pokémon"><span class="pkb" aria-hidden="true"></span>Pokémon</a>
+    <a href="/pokemon/" class="navpk" title="Cards on sale, sorted by Pokémon"><span class="pkb" aria-hidden="true"></span>Pokédex</a>
     <a href="/sell/" data-r="sell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Sell</a>
     <a href="/me/" data-r="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>My listings</a>
     <a href="/about/" data-r="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About</a>
@@ -896,7 +896,7 @@ nav a.navpk{display:inline-flex;align-items:center;gap:6px}
 <h2>What you can do</h2>
 <ul>
 <li><a href="/cards/">Pokémon cards for sale in Singapore</a>: every card locals have listed right now, by set, with prices in SGD. Also <a href="/cards/japanese/">Japanese cards</a> and <a href="/cards/chinese/">Chinese cards</a>.</li>
-<li><a href="/pokemon/">Cards by Pokémon</a>: every Pokémon with cards on sale from local sellers, each with its own page.</li>
+<li><a href="/pokemon/">Pokédex</a>: every Pokémon with cards on sale from local sellers, each with its own page.</li>
 <li><a href="/sets/">Master set tracker</a>: tick off the cards you own in any English, Japanese or Chinese set, including holos and reverse holos, and see which missing cards locals are selling.</li>
 <li><a href="/sell/">Sell your cards</a>: list single cards for free with photos, or import a whole list or spreadsheet at once.</li>
 <li><a href="/deck/">Build a deck</a>: paste a decklist and see which players in Singapore have the cards you need.</li>
@@ -3604,7 +3604,7 @@ function viewBrowse() {
     if (/^\/cards\//.test(location.pathname) && !p.has("q") && !p.has("lang")) { const d = document.querySelector(".seo-static")?.dataset || {}; if (d.q) p.set("q", d.q); if (d.lang) p.set("lang", d.lang); } if (p.has("q")) browseState.q = p.get("q"); if (LANGS.includes(p.get("lang"))) browseState.lang = p.get("lang"); }
   app().innerHTML = `<div class="shero"><div class="eyebrow">Singapore · Pokémon TCG</div><h1>Pokémon cards from <span class="acc">local players</span></h1>
     <p style="margin:0 0 12px;font-size:15px;color:var(--ink2);max-width:640px">Playables, janks and binder pulls from collectors around Singapore.</p>
-    <div class="flinks" style="margin:0"><a href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Cards by Pokémon</a><a href="/deck/">📋 Paste a decklist</a><a href="/sets/">✓ Master sets</a><a href="/sell/">＋ Sell, it's free</a></div></div>
+    <div class="flinks" style="margin:0"><a href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a><a href="/deck/">📋 Paste a decklist</a><a href="/sets/">✓ Master sets</a><a href="/sell/">＋ Sell, it's free</a></div></div>
     ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick">${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="/styles/" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
 }

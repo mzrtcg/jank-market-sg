@@ -41,7 +41,7 @@ function write(path, { title, desc, body, data = {}, crumbs = [], ld: extraLd = 
   if (!noindex) written.push(path);   // pages behind a login stay out of the sitemap
 }
 
-const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/pokemon/">Cards by Pokémon</a> · <a href="/sets/">Master set tracker</a> · <a href="/deck/">Deck checker</a> · <a href="/sell/">Sell for free</a> · <a href="/about/">About</a></p>`;
+const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/pokemon/">Pokédex</a> · <a href="/sets/">Master set tracker</a> · <a href="/deck/">Deck checker</a> · <a href="/sell/">Sell for free</a> · <a href="/about/">About</a></p>`;
 
 /* ---------- section pages ---------- */
 const SECTIONS = {
@@ -308,7 +308,7 @@ for (const { p, cards } of pokePages) {
   writePoke(path, {
     title: `All ${p.name} Cards for Sale in Singapore (${versions.length} versions) | Janks Market SG`,
     desc: `Every ${p.name} Pokémon card on sale from Singapore players: ${n} listings across ${versions.length} versions (${vNames.slice(0, 4).join(", ")}${vNames.length > 4 ? " and more" : ""}), ${range(all)}. Free to list, no fees.`,
-    crumbs: [["Pokémon", "pokemon/"], [p.name, path]],
+    crumbs: [["Pokédex", "pokemon/"], [p.name, path]],
     image: artwork(p.id),
     ld: [{ "@context": "https://schema.org", "@type": "CollectionPage", name: `${p.name} cards for sale in Singapore`, url: BASE + path,
       mainEntity: { "@type": "ItemList", numberOfItems: versions.length,
@@ -334,10 +334,10 @@ ${evo}</div>
   });
 }
 if (pokePages.length) writePoke("pokemon/", {
-  title: "Pokémon Cards for Sale in Singapore by Pokémon | Janks Market SG",
+  title: "Pokédex: Pokémon Cards for Sale in Singapore by Pokémon | Janks Market SG",
   desc: `Find every card of your favourite Pokémon on sale in Singapore: ${pokePages.map(x => x.p.name).slice(0, 6).join(", ")} and ${pokePages.length - 6} more. Free to list, no fees.`,
-  crumbs: [["Pokémon", "pokemon/"]],
-  body: `${head("Pokédex", "Cards by", "Pokémon", `Every card of one Pokémon in one place, from cheap janks to chase cards, all for sale from players in Singapore. ${pokePages.length} Pokémon have more than one card on sale right now.`)}
+  crumbs: [["Pokédex", "pokemon/"]],
+  body: `${head("Cards by Pokémon", "The", "Pokédex", `Every card of one Pokémon in one place, from cheap janks to chase cards, all for sale from players in Singapore. ${pokePages.length} Pokémon have more than one card on sale right now.`)}
 <div class="panel"><div class="pkgrid">${pokePages.map(({ p, cards }) => `<a href="/pokemon/${p.slug}/"><img src="${sprite(p.id)}" alt="" width="72" height="72" loading="lazy">${esc(p.name)}<small>${cards.size} versions</small></a>`).join("\n")}</div>
 <p class="cbtns"><a class="btn pri" href="/cards/">Every card for sale</a><a class="btn" href="/cheap-pokemon-cards/">Cheap cards under S$1</a></p></div>`,
 });
