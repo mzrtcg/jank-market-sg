@@ -767,6 +767,11 @@ nav a.navpk{display:inline-flex;align-items:center;gap:6px}
 .pkpage .ver .ph img{width:56px;height:56px;border-radius:0;background:none;image-rendering:pixelated}
 .pkpage .ver b{display:block;color:var(--acc);font-size:15px}.pkpage .ver .pr{display:block;color:var(--ink);font-weight:800}
 .pkpage .tw{overflow-x:auto}.pkpage td{white-space:nowrap}
+/* card pages (/card/<name>/), cheap cards and guides: small pages that use these styles from /site.css */
+.cardpage img.card{float:right;width:150px;height:auto;margin:4px 0 12px 18px;border-radius:8px;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.cardpage .upd{color:var(--mut);font-size:13px}.cardpage .more{font-size:14px;color:var(--ink2);clear:both}.cardpage .more a,.cardpage p a:not(.btn){color:var(--acc)}
+.cardpage ul,.cardpage ol{padding-left:22px}.cardpage li{margin:4px 0}
+@media (max-width:640px){.cardpage img.card{width:110px;margin-left:12px}}
 .pkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:16px}
 .pkgrid a{display:flex;flex-direction:column;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;text-decoration:none;color:var(--ink);font-weight:800;font-size:14px;transition:border-color .15s,transform .15s}
 .pkgrid a[hidden]{display:none}
