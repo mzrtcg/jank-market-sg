@@ -252,6 +252,7 @@ a{color:var(--acc)}.wrap{max-width:880px;margin:0 auto;padding:0 16px}main.wrap{
 :root[data-ball] .brand,:root[data-ball] .brand b,:root[data-ball] .top nav a{color:#fff}:root[data-ball] .brand svg rect{fill:#fff}:root[data-ball] .brand svg path{fill:var(--top)}
 :root[data-skin=premierball] .top{border-bottom-color:#d62828}:root[data-skin=premierball] .top::after{border-color:#d62828}
 :root[data-skin=premierball] .brand,:root[data-skin=premierball] .brand b,:root[data-skin=premierball] .top nav a{color:#161616}:root[data-skin=premierball] .brand svg rect{fill:#d62828}:root[data-skin=premierball] .brand svg path{fill:#fff}
+:root[data-skin=ultraball] .top .wrap{padding:0 42px}:root[data-skin=luxuryball] .top .wrap{min-height:68px;align-items:flex-start;padding-top:6px}
 .crumb{font-size:13px;color:var(--mut);margin:22px 0 0}.crumb a{color:inherit}
 h1{font-size:28px;line-height:1.2;letter-spacing:-.02em;margin:4px 0 6px}h2{font-size:19px;margin:26px 0 10px}.lead{color:var(--ink2);margin:0}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin:16px 0}
@@ -282,7 +283,7 @@ h1{font-size:28px;line-height:1.2;letter-spacing:-.02em;margin:4px 0 6px}h2{font
 small,.muted{color:var(--mut)}footer{border-top:1px solid var(--line);margin-top:28px;padding:10px 0 24px;font-size:14px;color:var(--ink2)}
 footer label{display:inline-flex;gap:8px;align-items:center}footer select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 6px}
 @media(max-width:640px){h1{font-size:23px}.dex{grid-template-columns:1fr;gap:10px}.art{width:200px;margin:0 auto}.dex .head{text-align:center}.tys{justify-content:center}
-.facts{grid-template-columns:repeat(2,1fr)}.top nav a.opt{display:none}:root[data-ball] .top::after{display:none}.vers{grid-template-columns:1fr}}`;
+.facts{grid-template-columns:repeat(2,1fr)}.facts div:last-child{grid-column:span 2}.top nav a.opt{display:none}:root[data-ball] .top::after{display:none}.vers{grid-template-columns:1fr}}`;
 const LOGO = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--acc)"/><path d="M18.5 5 9 18h6l-2 9 10-13h-6z" fill="#04130d"/></svg>`;
 function writePoke(path, { title, desc, body, crumbs = [], ld = [], image }) {
   const url = BASE + path;
