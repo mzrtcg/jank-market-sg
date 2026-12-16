@@ -642,7 +642,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
   .filters .searchbox{grid-column:1/-1}
   .filters select,.filters input[type=number]{width:100%;min-width:0;padding:8px 10px;font-size:13.5px}
   .qrow{gap:6px}
-  .qrow #alertBtn,.qrow #selBtn,.qrow a[href="#styles"]{padding:5px 10px}
+  .qrow #alertBtn,.qrow #selBtn,.qrow a[href="/styles/"]{padding:5px 10px}
 }
 
 /* ===== set completer ===== */
@@ -810,15 +810,15 @@ nav a.navpk{display:inline-flex;align-items:center;gap:6px}
 </head>
 <body>
 <header><div class="bar">
-  <a class="brand" href="#browse"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--acc)"/><path d="M18.5 5 9 18h6l-2 9 10-13h-6z" fill="#04130d"/></svg><span id="brand" style="color:inherit">Jank<span>Market</span> SG</span></a>
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--acc)"/><path d="M18.5 5 9 18h6l-2 9 10-13h-6z" fill="#04130d"/></svg><span id="brand" style="color:inherit">Jank<span>Market</span> SG</span></a>
   <nav id="nav">
-    <a href="#browse" data-r="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/></svg>Browse</a>
-    <a href="#deck" data-r="deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>Deck import</a>
-    <a href="#sets" data-r="sets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/></svg>Sets</a>
+    <a href="/" data-r="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/></svg>Browse</a>
+    <a href="/deck/" data-r="deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>Deck import</a>
+    <a href="/sets/" data-r="sets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/></svg>Sets</a>
     <a href="/pokemon/" class="navpk" title="Cards on sale, sorted by Pokémon"><span class="pkb" aria-hidden="true"></span>Pokémon</a>
-    <a href="#sell" data-r="sell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Sell</a>
-    <a href="#me" data-r="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>My listings</a>
-    <a href="#about" data-r="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About</a>
+    <a href="/sell/" data-r="sell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Sell</a>
+    <a href="/me/" data-r="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>My listings</a>
+    <a href="/about/" data-r="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About</a>
   </nav>
   <div class="who" id="who"></div>
   <div class="hbtns"><button class="btn sm ghost" id="donBtn" hidden aria-label="Support the site">♥<span class="lbl"> Support</span></button>
@@ -1641,7 +1641,7 @@ function SupabaseBackend(sb) {
     async settings() { const { data } = await sb.from("site_settings").select("key,value"); return Object.fromEntries((data || []).map(r => [r.key, r.value])); },
     async setSetting(key, value) { const { error } = await sb.from("site_settings").upsert({ key, value, updated_at: new Date().toISOString() }); if (error) throw error; },
     async deleteGuests() { const { data, error } = await sb.rpc("delete_guests"); if (error) throw error; return data || 0; },
-    async sendCode(email) { const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } }); if (error) throw error; },
+    async sendCode(email) { const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + "/" } }); if (error) throw error; },
     async verifyCode(email, token) { const { error } = await sb.auth.verifyOtp({ email, token, type: "email" }); if (error) throw error; },
     async signOut() { await sb.auth.signOut(); },
     async deleteAccount(uid) {
@@ -2062,7 +2062,7 @@ async function boot() {
   if (!/Janks Market SG/.test(document.title)) document.title = CONFIG.SITE_NAME;   // keep the SEO title from the page head
   const parts = CONFIG.SITE_NAME.split(" ");
   $("#brand").innerHTML = parts.length > 1 ? `${esc(parts.slice(0, -1).join(" "))} <span>${esc(parts.at(-1))}</span>` : esc(CONFIG.SITE_NAME);
-  $("#foot").innerHTML = `<div class="flinks"><a href="#feedback">Report a bug / feedback</a><a href="#" id="footRm">Remove my Carousell listings</a><a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Remove my Telegram listings</a>${CONFIG.REPO_URL ? `<a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}<span id="footDon" style="display:contents"></span></div>
+  $("#foot").innerHTML = `<div class="flinks"><a href="/feedback/">Report a bug / feedback</a><a href="#" id="footRm">Remove my Carousell listings</a><a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Remove my Telegram listings</a>${CONFIG.REPO_URL ? `<a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}<span id="footDon" style="display:contents"></span></div>
     <p class="fdisc">Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data from pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector.</p>`;
   $("#footRm").onclick = e => { e.preventDefault(); removalDialog(); };
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
@@ -2082,7 +2082,7 @@ async function boot() {
   S.isAdmin = S.user ? await S.be.isAdmin().catch(() => false) : false;
   if (/[?&]code=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash);
   const linkErr = /error_code=|error_description=/.test(location.hash + location.search);
-  if (linkErr) { history.replaceState(null, "", location.pathname + "#login"); setTimeout(() => toast("That email link didn't work (it expires, and only works in the browser you asked from). Enter the code from the email instead.", 7000), 300); }
+  if (linkErr) { history.replaceState(null, "", "/login/"); setTimeout(() => toast("That email link didn't work (it expires, and only works in the browser you asked from). Enter the code from the email instead.", 7000), 300); }
   renderWho(); route();
 }
 function renderWho() {
@@ -2093,21 +2093,21 @@ function renderWho() {
       <div class="menu" id="acctMenu" hidden role="menu">
         <div class="mhead">${avatar(S.profile || { display_name: S.user.email }, true)}<div><b>${esc(S.profile?.display_name || "Set up your profile")}</b><span>${esc(S.user.email || "")}</span></div></div>
         <div class="mgrp">Selling</div>
-        <a href="#me" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>My listings</span></a>
-        <a href="#sell" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>List cards</span></a>
-        <a href="#offers" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Offers</span></a>
-        <a href="#alerts" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 21a2 2 0 0 0 4 0"/></svg><span>Alerts</span></a>
-        <a href="#profile" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>My profile</span></a>
-        ${S.isAdmin ? `<div class="mgrp">Admin</div><a href="#admin" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg><span>Moderation</span></a><a href="#styles" role="menuitem"><span aria-hidden="true">🎨</span><span>Card designs</span></a>` : ""}
+        <a href="/me/" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>My listings</span></a>
+        <a href="/sell/" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>List cards</span></a>
+        <a href="/offers/" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Offers</span></a>
+        <a href="/alerts/" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 21a2 2 0 0 0 4 0"/></svg><span>Alerts</span></a>
+        <a href="/profile/" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>My profile</span></a>
+        ${S.isAdmin ? `<div class="mgrp">Admin</div><a href="/admin/" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg><span>Moderation</span></a><a href="/styles/" role="menuitem"><span aria-hidden="true">🎨</span><span>Card designs</span></a>` : ""}
         <div class="mgrp">Help</div>
         ${con ? `<button role="menuitem" id="mCon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Contact us</span></button>` : ""}
-        <a href="#feedback" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4M16 2v4M5 9h14v6a7 7 0 0 1-14 0z"/><path d="M12 13v3"/></svg><span>Report a bug / feedback</span></a>
+        <a href="/feedback/" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4M16 2v4M5 9h14v6a7 7 0 0 1-14 0z"/><path d="M12 13v3"/></svg><span>Report a bug / feedback</span></a>
         <hr><button role="menuitem" class="mout" id="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg><span>Log out</span></button>
         ${don ? `<button role="menuitem" class="mdon" id="mDon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg><span>Support the site</span></button>` : ""}
       </div></div>`
-    : `<a class="btn sm pri" href="#login">Log in</a>`;
+    : `<a class="btn sm pri" href="/login/">Log in</a>`;
   $("#donBtn").hidden = !don || !!S.user;
-  const lo = $("#logout"); if (lo) lo.onclick = async () => { if (S.user?.guest && !(await ask("You're on a guest account - once you log out you can't get back into it. Log out anyway?", "Log out"))) return; await S.be.signOut(); S.user = null; S.profile = null; renderWho(); location.hash = "#browse"; };
+  const lo = $("#logout"); if (lo) lo.onclick = async () => { if (S.user?.guest && !(await ask("You're on a guest account - once you log out you can't get back into it. Log out anyway?", "Log out"))) return; await S.be.signOut(); S.user = null; S.profile = null; renderWho(); go("#browse"); };
   const btn = $("#acctBtn"), menu = $("#acctMenu");
   if (btn) {
     const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); };
@@ -2120,7 +2120,6 @@ function renderWho() {
     wireBell();
   }
 }
-window.addEventListener("hashchange", route);
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-adm]"); if (!b || !S.isAdmin) return;
   e.preventDefault(); const id = +b.dataset.id, v = b.dataset.adm;
@@ -2128,14 +2127,45 @@ document.addEventListener("click", async e => {
   try { await S.be.reviewListing(id, v); toast(v === "remove" ? "Listing deleted - logged" : "Listing paused - logged"); b.closest(".lcard")?.remove(); } catch (er) { toast(er.message); }
 });
 document.addEventListener("click", e => { const c = e.target.closest("[data-contact]"); if (c) { e.preventDefault(); viewContact(); } });
-// janksmarket.sg/sets/ etc. (indexable copies of this page made at deploy) open that section
+// Every page has a real address (/about/, /sell/, /seller/?id=…), so search engines see each one as its own page.
+// The deploy makes a copy of this file at each address (scripts/section-pages.mjs); the app reads the address to pick the page,
+// and moves between its own pages without reloading. Old #addresses (#about, #seller-<id>, #browse?q=…) still work: they're
+// swapped for the real address on arrival.
+const APP_ROUTES = ["sets", "sell", "deck", "about", "feedback", "me", "offers", "alerts", "admin", "styles", "profile", "login", "seller"];
+const DOC_PATH = location.pathname;   // the page this copy of the app was loaded at (e.g. /pokemon/pikachu/ keeps its own content)
 // janksmarket.sg/pokemon/... pages: keep their content (built at deploy) to show as the page, with the site around it
 const PKP = /\/pokemon\//.test(location.pathname) ? document.querySelector(".seo-static[data-pk] .pkpage")?.outerHTML || null : null;
-{ const seg = location.pathname.match(/\/(sets|sell|about|deck|feedback|browse)\/?(index\.html)?$/); if (seg && !location.hash) history.replaceState(null, "", location.pathname + "#" + seg[1]);
-  // janksmarket.sg/cards/<set>/ pages open Browse already searched for that set (or language)
-  if (!seg && !location.hash && /\/cards\//.test(location.pathname)) { const d = document.querySelector(".seo-static")?.dataset || {};
-    const p = new URLSearchParams(); if (d.q) p.set("q", d.q); if (d.lang) p.set("lang", d.lang);
-    history.replaceState(null, "", location.pathname + "#browse" + (p.toString() ? "?" + p : "")); } }
+function toPath(h) {   // "#about" -> "/about/", "#seller-x" -> "/seller/?id=x", "#browse?q=y" -> "/?q=y"; a path stays as it is; null = not a page
+  h = String(h ?? ""); if (!h.startsWith("#")) return h || "/";
+  if (h === "#") return null;
+  const [r, q] = h.replace(/^#\/?/, "").split(/\?(.*)/s);
+  if (r.startsWith("seller-")) return "/seller/?id=" + r.slice(7) + (q ? "&" + q : "");
+  if (r === "" || r === "browse") return "/" + (q ? "?" + q : "");
+  return APP_ROUTES.includes(r) ? `/${r}/` + (q ? "?" + q : "") : null;
+}
+const routeOf = (path = location.pathname) => { const m = path.replace(/index\.html$/, "").match(/^\/([a-z]+)\/$/); return m && APP_ROUTES.includes(m[1]) ? m[1] : ""; };
+const isAppPath = path => (path = path.replace(/index\.html$/, "")) === "/" || !!routeOf(path) || path === DOC_PATH;
+function go(to, replace) {
+  const p = toPath(to); if (p == null) return;
+  const u = new URL(p, location.href);
+  if (u.origin !== location.origin || !isAppPath(u.pathname)) { location.assign(u.href); return; }   // another kind of page (/pokemon/, /cards/…): load it
+  if (u.pathname + u.search === location.pathname + location.search && !location.hash) return;
+  if (!replace) window.dispatchEvent(new Event("jm:leave"));
+  history[replace ? "replaceState" : "pushState"](null, "", u.pathname + u.search);
+  route();
+}
+// an old #address on arrival (a shared link, a bookmark): swap it for the real one before the first page is drawn
+{ const p = location.hash && toPath(location.hash); if (p) { const u = new URL(p, location.href); history.replaceState(null, "", (/^\/(pokemon|cards)\//.test(location.pathname) && u.pathname === "/" ? location.pathname : u.pathname) + u.search); } }
+// links to the app's own pages open without reloading; ctrl/cmd-click, new tabs and other pages load as usual
+document.addEventListener("click", e => {
+  if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest("a[href]"); if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
+  const h = a.getAttribute("href"), p = h.startsWith("#") ? toPath(h) : h; if (p == null) return;
+  const u = new URL(p, location.href); if (u.origin !== location.origin || !isAppPath(u.pathname)) return;
+  e.preventDefault(); go(u.pathname + u.search);
+});
+window.addEventListener("popstate", () => { if (location.hash && toPath(location.hash) != null) return; window.dispatchEvent(new Event("jm:leave")); route(); });
+window.addEventListener("hashchange", () => { const p = toPath(location.hash); if (p != null) go(p, true); });   // an old #link inside a message or notification
 // one page view per screen; seller pages are grouped so no one's profile id ends up in the stats
 function countView(h) {
   if (!CONFIG.SUPABASE_URL) return;   // demo copies don't count
@@ -2143,12 +2173,11 @@ function countView(h) {
   if (window.goatcounter?.count) go(); else window.addEventListener("load", () => window.goatcounter?.count && go(), { once: true });
 }
 function route() {
-  const h = location.hash.replace(/^#\/?/, ""); countView(h);
-  const [r, arg] = h.startsWith("seller-") ? ["seller", h.slice(7)] : [h, ""];
-  const pk = r === "" && PKP;
+  const r = routeOf(), arg = r === "seller" ? new URLSearchParams(location.search).get("id") || "" : ""; countView(r);
+  const pk = r === "" && /^\/pokemon\//.test(location.pathname) && PKP;
   $$("#nav a").forEach(a => a.classList.toggle("on", pk ? a.classList.contains("navpk") : a.dataset.r === (r || "browse")));
   if (pk) { viewPoke(); window.scrollTo(0, 0); return; }
-  const views = { "": viewBrowse, browse: viewBrowse, deck: viewDeck, sell: viewSell, me: viewMe, about: viewAbout, admin: viewAdmin, offers: viewOffers, alerts: viewAlerts, styles: viewStyles, sets: viewSets, feedback: viewFeedback, profile: viewProfile, login: viewLogin, seller: () => viewSeller(decodeURIComponent(arg || "")) };
+  const views = { "": viewBrowse, browse: viewBrowse, deck: viewDeck, sell: viewSell, me: viewMe, about: viewAbout, admin: viewAdmin, offers: viewOffers, alerts: viewAlerts, styles: viewStyles, sets: viewSets, feedback: viewFeedback, profile: viewProfile, login: viewLogin, seller: () => viewSeller(arg) };
   (views[r] || viewBrowse)();
   window.scrollTo(0, 0);
 }
@@ -2275,11 +2304,11 @@ function viewFeedback() {
     const ua = navigator.userAgent, device = `${/iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "Other"} · ${/Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : /Firefox\//.test(ua) ? "Firefox" : "Browser"} · ${innerWidth}px`;
     const b = $("#fbGo"); b.disabled = true;
     try { await S.be.sendFeedback({ kind, message, page: $("#fbP").value.trim() || null, contact: $("#fbT").value.trim() || null, device });
-      el.innerHTML = `<h1>Thanks! 🙏</h1><p class="sub">Got it - your ${kind === "bug" ? "bug report" : kind === "idea" ? "idea" : "message"} is with the admin.</p><a class="btn" href="#browse">Back to browsing</a>`; }
+      el.innerHTML = `<h1>Thanks! 🙏</h1><p class="sub">Got it - your ${kind === "bug" ? "bug report" : kind === "idea" ? "idea" : "message"} is with the admin.</p><a class="btn" href="/">Back to browsing</a>`; }
     catch (e) { b.disabled = false; toast(e.message, 6000); }
   };
 }
-window.addEventListener("hashchange", e => { try { const h = new URL(e.oldURL).hash.replace(/^#/, ""); if (h && !h.startsWith("feedback")) sessionStorage.setItem("jm_lastpage", h.split("-")[0]); } catch {} });
+window.addEventListener("jm:leave", () => { try { const r = routeOf(); if (r !== "feedback") sessionStorage.setItem("jm_lastpage", r || "browse"); } catch {} });
 async function renderFeedbackAdmin(body) {
   body.innerHTML = `<div class="empty">Loading…</div>`;
   try {
@@ -2290,7 +2319,7 @@ async function renderFeedbackAdmin(body) {
         <p style="white-space:pre-wrap;margin:6px 0">${esc(f.message)}</p>
         <div class="small">${f.contact ? `Reply to: <b>${esc(f.contact)}</b> · ` : ""}${esc(f.device || "")}${f.user_id ? " · logged in" : ""}</div>
         <div class="cbtns mt"><button class="btn sm" data-fd="${esc(f.id)}">${f.status === "done" ? "Reopen" : "Mark done"}</button><button class="btn sm ghost" data-fx="${esc(f.id)}">Delete</button></div></div>`).join("")
-        : `<div class="empty">No feedback yet. The form is at <a href="#feedback">#feedback</a> (footer and account menu).</div>`;
+        : `<div class="empty">No feedback yet. The form is at <a href="/feedback/">/feedback/</a> (footer and account menu).</div>`;
       $$("[data-fd]", body).forEach(b => b.onclick = async () => { const f = list.find(x => String(x.id) === b.dataset.fd), st = f.status === "done" ? "new" : "done";
         try { await S.be.setFeedback(f.id, { status: st }); f.status = st; draw(); } catch (e) { toast(e.message); } });
       $$("[data-fx]", body).forEach(b => b.onclick = async () => { if (!(await ask("Delete this message?", "Delete"))) return; const k = list.findIndex(x => String(x.id) === b.dataset.fx);
@@ -2309,7 +2338,7 @@ function renderGuestBox() {
     try { const n = await S.be.deleteGuests(); toast(`Deleted ${n} guest account${n === 1 ? "" : "s"}`); } catch (e) { toast(e.message, 6000); } };
 }
 async function viewAdmin() {
-  if (!S.user) { try { sessionStorage.setItem("jm_after_login", "#admin"); } catch {} location.hash = "#login"; return; }
+  if (!S.user) { try { sessionStorage.setItem("jm_after_login", "#admin"); } catch {} go("#login"); return; }
   if (!S.isAdmin) { app().innerHTML = `<div class="empty">Admins only.</div>`; return; }
   const el = app();
   el.innerHTML = `<div class="eyebrow ph">Admin</div><h1 class="ph">Moderation</h1><p class="sub">Every report goes to the AI agent first. It acts alone on clear cases (confidence ≥ 85%) and leaves the rest here. Everything it does is logged.</p>
@@ -2371,7 +2400,7 @@ async function viewAdmin() {
       body.innerHTML = `<div class="stats">${[[acc.length, "accounts"], [acc.filter(a => a.display_name).length, "with a seller profile"], [acc.filter(a => a.created_at && new Date(a.created_at) > d7).length, "joined this week"],
           [acc.filter(a => a.last_sign_in_at && new Date(a.last_sign_in_at) > d7).length, "active this week"]].map(([n, t]) => `<div class="stat"><b>${n}</b><span>${t}</span></div>`).join("")}</div>
         <h2>Accounts</h2><div class="panel tbl"><table><tr><th>Email</th><th>Name</th><th>Joined</th><th>Last login</th><th class="n">Listings</th></tr>
-        ${acc.map(a => `<tr><td class="small">${esc(a.email || "")}</td><td>${a.display_name ? `<a href="#seller-${encodeURIComponent(a.id)}">${esc(a.display_name)}</a>` : `<span class="small">no profile yet</span>`}</td>
+        ${acc.map(a => `<tr><td class="small">${esc(a.email || "")}</td><td>${a.display_name ? `<a href="/seller/?id=${encodeURIComponent(a.id)}">${esc(a.display_name)}</a>` : `<span class="small">no profile yet</span>`}</td>
           <td class="small">${a.created_at ? when(a.created_at) : ""}</td><td class="small">${ago(a.last_sign_in_at)}</td><td class="n">${a.listings}</td></tr>`).join("")}</table></div>
         <h2>Recent account events</h2>${ev.length ? `<div class="panel tbl"><table>${ev.slice(0, 60).map(x => `<tr><td class="small" style="white-space:nowrap">${when(x.at)}</td><td><span class="chip">${esc(x.action)}</span></td><td class="small">${esc(x.summary || "")}</td></tr>`).join("")}</table></div>` : `<div class="empty">No account events yet.</div>`}
         <p class="small">Sign-ups, first logins, new seller profiles and deleted accounts are logged automatically. Full login history is in Supabase → Authentication → Logs.</p>`;
@@ -2379,7 +2408,7 @@ async function viewAdmin() {
     if (AST.tab === "users") {
       const us = await S.be.users(AST.q || "");
       body.innerHTML = `<div class="filters"><input type="search" id="uq" placeholder="Search display names" value="${esc(AST.q || "")}"></div>
-        <div class="panel tbl"><table><tr><th>User</th><th>Joined</th><th>Status</th><th></th></tr>${us.map(u => `<tr><td><a href="#seller-${encodeURIComponent(u.id)}">${avatar(u)}${esc(u.display_name)}</a> <span class="small">${esc(u.area || "")}</span></td>
+        <div class="panel tbl"><table><tr><th>User</th><th>Joined</th><th>Status</th><th></th></tr>${us.map(u => `<tr><td><a href="/seller/?id=${encodeURIComponent(u.id)}">${avatar(u)}${esc(u.display_name)}</a> <span class="small">${esc(u.area || "")}</span></td>
           <td class="small">${u.created_at ? new Date(u.created_at).toLocaleDateString("en-SG") : ""}</td>
           <td>${u.sanction ? `<span class="chip ${u.sanction.kind === "ban" ? "bad" : "warn"}">${esc(u.sanction.kind)}${u.sanction.until ? ` → ${new Date(u.sanction.until).toLocaleDateString("en-SG")}` : ""}</span> <span class="small">${esc(u.sanction.reason)}</span>` : `<span class="small">OK</span>`}</td>
           <td style="white-space:nowrap">${u.id === S.user.id ? "" : u.sanction ? `<button class="btn sm" data-lift="${esc(u.sanction.id)}">Lift</button>` : `<button class="btn sm" data-mute="${esc(u.id)}" data-name="${esc(u.display_name)}">Mute…</button> <button class="btn sm" data-ban="${esc(u.id)}" data-name="${esc(u.display_name)}">Ban…</button>`}</td></tr>`).join("")}</table></div>`;
@@ -2436,13 +2465,13 @@ function sanctionDialog(u, kind, days) {
     <div class="field"><label for="sd">How long</label><select id="sd">${[[1, "1 day"], [3, "3 days"], [7, "7 days"], [30, "30 days"], [0, "Until lifted"]].map(([d, t]) => `<option value="${d}" ${d === days ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     <button class="btn ${kind === "ban" ? "bad" : "pri"}" id="sgo">${kind === "ban" ? "Ban" : "Mute"}</button>`);
   $("#sgo", m).onclick = async () => { const r = $("#sr", m).value.trim(); if (r.length < 3) return toast("Give a short reason");
-    try { await S.be.sanction(u.id, kind, r, +$("#sd", m).value); $("#modal").close(); toast(`${kind === "ban" ? "Banned" : "Muted"} - logged`); if (location.hash === "#admin") viewAdmin(); } catch (e) { toast(e.message); } };
+    try { await S.be.sanction(u.id, kind, r, +$("#sd", m).value); $("#modal").close(); toast(`${kind === "ban" ? "Banned" : "Muted"} - logged`); if (routeOf() === "admin") viewAdmin(); } catch (e) { toast(e.message); } };
 }
 
 /* ==========================================================================
    Offers, alerts, notifications
    ========================================================================== */
-function needLogin(next) { if (S.user) return false; try { sessionStorage.setItem("jm_after_login", next || location.hash); } catch {} toast(S.settings?.guest_mode ? "Log in first - or continue as a guest" : "Log in first - it's just an email code"); location.hash = "#login"; return true; }
+function needLogin(next) { if (S.user) return false; try { sessionStorage.setItem("jm_after_login", next || location.pathname + location.search); } catch {} toast(S.settings?.guest_mode ? "Log in first - or continue as a guest" : "Log in first - it's just an email code"); go("#login"); return true; }
 function offerDialog(l) {
   if (!l || needLogin()) return;
   if (l.seller_id === S.user.id) return toast("That's your own listing");
@@ -2553,9 +2582,9 @@ function wireBell() {
   b.onclick = async e => { e.stopPropagation(); if (!m.hidden) return close();
     $("#acctMenu") && ($("#acctMenu").hidden = true);
     const n = S.notifs || [];
-    m.innerHTML = `<div class="bhead"><b>Notifications</b><a href="#alerts">Alerts</a><a href="#offers">Offers</a></div>${n.length ? n.slice(0, 25).map(x => `<a class="nitem ${x.read ? "" : "new"}" href="${esc(x.link || "#browse")}">
+    m.innerHTML = `<div class="bhead"><b>Notifications</b><a href="/alerts/">Alerts</a><a href="/offers/">Offers</a></div>${n.length ? n.slice(0, 25).map(x => `<a class="nitem ${x.read ? "" : "new"}" href="${esc(toPath(x.link || "/") || "/")}">
         <span class="nt">${esc(x.title)}</span>${x.body ? `<span class="nb">${esc(x.body)}</span>` : ""}<span class="nd">${new Date(x.created_at).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></a>`).join("")
-      : `<div class="empty" style="padding:18px">Nothing yet. Set up <a href="#alerts">alerts</a> to get pinged when cards you want are listed.</div>`}`;
+      : `<div class="empty" style="padding:18px">Nothing yet. Set up <a href="/alerts/">alerts</a> to get pinged when cards you want are listed.</div>`}`;
     m.hidden = false;
     if (n.some(x => !x.read)) { await S.be.readNotifs(S.user.id).catch(() => {}); n.forEach(x => x.read = true); $("#bellN").hidden = true; } };
   m.onclick = e => { if (e.target.closest("a")) close(); };
@@ -2870,7 +2899,7 @@ function importCollection() {
         <div class="cbtns mt"><button class="btn pri" id="ciGo" ${keys.length ? "" : "disabled"}>Tick ${keys.length} cards</button></div>
         ${S.user ? "" : `<p class="small">Not logged in - ticks are saved on this device only.</p>`}`;
       $("#ciGo", body).onclick = async () => { $("#ciGo", body).disabled = true;
-        try { if ($("#ciRep", body).checked) await clearOwnedAll(); await saveOwned(keys, true); $("#modal").close(); toast(`Ticked ${keys.length} cards`, 4000); if (location.hash.startsWith("#sets")) viewSets(); } catch (er) { $("#ciGo", body).disabled = false; toast(er.message, 6000); } };
+        try { if ($("#ciRep", body).checked) await clearOwnedAll(); await saveOwned(keys, true); $("#modal").close(); toast(`Ticked ${keys.length} cards`, 4000); if (routeOf() === "sets") viewSets(); } catch (er) { $("#ciGo", body).disabled = false; toast(er.message, 6000); } };
     } catch (er) { o.innerHTML = `<div class="empty">${esc(er.message)}</div>`; }
   };
 }
@@ -2962,13 +2991,13 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
       ${l.source === "tgphoto" ? `<div class="qvoffer"><span class="small">Posted in a Singapore Telegram group by <b>${esc(l.source_name || "")}</b> - we mirror it here and it expires after a week. Are you the seller? <a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Message our bot /remove</a> to take it down.</span></div>` : ""}
       ${isExt(l) ? `<div class="qvoffer"><span class="small">Listed on <b>${esc(srcLabel(l))}</b>${l.source_name ? ` by <b>${esc(l.source_name)}</b>` : ""}. Claim it or message the seller there.${l.source === "carousell" ? ` <a href="#" data-rm="1">Are you the seller? Request removal</a>` : ""}</span>${l.claim_state === "pending" ? `<span class="small imclaim" style="display:block">⏳ Someone already commented Claim - you may be next in line if it falls through.</span>` : ""}</div>${claimBtn(l, "btn pri qvadd")}`
         : l.seller_id === S.user?.id ? "" : `<button class="btn pri qvadd" id="qvAdd">🧺 Add to basket</button><p class="small qvhint">Gather cards, then message each seller in one go. No payment on the site.</p>`}
-      ${isExt(l) ? "" : own ? `<div class="qvoffer qvmine"><span>This is your listing - offers people make on it show up under <a href="#offers">Offers</a></span></div>`
+      ${isExt(l) ? "" : own ? `<div class="qvoffer qvmine"><span>This is your listing - offers people make on it show up under <a href="/offers/">Offers</a></span></div>`
         : `<div class="qvoffer"><label for="qvO">Or make an offer</label>
           <div class="qvoffrow"><span class="qvcur">S$</span><input type="number" id="qvO" min="0" step="0.05" value="${Math.max(0.05, Math.round(l.price * 0.9 * 20) / 20).toFixed(2)}" aria-label="Your offer in S$">
             ${l.qty > 1 ? `<input type="number" id="qvQ" min="1" max="${esc(l.qty)}" value="1" aria-label="Quantity" title="Quantity">` : ""}<button class="btn" id="qvOgo">Send offer</button></div>
           <div class="qvsug">${[[0.95, "-5%"], [0.9, "-10%"], [0.85, "-15%"], [0.8, "-20%"]].map(([f, t]) => `<button type="button" data-of="${Math.max(0.05, Math.round(l.price * f * 20) / 20).toFixed(2)}">${t}</button>`).join("")}</div>
           <input type="text" id="qvOm" maxlength="300" placeholder="Message (optional) - e.g. can meet at Tampines"></div>`}
-      ${p.display_name && !isExt(l) ? `<a class="qvseller" href="#seller-${encodeURIComponent(l.seller_id)}">${avatar(p)}<span><b>${esc(p.display_name)}</b><span class="small">See their binder →</span></span></a>` : ""}
+      ${p.display_name && !isExt(l) ? `<a class="qvseller" href="/seller/?id=${encodeURIComponent(l.seller_id)}">${avatar(p)}<span><b>${esc(p.display_name)}</b><span class="small">See their binder →</span></span></a>` : ""}
       <a class="small qvfull" id="qvFull" target="_blank" rel="noopener">Open photo full size ↗</a>
     </div></div>`);
   const show = k => { i = (k + pics.length) % pics.length; $("#qvImg", body).src = pics[i]; $("#qvFull", body).href = pics[i];
@@ -3026,7 +3055,7 @@ async function viewSets() {
               <div class="combo-pop" id="spop" hidden><input type="search" id="sfind" placeholder="Search: name, English name or code (e.g. 151, SV2a)" autocomplete="off"><div class="combo-list" id="slist" role="listbox" aria-label="Sets"></div></div></div>`
           : `<label class="searchbox" style="margin:0;flex:1 1 220px">${ICON_SEARCH}<input type="search" id="sq" placeholder="e.g. Raikou, Pikachu, ライコウ" value="${esc(SST.q)}" enterkeyhint="search"></label><button class="btn pri" id="sgo">Show every printing</button>`}</div>
         <div class="spr small">${SST.mode === "set" ? `<label><input type="checkbox" id="sonly" ${SST.onlyListed ? "checked" : ""}> Only sets with local listings</label><span id="scount"></span>` : ""}
-          ${S.user ? "" : `<span>Ticks are saved on this device. <a href="#login">Log in</a> to keep them everywhere.</span>`}</div>
+          ${S.user ? "" : `<span>Ticks are saved on this device. <a href="/login/">Log in</a> to keep them everywhere.</span>`}</div>
       </div>
       <aside class="panel sside" id="sside">${sideIdle("Pick a set to start")}</aside>
       <div id="sbody"><div class="panel ssteps-wrap"><h2>Finish your master set, locally</h2><p class="small">Three steps. Log in to keep your ticks on every device.</p>
@@ -3208,7 +3237,7 @@ function cardVariant(l, showSeller, style) {
   const pick = `<label class="lpick" title="Select"><input type="checkbox" data-pick="${id}" aria-label="Select ${esc(l.card_name)}"></label>`;
   const adm = S.isAdmin ? `<div class="admo"><button data-adm="hold" data-id="${id}" title="Pause listing (admin)" aria-label="Pause listing">⏸</button><button data-adm="remove" data-id="${id}" title="Delete listing (admin)" aria-label="Delete listing">✕</button></div>` : "";
   const std = l.playable ? `<span class="chip std" title="Standard-legal">STD</span>` : "";
-  const sellerA = cls => showSeller ? `<a class="${cls}" href="#seller-${encodeURIComponent(l.seller_id)}">${avatar(p)}<span>${esc(p.display_name || "Seller")}</span></a>` : "";
+  const sellerA = cls => showSeller ? `<a class="${cls}" href="/seller/?id=${encodeURIComponent(l.seller_id)}">${avatar(p)}<span>${esc(p.display_name || "Seller")}</span></a>` : "";
   const btns = (a = "+ Add", o = "Offer") => isExt(l) ? `${claimBtn(l, "btn sm pri", true)}<button class="btn sm ghost" data-report="${id}" title="Report listing" aria-label="Report listing">⚑</button>`
     : `<button class="btn sm pri" data-add="${id}">${a}</button>${own || ["sheet", "tgphoto"].includes(l.source) ? "" : `<button class="btn sm" data-offer="${id}">${o}</button>`}<button class="btn sm ghost" data-report="${id}" title="Report listing" aria-label="Report listing">⚑</button>`;
   const head = `<article class="lcard v v-${style}" data-lid="${id}" data-own="${own ? 1 : ""}">`;
@@ -3220,7 +3249,7 @@ function cardVariant(l, showSeller, style) {
       <div class="vact">${btns("+ Add", "Offer")}</div></div></article>`;
   if (style === "overlay") return `${head}
     <div class="vimg">${img}${gal}${pick}${adm}<div class="vchips"><span class="chip">${esc(l.lang)}</span>${l.condition === "UNK" ? "" : `<span class="chip">${esc(condLbl(l.condition))}</span>`}${std}</div>
-      ${showSeller ? `<a class="vav" href="#seller-${encodeURIComponent(l.seller_id)}" title="${esc(p.display_name || "Seller")}">${avatar(p)}</a>` : ""}
+      ${showSeller ? `<a class="vav" href="/seller/?id=${encodeURIComponent(l.seller_id)}" title="${esc(p.display_name || "Seller")}">${avatar(p)}</a>` : ""}
       <div class="vfade"><div class="vname">${esc(l.card_name)}</div><div class="vmeta">${set}</div>
         <div class="vrow"><span class="vprice">${sgd(l.price)}</span>${off >= 10 ? `<span class="deal">${off}% under</span>` : ""}<span class="vgap"></span>
         ${isExt(l) ? claimBtn(l, "vic vo") : `<button class="vic pri" data-add="${id}" title="Add to basket" aria-label="Add to basket">+</button>${own || ["sheet", "tgphoto"].includes(l.source) ? "" : `<button class="vic vo" data-offer="${id}" title="Make an offer">Offer</button>`}`}</div></div></div></article>`;
@@ -3244,8 +3273,8 @@ function cardVariant(l, showSeller, style) {
 }
 async function viewStyles() {
   const el = app();
-  if (!S.isAdmin) { el.innerHTML = `<div class="empty">Card design trials are for the site admin. <a href="#browse">Back to browse</a></div>`; return; }
-  document.documentElement.dataset.lay = "cards"; window.addEventListener("hashchange", () => { document.documentElement.dataset.lay = LAY; }, { once: true });
+  if (!S.isAdmin) { el.innerHTML = `<div class="empty">Card design trials are for the site admin. <a href="/">Back to browse</a></div>`; return; }
+  document.documentElement.dataset.lay = "cards"; window.addEventListener("jm:leave", () => { document.documentElement.dataset.lay = LAY; }, { once: true });
   el.innerHTML = `<div class="eyebrow ph">Admin</div><h1 class="ph">Card <span class="acc">designs</span></h1><p class="sub">The same listings shown six different ways. Tap <b>Use this design</b> to try one across the site (it applies to the Cards layout on this device). You can switch back here anytime.</p><div id="styl"><div class="empty">Loading…</div></div>`;
   try {
     let rows = await S.be.search({ q: "", sort: "new", offset: 0, limit: 48 });
@@ -3281,7 +3310,7 @@ function listingCardClassic(l, { showSeller = true } = {}) {
       ${mkt != null ? `<div class="mk">Market ~${sgd(mkt)}</div>` : ""}
       ${l.notes ? `<div class="note" title="${esc(l.notes)}">${esc(l.notes)}</div>` : ""}
       <div class="foot">
-      ${showSeller ? `<a class="seller" href="#seller-${encodeURIComponent(l.seller_id)}" title="View ${esc(p.display_name || "seller")}'s profile">${avatar(p)}<span class="sn">${esc(p.display_name || "Seller")}</span>${(p.mrt_lines || []).length ? `<span class="dots">${(p.mrt_lines || []).map(c => `<i style="--lc:${(MRT_LINES.find(x => x[0] === c) || [])[2]}" title="${c} line"></i>`).join("")}</span>` : ""}<span class="sa">${esc(p.area || "")}</span><span class="chev" aria-hidden="true">›</span></a>` : ""}
+      ${showSeller ? `<a class="seller" href="/seller/?id=${encodeURIComponent(l.seller_id)}" title="View ${esc(p.display_name || "seller")}'s profile">${avatar(p)}<span class="sn">${esc(p.display_name || "Seller")}</span>${(p.mrt_lines || []).length ? `<span class="dots">${(p.mrt_lines || []).map(c => `<i style="--lc:${(MRT_LINES.find(x => x[0] === c) || [])[2]}" title="${c} line"></i>`).join("")}</span>` : ""}<span class="sa">${esc(p.area || "")}</span><span class="chev" aria-hidden="true">›</span></a>` : ""}
       <div class="actions">${isExt(l) ? claimBtn(l, "btn sm pri", true) : `<button class="btn sm pri" data-add="${esc(l.id)}">+ Add</button>${l.seller_id !== S.user?.id && l.source !== "sheet" ? `<button class="btn sm" data-offer="${esc(l.id)}" title="Make an offer">Offer</button>` : ""}`}<button class="btn sm" data-report="${esc(l.id)}" title="Report listing" aria-label="Report listing">⚑</button></div>
     </div></div></article>`;
 }
@@ -3331,13 +3360,13 @@ function openTray() {
   const html = [...S.tray.values()].map(g => {
     const items = [...g.items.values()];
     const total = items.reduce((t, i) => t + i.l.price * i.qty, 0);
-    return `<div class="sgroup" data-sid="${esc(g.seller.id)}"><h3><a href="#seller-${encodeURIComponent(g.seller.id)}" onclick="document.getElementById('tray')?.classList.remove('open')">${avatar(g.seller)}${esc(g.seller.display_name || "Seller")}</a>${g.seller.area ? ` <span class="small">· ${esc(g.seller.area)}</span>` : ""}</h3>
+    return `<div class="sgroup" data-sid="${esc(g.seller.id)}"><h3><a href="/seller/?id=${encodeURIComponent(g.seller.id)}" onclick="document.getElementById('tray')?.classList.remove('open')">${avatar(g.seller)}${esc(g.seller.display_name || "Seller")}</a>${g.seller.area ? ` <span class="small">· ${esc(g.seller.area)}</span>` : ""}</h3>
       ${g.seller.delivery ? `<div class="small">${esc(g.seller.delivery)}</div>` : ""}
       <table>${items.map(i => `<tr><td>${esc(i.l.card_name)} <span class="small">${esc(i.l.set_code || "")} ${esc(i.l.card_number || "")}${i.l.condition === "UNK" ? "" : ` · ${esc(i.l.condition)}`}</span></td>
         <td class="n"><input class="qtyin" type="number" min="0" max="${esc(i.l.qty)}" value="${esc(i.qty)}" data-q="${esc(i.l.id)}"></td><td class="n">${sgd(i.l.price)}</td></tr>`).join("")}
         <tr><td><b>Total</b></td><td></td><td class="n"><b>${sgd(total)}</b></td></tr></table>
       <div class="mt">${contactButtons(g.seller, messageText(g.seller, items))}</div></div>`;
-  }).join("") + `<p class="note">The site doesn't handle payment. Agree price, delivery and payment with the seller directly — see <a href="#about">safety tips</a>.</p>
+  }).join("") + `<p class="note">The site doesn't handle payment. Agree price, delivery and payment with the seller directly — see <a href="/about/">safety tips</a>.</p>
     <button class="btn sm" id="clearTray">Clear all</button>`;
   const body = modal("Your basket · message each seller", html);
   $$(".sgroup", body).forEach(el => { const g = S.tray.get(el.dataset.sid); wireContact(el, messageText(g.seller, [...g.items.values()])); });
@@ -3358,7 +3387,7 @@ function ask(question, yes = "Delete") {
 }
 function reportDialog(l) {
   if (!l) return;
-  if (!S.user) { toast("Log in to report a listing"); location.hash = "#login"; return; }
+  if (!S.user) { toast("Log in to report a listing"); go("#login"); return; }
   const body = modal("Report listing", `<p>${esc(l.card_name)} · ${sgd(l.price)} · ${esc(l.profiles?.display_name || "")}</p>
     <div class="field"><label for="rr">What's wrong?</label><textarea id="rr" style="min-height:90px" maxlength="300" placeholder="e.g. fake card, scam, wrong photo, spam"></textarea></div>
     <button class="btn pri" id="rs">Send report</button>`);
@@ -3402,7 +3431,7 @@ function wireSelect(el, reload) {
     if (e.target.closest("a,button") ) { e.preventDefault(); e.stopPropagation(); }
     const cb = $("[data-pick]", card); if (e.target !== cb) cb.checked = !cb.checked; update();
   }, true);
-  window.addEventListener("hashchange", stop, { once: true });
+  window.addEventListener("jm:leave", stop, { once: true });
 }
 // users get one design switch: Minimal on/off (the other designs are admin-only trials on #styles)
 const minToggle = () => `<button type="button" class="btn sm ${CSTYLE === "minimal" ? "on" : "ghost"}" id="minBtn" aria-pressed="${CSTYLE === "minimal"}" title="Photo, name and price only">${CSTYLE === "minimal" ? "✓ " : ""}Minimal</button>`;
@@ -3413,7 +3442,7 @@ function layoutSwitch() {
 }
 document.addEventListener("click", e => { const b = e.target.closest("button[data-lay]"); if (!b) return;   // not the <html data-lay> root!
   LAY = b.dataset.lay; document.documentElement.dataset.lay = LAY; try { localStorage.setItem("jm_layout", LAY); } catch {}
-  if (location.hash.replace(/^#\/?/, "") === "" || /^(browse|seller-)/.test(location.hash.slice(1))) route();
+  if (["", "seller"].includes(routeOf())) route();
   $$("[data-lay]").forEach(x => { x.classList.toggle("on", x.dataset.lay === LAY); x.setAttribute("aria-pressed", x.dataset.lay === LAY); }); });
 // quick filter chips: [label, state patch]
 const QUICK = [["⚔ Playables", { play: "1" }, "Standard-legal (regulation H, I, J + basic Energy)"], ["Trainers", { type: "Trainer" }], ["Pokémon", { type: "Pokémon" }], ["Energy", { type: "Energy" }],
@@ -3442,7 +3471,7 @@ async function listingsView(el, st) {
     try {
       const rows = await S.be.search({ ...st, offset, limit: 48 });
       all = all.concat(rows); offset += rows.length;
-      grid.innerHTML = all.length ? all.map(l => listingCard(l, { showSeller: !st.seller })).join("") : `<div class="empty">No listings match. ${st.seller ? "" : `Be the first — <a href="#sell">list your cards</a>.`}</div>`;
+      grid.innerHTML = all.length ? all.map(l => listingCard(l, { showSeller: !st.seller })).join("") : `<div class="empty">No listings match. ${st.seller ? "" : `Be the first — <a href="/sell/">list your cards</a>.`}</div>`;
       wireCards(grid, all);
       more.style.display = rows.length === 48 ? "inline-flex" : "none";
     } catch (e) { fail(grid, e); }
@@ -3472,21 +3501,22 @@ function viewPoke() {
     <p class="pkhits" id="pkhits" hidden></p>${PKP}`;
   const q = $("#pkq", el), hits = $("#pkhits", el), cards = $$(".pkgrid a", el);
   const fold = t => t.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
-  $(".pksearch", el).onsubmit = e => { e.preventDefault(); const v = q.value.trim(); location.hash = "browse" + (v ? "?q=" + encodeURIComponent(v) : ""); };
+  $(".pksearch", el).onsubmit = e => { e.preventDefault(); const v = q.value.trim(); go("/" + (v ? "?q=" + encodeURIComponent(v) : "")); };
   if (list) q.oninput = () => {
     const raw = q.value.trim(), v = fold(raw); let n = 0;
     cards.forEach(a => { const show = !v || fold(a.textContent).includes(v); a.hidden = !show; n += show; });
     hits.hidden = !v;
-    hits.innerHTML = v ? `${n ? `${n} Pokémon ${n === 1 ? "matches" : "match"}` : "No Pokémon page matches"}. <a href="#browse?q=${encodeURIComponent(raw)}">Search every card for “${esc(raw)}” ›</a>` : "";
+    hits.innerHTML = v ? `${n ? `${n} Pokémon ${n === 1 ? "matches" : "match"}` : "No Pokémon page matches"}. <a href="/?q=${encodeURIComponent(raw)}">Search every card for “${esc(raw)}” ›</a>` : "";
   };
 }
 function viewBrowse() {
   // links like #browse?q=charizard&lang=JP (used by the /cards/ pages and shareable searches)
-  const hp = location.hash.split("?")[1]; if (hp) { const p = new URLSearchParams(hp); if (p.has("q")) browseState.q = p.get("q"); if (LANGS.includes(p.get("lang"))) browseState.lang = p.get("lang"); }
+  { const p = new URLSearchParams(location.search);   // /?q=… and /cards/<set>/ pages open Browse already searched
+    if (/^\/cards\//.test(location.pathname) && !p.has("q") && !p.has("lang")) { const d = document.querySelector(".seo-static")?.dataset || {}; if (d.q) p.set("q", d.q); if (d.lang) p.set("lang", d.lang); } if (p.has("q")) browseState.q = p.get("q"); if (LANGS.includes(p.get("lang"))) browseState.lang = p.get("lang"); }
   app().innerHTML = `<div class="shero"><div class="eyebrow">Singapore · Pokémon TCG</div><h1>Pokémon cards from <span class="acc">local players</span></h1>
     <p style="margin:0 0 12px;font-size:15px;color:var(--ink2);max-width:640px">Playables, janks and binder pulls from collectors around Singapore.</p>
-    <div class="flinks" style="margin:0"><a href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Cards by Pokémon</a><a href="#deck">📋 Paste a decklist</a><a href="#sets">✓ Master sets</a><a href="#sell">＋ Sell, it's free</a></div></div>
-    ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick">${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="#styles" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
+    <div class="flinks" style="margin:0"><a href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Cards by Pokémon</a><a href="/deck/">📋 Paste a decklist</a><a href="/sets/">✓ Master sets</a><a href="/sell/">＋ Sell, it's free</a></div></div>
+    ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick">${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="/styles/" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
 }
 async function viewSeller(id) {
@@ -3505,7 +3535,7 @@ async function viewSeller(id) {
       <div class="cbtns" style="margin-bottom:14px">${p.telegram ? `<a class="btn sm" target="_blank" rel="noopener" href="https://t.me/${esc(p.telegram)}">Telegram @${esc(p.telegram)}</a>` : ""}
       ${p.whatsapp ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${esc(p.whatsapp)}">WhatsApp</a>` : ""}
       ${p.carousell ? `<a class="btn sm" target="_blank" rel="noopener" href="https://www.carousell.sg/u/${esc(p.carousell)}/">Carousell</a>` : ""}
-      <button class="btn sm" id="shareB">Copy profile link</button>${S.user?.id === id ? `<a class="btn sm" href="#profile">Edit my profile</a><a class="btn sm" href="#me">My listings</a>` : ""}</div>
+      <button class="btn sm" id="shareB">Copy profile link</button>${S.user?.id === id ? `<a class="btn sm" href="/profile/">Edit my profile</a><a class="btn sm" href="/me/">My listings</a>` : ""}</div>
       <h2 style="margin:18px 0 8px">Cards for sale</h2>
       ${filterBar(st)}<div class="qrow"><span style="flex:1"></span>${selectButton(S.user?.id === id)}${layoutSwitch()}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
     $("#shareB").onclick = async () => toast(await copy(location.href) ? "Link copied" : location.href);
@@ -3647,7 +3677,7 @@ function renderDeck() {
       <button data-plan="fewest" class="${d.plan === "fewest" ? "on" : ""}">Fewest sellers — ${summ(plans.fewest)}</button></div>
     ${sellers.size ? `<h2>Who to message</h2>` : ""}
     <div id="sg">${[...sellers.values()].map(g => { const sub = g.items.reduce((t, i) => t + i.qty * i.l.price, 0);
-      return `<div class="sgroup" data-sid="${esc(g.seller.id)}"><h3><a href="#seller-${encodeURIComponent(g.seller.id)}">${esc(g.seller.display_name || "Seller")}</a>
+      return `<div class="sgroup" data-sid="${esc(g.seller.id)}"><h3><a href="/seller/?id=${encodeURIComponent(g.seller.id)}">${esc(g.seller.display_name || "Seller")}</a>
         <span class="small">${g.seller.area ? "· " + esc(g.seller.area) : ""} · ${g.items.reduce((t, i) => t + i.qty, 0)} cards · ${sgd(sub)}</span></h3>
         ${g.seller.delivery ? `<div class="small">${esc(g.seller.delivery)}</div>` : ""}
         <ul>${g.items.map(i => `<li>${i.qty}× ${esc(i.l.card_name)} <span class="small">${esc(i.l.set_code || "")} ${esc(i.l.card_number || "")}${i.l.condition === "UNK" ? "" : ` · ${esc(i.l.condition)}`} · ${sgd(i.l.price)} ea</span></li>`).join("")}</ul>
@@ -3685,7 +3715,8 @@ function loginError(e) {
 function viewLogin() {
   setTimeout(() => { const g = $("#guestGo"); if (g) g.onclick = async () => { g.disabled = true; try { await S.be.guestSignIn(); toast("You're in as a guest - add a contact in your profile to sell"); } catch (e) { g.disabled = false; toast(e.message, 7000); } }; });
   if (S.user) { let next = ""; try { next = sessionStorage.getItem("jm_after_login") || ""; sessionStorage.removeItem("jm_after_login"); } catch {}
-    location.hash = next || (!S.profile ? "#me" : S.isAdmin ? "#admin" : "#sell"); return; }
+    if (/login/.test(next)) next = "";
+    go(next || (!S.profile ? "#me" : S.isAdmin ? "#admin" : "#sell"), true); return; }
   let email = ""; try { email = sessionStorage.getItem("jm_login_email") || ""; } catch {}
   const step2 = !!email && !S.be.demo;
   app().innerHTML = `<div class="eyebrow ph">Account</div><h1 class="ph">Log <span class="acc">in</span></h1><p class="sub">Only needed to sell or report. Browsing and deck import work without an account.</p>
@@ -3806,7 +3837,7 @@ function wireProfile(root, after) {
    ========================================================================== */
 let sellTab = "one";
 function viewSell() {
-  if (!S.user) { app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1><div class="panel">Log in to list cards. <a class="btn sm pri" href="#login">Log in</a></div>`; return; }
+  if (!S.user) { app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1><div class="panel">Log in to list cards. <a class="btn sm pri" href="/login/">Log in</a></div>`; return; }
   if (!S.profile) {
     app().innerHTML = `<h1>Set up your seller profile</h1><p class="sub">Buyers contact you directly — no fees, no payments through the site.</p><div class="panel">${profileForm()}</div>`;
     wireProfile(app(), viewSell); return;
@@ -3814,7 +3845,7 @@ function viewSell() {
   if (S.sanction === undefined) { sanctionBanner().then(() => viewSell()); return; }
   if (S.sanction && !S._sancChecked) { sanctionBanner().then(b => { if (!b) { S._sancChecked = true; viewSell(); S._sancChecked = false; return; }
     app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1>${b}`; wireAppeal(app(), () => { S.sanction = undefined; viewSell(); }); }); return; }
-  app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1><p class="sub">Listings stay up for ${CONFIG.LISTING_DAYS} days; renew them from <a href="#me">My listings</a>.</p>
+  app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1><p class="sub">Listings stay up for ${CONFIG.LISTING_DAYS} days; renew them from <a href="/me/">My listings</a>.</p>
     <div class="tabs"><button data-t="one" class="${sellTab === "one" ? "on" : ""}">One card</button><button data-t="bulk" class="${sellTab === "bulk" ? "on" : ""}">Bulk import (any list or file)</button></div><div id="sv"></div>`;
   $$("[data-t]").forEach(b => b.onclick = () => { sellTab = b.dataset.t; viewSell(); });
   sellTab === "one" ? sellOne($("#sv")) : sellBulk($("#sv"));
@@ -4205,7 +4236,7 @@ function sellBulk(el) {
       if (old.length) await S.be.removeMany(old);
       toast(`Listed ${rows.length} cards 🎉${old.length ? ` · replaced ${old.length}` : ""}`, 4000);
       Object.assign(IMPST, { text: "", rows: null, fileName: "", parsed: null, items: [], map: null, mode: "add" });
-      location.hash = "#me";
+      go("#me");
     } catch (e) { toast(e.message, 5000); if (btn) { btn.disabled = false; btn.textContent = "Try again"; } }
   }
 }
@@ -4228,10 +4259,10 @@ function wireAppeal(root, again) {
     try { await S.be.appeal(S.user.id, S.sanction.id, m); toast("Appeal sent - a moderator will review it"); again(); } catch (e) { toast(e.message, 5000); } };
 }
 async function viewProfile() {   // edit profile + account settings; "see it as buyers do" goes to the public binder page
-  if (!S.user) { location.hash = "#login"; return; }
+  if (!S.user) { go("#login"); return; }
   const el = app(); const banner = await sanctionBanner();
   el.innerHTML = `<div class="eyebrow ph">Account</div><h1 class="ph">My <span class="acc">profile</span></h1>${banner}<p class="sub">This is what buyers see on your binder page.</p>
-    ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm" href="#seller-${encodeURIComponent(S.user.id)}">👤 See it as buyers do</a><a class="btn sm" href="#me">My listings</a></div>` : ""}
+    ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm" href="/seller/?id=${encodeURIComponent(S.user.id)}">👤 See it as buyers do</a><a class="btn sm" href="/me/">My listings</a></div>` : ""}
     <div class="panel">${profileForm(S.profile || {})}</div>
     <details class="panel danger" style="margin-top:18px"><summary><b>Delete account</b></summary>
       <p>Deletes your profile, every listing and every photo you uploaded, then logs you out. This can't be undone.</p>
@@ -4241,28 +4272,28 @@ async function viewProfile() {   // edit profile + account settings; "see it as 
   $("#delc").oninput = e => { $("#delacct").disabled = e.target.value.trim() !== "DELETE"; };
   $("#delacct").onclick = async () => {
     const b = $("#delacct"); b.disabled = true; b.textContent = "Deleting…";
-    try { await S.be.deleteAccount(S.user.id); S.user = null; S.profile = null; S.tray.clear?.(); renderWho(); toast("Your account and listings have been deleted", 4000); location.hash = "#browse"; }
+    try { await S.be.deleteAccount(S.user.id); S.user = null; S.profile = null; S.tray.clear?.(); renderWho(); toast("Your account and listings have been deleted", 4000); go("#browse"); }
     catch (e) { b.disabled = false; b.textContent = "Delete my account"; toast("Couldn't delete: " + (e.message || e), 5000); }
   };
   wireProfile(el, viewProfile);
 }
 async function viewMe() {
-  if (!S.user) { location.hash = "#login"; return; }
+  if (!S.user) { go("#login"); return; }
   const el = app(); const banner = await sanctionBanner();
   el.innerHTML = `<div class="eyebrow ph">Your binder</div><h1 class="ph">My <span class="acc">listings</span></h1>${banner}
     ${S.profile ? "" : `<div class="panel"><h2 style="margin-top:0">Set up your seller profile</h2><p class="small">Needed before you list. You can change it any time under <b>My profile</b>.</p>${profileForm({})}</div>`}
-    ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm pri" href="#sell">+ List cards</a><button class="btn sm" id="share">Copy my binder link</button><button class="btn sm" id="renew">Renew all for ${CONFIG.LISTING_DAYS} days</button><button class="btn sm" id="exp">Export my listings (CSV)</button></div>` : ""}
+    ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm pri" href="/sell/">+ List cards</a><button class="btn sm" id="share">Copy my binder link</button><button class="btn sm" id="renew">Renew all for ${CONFIG.LISTING_DAYS} days</button><button class="btn sm" id="exp">Export my listings (CSV)</button></div>` : ""}
     <div id="ml"><div class="empty">Loading…</div></div>`;
   wireAppeal(el, viewMe);
   if (!S.profile) wireProfile(el, viewMe);
   if (!S.profile) { $("#ml").innerHTML = ""; return; }
-  $("#share").onclick = async () => { const url = location.origin + location.pathname + "#seller-" + encodeURIComponent(S.user.id); toast(await copy(url) ? "Binder link copied - share it anywhere" : url, 4000); };
+  $("#share").onclick = async () => { const url = location.origin + "/seller/?id=" + encodeURIComponent(S.user.id); toast(await copy(url) ? "Binder link copied - share it anywhere" : url, 4000); };
   $("#exp").onclick = async () => { try { const rows = (await S.be.mine(S.user.id)).filter(l => l.status === "active");
     fileDialog(`Your ${rows.length} active listings`, "my-listings.csv", IMP.toCSV(rows)); } catch (e) { toast(e.message); } };
   $("#renew").onclick = async () => { try { await S.be.renewAll(S.user.id); toast("Renewed"); viewMe(); } catch (e) { toast(e.message); } };
   try {
     const rows = await S.be.mine(S.user.id), now = Date.now();
-    if (!rows.length) { $("#ml").innerHTML = `<div class="empty">No listings yet. <a href="#sell">List your first cards</a>.</div>`; return; }
+    if (!rows.length) { $("#ml").innerHTML = `<div class="empty">No listings yet. <a href="/sell/">List your first cards</a>.</div>`; return; }
     const live = rows.filter(r => r.status === "active" && new Date(r.expires_at) > now);
     $("#ml").innerHTML = `<p class="note">${live.length} live · ${rows.length - live.length} sold, hidden or expired · value listed ${sgd(live.reduce((t, r) => t + r.price * r.qty, 0))}</p>
       <div class="bulk" id="bulk"><label><input type="checkbox" id="mAll"> All</label><span id="mN" class="small">None selected</span>
@@ -4326,9 +4357,9 @@ function viewAbout() {
     "Delete your account and everything you listed from My profile, under <b>Delete account</b>.",
     "Cards posted in Singapore Telegram groups, and Carousell listings, may be mirrored here with a link back to the seller. Sellers can remove theirs any time: Telegram posters message <a href=\"https://t.me/jnksmrkt_bot?start=remove\" target=\"_blank\" rel=\"noopener\">our bot</a> /remove, Carousell sellers use the footer link.",
     "Visits are counted with GoatCounter: which pages are opened and roughly where visitors come from. No cookies, nothing that identifies you."])}
-    <div class="alinks"><a class="btn sm" href="#profile">My profile</a><a class="btn sm" href="https://www.goatcounter.com" target="_blank" rel="noopener">About GoatCounter ↗</a></div></div>
+    <div class="alinks"><a class="btn sm" href="/profile/">My profile</a><a class="btn sm" href="https://www.goatcounter.com" target="_blank" rel="noopener">About GoatCounter ↗</a></div></div>
   <div class="panel apanel"><div class="eyebrow">Ideas</div><h2>Something annoying, or missing?</h2><p>Tell us what you'd like the site to do. Every message is read.</p>
-    <div class="alinks"><a class="btn sm pri" href="#feedback">Send feedback</a></div></div>`;
+    <div class="alinks"><a class="btn sm pri" href="/feedback/">Send feedback</a></div></div>`;
   const con = contactCfg();
   if (con) app().insertAdjacentHTML("beforeend", `<div class="panel apanel"><div class="eyebrow">Contact</div><h2>Questions, bugs or a dodgy listing</h2><p>Message us.${con.demo ? " <i>(Example details in the demo.)</i>" : ""}</p><div class="cbtns" style="margin-top:12px">${contactLinks(con)}</div></div>`);
   if (donateCfg()) { app().insertAdjacentHTML("beforeend", `<div class="panel apanel"><div class="eyebrow">Support</div><h2>Free to list, free to buy</h2>
