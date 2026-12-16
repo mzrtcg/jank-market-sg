@@ -47,7 +47,7 @@ async function report(kind: "today" | "yesterday" | "week" | "month") {
   const now = new Date(), today = sgMidnight(0);
   const [label, start, end] = kind === "today" ? ["Today so far", today, now] : kind === "yesterday" ? ["Yesterday", sgMidnight(1), today]
     : kind === "week" ? ["Last 7 days", sgMidnight(7), now] : ["Last 30 days", sgMidnight(30), now];
-  const parts: string[] = [`📊 Jank Market · ${label}`];
+  const parts: string[] = [`📊 Janks Market · ${label}`];
   if (GC_KEY) {
     try {
       const v = await visitors(start as Date, end as Date);
@@ -69,6 +69,25 @@ async function tgRemove(chat: string, un: string, isPrivate: boolean) {
   const { data: hid } = await db.from("listings").update({ status: "hidden" }).eq("source", "tgphoto").ilike("source_name", `@${u}`).in("status", ["active", "sold"]).select("id");
   await db.from("agent_log").insert({ actor: "importer", kind: "optout", action: "optout_request", summary: `Telegram poster @${u} asked to be removed: hid ${hid?.length || 0} listing${hid?.length === 1 ? "" : "s"}, won't list them again. (Undo: delete their row in tg_optout and unhide.)` });
   await send(chat, `Done. ${hid?.length ? `I took down ${hid.length} listing${hid.length === 1 ? "" : "s"} of yours and ` : ""}I won't list your posts again. Thanks for letting me know.`);
+}
+// /manage: a poster controls their mirrored listings from Telegram itself (Telegram tells us their username), no login or link needed.
+//   /pause  stop adding new posts (current listings stay until sold, deleted in the group, or expired);  /resume  start again;  /remove  take everything down for good.
+async function tgManage(chat: string, un: string, isPrivate: boolean, cmd: string) {
+  if (!isPrivate) return;
+  if (!/^[A-Za-z0-9_]{4,32}$/.test(un)) { await send(chat, "I need your Telegram username (Settings > Username) to find your listings. Set one and try again."); return; }
+  const u = un.toLowerCase();
+  const { data: oo } = await db.from("tg_optout").select("note").eq("username", u).maybeSingle();
+  const paused = !!oo && String(oo.note || "").startsWith("paused");
+  if (cmd === "/pause" || cmd === "/resume") {
+    if (cmd === "/pause") { if (!oo) await db.from("tg_optout").upsert({ username: u, note: "paused by the poster via the bot" }); }
+    else if (paused) await db.from("tg_optout").delete().eq("username", u);
+    else if (oo) { await send(chat, "You asked to be removed earlier, so I won't list you again. If you've changed your mind, message us from the About page on janksmarket.sg."); return; }
+    await db.from("agent_log").insert({ actor: "importer", kind: "optout", action: "optout_request", summary: `Telegram poster @${u} ${cmd === "/pause" ? "paused" : "resumed"} automatic listing via the bot.` });
+    await send(chat, cmd === "/pause" ? "Paused. I won't add any new posts of yours. Your current listings stay up until you mark them sold or delete the post in the group (I follow that), or they expire. Send /resume to start again, or /remove to take everything down." : "Resumed. I'll add your new buy/sell posts again.");
+    return;
+  }
+  const { count } = await db.from("listings").select("id", { count: "exact", head: true }).eq("source", "tgphoto").ilike("source_name", `@${u}`).in("status", ["active"]);
+  await send(chat, `Hi @${un}! ${count ? `I have ${count} active listing${count === 1 ? "" : "s"} of yours from the group chats on janksmarket.sg, each with a link back to you.` : "I don't have any active listings of yours right now."} Prices and photos are copied as you posted them, and when you mark a post sold or delete it, I update the listing too.\n\nYou're in control, from this chat:\n/pause - stop adding my new posts (current ones stay until sold or expired)\n/resume - add my new posts again\n/remove - take everything down and never list me\n\nStatus: ${oo ? (paused ? "paused" : "removed") : "listing automatically"}. Nothing here needs a login.`);
 }
 // one agent action -> one short message
 async function agentPing(id: number) {
@@ -113,7 +132,8 @@ Deno.serve(async req => {
   if (chat !== ADMIN) {
     const c0 = text.split(/[\s@]/)[0];
     if (c0 === "/remove" || c0 === "/stop") await tgRemove(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private");
-    else if (msg?.chat?.type === "private") await send(chat, "Jank Market SG (janksmarket.sg) lists cards that people post for sale in Singapore Pokémon Telegram groups, with a link back to you. If you'd rather not be listed, send /remove from your own Telegram account and I'll take your listings down and stop listing you.");
+    else if (["/takeover", "/claim", "/manage", "/pause", "/resume", "/status"].includes(c0)) await tgManage(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private", c0);
+    else if (msg?.chat?.type === "private") await send(chat, "Janks Market SG (janksmarket.sg) lists cards that people post for sale in Singapore Pokémon Telegram groups, with a link back to you. If you'd rather not be listed, send /remove from your own Telegram account and I'll take your listings down and stop listing you. To see or control them yourself, send /manage.");
     return new Response("ok");
   }
   const cmd = text.split(/[\s@]/)[0];

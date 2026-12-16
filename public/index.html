@@ -675,6 +675,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .co-main{display:flex;flex-direction:column;min-width:0}.co-main b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .co-en{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .co-side{display:flex;gap:6px;align-items:center;flex:none;font-size:12px;color:var(--mut)}.co-side code{font-size:11.5px}
+.altprint{opacity:.88;outline:2px dashed var(--line);outline-offset:-2px}
 .noimg2{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:8px;font-size:11.5px;font-weight:700;color:var(--ink2);background:repeating-linear-gradient(135deg,var(--card2) 0 8px,var(--card) 8px 16px)}
 .noimg2 small{font-weight:600;color:var(--mut)}.spr label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
 #sbody{grid-area:body;min-width:0}
@@ -2761,8 +2762,14 @@ function altImg(c) {   // second source for a card picture
   return `https://assets.tcgdex.net/en/${m[1]}/${sid}/${n.padStart(3, "0")}/low.webp`;
 }
 // <img> that tries a second source, then shows the card name instead of an empty box
-window.__imgFail = img => { const alts = (img.dataset.alt || "").split("|").filter(Boolean); if (alts.length) { img.dataset.alt = alts.slice(1).join("|"); img.src = alts[0]; return; } img.replaceWith(Object.assign(document.createElement("span"), { className: "noimg2", textContent: img.alt || "No picture" })); };
-const tileImg = c => c.images?.small ? `<img loading="lazy" decoding="async" src="${esc(c.images.small)}" data-alt="${esc(altImg(c))}" alt="${esc(`${c.name} #${c.number}`)}" onerror="__imgFail(this)">`
+const __fbArt = new Map();   // card name -> picture of another printing (for brand-new sets nobody has scanned yet)
+window.__imgFail = img => { const alts = (img.dataset.alt || "").split("|").filter(Boolean); if (alts.length) { img.dataset.alt = alts.slice(1).join("|"); img.src = alts[0]; return; }
+  const nm = (img.dataset.nm || "").trim();
+  if (nm && !img.dataset.fb) { img.dataset.fb = "1"; img.onerror = () => __imgFail(img);
+    if (!__fbArt.has(nm)) __fbArt.set(nm, fetch(`https://api.tcgdex.net/v2/en/cards?name=${encodeURIComponent(nm)}`).then(r => r.json()).then(a => (Array.isArray(a) ? a : []).find(x => x.image && String(x.name).toLowerCase() === nm.toLowerCase())?.image || "").catch(() => ""));
+    __fbArt.get(nm).then(u => { if (u && img.isConnected) { img.title = "Another printing of this card - this set's own picture isn't available yet"; img.classList.add("altprint"); img.src = u + "/low.webp"; } else __imgFail(img); }); return; }
+  img.replaceWith(Object.assign(document.createElement("span"), { className: "noimg2", textContent: img.alt || "No picture" })); };
+const tileImg = c => c.images?.small ? `<img loading="lazy" decoding="async" src="${esc(c.images.small)}" data-alt="${esc(altImg(c))}" data-nm="${esc(/^[A-Za-z][A-Za-z0-9 '.&:-]{2,40}$/.test(c.name || "") ? c.name : "")}" alt="${esc(`${c.name} #${c.number}`)}" onerror="__imgFail(this)">`
   : `<span class="noimg2">${esc(c.name)}<small>#${esc(c.number)}</small></span>`;
 const PRINT_LABEL = { normal: "Normal", holofoil: "Holo", reverseHolofoil: "Reverse Holo", "1stEditionHolofoil": "1st Ed Holo", "1stEditionNormal": "1st Edition", unlimitedHolofoil: "Unlimited Holo", "1stEdition": "1st Edition", unlimited: "Unlimited" };
 const SAME_PRINT = { normal: ["holofoil", "unlimited", "unlimitedHolofoil"], holofoil: ["normal", "unlimitedHolofoil", "unlimited"], unlimited: ["normal", "holofoil"], unlimitedHolofoil: ["holofoil", "normal"],
@@ -4364,6 +4371,12 @@ function viewAbout() {
     "Cards posted in Singapore Telegram groups, and Carousell listings, may be mirrored here with a link back to the seller. Sellers can remove theirs any time: Telegram posters message <a href=\"https://t.me/jnksmrkt_bot?start=remove\" target=\"_blank\" rel=\"noopener\">our bot</a> /remove, Carousell sellers use the footer link.",
     "Visits are counted with GoatCounter: which pages are opened and roughly where visitors come from. No cookies, nothing that identifies you."])}
     <div class="alinks"><a class="btn sm" href="/profile/">My profile</a><a class="btn sm" href="https://www.goatcounter.com" target="_blank" rel="noopener">About GoatCounter ↗</a></div></div>
+  <div class="panel apanel"><div class="eyebrow">Sellers</div><h2>Seen your cards here? You're in control</h2>
+    <p>To help buyers find cards in one place, we automatically read posts in Singapore Pokémon Telegram buy/sell groups and Carousell listings, and paste them here with a link back to you. Prices and photos are copied as you posted them, and when you mark a post sold or delete it, we update the listing too.</p>${rows([
+    "<b>Telegram sellers:</b> message <a href=\"https://t.me/jnksmrkt_bot?start=manage\" target=\"_blank\" rel=\"noopener\">our bot</a> /manage from your own Telegram account. Telegram tells us it's really you, so there's nothing to log in to and no link to click.",
+    "<b>/pause</b> stops us adding your new posts (what's up stays until sold, deleted or expired). <b>/resume</b> starts again. <b>/remove</b> takes everything down and we never list you again.",
+    "<b>Carousell sellers:</b> use the removal link in the footer, or <a href=\"/feedback/\">message us</a>. We'll ask you to put a short code in your Carousell bio so we know it's you.",
+    "We don't keep anything about you beyond your public Telegram username and the listings you posted publicly."])}</div>
   <div class="panel apanel"><div class="eyebrow">Ideas</div><h2>Something annoying, or missing?</h2><p>Tell us what you'd like the site to do. Every message is read.</p>
     <div class="alinks"><a class="btn sm pri" href="/feedback/">Send feedback</a></div></div>`;
   const con = contactCfg();
