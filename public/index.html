@@ -8,7 +8,7 @@
 window.__setFont=function(k){var f=F[k]||F.nunito,l=document.getElementById("fontLink");if(f[1]){if(!l){l=document.createElement("link");l.rel="stylesheet";l.id="fontLink";document.head.appendChild(l)}l.href="https://fonts.googleapis.com/css2?family="+f[1]+"&display=swap"}else if(l)l.remove();document.documentElement.style.setProperty("--font",f[0]?'"'+f[0]+'",':" ")};
 var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunito")})()</script>
 <meta name="color-scheme" content="dark light">
-<script>try{var t=localStorage.getItem("jm_theme"),d=document.documentElement,b=/^(pokeball|masterball|dreamball|greatball|ultraball|premierball|luxuryball|duskball|netball|nestball|repeatball|timerball|quickball|healball|fastball|moonball|loveball|safariball)$/.test(t);if(t==="light"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
+<script>try{var t=localStorage.getItem("jm_theme")||"pokeball",d=document.documentElement,b=/^(pokeball|masterball|dreamball|greatball|ultraball|premierball|luxuryball|duskball|netball|nestball|repeatball|timerball|quickball|healball|fastball|moonball|loveball|safariball)$/.test(t);if(t==="light"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Janks Market SG | Buy &amp; Sell Pokémon Cards in Singapore</title>
 <meta name="description" content="Buy and sell Pokémon TCG cards and janks with Singapore players. English, Japanese &amp; Chinese cards. Free to list, no fees, no middleman.">
@@ -27,8 +27,8 @@ var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunit
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Janks Market SG","alternateName":["Janks Market","JanksMarket SG"],"url":"https://janksmarket.sg/","inLanguage":"en-SG","description":"Free Pokémon TCG card marketplace for players in Singapore"}</script>
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#0c0c0c;--ink:#f2f2f2;--ink2:#bdbdbd;--mut:#8a8a8a;--line:#262626;
- --acc:#34d399;--acc2:#0b2a20;--ok:#5fc47e;--okbg:#0f2416;--warn:#e7b34a;--warnbg:#2a210b;--bad:#ff8a80;--badbg:#2e1412;--r:12px}
-:root[data-theme=light]{color-scheme:light;--bg:#f6f5f1;--card:#fff;--ink:#141414;--ink2:#55534e;--mut:#75736d;--line:#e4e2db;--acc:#047857;--acc2:#e3f5ec;
+ --acc:#3fb4ff;--acc2:#06202f;--ok:#5fc47e;--okbg:#0f2416;--warn:#e7b34a;--warnbg:#2a210b;--bad:#ff8a80;--badbg:#2e1412;--r:12px}
+:root[data-theme=light]{color-scheme:light;--bg:#f6f5f1;--card:#fff;--ink:#141414;--ink2:#55534e;--mut:#75736d;--line:#e4e2db;--acc:#c2410c;--acc2:#ffeadb;
  --ok:#1c7c3c;--okbg:#e6f4ea;--warn:#8a5a00;--warnbg:#fff4d6;--bad:#b3261e;--badbg:#fde8e7}
 :root[data-theme=light] .btn.pri{color:#fff}
 :root[data-theme=light] .btn.on,:root[data-theme=light] .sstep .num{color:#fff}
@@ -333,6 +333,14 @@ dialog .db{padding:14px 16px;max-height:70vh;overflow:auto}
 .note{font-size:13px;color:var(--ink2)}
 .qtyin{width:64px!important}
 .hint{font-size:12.5px;color:var(--mut);margin-top:4px}
+.lgmain{box-shadow:0 10px 30px rgba(0,0,0,.08)}
+.lgmain #send,.lgmain #ver{width:100%;justify-content:center;padding:11px 14px;font-size:15px}
+.lgtg h2{margin:0 0 12px;font-size:17px;display:flex;align-items:center;gap:8px}
+.lgtg #tgw{min-height:44px;display:flex;justify-content:center;padding:10px;border:1px dashed var(--line);border-radius:12px;background:var(--card2,transparent)}
+.lgor{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.1em;margin:-4px 0 12px}
+.lgor:before,.lgor:after{content:"";flex:1;height:1px;background:var(--line)}
+.loginpill{border-radius:999px;padding:6px 15px 6px 10px;font-weight:750;letter-spacing:.01em}
+:root .lgmain,:root .lgtg{border-top:4px solid var(--acc)!important}
 .qp{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
 .right{text-align:right}
 .mt{margin-top:10px}
@@ -1642,6 +1650,7 @@ function SupabaseBackend(sb) {
     async settings() { const { data } = await sb.from("site_settings").select("key,value"); return Object.fromEntries((data || []).map(r => [r.key, r.value])); },
     async setSetting(key, value) { const { error } = await sb.from("site_settings").upsert({ key, value, updated_at: new Date().toISOString() }); if (error) throw error; },
     async linkStart() { const { data, error } = await sb.rpc("link_start"); if (error) throw new Error(error.message); return data; },
+    async setEmail(email) { const { error } = await sb.auth.updateUser({ email }); if (error) throw error; },
     async tgInfo() { const { data } = await sb.rpc("tg_claim_info"); return data; },
     async claimMine(keep) { const { data, error } = await sb.rpc("claim_my_telegram", { keep_auto: !!keep }); if (error) throw new Error(error.message); return data; },
     async tgLogin(user) {
@@ -1965,11 +1974,11 @@ const S = { be: null, user: null, profile: null, tray: new Map() };   // tray: s
 
 /* ===== theme + donations ===== */
 // themes: dark, light, and three Poké Ball skins (light base + coloured header). Picked from the header menu.
-const THEMES = [["dark", "Dark", "#000", "#000"], ["light", "Light", "#fff", "#fff"], ["pokeball", "Poké Ball", "#e3350d", "#fff"], ["masterball", "Master Ball", "#6b2fa0", "#fff"], ["dreamball", "Dream Ball", "#e0569b", "#ffe3f0"],
+const THEMES = [["pokeball", "Poké Ball", "#e3350d", "#fff"], ["dark", "Zekrom", "#000", "#3fb4ff"], ["light", "Reshiram", "#fff", "#ff7a1a"], ["masterball", "Master Ball", "#6b2fa0", "#fff"], ["dreamball", "Dream Ball", "#e0569b", "#ffe3f0"],
   ["greatball", "Great Ball", "#1f63c6", "#fff", "#e0303a"], ["ultraball", "Ultra Ball", "#1b1b1b", "#fff", "#f2c200"], ["premierball", "Premier Ball", "#f4f4f4", "#fff", "#d62828"], ["luxuryball", "Luxury Ball", "#1a1a1a", "#1a1a1a", "#c8102e"], ["duskball", "Dusk Ball", "#1f8a3e", "#1a1a1a", "#f0a020"], ["netball", "Net Ball", "#1c8c9c", "#111"], ["nestball", "Nest Ball", "#6f8c10", "#e8d44a"], ["repeatball", "Repeat Ball", "#e8761a", "#111"], ["timerball", "Timer Ball", "#2a2a2a", "#e0303a"], ["quickball", "Quick Ball", "#2b7fe0", "#f2c200"], ["healball", "Heal Ball", "#e0709f", "#7fb8f0"], ["fastball", "Fast Ball", "#c9302c", "#f2c200"], ["moonball", "Moon Ball", "#23306b", "#f4d03f"], ["loveball", "Love Ball", "#e75480", "#fff"], ["safariball", "Safari Ball", "#6b7d2a", "#4a5a18"]];
 const BALLS = ["pokeball", "masterball", "dreamball", "greatball", "ultraball", "premierball", "luxuryball", "duskball", "netball", "nestball", "repeatball", "timerball", "quickball", "healball", "fastball", "moonball", "loveball", "safariball"];
 function setTheme(t) {
-  if (!THEMES.some(x => x[0] === t)) t = "dark";
+  if (!THEMES.some(x => x[0] === t)) t = "pokeball";
   const de = document.documentElement, ball = BALLS.includes(t);
   if (t === "dark") delete de.dataset.theme; else de.dataset.theme = "light";
   if (ball) { de.dataset.skin = t; de.dataset.ball = ""; } else { delete de.dataset.skin; delete de.dataset.ball; }
@@ -1977,6 +1986,7 @@ function setTheme(t) {
   const th = THEMES.find(x => x[0] === t), m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = th[2];
   const btn = $("#themeBtn"); btn.innerHTML = `<span class="tsw" style="--t1:${th[2]};--t2:${th[3]}${th[4] ? `;--t3:${th[4]}` : ""}"></span>`; btn.title = btn.ariaLabel = `Theme: ${th[1]} (change)`;
 }
+const TGMAIL = /@telegram\.janksmarket\.sg$/i, shownEmail = u => !u ? "" : TGMAIL.test(u.email || "") ? "Telegram login" : (u.email || "");
 const curTheme = () => document.documentElement.dataset.skin || (document.documentElement.dataset.theme === "light" ? "light" : "dark");
 function themeMenu() {
   let m = $("#themeMenu"); if (m) { m.remove(); return; }
@@ -2098,9 +2108,9 @@ function renderWho() {
   const don = donateCfg(), con = contactCfg();
   $("#who").innerHTML = S.user
     ? `<div class="bellw"><button class="bell" id="bellBtn" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 21a2 2 0 0 0 4 0"/></svg><span id="bellN" hidden></span></button><div class="bmenu" id="bellMenu" hidden></div></div>
-      <div class="acct"><button class="acctbtn" id="acctBtn" aria-haspopup="true" aria-expanded="false">${avatar(S.profile || { display_name: S.user.email })}<span class="an">${esc(S.profile?.display_name || "Account")}</span><span class="caret" aria-hidden="true">▾</span></button>
+      <div class="acct"><button class="acctbtn" id="acctBtn" aria-haspopup="true" aria-expanded="false">${avatar(S.profile || { display_name: shownEmail(S.user) })}<span class="an">${esc(S.profile?.display_name || "Account")}</span><span class="caret" aria-hidden="true">▾</span></button>
       <div class="menu" id="acctMenu" hidden role="menu">
-        <div class="mhead">${avatar(S.profile || { display_name: S.user.email }, true)}<div><b>${esc(S.profile?.display_name || "Set up your profile")}</b><span>${esc(S.user.email || "")}</span></div></div>
+        <div class="mhead">${avatar(S.profile || { display_name: S.user.email }, true)}<div><b>${esc(S.profile?.display_name || "Set up your profile")}</b><span>${esc(shownEmail(S.user))}</span></div></div>
         <div class="mgrp">Selling</div>
         <a href="/me/" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>My listings</span></a>
         <a href="/sell/" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>List cards</span></a>
@@ -2114,7 +2124,7 @@ function renderWho() {
         <hr><button role="menuitem" class="mout" id="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg><span>Log out</span></button>
         ${don ? `<button role="menuitem" class="mdon" id="mDon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg><span>Support the site</span></button>` : ""}
       </div></div>`
-    : `<a class="btn sm pri" href="/login/">Log in</a>`;
+    : `<a class="btn sm pri loginpill" href="/login/"><span class="pkb" aria-hidden="true"></span>Log in</a>`;
   $("#donBtn").hidden = !don || !!S.user;
   const lo = $("#logout"); if (lo) lo.onclick = async () => { if (S.user?.guest && !(await ask("You're on a guest account - once you log out you can't get back into it. Log out anyway?", "Log out"))) return; await S.be.signOut(); S.user = null; S.profile = null; renderWho(); go("#browse"); };
   const btn = $("#acctBtn"), menu = $("#acctMenu");
@@ -3740,6 +3750,19 @@ function mountTgWidget(el) {
   el.appendChild(sc);
 }
 // profile: link a Telegram account (code sent to the bot), then take over the listings copied from that @username
+function loadEmailPanel() {
+  const box = $("#emailpanel"); if (!box || S.be.demo || !S.user || !TGMAIL.test(S.user.email || "")) return;
+  box.hidden = false;
+  box.innerHTML = `<div class="eyebrow">Email</div><h2 style="margin-top:0">Add an email</h2><p class="small">You log in with Telegram right now. Add an email as well and you can log in with a code sent there too, and get a way back in if you ever lose that Telegram account.</p>
+    <div class="field" style="max-width:340px"><label for="nem">Your email</label><input type="email" id="nem" autocomplete="email" placeholder="you@example.com"></div>
+    <button class="btn pri" id="nemGo">Send confirmation</button><p class="hint" id="nemMsg"></p>`;
+  $("#nemGo").onclick = async e => { const v = $("#nem").value.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(v)) return toast("Enter a valid email");
+    e.target.disabled = true;
+    try { await S.be.setEmail(v); $("#nemMsg").textContent = `We sent a confirmation link to ${v}. Open it to finish - until then nothing changes.`; toast("Check your email to confirm"); }
+    catch (er) { toast(/already|registered|exists/i.test(er.message || "") ? "That email already has an account here" : (er.message || "Couldn't add that email"), 6000); }
+    finally { e.target.disabled = false; } };
+}
 async function loadTgUser() {
   S.tgUser = null;
   if (!S.user || S.user.guest || S.be.demo) return;
@@ -3780,7 +3803,7 @@ function viewLogin() {
     ${S.settings?.guest_mode ? `<div class="panel guestp" style="max-width:440px"><h2 style="margin-top:0">Just testing?</h2>
       <p class="small">Try everything - listing, offers, alerts, Sets - with a throwaway guest account. No email needed. Guest accounts are deleted after testing, and you lose access if you log out or clear your browser.</p>
       <button class="btn pri" id="guestGo">Continue as a guest</button></div>` : ""}
-    <div class="panel" style="max-width:440px" id="lp">
+    <div class="panel lgmain" style="max-width:440px" id="lp">
       <div id="s1" ${step2 ? "hidden" : ""}>
         <div class="field"><label for="em">Email</label><input type="email" id="em" autocomplete="email" placeholder="you@example.com" value="${esc(email)}"></div>
         <button class="btn pri" id="send">${S.be.demo ? "Continue (demo)" : "Email me a login code"}</button>
@@ -3795,7 +3818,7 @@ function viewLogin() {
         <div class="cbtns"><button class="btn sm" id="resend">Send a new code</button><button class="btn sm ghost" id="chg">Use a different email</button></div>
       </div>
     </div>
-    ${S.be.demo ? "" : `<div class="panel" style="max-width:440px"><div class="eyebrow">Or</div><div id="tgw" style="min-height:44px"></div><p class="hint">Log in with your Telegram account. We only get your public name and @username, never your phone number or messages.</p></div>`}`;
+    ${S.be.demo ? "" : `<div class="panel lgtg" style="max-width:440px"><div class="lgor"><span>or</span></div><h2><span class="pkb" aria-hidden="true"></span> Log in with Telegram</h2><div id="tgw"></div><p class="hint">One tap, no code. We only get your public @username, never your phone number or messages. Wrong Telegram account? Telegram's popup uses the one signed in on this browser, so open this page in a private window to pick another.</p></div>`}`;
   if ($("#tgw")) mountTgWidget($("#tgw"));
   let wait = 0, timer = null;
   const tick = () => { const b = $("#resend"); if (!b) return clearInterval(timer); if (wait > 0) { b.disabled = true; b.textContent = `Send a new code (${wait--}s)`; } else { b.disabled = false; b.textContent = "Send a new code"; clearInterval(timer); } };
@@ -4323,6 +4346,7 @@ async function viewProfile() {   // edit profile + account settings; "see it as 
   el.innerHTML = `<div class="eyebrow ph">Account</div><h1 class="ph">My <span class="acc">profile</span></h1>${banner}<p class="sub">This is what buyers see on your binder page.</p>
     ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm" href="/seller/?id=${encodeURIComponent(S.user.id)}">👤 See it as buyers do</a><a class="btn sm" href="/me/">My listings</a></div>` : ""}
     <div class="panel">${profileForm(S.profile || {})}</div>
+    <div class="panel" id="emailpanel" hidden></div>
     <div class="panel" id="tgpanel" hidden></div>
     <details class="panel danger" style="margin-top:18px"><summary><b>Delete account</b></summary>
       <p>Deletes your profile, every listing and every photo you uploaded, then logs you out. This can't be undone.</p>
@@ -4336,6 +4360,7 @@ async function viewProfile() {   // edit profile + account settings; "see it as 
     catch (e) { b.disabled = false; b.textContent = "Delete my account"; toast("Couldn't delete: " + (e.message || e), 5000); }
   };
   wireProfile(el, viewProfile);
+  loadEmailPanel();
   loadTgPanel();
 }
 async function viewMe() {
