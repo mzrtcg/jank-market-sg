@@ -711,6 +711,7 @@ select:hover{border-color:var(--mut)}
 .acctbtn .caret{display:inline-block;font-size:0;width:14px;height:14px;background:var(--ball) center/contain no-repeat;image-rendering:pixelated}
 @keyframes wobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-18deg)}60%{transform:rotate(14deg)}}
 /* popups look like an in-game menu box: thick outer frame, thin inner line, ▶ cursor on the item you point at */
+.fcdm{min-width:260px;max-width:calc(100vw - 24px)}@media (max-width:640px){.fcdm{left:auto;right:0}}
 .fcdm,#themeMenu,.menu,.bmenu,.combo-pop{border:2px solid var(--frame);border-radius:14px;padding:8px;
  box-shadow:inset 0 0 0 2px var(--card),inset 0 0 0 3px var(--frame2),0 14px 34px rgba(0,0,0,.3)}
 .fcdm label,#themeMenu button,.menu a,.menu button,.combo-opt,.nitem{position:relative;padding-left:20px}
