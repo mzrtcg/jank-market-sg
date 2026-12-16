@@ -19,7 +19,7 @@ const slug = s => String(s).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").to
 const today = new Date().toISOString().slice(0, 10);
 const written = [""];
 
-function write(path, { title, desc, body, data = {}, crumbs = [], ld: extraLd = [], image }) {
+function write(path, { title, desc, body, data = {}, crumbs = [], ld: extraLd = [], image, noindex = false }) {
   const url = BASE + path;
   const attrs = Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
   const ld = [crumbs.length ? {
@@ -33,12 +33,12 @@ function write(path, { title, desc, body, data = {}, crumbs = [], ld: extraLd = 
     .replace(/(<meta property="og:title" content=")[^"]*/, (_, a) => a + esc(title))
     .replace(/(<meta property="og:description" content=")[^"]*/, (_, a) => a + esc(desc))
     .replace(/(<meta property="og:url" content=")[^"]*/, (_, a) => a + url)
-    .replace("</head>", () => ld + "</head>")
+    .replace("</head>", () => ld + (noindex ? `<meta name="robots" content="noindex">\n` : "") + "</head>")
     .replace(/<div class="seo-static">[\s\S]*?<\/div><\/main>/, () => `<div class="seo-static"${attrs}>\n${body}\n</div></main>`);
   if (image) out = out.replace(/<meta property="og:image" content="[^"]*">(\s*<meta property="og:image:(width|height|alt)"[^>]*>)*/, () => `<meta property="og:image" content="${esc(image)}">`);
   mkdirSync(`public/${path}`, { recursive: true });
   writeFileSync(`public/${path}index.html`, out);
-  written.push(path);
+  if (!noindex) written.push(path);   // pages behind a login stay out of the sitemap
 }
 
 const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/pokemon/">Cards by Pokémon</a> · <a href="/sets/">Master set tracker</a> · <a href="/deck/">Deck checker</a> · <a href="/sell/">Sell for free</a> · <a href="/about/">About</a></p>`;
@@ -66,6 +66,10 @@ const SECTIONS = {
 <p>Found a bug or want a feature on Janks Market SG? Tell us here.</p>`],
 };
 for (const [s, [title, desc, body]] of Object.entries(SECTIONS)) write(s + "/", { title, desc, body: body + "\n" + NAV, crumbs: [[title.split(" | ")[0], s + "/"]] });
+// the app's other pages need a login or show one person (a seller's binder), so they get an address but are kept out of search
+const PRIVATE = { login: "Log in", me: "My listings", offers: "Offers", alerts: "Alerts", profile: "My profile", admin: "Moderation", styles: "Card designs", seller: "Seller" };
+for (const [s, name] of Object.entries(PRIVATE)) write(s + "/", { title: `${name} | Janks Market SG`, desc: "Janks Market SG, the free Pokémon card marketplace for Singapore.",
+  body: `<h1>${name}</h1>\n${NAV}`, noindex: true });
 
 /* ---------- card pages from live listings ---------- */
 async function liveListings() {
@@ -146,7 +150,7 @@ const APP_CSS = html.match(/<style>([\s\S]*?)<\/style>/)[1];
 const BOOT = [...html.matchAll(/<script>((?:\(function\(\)\{var F=window\.__FONTS|try\{var t=localStorage\.getItem\("jm_theme"\))[\s\S]*?)<\/script>/g)].map(m => `<script>${m[1]}</script>`).join("\n");
 const HEADER = html.match(/<header>[\s\S]*?<\/header>/)[0]
   .replace(/href="#/g, 'href="/#')
-  .replace('<div class="who" id="who"></div>', '<div class="who" id="who"><a class="btn sm pri" href="/#login">Log in</a></div>')
+  .replace('<div class="who" id="who"></div>', '<div class="who" id="who"><a class="btn sm pri" href="/login/">Log in</a></div>')
   .replace(/<button class="btn sm ghost" id="donBtn"[\s\S]*?<\/button>\s*/, "")
   .replace(/<span id="brand"([^>]*)>[\s\S]*?<\/span> SG<\/span>/, '<span id="brand"$1>Janks Market <span>SG</span></span>');
 const THEME_CODE = html.slice(html.indexOf("const THEMES = "), html.indexOf("const isLight = "));
@@ -155,7 +159,7 @@ const SHELL_JS = `(() => { const $ = s => document.querySelector(s);
 ${THEME_CODE}
 setTheme(curTheme()); $("#themeBtn").onclick = themeMenu;
 const f = $(".pksearch"), q = $("#pkq");
-if (f) f.onsubmit = e => { e.preventDefault(); const v = q.value.trim(); location.href = "/#browse" + (v ? "?q=" + encodeURIComponent(v) : ""); };
+if (f) f.onsubmit = e => { e.preventDefault(); const v = q.value.trim(); location.href = "/" + (v ? "?q=" + encodeURIComponent(v) : ""); };
 document.addEventListener("keydown", e => { if (e.key === "/" && q && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); } });
 })();
 `;
@@ -190,7 +194,7 @@ ${HEADER}
 ${body}
 </div></div>
 </main>
-<footer id="foot"><div class="flinks"><a href="/#feedback">Report a bug / feedback</a><a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Remove my Telegram listings</a></div>
+<footer id="foot"><div class="flinks"><a href="/feedback/">Report a bug / feedback</a><a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Remove my Telegram listings</a></div>
 <p class="fdisc">Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data from pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector.</p></footer>
 <script src="/shell.js?v=${ver(SHELL_JS)}" defer></script>
 </body></html>
@@ -242,7 +246,7 @@ for (const [k, list] of byName) {
   const name = list[0].card_name, p = list.map(r => +r.price), lo = Math.min(...p), hi = Math.max(...p);
   const inSets = [...new Set(list.map(r => r.set_name).filter(Boolean))];
   const img = (list.find(r => /^https:\/\/images\.(pokemontcg\.io|scrydex\.com)\//.test(r.image_url || "")) || list.find(r => /^https:\/\//.test(r.image_url || "")))?.image_url;   // prefer the official card scan over a seller photo
-  const q = "/#browse?q=" + encodeURIComponent(name);
+  const q = "/?q=" + encodeURIComponent(name);
   const n = list.length, cards = n === 1 ? "1 copy" : `${n} copies`;
   writeLight(`card/${k}/`, {
     title: `${name} Pokémon Card for Sale in Singapore${lo ? ` from ${money(lo)}` : ""} | Janks Market SG`,
@@ -323,7 +327,7 @@ ${evo}</div>
 <h2>${versions.length} versions on sale</h2>
 <div class="vers" style="--t1:${t1};--t2:${t2}">${versions.map(v => `<a class="ver" href="/card/${v.k}/">${v.img ? `<img src="${esc(v.img)}" alt="${esc(v.name)} card" width="62" height="86" loading="lazy">` : `<span class="ph" aria-hidden="true"><img src="${sprite(p.id)}" alt="" width="56" height="56" loading="lazy"></span>`}
 <span><b>${esc(v.name)}</b><span class="pr">${v.lo === v.hi ? money(v.lo) : `${money(v.lo)} to ${money(v.hi)}`}</span>${v.l.length === 1 ? "1 copy" : `${v.l.length} copies`}${v.sets.length ? ` · ${esc(v.sets.slice(0, 2).join(", "))}${v.sets.length > 2 ? ` +${v.sets.length - 2}` : ""}` : ""}</span></a>`).join("\n")}</div>
-<p class="cbtns"><a class="btn pri" href="/#browse?q=${encodeURIComponent(p.name)}">See photos and message sellers</a><a class="btn" href="/sell/">Sell your ${esc(p.name)} here</a></p>
+<p class="cbtns"><a class="btn pri" href="/?q=${encodeURIComponent(p.name)}">See photos and message sellers</a><a class="btn" href="/sell/">Sell your ${esc(p.name)} here</a></p>
 <h2>Every ${esc(p.name)} listing</h2>
 <div class="tw">${table([...all].sort((a, b) => a.price - b.price || a.card_name.localeCompare(b.card_name)), true)}</div>
 <p class="upd">Listings change daily. This page was updated ${today}. Pokémon facts from <a href="https://pokeapi.co/">PokéAPI</a>.</p></div>`,

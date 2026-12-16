@@ -207,7 +207,7 @@ Sellers can add up to **4 photos** per listing (front, back, close-ups, high-qua
 
 ## Bug reports / feedback
 
-`#feedback` (footer and account menu) - anyone can send a bug, idea or other note, no account needed. Admins read them under **Moderation → Feedback** (mark done / delete). Schema: `supabase/feedback_photos.sql`.
+`/feedback/` (footer and account menu) - anyone can send a bug, idea or other note, no account needed. Admins read them under **Moderation → Feedback** (mark done / delete). Schema: `supabase/feedback_photos.sql`.
 
 ## Imports (Telegram claim channels, and other sources later)
 
