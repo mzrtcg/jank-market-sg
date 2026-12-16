@@ -137,6 +137,9 @@ Deno.serve(async req => {
     return new Response("ok");
   }
   const cmd = text.split(/[\s@]/)[0];
+  // the admin can try the seller commands too (they act on the admin's own Telegram username)
+  if (cmd === "/remove" || cmd === "/stop") { await tgRemove(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private"); return new Response("ok"); }
+  if (["/takeover", "/claim", "/manage", "/pause", "/resume", "/status"].includes(cmd)) { await tgManage(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private", cmd); return new Response("ok"); }
   const reply = cmd === "/stats" || cmd === "/today" ? await report("today")
     : cmd === "/yesterday" ? await report("yesterday") : cmd === "/week" || cmd === "/stats7" ? await report("week") : cmd === "/stats30" || cmd === "/month" ? await report("month")
     : "Commands:\n/stats - today so far\n/yesterday\n/week - last 7 days\n/month - last 30 days\n\nYou also get a summary every evening, plus a ping whenever an agent does something.";
