@@ -16,7 +16,7 @@ const SELLER = [
   { command: "remove", description: "Take everything down, never list me" }];
 const ADMINCMDS = [
   { command: "stats", description: "Today so far" }, { command: "yesterday", description: "Yesterday" },
-  { command: "week", description: "Last 7 days" }, { command: "month", description: "Last 30 days" }, ...SELLER];
+  { command: "week", description: "Last 7 days" }, { command: "month", description: "Last 30 days" }, { command: "donations", description: "Crypto donations received" }, ...SELLER];
 
 Deno.serve(async (req) => {
   const { data: ok } = await admin.rpc("agent_hook_ok", { s: req.headers.get("x-hook-secret") ?? "" });

@@ -89,6 +89,50 @@ async function tgManage(chat: string, un: string, isPrivate: boolean, cmd: strin
   const { count } = await db.from("listings").select("id", { count: "exact", head: true }).eq("source", "tgphoto").ilike("source_name", `@${u}`).in("status", ["active"]);
   await send(chat, `Hi @${un}! ${count ? `I have ${count} active listing${count === 1 ? "" : "s"} of yours from the group chats on janksmarket.sg, each with a link back to you.` : "I don't have any active listings of yours right now."} Prices and photos are copied as you posted them, and when you mark a post sold or delete it, I update the listing too.\n\nYou're in control, from this chat:\n/pause - stop adding my new posts (current ones stay until sold or expired)\n/resume - add my new posts again\n/remove - take everything down and never list me\n\nStatus: ${oo ? (paused ? "paused" : "removed") : "listing automatically"}. Nothing here needs a login.`);
 }
+// Donations: the site's crypto address (USDT/USDC on any EVM chain). We read public explorers (Blockscout, no key) for Ethereum and Optimism.
+const DON_ADDR = "0xEb4b68468a86512AFCEdc6Ba1B5aDbD3b79F7dbd", DON_LOW = DON_ADDR.toLowerCase();
+const DON_CHAINS: [string, string][] = [["Ethereum", "eth.blockscout.com"], ["Optimism", "optimism.blockscout.com"]];
+const STABLE = /^(USDT|USDC|USDC\.e|DAI|PYUSD|USDS|FDUSD|USD₮0?)$/i;
+type Don = { chain: string; hash: string; from: string; amt: number; sym: string; at: string; stable: boolean };
+async function getDonations(): Promise<{ list: Don[]; down: string[] }> {
+  const list: Don[] = [], down: string[] = [];
+  const get = async (h: string, path: string) => { const r = await fetch(`https://${h}/api/v2/addresses/${DON_ADDR}/${path}`, { signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+  await Promise.all(DON_CHAINS.map(async ([name, host]) => {
+    try {
+      const [t, n] = await Promise.all([get(host, "token-transfers?type=ERC-20"), get(host, "transactions?filter=to")]);
+      for (const x of t.items || []) if (String(x.to?.hash || "").toLowerCase() === DON_LOW && String(x.from?.hash || "").toLowerCase() !== DON_LOW) {
+        const dec = Number(x.total?.decimals ?? x.token?.decimals ?? 18), sym = String(x.token?.symbol || "?").slice(0, 12);
+        list.push({ chain: name, hash: x.transaction_hash, from: x.from?.hash || "", amt: Number(x.total?.value || 0) / 10 ** dec, sym, at: x.timestamp, stable: STABLE.test(sym) });
+      }
+      for (const x of n.items || []) if (String(x.to?.hash || "").toLowerCase() === DON_LOW && x.result === "success" && BigInt(x.value || "0") > 0n)
+        list.push({ chain: name, hash: x.hash, from: x.from?.hash || "", amt: Number(BigInt(x.value) / 10n ** 12n) / 1e6, sym: "ETH", at: x.timestamp, stable: false });
+    } catch (e) { down.push(`${name} (${(e as Error).message})`); }
+  }));
+  return { list: list.sort((a, b) => +new Date(b.at) - +new Date(a.at)), down };
+}
+const fmtDon = (d: Don) => `${d.stable ? "💚" : d.sym === "ETH" ? "🔷" : "▫️"} ${d.amt.toLocaleString("en", { maximumFractionDigits: d.sym === "ETH" ? 5 : 2 })} ${d.sym} on ${d.chain}${d.stable || d.sym === "ETH" ? "" : " (not a stablecoin - likely spam)"}\n   from ${d.from.slice(0, 8)}…${d.from.slice(-4)} · ${new Date(d.at).toLocaleString("en-SG", { timeZone: "Asia/Singapore", dateStyle: "medium", timeStyle: "short" })}`;
+// /donations (admin): the latest incoming transfers
+async function donationsReport() {
+  const { list, down } = await getDonations();
+  const real = list.filter(d => d.stable || d.sym === "ETH"), spam = list.length - real.length;
+  const tot = real.filter(d => d.stable).reduce((a, d) => a + d.amt, 0);
+  return [`💸 Donations to ${DON_ADDR.slice(0, 8)}…${DON_ADDR.slice(-4)} (Ethereum + Optimism)`,
+    real.length ? `Stablecoins received (recent): ~$${tot.toFixed(2)}\n\n${real.slice(0, 8).map(fmtDon).join("\n")}` : "Nothing received yet.",
+    spam ? `(${spam} unsolicited non-stablecoin token transfer${spam === 1 ? "" : "s"} ignored)` : "", down.length ? `⚠️ Couldn't read: ${down.join(", ")}` : "",
+    "Base, Arbitrum and Polygon aren't checked yet. I'll ping you here when something new arrives."].filter(Boolean).join("\n\n");
+}
+// hourly job: ping the admin about donations we haven't announced. The first run only records what's already there.
+async function donationsCheck() {
+  const { list } = await getDonations();
+  const real = list.filter(d => d.stable || d.sym === "ETH");
+  const { data: seen } = await db.from("import_settings").select("key").like("key", "don_seen_%");
+  const have = new Set((seen || []).map(r => r.key)), first = have.size === 0 && !(await db.from("import_settings").select("key").eq("key", "don_baseline").maybeSingle()).data;
+  const fresh = real.filter(d => !have.has(`don_seen_${d.chain}_${d.hash}`));
+  if (fresh.length) await db.from("import_settings").upsert(fresh.map(d => ({ key: `don_seen_${d.chain}_${d.hash}`, value: "1" })));
+  if (first) { await db.from("import_settings").upsert({ key: "don_baseline", value: "1" }); return 0; }
+  for (const d of fresh.reverse()) await send(ADMIN, `💸 New donation!\n${fmtDon(d)}\nhttps://${DON_CHAINS.find(c => c[0] === d.chain)![1]}/tx/${d.hash}`);
+  return fresh.length;
+}
 // one agent action -> one short message
 async function agentPing(id: number) {
   const { data: x } = await db.from("agent_log").select("*").eq("id", id).maybeSingle();
@@ -113,7 +157,7 @@ Deno.serve(async req => {
     return new Response("ok");
   }
   // scheduled / admin jobs need a run token
-  if (qp.get("digest") || qp.get("setup")) {
+  if (qp.get("digest") || qp.get("setup") || qp.get("donate")) {
     const { data: ok } = await db.rpc("check_run_token", { t: req.headers.get("x-run-token") || "" });
     if (ok !== true) return new Response("forbidden", { status: 403 });
     if (qp.get("setup")) {
@@ -121,6 +165,7 @@ Deno.serve(async req => {
         body: JSON.stringify({ url: `${URL_}/functions/v1/tgbot`, secret_token: await hookSecret(), allowed_updates: ["message"], drop_pending_updates: true }) });
       return new Response(JSON.stringify(await r.json()), { headers: { "content-type": "application/json" } });
     }
+    if (qp.get("donate")) return new Response(String(await donationsCheck().catch(() => -1)));
     await send(ADMIN, await report("yesterday"));
     return new Response("sent");
   }
@@ -140,9 +185,10 @@ Deno.serve(async req => {
   // the admin can try the seller commands too (they act on the admin's own Telegram username)
   if (cmd === "/remove" || cmd === "/stop") { await tgRemove(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private"); return new Response("ok"); }
   if (["/takeover", "/claim", "/manage", "/pause", "/resume", "/status"].includes(cmd)) { await tgManage(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private", cmd); return new Response("ok"); }
+  if (cmd === "/donations" || cmd === "/donate") { await send(ADMIN, await donationsReport().catch(e => `Couldn't check donations: ${(e as Error).message}`)); return new Response("ok"); }
   const reply = cmd === "/stats" || cmd === "/today" ? await report("today")
     : cmd === "/yesterday" ? await report("yesterday") : cmd === "/week" || cmd === "/stats7" ? await report("week") : cmd === "/stats30" || cmd === "/month" ? await report("month")
-    : "Commands:\n/stats - today so far\n/yesterday\n/week - last 7 days\n/month - last 30 days\n\nYou also get a summary every evening, plus a ping whenever an agent does something.";
+    : "Commands:\n/stats - today so far\n/yesterday\n/week - last 7 days\n/month - last 30 days\n/donations - crypto donations received\n\nYou also get a summary every evening, plus a ping whenever an agent does something.";
   await send(ADMIN, reply);
   return new Response("ok");
 });
