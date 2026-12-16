@@ -27,6 +27,16 @@ const BALLS = {
   dusk: [top("..ooaTTaoo..", ".oaahTTTaao.", ".oTTTTTTTTo.", "obbboooobbbo"), { T: "#1f8a3e", a: "#111", b: "#f0a020" }],
   premier: [[BASE[0], "..ooTTTToo..", ".oTTTTTTTTo.", ".oTTTTTTTTo.", "oTTTrrrrTTTo", "rrrrrwwrrrrr", "rrrrrwwrrrrr", "oBBBrrrrBBBo", ...BASE.slice(8)],
     { T: "#fff", r: "#d62828", o: "#7a7a7a" }],
+  net: [top("..ooTTTToo..", ".oTaThTaTTo.", ".oTTTaTTaTo.", "oTaTooooTTTo"), { T: "#1c8c9c", a: "#111" }],
+  nest: [top("..ooaTTaoo..", ".oaahTTTaao.", ".oTTTTTTTTo.", "oaTTooooTTao"), { T: "#6f8c10", a: "#e8d44a" }],
+  repeat: [top("..ooTTTToo..", ".oThTTTTTTo.", ".oTTTTTTTTo.", "oaTaooooaTao"), { T: "#e8761a", a: "#111" }],
+  timer: [top("..ooTTTToo..", ".oTThaaTTTo.", ".oTTaaaaTTo.", "oTTaaooaaTTo"), { T: "#2a2a2a", a: "#e0303a" }],
+  quick: [top("..ooTaTToo..", ".oThaTTaTTo.", ".oTTaTTaTTo.", "oTTaooooaTTo"), { T: "#2b7fe0", a: "#f2c200" }],
+  heal: [top("..ooTTTToo..", ".obbThTTbbo.", ".oTTTTTTTTo.", "oTTTooooTTTo"), { T: "#e0709f", b: "#7fb8f0" }],
+  fast: [top("..ooTTTToo..", ".oaaaaaaaao.", ".oTThTTTTTo.", "oaaaooooaaao"), { T: "#c9302c", a: "#f2c200" }],
+  moon: [top("..ooTTTToo..", ".oThaTTTTTo.", ".oTaaTTaTTo.", "oTTaooooaTTo"), { T: "#23306b", a: "#f4d03f" }],
+  love: [top("..ooTTTToo..", ".oTaTThaTTo.", ".oaaaTaaaTo.", "oTaaooooaaTo"), { T: "#e75480", a: "#fff" }],
+  safari: [top("..ooTaTToo..", ".oTTTaaTTTo.", ".oaTThTTTao.", "oTTTooooTaTo"), { T: "#6b7d2a", a: "#4a5a18" }],
   luxury: [top("..ooTTTToo..", ".oThTTTTTTo.", ".oggggggggo.", "oaaaooooaaao"), { T: "#1a1a1a", a: "#c8102e", g: "#d4a017" }],
 };
 const DEF = { o: "#111", B: "#fff", w: "#fff", h: "#fff" };
@@ -38,7 +48,7 @@ function svg(rows, cols) {
   return `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'>${paths}</svg>`;
 }
 const uri = s => `url("data:image/svg+xml,${s.replace(/#/g, "%23").replace(/</g, "%3C").replace(/>/g, "%3E")}")`;
-const SKIN = { poke: "pokeball", great: "greatball", ultra: "ultraball", master: "masterball", dream: "dreamball", dusk: "duskball", premier: "premierball", luxury: "luxuryball" };
+const SKIN = { poke: "pokeball", great: "greatball", ultra: "ultraball", master: "masterball", dream: "dreamball", dusk: "duskball", premier: "premierball", luxury: "luxuryball", net: "netball", nest: "nestball", repeat: "repeatball", timer: "timerball", quick: "quickball", heal: "healball", fast: "fastball", moon: "moonball", love: "loveball", safari: "safariball" };
 const out = [`:root{--ball:${uri(svg(...BALLS.poke))}}`];
 for (const [k, s] of Object.entries(SKIN)) if (k !== "poke") out.push(`:root[data-skin=${s}]{--ball:${uri(svg(...BALLS[k]))}}`);
 console.log(out.join("\n"));
