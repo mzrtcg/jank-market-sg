@@ -70,15 +70,24 @@ async function tgRemove(chat: string, un: string, isPrivate: boolean) {
   await db.from("agent_log").insert({ actor: "importer", kind: "optout", action: "optout_request", summary: `Telegram poster @${u} asked to be removed: hid ${hid?.length || 0} listing${hid?.length === 1 ? "" : "s"}, won't list them again. (Undo: delete their row in tg_optout and unhide.)` });
   await send(chat, `Done. ${hid?.length ? `I took down ${hid.length} listing${hid.length === 1 ? "" : "s"} of yours and ` : ""}I won't list your posts again. Thanks for letting me know.`);
 }
-// /takeover: the poster proves who they are through Telegram itself, gets a one-time link (valid a day) to claim their mirrored page on the site
-async function tgTakeover(chat: string, un: string, isPrivate: boolean) {
+// /manage: a poster controls their mirrored listings from Telegram itself (Telegram tells us their username), no login or link needed.
+//   /pause  stop adding new posts (current listings stay until sold, deleted in the group, or expired);  /resume  start again;  /remove  take everything down for good.
+async function tgManage(chat: string, un: string, isPrivate: boolean, cmd: string) {
   if (!isPrivate) return;
-  if (!/^[A-Za-z0-9_]{4,32}$/.test(un)) { await send(chat, "To take over your page I need your Telegram username (Settings > Username). Set one and send /takeover again."); return; }
+  if (!/^[A-Za-z0-9_]{4,32}$/.test(un)) { await send(chat, "I need your Telegram username (Settings > Username) to find your listings. Set one and try again."); return; }
   const u = un.toLowerCase();
-  const { count } = await db.from("listings").select("id", { count: "exact", head: true }).eq("source", "tgphoto").ilike("source_name", `@${u}`).in("status", ["active", "sold"]);
-  const code = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
-  await db.from("page_claims").insert({ code, username: u });
-  await send(chat, `${count ? `I have ${count} of your listings from the group chats on the site.` : "I don't have any listings of yours yet, but you can still set this up."} Open this link (valid for 24 hours), log in, and the page becomes yours. You choose whether I keep adding your group posts automatically or stop:\n${SITE.replace(/\/$/, "")}/#claim-${code}`);
+  const { data: oo } = await db.from("tg_optout").select("note").eq("username", u).maybeSingle();
+  const paused = !!oo && String(oo.note || "").startsWith("paused");
+  if (cmd === "/pause" || cmd === "/resume") {
+    if (cmd === "/pause") { if (!oo) await db.from("tg_optout").upsert({ username: u, note: "paused by the poster via the bot" }); }
+    else if (paused) await db.from("tg_optout").delete().eq("username", u);
+    else if (oo) { await send(chat, "You asked to be removed earlier, so I won't list you again. If you've changed your mind, message us from the About page on janksmarket.sg."); return; }
+    await db.from("agent_log").insert({ actor: "importer", kind: "optout", action: "optout_request", summary: `Telegram poster @${u} ${cmd === "/pause" ? "paused" : "resumed"} automatic listing via the bot.` });
+    await send(chat, cmd === "/pause" ? "Paused. I won't add any new posts of yours. Your current listings stay up until you mark them sold or delete the post in the group (I follow that), or they expire. Send /resume to start again, or /remove to take everything down." : "Resumed. I'll add your new buy/sell posts again.");
+    return;
+  }
+  const { count } = await db.from("listings").select("id", { count: "exact", head: true }).eq("source", "tgphoto").ilike("source_name", `@${u}`).in("status", ["active"]);
+  await send(chat, `Hi @${un}! ${count ? `I have ${count} active listing${count === 1 ? "" : "s"} of yours from the group chats on janksmarket.sg, each with a link back to you.` : "I don't have any active listings of yours right now."} Prices and photos are copied as you posted them, and when you mark a post sold or delete it, I update the listing too.\n\nYou're in control, from this chat:\n/pause - stop adding my new posts (current ones stay until sold or expired)\n/resume - add my new posts again\n/remove - take everything down and never list me\n\nStatus: ${oo ? (paused ? "paused" : "removed") : "listing automatically"}. Nothing here needs a login.`);
 }
 // one agent action -> one short message
 async function agentPing(id: number) {
@@ -123,8 +132,8 @@ Deno.serve(async req => {
   if (chat !== ADMIN) {
     const c0 = text.split(/[\s@]/)[0];
     if (c0 === "/remove" || c0 === "/stop") await tgRemove(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private");
-    else if (c0 === "/takeover" || c0 === "/claim") await tgTakeover(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private");
-    else if (msg?.chat?.type === "private") await send(chat, "Janks Market SG (janksmarket.sg) lists cards that people post for sale in Singapore Pokémon Telegram groups, with a link back to you. If you'd rather not be listed, send /remove from your own Telegram account and I'll take your listings down and stop listing you. To manage them yourself instead, send /takeover.");
+    else if (["/takeover", "/claim", "/manage", "/pause", "/resume", "/status"].includes(c0)) await tgManage(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private", c0);
+    else if (msg?.chat?.type === "private") await send(chat, "Janks Market SG (janksmarket.sg) lists cards that people post for sale in Singapore Pokémon Telegram groups, with a link back to you. If you'd rather not be listed, send /remove from your own Telegram account and I'll take your listings down and stop listing you. To see or control them yourself, send /manage.");
     return new Response("ok");
   }
   const cmd = text.split(/[\s@]/)[0];
