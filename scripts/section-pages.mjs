@@ -9,6 +9,7 @@
 // and writes sitemap.xml. The app itself is the same file; it opens the matching section from the address.
 // If the database can't be reached, the section pages and sitemap are still written and the deploy goes on.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 
 const BASE = "https://janksmarket.sg/";
 const SET_PAGE_MIN = 8;   // a set gets its own page once it has this many live listings
@@ -138,30 +139,60 @@ const GC = `<script data-goatcounter="https://amzartcg.goatcounter.com/count" as
 const ldTag = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, "\\u003c")}</script>`;
 const crumbLd = crumbs => ({ "@context": "https://schema.org", "@type": "BreadcrumbList",
   itemListElement: [["Home", ""], ...crumbs].map(([name, p], i) => ({ "@type": "ListItem", position: i + 1, name, item: BASE + p })) });
+// The small pages wear the site's own look: its header, account link, theme menu, fonts and all 10 themes. The styles and
+// the theme menu come from index.html and go into two shared files (site.css, shell.js) that the browser keeps after the
+// first page, so each card page stays a few KB and needs no app or database to show.
+const APP_CSS = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+const BOOT = [...html.matchAll(/<script>((?:\(function\(\)\{var F=window\.__FONTS|try\{var t=localStorage\.getItem\("jm_theme"\))[\s\S]*?)<\/script>/g)].map(m => `<script>${m[1]}</script>`).join("\n");
+const HEADER = html.match(/<header>[\s\S]*?<\/header>/)[0]
+  .replace(/href="#/g, 'href="/#')
+  .replace('<div class="who" id="who"></div>', '<div class="who" id="who"><a class="btn sm pri" href="/#login">Log in</a></div>')
+  .replace(/<button class="btn sm ghost" id="donBtn"[\s\S]*?<\/button>\s*/, "")
+  .replace(/<span id="brand"([^>]*)>[\s\S]*?<\/span> SG<\/span>/, '<span id="brand"$1>Janks Market <span>SG</span></span>');
+const THEME_CODE = html.slice(html.indexOf("const THEMES = "), html.indexOf("const isLight = "));
+if (!APP_CSS || BOOT.split("<script>").length < 3 || !THEME_CODE.includes("function themeMenu")) throw new Error("couldn't find the site's styles, header or theme menu in index.html");
+const SHELL_JS = `(() => { const $ = s => document.querySelector(s);
+${THEME_CODE}
+setTheme(curTheme()); $("#themeBtn").onclick = themeMenu;
+const f = $(".pksearch"), q = $("#pkq");
+if (f) f.onsubmit = e => { e.preventDefault(); const v = q.value.trim(); location.href = "/#browse" + (v ? "?q=" + encodeURIComponent(v) : ""); };
+document.addEventListener("keydown", e => { if (e.key === "/" && q && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); } });
+})();
+`;
+const ver = t => createHash("sha1").update(t).digest("hex").slice(0, 10);
+writeFileSync("public/site.css", APP_CSS);
+writeFileSync("public/shell.js", SHELL_JS);
+const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
 function writeLight(path, { title, desc, body, crumbs = [], ld = [] }) {
   const url = BASE + path;
   const out = `<!doctype html>
 <html lang="en-SG"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000"><meta name="color-scheme" content="dark light">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${url}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Janks Market SG">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${url}"><meta property="og:locale" content="en_SG"><meta property="og:image" content="${BASE}og.jpg">
-<style>:root{color-scheme:light dark}body{font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:780px;margin:0 auto;padding:16px}
-a{color:#2563eb}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}a{color:#7aa7ff}}
-header a{font-weight:700;text-decoration:none}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(127,127,127,.25)}
-.cta{display:inline-block;margin:8px 8px 8px 0;padding:10px 14px;border-radius:8px;background:#2563eb;color:#fff;text-decoration:none}.cta.alt{background:transparent;color:inherit;border:1px solid rgba(127,127,127,.5)}
-img.card{float:right;width:150px;margin:0 0 12px 16px;border-radius:8px}small{opacity:.75}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+${BOOT}
+<link rel="stylesheet" href="/site.css?v=${ver(APP_CSS)}">
 ${[crumbs.length ? crumbLd(crumbs) : null, ...ld].filter(Boolean).map(ldTag).join("\n")}
 ${GC}
 </head><body>
-<header><a href="/">Janks Market SG</a> <small>Free Pokémon card marketplace for Singapore</small></header>
-<main>
+${HEADER}
+<main id="app">
+<form class="pksearch" role="search" action="/"><label class="searchbox">${SEARCH_ICON}<input type="search" id="pkq" name="q" placeholder="Search cards, sets or numbers (e.g. iono pal, raikou 114)" aria-label="Search" enterkeyhint="search"><kbd>/</kbd></label><button class="btn pri">Search</button></form>
+<div class="seo-static" data-pk><div class="pkpage cardpage">
+${crumbs.length ? `<p class="crumb">${[["Home", ""], ...crumbs].map(([n, p], i, a) => i < a.length - 1 ? `<a href="/${p}">${esc(n)}</a>` : esc(n)).join(" › ")}</p>` : ""}
 ${body}
+${NAV}
+</div></div>
 </main>
-<footer>${NAV}</footer>
+<footer id="foot"><div class="flinks"><a href="/#feedback">Report a bug / feedback</a><a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Remove my Telegram listings</a></div>
+<p class="fdisc">Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data from pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector.</p></footer>
+<script src="/shell.js?v=${ver(SHELL_JS)}" defer></script>
 </body></html>
 `;
   mkdirSync(`public/${path}`, { recursive: true });
@@ -220,13 +251,14 @@ for (const [k, list] of byName) {
     ld: [{ "@context": "https://schema.org", "@type": "Product", name: `${name} (Pokémon TCG)`, ...(img ? { image: img } : {}),
       brand: { "@type": "Brand", name: "Pokémon TCG" }, category: "Trading cards",
       offers: { "@type": "AggregateOffer", priceCurrency: "SGD", lowPrice: lo.toFixed(2), highPrice: hi.toFixed(2), offerCount: n, availability: "https://schema.org/InStock", url: BASE + `card/${k}/` } }],
-    body: `${img ? `<img class="card" src="${esc(img)}" alt="${esc(name)} Pokémon card" loading="lazy" width="150" height="209">` : ""}
+    body: `${img ? `<img class="card" src="${esc(img)}" alt="${esc(name)} Pokémon card" width="150" height="209">` : ""}
 <h1>${esc(name)} for sale in Singapore</h1>
 <p>${cards} of ${esc(name)} listed by players in Singapore right now, ${lo === hi ? `at ${money(lo)}` : `from ${money(lo)} to ${money(hi)}`}${inSets.length ? `. Sets: ${inSets.map(s => setPage.has(s) ? `<a href="${setPage.get(s)}">${esc(s)}</a>` : esc(s)).join(", ")}` : ""}. Prices are in Singapore dollars and you deal with the seller directly, with no fees.</p>
-<p><a class="cta" href="${q}">See photos and message the seller</a><a class="cta alt" href="/sell/">Sell yours free</a></p>
-${table(list, true)}
-<p><small>Listings change daily. This page was updated ${today}.</small></p>
-<p>${(pokeLinks.get(k) || []).map(p => `<a href="/pokemon/${p.slug}/">All ${esc(p.name)} cards</a> · `).join("")}<a href="/cheap-pokemon-cards/">Cheap Pokémon cards and janks under S$1</a> · <a href="/guides/where-to-buy-pokemon-cards-singapore/">Where to buy Pokémon cards in Singapore</a></p>`,
+<p class="cbtns"><a class="btn pri" href="${q}">See photos and message the seller</a><a class="btn" href="/sell/">Sell yours free</a></p>
+<h2>Every copy for sale</h2>
+<div class="tw">${table(list, true)}</div>
+<p class="upd">Listings change daily. This page was updated ${today}.</p>
+<p class="more">${(pokeLinks.get(k) || []).map(p => `<a href="/pokemon/${p.slug}/">All ${esc(p.name)} cards</a> · `).join("")}<a href="/cheap-pokemon-cards/">Cheap Pokémon cards and janks under S$1</a> · <a href="/guides/where-to-buy-pokemon-cards-singapore/">Where to buy Pokémon cards in Singapore</a></p>`,
   });
 }
 
@@ -318,9 +350,9 @@ writeLight("cheap-pokemon-cards/", {
   crumbs: [["Cards for sale", "cards/"], ["Cheap Pokémon cards", "cheap-pokemon-cards/"]],
   body: `<h1>Cheap Pokémon cards in Singapore: janks under S$1</h1>
 <p>Building a deck does not have to cost much. These ${cheap.length} playable cards are listed by players in Singapore for S$1 or less. "Janks" is local slang for cheap cards that still see play. Tap a card to see every copy for sale, then message the seller to meet up or mail.</p>
-<p><a class="cta" href="/deck/">Paste a decklist to find all your cards</a><a class="cta alt" href="/sell/">Sell your janks free</a></p>
-${cheap.length ? table(cheap, true) : "<p>No cards under S$1 right now. <a href=\"/cards/\">See every card for sale</a>.</p>"}
-<p><small>Updated ${today}.</small></p>`,
+<p class="cbtns"><a class="btn pri" href="/deck/">Paste a decklist to find all your cards</a><a class="btn" href="/sell/">Sell your janks free</a></p>
+${cheap.length ? `<div class="tw">${table(cheap, true)}</div>` : "<p>No cards under S$1 right now. <a href=\"/cards/\">See every card for sale</a>.</p>"}
+<p class="upd">Updated ${today}.</p>`,
 });
 
 // where-to-buy guide: evergreen, no dates that go stale
@@ -344,7 +376,7 @@ writeLight("guides/where-to-buy-pokemon-cards-singapore/", {
 <p>Trade shows with dozens of sellers' tables run most months at venues like Suntec City, Singapore EXPO and The Centrepoint, and many are free to enter. They are good for chase cards and slabs, and for meeting sellers who also sell online.</p>
 <h2>Online: Telegram, Carousell and Janks Market SG</h2>
 <p>Most singles in Singapore change hands in Telegram buy and sell groups and on Carousell. The trouble is finding one card in hundreds of messages. <a href="/cards/">Janks Market SG</a> puts cards from Singapore sellers in one search, with prices in SGD and the MRT line each seller meets at. It is free to list, takes no fees and never handles your money: you message the seller directly.</p>
-<p><a class="cta" href="/cards/">Browse cards for sale</a><a class="cta alt" href="/cheap-pokemon-cards/">Cheap cards under S$1</a></p>
+<p class="cbtns"><a class="btn pri" href="/cards/">Browse cards for sale</a><a class="btn" href="/cheap-pokemon-cards/">Cheap cards under S$1</a></p>
 <h2>Avoiding scams</h2>
 <ul>
 <li>Meet in a public place, like an MRT station or mall, and check the card before you pay.</li>
