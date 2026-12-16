@@ -81,6 +81,11 @@ async def main():
                         try: u = getattr(await m.get_sender(), "username", None)
                         except Exception: u = None
                         sheets[sid] = {"id": sid, "user": u or "", "chat_title": title, "msg_id": m.id, "text": m.message}
+                    # long text price lists ("WTS ... $2 tier ... #208 [3x]"): plain text check, no AI; announced to the admin once, listed only on the go-ahead
+                    if len(m.message) >= 500 and len(re.findall(r"\$\s?\d", m.message)) >= 3 and len(re.findall(r"(?:#|\b)\d{2,3}(?:/\d{2,3})?\b", m.message)) >= 15 and not re.search(r"\b(wtb|looking for|lf)\b", m.message[:200], re.I):
+                        try: u = getattr(await m.get_sender(), "username", None)
+                        except Exception: u = None
+                        if u: sheets[f"text_{gid}_{m.id}"] = {"id": f"text_{gid}_{m.id}", "kind": "text", "user": u, "chat_title": title, "msg_id": m.id, "text": m.message}
             if DISCOVER:
                 kind = "forum" if tops else "channel" if broadcast else "group"
                 newest = msgs[0].date.strftime("%Y-%m-%d") if msgs else "none"
