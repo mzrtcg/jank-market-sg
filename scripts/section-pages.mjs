@@ -323,7 +323,7 @@ ${evo}</div>
 <h2>${versions.length} versions on sale</h2>
 <div class="vers" style="--t1:${t1};--t2:${t2}">${versions.map(v => `<a class="ver" href="/card/${v.k}/">${v.img ? `<img src="${esc(v.img)}" alt="${esc(v.name)} card" width="62" height="86" loading="lazy">` : `<span class="ph" aria-hidden="true"><img src="${sprite(p.id)}" alt="" width="56" height="56" loading="lazy"></span>`}
 <span><b>${esc(v.name)}</b><span class="pr">${v.lo === v.hi ? money(v.lo) : `${money(v.lo)} to ${money(v.hi)}`}</span>${v.l.length === 1 ? "1 copy" : `${v.l.length} copies`}${v.sets.length ? ` · ${esc(v.sets.slice(0, 2).join(", "))}${v.sets.length > 2 ? ` +${v.sets.length - 2}` : ""}` : ""}</span></a>`).join("\n")}</div>
-<p class="cbtns"><a class="btn pri" href="/#browse?q=${encodeURIComponent(p.name)}">See photos and message sellers</a><a class="btn" href="/sell/">Sell your ${esc(p.name)} free</a></p>
+<p class="cbtns"><a class="btn pri" href="/#browse?q=${encodeURIComponent(p.name)}">See photos and message sellers</a><a class="btn" href="/sell/">Sell your ${esc(p.name)} here</a></p>
 <h2>Every ${esc(p.name)} listing</h2>
 <div class="tw">${table([...all].sort((a, b) => a.price - b.price || a.card_name.localeCompare(b.card_name)), true)}</div>
 <p class="upd">Listings change daily. This page was updated ${today}. Pokémon facts from <a href="https://pokeapi.co/">PokéAPI</a>.</p></div>`,
@@ -345,7 +345,7 @@ writeLight("cheap-pokemon-cards/", {
   desc: `${cheap.length || "Hundreds of"} playable Pokémon TCG cards under S$1 from Singapore sellers. Cheap trainers, Pokémon and deck staples. Free to list, no fees.`,
   crumbs: [["Cards for sale", "cards/"], ["Cheap Pokémon cards", "cheap-pokemon-cards/"]],
   body: `${head("Janks under S$1", "Cheap Pokémon", "cards", `Building a deck does not have to cost much. These ${cheap.length} playable cards are listed by players in Singapore for S$1 or less. "Janks" is local slang for cheap cards that still see play. Tap a card to see every copy for sale, then message the seller to meet up or mail.`)}
-<div class="panel"><p class="cbtns"><a class="btn pri" href="/deck/">Paste a decklist to find all your cards</a><a class="btn" href="/sell/">Sell your janks free</a></p>
+<div class="panel"><p class="cbtns"><a class="btn pri" href="/deck/">Paste a decklist to find all your cards</a><a class="btn" href="/sell/">Sell your janks here</a></p>
 ${cheap.length ? `<div class="tw">${table(cheap, true)}</div>` : "<p>No cards under S$1 right now. <a href=\"/cards/\">See every card for sale</a>.</p>"}
 <p class="upd">Updated ${today}.</p></div>`,
 });
