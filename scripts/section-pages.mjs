@@ -272,6 +272,7 @@ h1{font-size:28px;line-height:1.2;letter-spacing:-.02em;margin:4px 0 6px}h2{font
 .vers{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
 .ver{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px;text-decoration:none;color:var(--ink2);font-size:13px}
 .ver:hover{border-color:var(--acc)}.ver img,.ver .ph{width:62px;height:86px;border-radius:5px;flex:none;object-fit:cover;background:var(--card2)}
+.ver .ph{display:grid;place-items:center}.ver .ph img{width:56px;height:56px;border-radius:0;background:none;image-rendering:pixelated}
 .ver .ph{background:linear-gradient(150deg,color-mix(in srgb,var(--t1) 55%,var(--card2)),color-mix(in srgb,var(--t2) 35%,var(--card2)))}
 .ver b{display:block;color:var(--acc);font-size:15px}.ver .pr{display:block;color:var(--ink);font-weight:800}
 .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
@@ -373,7 +374,7 @@ ${evo}</div>
 </section>
 <p class="muted">${about}</p>
 <h2>${versions.length} versions on sale</h2>
-<div class="vers" style="--t1:${t1};--t2:${t2}">${versions.map(v => `<a class="ver" href="/card/${v.k}/">${v.img ? `<img src="${esc(v.img)}" alt="${esc(v.name)} card" width="62" height="86" loading="lazy">` : `<span class="ph" aria-hidden="true"></span>`}
+<div class="vers" style="--t1:${t1};--t2:${t2}">${versions.map(v => `<a class="ver" href="/card/${v.k}/">${v.img ? `<img src="${esc(v.img)}" alt="${esc(v.name)} card" width="62" height="86" loading="lazy">` : `<span class="ph" aria-hidden="true"><img src="${sprite(p.id)}" alt="" width="56" height="56" loading="lazy"></span>`}
 <span><b>${esc(v.name)}</b><span class="pr">${v.lo === v.hi ? money(v.lo) : `${money(v.lo)} to ${money(v.hi)}`}</span>${v.l.length === 1 ? "1 copy" : `${v.l.length} copies`}${v.sets.length ? ` · ${esc(v.sets.slice(0, 2).join(", "))}${v.sets.length > 2 ? ` +${v.sets.length - 2}` : ""}` : ""}</span></a>`).join("\n")}</div>
 <p><a class="cta" href="/#browse?q=${encodeURIComponent(p.name)}">See photos and message sellers</a><a class="cta alt" href="/sell/">Sell your ${esc(p.name)} free</a></p>
 <h2>Every ${esc(p.name)} listing</h2>
