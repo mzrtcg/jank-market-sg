@@ -675,6 +675,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .co-main{display:flex;flex-direction:column;min-width:0}.co-main b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .co-en{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .co-side{display:flex;gap:6px;align-items:center;flex:none;font-size:12px;color:var(--mut)}.co-side code{font-size:11.5px}
+.altprint{opacity:.88;outline:2px dashed var(--line);outline-offset:-2px}
 .noimg2{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:8px;font-size:11.5px;font-weight:700;color:var(--ink2);background:repeating-linear-gradient(135deg,var(--card2) 0 8px,var(--card) 8px 16px)}
 .noimg2 small{font-weight:600;color:var(--mut)}.spr label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
 #sbody{grid-area:body;min-width:0}
@@ -1640,6 +1641,8 @@ function SupabaseBackend(sb) {
     async guestSignIn() { const { error } = await sb.auth.signInAnonymously(); if (error) throw new Error(/anonymous/i.test(error.message) ? "Guest sign-in is switched off in Supabase (Authentication > Sign In / Providers > Allow anonymous sign-ins)." : error.message); },
     async settings() { const { data } = await sb.from("site_settings").select("key,value"); return Object.fromEntries((data || []).map(r => [r.key, r.value])); },
     async setSetting(key, value) { const { error } = await sb.from("site_settings").upsert({ key, value, updated_at: new Date().toISOString() }); if (error) throw error; },
+    async claimPreview(code) { const { data, error } = await sb.rpc("claim_preview", { c: code }); if (error) throw error; return data; },
+    async claimPage(code, keep) { const { data, error } = await sb.rpc("claim_page", { c: code, keep_auto: !!keep }); if (error) throw new Error(error.message); return data; },
     async deleteGuests() { const { data, error } = await sb.rpc("delete_guests"); if (error) throw error; return data || 0; },
     async sendCode(email) { const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } }); if (error) throw error; },
     async verifyCode(email, token) { const { error } = await sb.auth.verifyOtp({ email, token, type: "email" }); if (error) throw error; },
@@ -2144,11 +2147,11 @@ function countView(h) {
 }
 function route() {
   const h = location.hash.replace(/^#\/?/, ""); countView(h);
-  const [r, arg] = h.startsWith("seller-") ? ["seller", h.slice(7)] : [h, ""];
+  const [r, arg] = h.startsWith("seller-") ? ["seller", h.slice(7)] : h.startsWith("claim-") ? ["claim", h.slice(6)] : [h, ""];
   const pk = r === "" && PKP;
   $$("#nav a").forEach(a => a.classList.toggle("on", pk ? a.classList.contains("navpk") : a.dataset.r === (r || "browse")));
   if (pk) { viewPoke(); window.scrollTo(0, 0); return; }
-  const views = { "": viewBrowse, browse: viewBrowse, deck: viewDeck, sell: viewSell, me: viewMe, about: viewAbout, admin: viewAdmin, offers: viewOffers, alerts: viewAlerts, styles: viewStyles, sets: viewSets, feedback: viewFeedback, profile: viewProfile, login: viewLogin, seller: () => viewSeller(decodeURIComponent(arg || "")) };
+  const views = { "": viewBrowse, browse: viewBrowse, deck: viewDeck, sell: viewSell, me: viewMe, about: viewAbout, admin: viewAdmin, offers: viewOffers, alerts: viewAlerts, styles: viewStyles, sets: viewSets, feedback: viewFeedback, profile: viewProfile, login: viewLogin, seller: () => viewSeller(decodeURIComponent(arg || "")), claim: () => viewClaim(String(arg || "").replace(/[^a-z0-9]/gi, "")) };
   (views[r] || viewBrowse)();
   window.scrollTo(0, 0);
 }
@@ -2726,8 +2729,14 @@ function altImg(c) {   // second source for a card picture
   return `https://assets.tcgdex.net/en/${m[1]}/${sid}/${n.padStart(3, "0")}/low.webp`;
 }
 // <img> that tries a second source, then shows the card name instead of an empty box
-window.__imgFail = img => { const alts = (img.dataset.alt || "").split("|").filter(Boolean); if (alts.length) { img.dataset.alt = alts.slice(1).join("|"); img.src = alts[0]; return; } img.replaceWith(Object.assign(document.createElement("span"), { className: "noimg2", textContent: img.alt || "No picture" })); };
-const tileImg = c => c.images?.small ? `<img loading="lazy" decoding="async" src="${esc(c.images.small)}" data-alt="${esc(altImg(c))}" alt="${esc(`${c.name} #${c.number}`)}" onerror="__imgFail(this)">`
+const __fbArt = new Map();   // card name -> picture of another printing (for brand-new sets nobody has scanned yet)
+window.__imgFail = img => { const alts = (img.dataset.alt || "").split("|").filter(Boolean); if (alts.length) { img.dataset.alt = alts.slice(1).join("|"); img.src = alts[0]; return; }
+  const nm = (img.dataset.nm || "").trim();
+  if (nm && !img.dataset.fb) { img.dataset.fb = "1"; img.onerror = () => __imgFail(img);
+    if (!__fbArt.has(nm)) __fbArt.set(nm, fetch(`https://api.tcgdex.net/v2/en/cards?name=${encodeURIComponent(nm)}`).then(r => r.json()).then(a => (Array.isArray(a) ? a : []).find(x => x.image && String(x.name).toLowerCase() === nm.toLowerCase())?.image || "").catch(() => ""));
+    __fbArt.get(nm).then(u => { if (u && img.isConnected) { img.title = "Another printing of this card - this set's own picture isn't available yet"; img.classList.add("altprint"); img.src = u + "/low.webp"; } else __imgFail(img); }); return; }
+  img.replaceWith(Object.assign(document.createElement("span"), { className: "noimg2", textContent: img.alt || "No picture" })); };
+const tileImg = c => c.images?.small ? `<img loading="lazy" decoding="async" src="${esc(c.images.small)}" data-alt="${esc(altImg(c))}" data-nm="${esc(/^[A-Za-z][A-Za-z0-9 '.&:-]{2,40}$/.test(c.name || "") ? c.name : "")}" alt="${esc(`${c.name} #${c.number}`)}" onerror="__imgFail(this)">`
   : `<span class="noimg2">${esc(c.name)}<small>#${esc(c.number)}</small></span>`;
 const PRINT_LABEL = { normal: "Normal", holofoil: "Holo", reverseHolofoil: "Reverse Holo", "1stEditionHolofoil": "1st Ed Holo", "1stEditionNormal": "1st Edition", unlimitedHolofoil: "Unlimited Holo", "1stEdition": "1st Edition", unlimited: "Unlimited" };
 const SAME_PRINT = { normal: ["holofoil", "unlimited", "unlimitedHolofoil"], holofoil: ["normal", "unlimitedHolofoil", "unlimited"], unlimited: ["normal", "holofoil"], unlimitedHolofoil: ["holofoil", "normal"],
@@ -4307,6 +4316,22 @@ async function viewMe() {
 /* ==========================================================================
    About / safety / privacy
    ========================================================================== */
+// "Take over my page": a Telegram poster gets a one-time link from the bot (/takeover), logs in here, and the listings we mirrored from their posts move to their account
+async function viewClaim(code) {
+  const box = h => { app().innerHTML = `<div class="eyebrow ph">Your page</div><h1 class="ph">Take over <span class="acc">your page</span></h1>${h}`; };
+  if (S.be.demo) { box(`<div class="panel">This works on the live site only.</div>`); return; }
+  if (!S.user) { try { sessionStorage.setItem("jm_after_login", "#claim-" + code); } catch {} box(`<div class="panel"><p>Log in (or make a free account) to take over your page.</p><a class="btn pri" href="#login">Log in</a></div>`); return; }
+  let info = null; try { info = await S.be.claimPreview(code); } catch {}
+  if (!info) { box(`<div class="panel">This link has expired or was already used. Send <b>/takeover</b> to <a href="https://t.me/jnksmrkt_bot" target="_blank" rel="noopener">our bot</a> from your Telegram account for a new one.</div>`); return; }
+  box(`<div class="panel" style="max-width:560px"><p>Telegram says you are <b>@${esc(info.username)}</b>. We have <b>${info.listings}</b> of your group-chat listings on the site. Taking over moves them to your own account, so you can edit, mark sold, renew or delete them yourself.</p>
+    <p><b>Should we keep adding your posts automatically?</b></p>
+    <div class="cbtns" style="gap:12px"><button class="btn pri" id="clKeep">Take over, keep auto-listing my posts</button><button class="btn" id="clStop">Take over, stop auto-listing</button></div>
+    <p class="small" style="margin-top:12px">You can change this later by messaging the bot: <b>/remove</b> takes everything down and stops listing you.</p></div>`);
+  const go = async keep => { $$("#clKeep,#clStop").forEach(b => b.disabled = true);
+    try { const r = await S.be.claimPage(code, keep); toast(`Done - ${r.moved} listing${r.moved === 1 ? "" : "s"} are yours now`, 3500); location.hash = "#me"; }
+    catch (e) { $$("#clKeep,#clStop").forEach(b => b.disabled = false); toast(e.message || "Couldn't take over", 4000); } };
+  $("#clKeep").onclick = () => go(true); $("#clStop").onclick = () => go(false);
+}
 function viewAbout() {
   const rows = xs => `<ul class="rows">${xs.map(x => `<li><span>${x}</span></li>`).join("")}</ul>`;
   app().innerHTML = `<div class="shero"><div class="eyebrow">About</div><h1>Janks Market <span class="acc">SG</span></h1>
@@ -4327,6 +4352,12 @@ function viewAbout() {
     "Cards posted in Singapore Telegram groups, and Carousell listings, may be mirrored here with a link back to the seller. Sellers can remove theirs any time: Telegram posters message <a href=\"https://t.me/jnksmrkt_bot?start=remove\" target=\"_blank\" rel=\"noopener\">our bot</a> /remove, Carousell sellers use the footer link.",
     "Visits are counted with GoatCounter: which pages are opened and roughly where visitors come from. No cookies, nothing that identifies you."])}
     <div class="alinks"><a class="btn sm" href="#profile">My profile</a><a class="btn sm" href="https://www.goatcounter.com" target="_blank" rel="noopener">About GoatCounter ↗</a></div></div>
+  <div class="panel apanel"><div class="eyebrow">Sellers</div><h2>Seen your cards here? They're yours to take over</h2>
+    <p>To help buyers find cards in one place, we automatically read posts in Singapore Pokémon Telegram buy/sell groups and Carousell listings, and paste them here with a link back to you. Prices and photos are copied as you posted them, and when you mark a post sold or delete it, we update the listing too.</p>${rows([
+    "<b>Take over your page (Telegram):</b> message <a href=\"https://t.me/jnksmrkt_bot?start=takeover\" target=\"_blank\" rel=\"noopener\">our bot</a> /takeover from your own Telegram account. It sends you a private link; log in, and the listings we copied become yours to edit, renew, mark sold or delete.",
+    "<b>You choose:</b> either we keep adding your new group posts to your page automatically as usual, or we stop and you list by yourself.",
+    "<b>Carousell sellers:</b> use the removal link in the footer, or <a href=\"#feedback\">message us</a> to take over your listings. We'll ask you to put a short code in your Carousell bio so we know it's you.",
+    "<b>Don't want to be listed at all?</b> Send the bot /remove and we take everything down and never list you again."])}</div>
   <div class="panel apanel"><div class="eyebrow">Ideas</div><h2>Something annoying, or missing?</h2><p>Tell us what you'd like the site to do. Every message is read.</p>
     <div class="alinks"><a class="btn sm pri" href="#feedback">Send feedback</a></div></div>`;
   const con = contactCfg();

@@ -47,7 +47,7 @@ async function report(kind: "today" | "yesterday" | "week" | "month") {
   const now = new Date(), today = sgMidnight(0);
   const [label, start, end] = kind === "today" ? ["Today so far", today, now] : kind === "yesterday" ? ["Yesterday", sgMidnight(1), today]
     : kind === "week" ? ["Last 7 days", sgMidnight(7), now] : ["Last 30 days", sgMidnight(30), now];
-  const parts: string[] = [`📊 Jank Market · ${label}`];
+  const parts: string[] = [`📊 Janks Market · ${label}`];
   if (GC_KEY) {
     try {
       const v = await visitors(start as Date, end as Date);
@@ -69,6 +69,16 @@ async function tgRemove(chat: string, un: string, isPrivate: boolean) {
   const { data: hid } = await db.from("listings").update({ status: "hidden" }).eq("source", "tgphoto").ilike("source_name", `@${u}`).in("status", ["active", "sold"]).select("id");
   await db.from("agent_log").insert({ actor: "importer", kind: "optout", action: "optout_request", summary: `Telegram poster @${u} asked to be removed: hid ${hid?.length || 0} listing${hid?.length === 1 ? "" : "s"}, won't list them again. (Undo: delete their row in tg_optout and unhide.)` });
   await send(chat, `Done. ${hid?.length ? `I took down ${hid.length} listing${hid.length === 1 ? "" : "s"} of yours and ` : ""}I won't list your posts again. Thanks for letting me know.`);
+}
+// /takeover: the poster proves who they are through Telegram itself, gets a one-time link (valid a day) to claim their mirrored page on the site
+async function tgTakeover(chat: string, un: string, isPrivate: boolean) {
+  if (!isPrivate) return;
+  if (!/^[A-Za-z0-9_]{4,32}$/.test(un)) { await send(chat, "To take over your page I need your Telegram username (Settings > Username). Set one and send /takeover again."); return; }
+  const u = un.toLowerCase();
+  const { count } = await db.from("listings").select("id", { count: "exact", head: true }).eq("source", "tgphoto").ilike("source_name", `@${u}`).in("status", ["active", "sold"]);
+  const code = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
+  await db.from("page_claims").insert({ code, username: u });
+  await send(chat, `${count ? `I have ${count} of your listings from the group chats on the site.` : "I don't have any listings of yours yet, but you can still set this up."} Open this link (valid for 24 hours), log in, and the page becomes yours. You choose whether I keep adding your group posts automatically or stop:\n${SITE.replace(/\/$/, "")}/#claim-${code}`);
 }
 // one agent action -> one short message
 async function agentPing(id: number) {
@@ -113,7 +123,8 @@ Deno.serve(async req => {
   if (chat !== ADMIN) {
     const c0 = text.split(/[\s@]/)[0];
     if (c0 === "/remove" || c0 === "/stop") await tgRemove(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private");
-    else if (msg?.chat?.type === "private") await send(chat, "Jank Market SG (janksmarket.sg) lists cards that people post for sale in Singapore Pokémon Telegram groups, with a link back to you. If you'd rather not be listed, send /remove from your own Telegram account and I'll take your listings down and stop listing you.");
+    else if (c0 === "/takeover" || c0 === "/claim") await tgTakeover(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private");
+    else if (msg?.chat?.type === "private") await send(chat, "Janks Market SG (janksmarket.sg) lists cards that people post for sale in Singapore Pokémon Telegram groups, with a link back to you. If you'd rather not be listed, send /remove from your own Telegram account and I'll take your listings down and stop listing you. To manage them yourself instead, send /takeover.");
     return new Response("ok");
   }
   const cmd = text.split(/[\s@]/)[0];
