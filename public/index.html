@@ -1641,6 +1641,13 @@ function SupabaseBackend(sb) {
     async guestSignIn() { const { error } = await sb.auth.signInAnonymously(); if (error) throw new Error(/anonymous/i.test(error.message) ? "Guest sign-in is switched off in Supabase (Authentication > Sign In / Providers > Allow anonymous sign-ins)." : error.message); },
     async settings() { const { data } = await sb.from("site_settings").select("key,value"); return Object.fromEntries((data || []).map(r => [r.key, r.value])); },
     async setSetting(key, value) { const { error } = await sb.from("site_settings").upsert({ key, value, updated_at: new Date().toISOString() }); if (error) throw error; },
+    async linkStart() { const { data, error } = await sb.rpc("link_start"); if (error) throw new Error(error.message); return data; },
+    async tgInfo() { const { data } = await sb.rpc("tg_claim_info"); return data; },
+    async claimMine(keep) { const { data, error } = await sb.rpc("claim_my_telegram", { keep_auto: !!keep }); if (error) throw new Error(error.message); return data; },
+    async tgLogin(user) {
+      const r = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/tglogin`, { method: "POST", headers: { "content-type": "application/json", apikey: CONFIG.SUPABASE_ANON_KEY || "" }, body: JSON.stringify(user) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || !j.token_hash) throw new Error(j.error || "Telegram login failed");
+      const { error } = await sb.auth.verifyOtp({ token_hash: j.token_hash, type: "magiclink" }); if (error) throw error; },
     async deleteGuests() { const { data, error } = await sb.rpc("delete_guests"); if (error) throw error; return data || 0; },
     async sendCode(email) { const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + "/" } }); if (error) throw error; },
     async verifyCode(email, token) { const { error } = await sb.auth.verifyOtp({ email, token, type: "email" }); if (error) throw error; },
@@ -3725,6 +3732,37 @@ function loginError(e) {
   if (/rate limit|too many/i.test(m)) return "Too many emails sent - wait a few minutes and try again.";
   return m || "Something went wrong";
 }
+function mountTgWidget(el) {
+  window.onTgAuth = async u => { try { await S.be.tgLogin(u); } catch (e) { toast(e.message || "Telegram login failed", 6000); } };
+  const sc = document.createElement("script"); sc.async = true; sc.src = "https://telegram.org/js/telegram-widget.js?22";
+  Object.assign(sc.dataset, { telegramLogin: CONFIG.TG_BOT || "jnksmrkt_bot", size: "large", radius: "10", onauth: "onTgAuth(user)" });
+  el.appendChild(sc);
+}
+// profile: link a Telegram account (code sent to the bot), then take over the listings copied from that @username
+async function loadTgPanel() {
+  const box = $("#tgpanel"); if (!box || S.be.demo || S.user?.guest) return;
+  let info = null; try { info = await S.be.tgInfo(); } catch {}
+  if (!info) return; box.hidden = false;
+  const bot = CONFIG.TG_BOT || "jnksmrkt_bot";
+  if (!info.linked) {
+    box.innerHTML = `<div class="eyebrow">Telegram</div><h2 style="margin-top:0">Link your Telegram</h2><p class="small">Linking proves the @username is yours, so you can take over cards we copied from your posts in Telegram groups, and log in with Telegram next time. We never see your messages.</p><button class="btn pri" id="tgLink">Link my Telegram</button><div id="tgCode"></div>`;
+    $("#tgLink").onclick = async e => { e.target.disabled = true;
+      try { const c = await S.be.linkStart();
+        $("#tgCode").innerHTML = `<div class="panel" style="margin-top:12px"><p style="margin-top:0">Open Telegram and send this to <b>@${esc(bot)}</b> (it works for 15 minutes):</p><p style="font:800 22px ui-monospace,monospace;letter-spacing:.06em">/link ${esc(c)}</p><div class="cbtns"><a class="btn sm" target="_blank" rel="noopener" href="https://t.me/${esc(bot)}">Open the bot ↗</a><button class="btn sm pri" id="tgDone">I've sent it</button></div></div>`;
+        $("#tgDone").onclick = () => loadTgPanel(); }
+      catch (err) { e.target.disabled = false; toast(err.message || "Couldn't start linking", 5000); } };
+    return;
+  }
+  const w = info.waiting || 0;
+  box.innerHTML = `<div class="eyebrow">Telegram</div><h2 style="margin-top:0">Linked${info.username ? ` as @${esc(info.username)}` : ""} ✓</h2>
+    ${w ? `<p>We copied <b>${w}</b> of your listings from Telegram groups. Take them over to edit, renew, mark sold or delete them yourself. Should we keep adding your new group posts to your page automatically?</p>
+      <div class="cbtns"><button class="btn pri" id="tgKeep">Take over, keep auto-listing</button><button class="btn" id="tgStop">Take over, stop auto-listing</button></div>`
+      : `<p class="small">${info.username ? `No copied listings are waiting. Automatic listing of your group posts is <b>${info.auto ? "on" : "off"}</b> (message the bot /pause or /resume to change it).` : "Set a public Telegram username (Settings > Username in Telegram) to take over listings copied from group chats."}</p>`}`;
+  const go = async keep => { $$("#tgKeep,#tgStop").forEach(b => b.disabled = true);
+    try { const r = await S.be.claimMine(keep); toast(`Done - ${r.moved} listing${r.moved === 1 ? "" : "s"} are yours now`, 3500); loadTgPanel(); }
+    catch (e) { $$("#tgKeep,#tgStop").forEach(b => b.disabled = false); toast(e.message || "Couldn't take over", 5000); } };
+  if (w) { $("#tgKeep").onclick = () => go(true); $("#tgStop").onclick = () => go(false); }
+}
 function viewLogin() {
   setTimeout(() => { const g = $("#guestGo"); if (g) g.onclick = async () => { g.disabled = true; try { await S.be.guestSignIn(); toast("You're in as a guest - add a contact in your profile to sell"); } catch (e) { g.disabled = false; toast(e.message, 7000); } }; });
   if (S.user) { let next = ""; try { next = sessionStorage.getItem("jm_after_login") || ""; sessionStorage.removeItem("jm_after_login"); } catch {}
@@ -3750,7 +3788,9 @@ function viewLogin() {
         <p class="hint">Type or paste the code - no need to open the link in the email. Can't find it? Check spam or promotions.</p>
         <div class="cbtns"><button class="btn sm" id="resend">Send a new code</button><button class="btn sm ghost" id="chg">Use a different email</button></div>
       </div>
-    </div>`;
+    </div>
+    ${S.be.demo ? "" : `<div class="panel" style="max-width:440px"><div class="eyebrow">Or</div><div id="tgw" style="min-height:44px"></div><p class="hint">Log in with your Telegram account. We only get your public name and @username, never your phone number or messages.</p></div>`}`;
+  if ($("#tgw")) mountTgWidget($("#tgw"));
   let wait = 0, timer = null;
   const tick = () => { const b = $("#resend"); if (!b) return clearInterval(timer); if (wait > 0) { b.disabled = true; b.textContent = `Send a new code (${wait--}s)`; } else { b.disabled = false; b.textContent = "Send a new code"; clearInterval(timer); } };
   const cooldown = (n = 60) => { wait = n; clearInterval(timer); tick(); timer = setInterval(tick, 1000); };
@@ -4277,6 +4317,7 @@ async function viewProfile() {   // edit profile + account settings; "see it as 
   el.innerHTML = `<div class="eyebrow ph">Account</div><h1 class="ph">My <span class="acc">profile</span></h1>${banner}<p class="sub">This is what buyers see on your binder page.</p>
     ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm" href="/seller/?id=${encodeURIComponent(S.user.id)}">👤 See it as buyers do</a><a class="btn sm" href="/me/">My listings</a></div>` : ""}
     <div class="panel">${profileForm(S.profile || {})}</div>
+    <div class="panel" id="tgpanel" hidden></div>
     <details class="panel danger" style="margin-top:18px"><summary><b>Delete account</b></summary>
       <p>Deletes your profile, every listing and every photo you uploaded, then logs you out. This can't be undone.</p>
       <div class="field" style="max-width:320px"><label for="delc">Type <b>DELETE</b> to confirm</label><input type="text" id="delc" autocomplete="off"></div>
@@ -4289,6 +4330,7 @@ async function viewProfile() {   // edit profile + account settings; "see it as 
     catch (e) { b.disabled = false; b.textContent = "Delete my account"; toast("Couldn't delete: " + (e.message || e), 5000); }
   };
   wireProfile(el, viewProfile);
+  loadTgPanel();
 }
 async function viewMe() {
   if (!S.user) { go("#login"); return; }
@@ -4374,6 +4416,7 @@ function viewAbout() {
   <div class="panel apanel"><div class="eyebrow">Sellers</div><h2>Seen your cards here? You're in control</h2>
     <p>To help buyers find cards in one place, we automatically read posts in Singapore Pokémon Telegram buy/sell groups and Carousell listings, and paste them here with a link back to you. Prices and photos are copied as you posted them, and when you mark a post sold or delete it, we update the listing too.</p>${rows([
     "<b>Telegram sellers:</b> message <a href=\"https://t.me/jnksmrkt_bot?start=manage\" target=\"_blank\" rel=\"noopener\">our bot</a> /manage from your own Telegram account. Telegram tells us it's really you, so there's nothing to log in to and no link to click.",
+    "<b>Want to edit them yourself?</b> Log in on the site (email, or with Telegram), open My profile, and link your Telegram. Then you can take over the listings we copied: edit, renew, mark sold or delete.",
     "<b>/pause</b> stops us adding your new posts (what's up stays until sold, deleted or expired). <b>/resume</b> starts again. <b>/remove</b> takes everything down and we never list you again.",
     "<b>Carousell sellers:</b> use the removal link in the footer, or <a href=\"/feedback/\">message us</a>. We'll ask you to put a short code in your Carousell bio so we know it's you.",
     "We don't keep anything about you beyond your public Telegram username and the listings you posted publicly."])}</div>

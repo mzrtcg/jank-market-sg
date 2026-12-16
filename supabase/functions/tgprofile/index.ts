@@ -13,7 +13,8 @@ const SELLER = [
   { command: "manage", description: "See your listings and your options" },
   { command: "pause", description: "Stop adding my new posts" },
   { command: "resume", description: "Add my new posts again" },
-  { command: "remove", description: "Take everything down, never list me" }];
+  { command: "remove", description: "Take everything down, never list me" },
+  { command: "link", description: "Link this Telegram to your site account" }];
 const ADMINCMDS = [
   { command: "stats", description: "Today so far" }, { command: "yesterday", description: "Yesterday" },
   { command: "week", description: "Last 7 days" }, { command: "month", description: "Last 30 days" }, { command: "donations", description: "Crypto donations received" }, ...SELLER];

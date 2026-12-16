@@ -89,6 +89,22 @@ async function tgManage(chat: string, un: string, isPrivate: boolean, cmd: strin
   const { count } = await db.from("listings").select("id", { count: "exact", head: true }).eq("source", "tgphoto").ilike("source_name", `@${u}`).in("status", ["active"]);
   await send(chat, `Hi @${un}! ${count ? `I have ${count} active listing${count === 1 ? "" : "s"} of yours from the group chats on janksmarket.sg, each with a link back to you.` : "I don't have any active listings of yours right now."} Prices and photos are copied as you posted them, and when you mark a post sold or delete it, I update the listing too.\n\nYou're in control, from this chat:\n/pause - stop adding my new posts (current ones stay until sold or expired)\n/resume - add my new posts again\n/remove - take everything down and never list me\n\nStatus: ${oo ? (paused ? "paused" : "removed") : "listing automatically"}. Nothing here needs a login.`);
 }
+// /link JM123456: the code comes from the signed-in user's profile page on the site. Telegram tells us who is sending it, so we can tie that Telegram account to the site account.
+async function tgLink(chat: string, from: any, isPrivate: boolean, raw: string) {
+  if (!isPrivate) return;
+  const c = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!/^JM\d{6}$/.test(c)) { await send(chat, "To link your Telegram to your Janks Market account: log in on janksmarket.sg, open My profile > Link Telegram, then send me the code like this: /link JM123456"); return; }
+  const { data: row } = await db.from("tg_link_codes").select("user_id").eq("code", c).is("used_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (!row) { await send(chat, "That code didn't work. It may have expired (they last 15 minutes) or been used. Get a fresh one from My profile on the site."); return; }
+  const tgId = Number(from?.id), un = from?.username ? String(from.username).slice(0, 32) : null;
+  const { data: other } = await db.from("tg_identities").select("user_id").eq("tg_id", tgId).maybeSingle();
+  if (other && other.user_id !== row.user_id) { await send(chat, "This Telegram account is already linked to a different account on the site. Log in with Telegram there instead."); return; }
+  await db.from("tg_identities").delete().eq("user_id", row.user_id);
+  const { error } = await db.from("tg_identities").insert({ user_id: row.user_id, tg_id: tgId, username: un });
+  if (error) { await send(chat, "Couldn't link just now, please try again."); return; }
+  await db.from("tg_link_codes").update({ used_at: new Date().toISOString() }).eq("code", c);
+  await send(chat, `Linked${un ? ` as @${un}` : ""}! Go back to My profile on janksmarket.sg. ${un ? "If I have listings of yours from the group chats, you can take them over there." : "Set a public Telegram username (Settings > Username) if you want to take over listings copied from group chats."}`);
+}
 // Donations: the site's crypto address (USDT/USDC on any EVM chain). We read public explorers (Blockscout, no key) for Ethereum and Optimism.
 const DON_ADDR = "0xEb4b68468a86512AFCEdc6Ba1B5aDbD3b79F7dbd", DON_LOW = DON_ADDR.toLowerCase();
 const DON_CHAINS: [string, string][] = [["Ethereum", "eth.blockscout.com"], ["Optimism", "optimism.blockscout.com"]];
@@ -177,6 +193,7 @@ Deno.serve(async req => {
   if (chat !== ADMIN) {
     const c0 = text.split(/[\s@]/)[0];
     if (c0 === "/remove" || c0 === "/stop") await tgRemove(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private");
+    else if (c0 === "/link") await tgLink(chat, msg?.from, msg?.chat?.type === "private", String(msg?.text || "").split(/\s+/)[1] || "");
     else if (["/takeover", "/claim", "/manage", "/pause", "/resume", "/status"].includes(c0)) await tgManage(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private", c0);
     else if (msg?.chat?.type === "private") await send(chat, "Janks Market SG (janksmarket.sg) lists cards that people post for sale in Singapore Pokémon Telegram groups, with a link back to you. If you'd rather not be listed, send /remove from your own Telegram account and I'll take your listings down and stop listing you. To see or control them yourself, send /manage.");
     return new Response("ok");
@@ -184,6 +201,7 @@ Deno.serve(async req => {
   const cmd = text.split(/[\s@]/)[0];
   // the admin can try the seller commands too (they act on the admin's own Telegram username)
   if (cmd === "/remove" || cmd === "/stop") { await tgRemove(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private"); return new Response("ok"); }
+  if (cmd === "/link") { await tgLink(chat, msg?.from, msg?.chat?.type === "private", String(msg?.text || "").split(/\s+/)[1] || ""); return new Response("ok"); }
   if (["/takeover", "/claim", "/manage", "/pause", "/resume", "/status"].includes(cmd)) { await tgManage(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private", cmd); return new Response("ok"); }
   if (cmd === "/donations" || cmd === "/donate") { await send(ADMIN, await donationsReport().catch(e => `Couldn't check donations: ${(e as Error).message}`)); return new Response("ok"); }
   const reply = cmd === "/stats" || cmd === "/today" ? await report("today")
