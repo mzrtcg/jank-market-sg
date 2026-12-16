@@ -732,7 +732,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 /* search bar: room for the "/" key hint so the placeholder never runs under it */
 .searchbox input[type=search]{text-overflow:ellipsis}
 .searchbox:has(kbd) input[type=search]{padding-right:42px}
-@media (min-width:641px){.filters .searchbox{flex:1 1 100%}}
+@media (min-width:641px){.filters .searchbox{flex:1 1 100%}.filters>select,.filters>input[type=number],.filters>.fcd{flex:1 1 120px;min-width:0}}
 @media (max-width:640px){.searchbox:has(kbd) input[type=search]{padding-right:12px}}
 /* the Pokémon pages link: in the header on computers (the phone tab bar has no room) and on the main page */
 nav a.navpk{display:inline-flex;align-items:center;gap:6px}
