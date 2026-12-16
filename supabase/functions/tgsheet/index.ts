@@ -30,6 +30,10 @@ Deno.serve(async (req) => {
     if (x.kind === "text") {   // a long text price list posted in a buy/sell topic: announce once, list only on the admin's go-ahead (tglist)
       const tid = String(x.id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60), key = `text_seen_${tid}`;
       const { data: seen } = await admin.from("import_settings").select("key").eq("key", key).maybeSingle();
+      if (tid && /^[A-Za-z0-9_]{4,32}$/.test(String(x.user || ""))) {   // keep the full text so it can be listed later without anyone pasting it
+        const tk = `textlist_${tid}`, { data: have } = await admin.from("import_settings").select("key").eq("key", tk).maybeSingle();
+        if (!have) await admin.from("import_settings").upsert({ key: tk, value: JSON.stringify({ user: x.user, chat: clean(x.chat_title, 60), msg_id: x.msg_id, text: String(x.text ?? "").slice(0, 40000) }) });
+      }
       if (!tid || seen || !/^[A-Za-z0-9_]{4,32}$/.test(String(x.user || ""))) { out.skipped++; continue; }
       await admin.from("import_settings").upsert({ key, value: "seen" });
       await ping(`📝 Text price list spotted\n@${x.user} posted a long price list in "${clean(x.chat_title, 60)}":\n\n"${clean(x.text, 600)}"\n\nIf it's one you want, forward or paste it to Claude and say "list these".`);
