@@ -147,7 +147,8 @@ const BOOT = [...html.matchAll(/<script>((?:\(function\(\)\{var F=window\.__FONT
 const HEADER = html.match(/<header>[\s\S]*?<\/header>/)[0]
   .replace(/href="#/g, 'href="/#')
   .replace('<div class="who" id="who"></div>', '<div class="who" id="who"><a class="btn sm pri" href="/#login">Log in</a></div>')
-  .replace(/<button class="btn sm ghost" id="donBtn"[\s\S]*?<\/button>\s*/, "");
+  .replace(/<button class="btn sm ghost" id="donBtn"[\s\S]*?<\/button>\s*/, "")
+  .replace(/<span id="brand"([^>]*)>[\s\S]*?<\/span> SG<\/span>/, '<span id="brand"$1>Janks Market <span>SG</span></span>');
 const THEME_CODE = html.slice(html.indexOf("const THEMES = "), html.indexOf("const isLight = "));
 if (!APP_CSS || BOOT.split("<script>").length < 3 || !THEME_CODE.includes("function themeMenu")) throw new Error("couldn't find the site's styles, header or theme menu in index.html");
 const SHELL_JS = `(() => { const $ = s => document.querySelector(s);
@@ -162,7 +163,7 @@ const ver = t => createHash("sha1").update(t).digest("hex").slice(0, 10);
 writeFileSync("public/site.css", APP_CSS);
 writeFileSync("public/shell.js", SHELL_JS);
 const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
-function writeLight(path, { title, desc, body, crumbs = [], ld = [], q = "" }) {
+function writeLight(path, { title, desc, body, crumbs = [], ld = [] }) {
   const url = BASE + path;
   const out = `<!doctype html>
 <html lang="en-SG"><head><meta charset="utf-8">
@@ -182,7 +183,7 @@ ${GC}
 </head><body>
 ${HEADER}
 <main id="app">
-<form class="pksearch" role="search" action="/"><label class="searchbox">${SEARCH_ICON}<input type="search" id="pkq" name="q" value="${esc(q)}" placeholder="Search cards, sets or numbers (e.g. iono pal, raikou 114)" aria-label="Search" enterkeyhint="search"><kbd>/</kbd></label><button class="btn pri">Search</button></form>
+<form class="pksearch" role="search" action="/"><label class="searchbox">${SEARCH_ICON}<input type="search" id="pkq" name="q" placeholder="Search cards, sets or numbers (e.g. iono pal, raikou 114)" aria-label="Search" enterkeyhint="search"><kbd>/</kbd></label><button class="btn pri">Search</button></form>
 <div class="seo-static" data-pk><div class="pkpage cardpage">
 ${crumbs.length ? `<p class="crumb">${[["Home", ""], ...crumbs].map(([n, p], i, a) => i < a.length - 1 ? `<a href="/${p}">${esc(n)}</a>` : esc(n)).join(" › ")}</p>` : ""}
 ${body}
@@ -250,7 +251,6 @@ for (const [k, list] of byName) {
     ld: [{ "@context": "https://schema.org", "@type": "Product", name: `${name} (Pokémon TCG)`, ...(img ? { image: img } : {}),
       brand: { "@type": "Brand", name: "Pokémon TCG" }, category: "Trading cards",
       offers: { "@type": "AggregateOffer", priceCurrency: "SGD", lowPrice: lo.toFixed(2), highPrice: hi.toFixed(2), offerCount: n, availability: "https://schema.org/InStock", url: BASE + `card/${k}/` } }],
-    q: name,
     body: `${img ? `<img class="card" src="${esc(img)}" alt="${esc(name)} Pokémon card" width="150" height="209">` : ""}
 <h1>${esc(name)} for sale in Singapore</h1>
 <p>${cards} of ${esc(name)} listed by players in Singapore right now, ${lo === hi ? `at ${money(lo)}` : `from ${money(lo)} to ${money(hi)}`}${inSets.length ? `. Sets: ${inSets.map(s => setPage.has(s) ? `<a href="${setPage.get(s)}">${esc(s)}</a>` : esc(s)).join(", ")}` : ""}. Prices are in Singapore dollars and you deal with the seller directly, with no fees.</p>
