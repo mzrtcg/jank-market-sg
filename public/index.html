@@ -2132,7 +2132,12 @@ document.addEventListener("click", e => { const c = e.target.closest("[data-cont
 // and moves between its own pages without reloading. Old #addresses (#about, #seller-<id>, #browse?q=…) still work: they're
 // swapped for the real address on arrival.
 const APP_ROUTES = ["sets", "sell", "deck", "about", "feedback", "me", "offers", "alerts", "admin", "styles", "profile", "login", "seller"];
-const DOC_PATH = location.pathname;   // the page this copy of the app was loaded at (e.g. /pokemon/pikachu/ keeps its own content)
+const DOC_PATH = location.pathname;
+const DOC_TITLE = document.title;
+const PAGE_TITLES = { "": "Pokémon Cards for Sale in Singapore | Janks Market SG", sets: "Pokémon Master Set Tracker | Janks Market SG", sell: "Sell Pokémon Cards in Singapore | Janks Market SG",
+  deck: "Find Deck Cards from Singapore Sellers | Janks Market SG", about: "About Janks Market SG | Free Pokémon Card Marketplace", feedback: "Feedback | Janks Market SG", login: "Log in | Janks Market SG",
+  me: "My listings | Janks Market SG", offers: "Offers | Janks Market SG", alerts: "Alerts | Janks Market SG", profile: "My profile | Janks Market SG", admin: "Moderation | Janks Market SG",
+  styles: "Card designs | Janks Market SG", seller: "Seller | Janks Market SG" };   // the page this copy of the app was loaded at (e.g. /pokemon/pikachu/ keeps its own content)
 // janksmarket.sg/pokemon/... pages: keep their content (built at deploy) to show as the page, with the site around it
 const PKP = /\/pokemon\//.test(location.pathname) ? document.querySelector(".seo-static[data-pk] .pkpage")?.outerHTML || null : null;
 function toPath(h) {   // "#about" -> "/about/", "#seller-x" -> "/seller/?id=x", "#browse?q=y" -> "/?q=y"; a path stays as it is; null = not a page
@@ -2175,6 +2180,7 @@ function countView(h) {
 function route() {
   const r = routeOf(), arg = r === "seller" ? new URLSearchParams(location.search).get("id") || "" : ""; countView(r);
   const pk = r === "" && /^\/pokemon\//.test(location.pathname) && PKP;
+  document.title = location.pathname === DOC_PATH ? DOC_TITLE : PAGE_TITLES[r] || PAGE_TITLES[""];   // each address keeps its own title when you move around in the app
   $$("#nav a").forEach(a => a.classList.toggle("on", pk ? a.classList.contains("navpk") : a.dataset.r === (r || "browse")));
   if (pk) { viewPoke(); window.scrollTo(0, 0); return; }
   const views = { "": viewBrowse, browse: viewBrowse, deck: viewDeck, sell: viewSell, me: viewMe, about: viewAbout, admin: viewAdmin, offers: viewOffers, alerts: viewAlerts, styles: viewStyles, sets: viewSets, feedback: viewFeedback, profile: viewProfile, login: viewLogin, seller: () => viewSeller(arg) };
