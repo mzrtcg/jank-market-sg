@@ -4,7 +4,7 @@
 //   - /cards/ plus one page per busy set and per language, listing every live card with its price in SGD
 //   - /card/<name>/: one small, fast page per card name on sale (what people type into Google), with price data for rich results
 //   - /pokemon/<name>/: one page per Pokémon with 2+ different cards on sale (all the Pikachu cards in one place), with
-//     its artwork and facts, in the visitor's chosen site theme; plus a /pokemon/ index
+//     its artwork and facts, shown inside the site like its other sections; plus a /pokemon/ index
 //   - /cheap-pokemon-cards/ and a where-to-buy guide, for the most common Singapore searches
 // and writes sitemap.xml. The app itself is the same file; it opens the matching section from the address.
 // If the database can't be reached, the section pages and sitemap are still written and the deploy goes on.
@@ -18,14 +18,14 @@ const slug = s => String(s).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").to
 const today = new Date().toISOString().slice(0, 10);
 const written = [""];
 
-function write(path, { title, desc, body, data = {}, crumbs = [] }) {
+function write(path, { title, desc, body, data = {}, crumbs = [], ld: extraLd = [], image }) {
   const url = BASE + path;
   const attrs = Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
-  const ld = crumbs.length ? `<script type="application/ld+json">${JSON.stringify({
+  const ld = [crumbs.length ? {
     "@context": "https://schema.org", "@type": "BreadcrumbList",
     itemListElement: [["Home", ""], ...crumbs].map(([name, p], i) => ({ "@type": "ListItem", position: i + 1, name, item: BASE + p })),
-  }).replace(/</g, "\\u003c")}</script>\n` : "";
-  const out = html
+  } : null, ...extraLd].filter(Boolean).map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, "\\u003c")}</script>\n`).join("");
+  let out = html
     .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`)
     .replace(/(<meta name="description" content=")[^"]*/, (_, a) => a + esc(desc))
     .replace(/(<link rel="canonical" href=")[^"]*/, (_, a) => a + url)
@@ -34,6 +34,7 @@ function write(path, { title, desc, body, data = {}, crumbs = [] }) {
     .replace(/(<meta property="og:url" content=")[^"]*/, (_, a) => a + url)
     .replace("</head>", () => ld + "</head>")
     .replace(/<div class="seo-static">[\s\S]*?<\/div><\/main>/, () => `<div class="seo-static"${attrs}>\n${body}\n</div></main>`);
+  if (image) out = out.replace(/<meta property="og:image" content="[^"]*">(\s*<meta property="og:image:(width|height|alt)"[^>]*>)*/, () => `<meta property="og:image" content="${esc(image)}">`);
   mkdirSync(`public/${path}`, { recursive: true });
   writeFileSync(`public/${path}index.html`, out);
   written.push(path);
@@ -229,95 +230,11 @@ ${table(list, true)}
   });
 }
 
-/* ---------- Pokémon pages: small like the card pages, but in the site's own themes ---------- */
-// The theme colours are copied from index.html at build time, so a theme added or changed there shows up here too.
-// The page opens in the theme and font the visitor picked on the site (saved in the browser), or light/dark from the device.
-const THEME_CSS = (html.match(/^:root(?:\[[^\]]+\])*\{[^}]*\}/gm) || []).join("\n");
-const THEMES = [["dark", "Dark"], ["light", "Light"], ["pokeball", "Poké Ball"], ["masterball", "Master Ball"], ["dreamball", "Dream Ball"],
-  ["greatball", "Great Ball"], ["ultraball", "Ultra Ball"], ["premierball", "Premier Ball"], ["luxuryball", "Luxury Ball"], ["duskball", "Dusk Ball"]];
-const BALL_RE = THEMES.slice(2).map(t => t[0]).join("|");
-const THEME_JS = `(function(){var d=document.documentElement,t,f;try{t=localStorage.getItem("jm_theme");f=localStorage.getItem("jm_font")}catch(e){}
-var F={nunito:"Nunito:wght@400..800",outfit:"Outfit:wght@400..800",fredoka:"Fredoka:wght@400..700",jakarta:"Plus+Jakarta+Sans:wght@400..800",grotesk:"Space+Grotesk:wght@400..700"};
-window.jmTheme=function(t){delete d.dataset.theme;delete d.dataset.skin;delete d.dataset.ball;if(t!=="dark")d.dataset.theme="light";if(/^(${BALL_RE})$/.test(t)){d.dataset.skin=t;d.dataset.ball=""}};
-if(t||f){f=f||"nunito";if(F[f]){var l=document.createElement("link");l.rel="stylesheet";l.href="https://fonts.googleapis.com/css2?family="+F[f]+"&display=swap";document.head.appendChild(l);d.style.setProperty("--font",'"'+decodeURIComponent(F[f].split(":")[0]).replace(/\\+/g," ")+'",')}}
-jmTheme(t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))})()`;
-const POKE_CSS = `${THEME_CSS}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font,) system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-a{color:var(--acc)}.wrap{max-width:880px;margin:0 auto;padding:0 16px}main.wrap{padding-bottom:8px}
-.top{background:var(--card);border-bottom:1px solid var(--line);position:relative}.top .wrap{display:flex;align-items:center;gap:4px;min-height:56px}
-.brand{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:18px;letter-spacing:-.02em;text-decoration:none;color:var(--ink);margin-right:auto}
-.brand svg{width:26px;height:26px;flex:none}.brand b{color:var(--acc)}.top nav a{color:var(--ink2);text-decoration:none;font-weight:700;font-size:14px;padding:6px 10px;border-radius:8px}
-:root[data-ball] .top{background:var(--topbg);border-bottom:6px solid #111}
-:root[data-ball] .top::after{content:"";position:absolute;left:50%;bottom:-17px;width:20px;height:20px;transform:translateX(-50%);border-radius:50%;background:#fff;border:6px solid #111;box-shadow:0 0 0 3px #fff inset}
-:root[data-ball] .brand,:root[data-ball] .brand b,:root[data-ball] .top nav a{color:#fff}:root[data-ball] .brand svg rect{fill:#fff}:root[data-ball] .brand svg path{fill:var(--top)}
-:root[data-skin=premierball] .top{border-bottom-color:#d62828}:root[data-skin=premierball] .top::after{border-color:#d62828}
-:root[data-skin=premierball] .brand,:root[data-skin=premierball] .brand b,:root[data-skin=premierball] .top nav a{color:#161616}:root[data-skin=premierball] .brand svg rect{fill:#d62828}:root[data-skin=premierball] .brand svg path{fill:#fff}
-:root[data-skin=ultraball] .top .wrap{padding:0 42px}:root[data-skin=luxuryball] .top .wrap{min-height:68px;align-items:flex-start;padding-top:6px}
-.crumb{font-size:13px;color:var(--mut);margin:22px 0 0}.crumb a{color:inherit}
-h1{font-size:28px;line-height:1.2;letter-spacing:-.02em;margin:4px 0 6px}h2{font-size:19px;margin:26px 0 10px}.lead{color:var(--ink2);margin:0}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin:16px 0}
-:root[data-ball] .panel{border:2px solid #111;box-shadow:0 4px 0 #111}
-.dex{display:grid;grid-template-columns:230px 1fr;gap:22px;align-items:start}
-.art{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--t1) 60%,transparent),color-mix(in srgb,var(--t2) 22%,transparent) 60%,transparent 70%)}
-.art img{width:86%;height:auto;filter:drop-shadow(0 8px 12px rgba(0,0,0,.28))}
-.no{color:var(--mut);font-weight:800;font-size:14px;letter-spacing:.04em}.dex h2{margin:2px 0 0;font-size:26px}.genus{color:var(--ink2);margin:0}
-.tys{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.ty{padding:3px 12px;border-radius:99px;font-size:13px;font-weight:800;text-transform:capitalize;background:var(--c);color:var(--fg)}
-.rank{padding:3px 10px;border-radius:99px;font-size:13px;font-weight:800;border:1px solid var(--acc);color:var(--acc)}
-.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 16px}.facts div{background:var(--card2);border-radius:10px;padding:8px 10px;font-weight:700}
-.facts b{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
-.stats{display:grid;grid-template-columns:max-content 30px 1fr;gap:5px 10px;align-items:center;font-size:13px}.stats .k{color:var(--mut);font-weight:700}.stats .v{font-weight:800;text-align:right}
-.bar{height:9px;border-radius:99px;background:var(--card2);overflow:hidden}.bar i{display:block;height:100%;border-radius:99px;background:var(--c)}
-.evo{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:16px}.evo .st{display:flex;flex-wrap:wrap}.evo .ar{color:var(--mut);font-weight:800}
-.evo a,.evo span.m{display:flex;flex-direction:column;align-items:center;font-size:12px;font-weight:700;text-decoration:none;color:var(--ink2);padding:2px 6px 6px;border-radius:10px;min-width:64px}
-.evo a{color:var(--acc)}.evo img{width:60px;height:60px;image-rendering:pixelated}.evo .cur{color:var(--ink);background:var(--card2)}
-.vers{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
-.ver{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px;text-decoration:none;color:var(--ink2);font-size:13px}
-.ver:hover{border-color:var(--acc)}.ver img,.ver .ph{width:62px;height:86px;border-radius:5px;flex:none;object-fit:cover;background:var(--card2)}
-.ver .ph{display:grid;place-items:center}.ver .ph img{width:56px;height:56px;border-radius:0;background:none;image-rendering:pixelated}
-.ver .ph{background:linear-gradient(150deg,color-mix(in srgb,var(--t1) 55%,var(--card2)),color-mix(in srgb,var(--t2) 35%,var(--card2)))}
-.ver b{display:block;color:var(--acc);font-size:15px}.ver .pr{display:block;color:var(--ink);font-weight:800}
-.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
-.cta{display:inline-block;margin:12px 8px 0 0;padding:10px 16px;border-radius:10px;background:var(--acc);color:var(--bg);font-weight:800;text-decoration:none}.cta.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.pgrid a{display:flex;flex-direction:column;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;text-decoration:none;color:var(--ink);font-weight:800;font-size:14px}
-.pgrid img{width:72px;height:72px;image-rendering:pixelated}.pgrid small{color:var(--mut);font-weight:600}
-small,.muted{color:var(--mut)}footer{border-top:1px solid var(--line);margin-top:28px;padding:10px 0 24px;font-size:14px;color:var(--ink2)}
-footer label{display:inline-flex;gap:8px;align-items:center}footer select{font:inherit;color:var(--ink);background:var(--card) var(--ball) right 7px center/18px no-repeat;border:1px solid var(--line);border-radius:8px;padding:4px 32px 4px 8px;appearance:none;-webkit-appearance:none;image-rendering:pixelated}
-@media(max-width:640px){h1{font-size:23px}.dex{grid-template-columns:1fr;gap:10px}.art{width:200px;margin:0 auto}.dex .head{text-align:center}.tys{justify-content:center}
-.facts{grid-template-columns:repeat(2,1fr)}.facts div:last-child{grid-column:span 2}.top nav a.opt{display:none}:root[data-ball] .top::after{display:none}.vers{grid-template-columns:1fr}}`;
-const LOGO = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--acc)"/><path d="M18.5 5 9 18h6l-2 9 10-13h-6z" fill="#04130d"/></svg>`;
-function writePoke(path, { title, desc, body, crumbs = [], ld = [], image }) {
-  const url = BASE + path;
-  const out = `<!doctype html>
-<html lang="en-SG"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
-<title>${esc(title)}</title>
-<meta name="description" content="${esc(desc)}">
-<link rel="canonical" href="${url}">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Janks Market SG">
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${url}"><meta property="og:locale" content="en_SG"><meta property="og:image" content="${image ? esc(image) : BASE + "og.jpg"}">
-<script>${THEME_JS}</script>
-<style>${POKE_CSS}</style>
-${[crumbs.length ? crumbLd(crumbs) : null, ...ld].filter(Boolean).map(ldTag).join("\n")}
-${GC}
-</head><body>
-<header class="top"><div class="wrap"><a class="brand" href="/">${LOGO}<span>Jank<b>Market</b> SG</span></a>
-<nav><a href="/#browse">Browse</a><a class="opt" href="/pokemon/">Pokémon</a><a href="/sell/">Sell</a></nav></div></header>
-<main class="wrap">
-${crumbs.length ? `<p class="crumb">${[["Home", ""], ...crumbs].map(([n, p], i, a) => i < a.length - 1 ? `<a href="/${p}">${esc(n)}</a>` : esc(n)).join(" › ")}</p>` : ""}
-${body}
-</main>
-<footer class="wrap">${NAV}
-<label>Theme <select id="thm" aria-label="Site theme">${THEMES.map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select></label>
-<script>(function(){var s=document.getElementById("thm"),d=document.documentElement;s.value=d.dataset.skin||(d.dataset.theme==="light"?"light":"dark");
-s.onchange=function(){jmTheme(s.value);try{localStorage.setItem("jm_theme",s.value)}catch(e){}}})()</script></footer>
-</body></html>
-`;
-  mkdirSync(`public/${path}`, { recursive: true });
-  writeFileSync(`public/${path}index.html`, out);
-  written.push(path);
-}
+/* ---------- Pokémon pages: inside the site itself, so they get its header, search bar, account menu and all 10 themes ---------- */
+// The page is the app (index.html) with the Pokémon content in its search-engine block; the app shows that block as the
+// page (see viewPoke in index.html) instead of opening Browse. Its styles are the .pkpage rules in index.html.
+const writePoke = (path, { body, crumbs = [], ...o }) => write(path, { ...o, crumbs, data: { pk: path },
+  body: `<div class="pkpage">${crumbs.length ? `<p class="crumb">${[["Home", ""], ...crumbs].map(([n, p], i, a) => i < a.length - 1 ? `<a href="/${p}">${esc(n)}</a>` : esc(n)).join(" › ")}</p>` : ""}\n${body}\n${NAV}</div>` });
 const TYPE_COLOR = { normal: "#a8a77a", fire: "#ee8130", water: "#6390f0", electric: "#f7d02c", grass: "#7ac74c", ice: "#96d9d6", fighting: "#c22e28",
   poison: "#a33ea1", ground: "#e2bf65", flying: "#a98ff3", psychic: "#f95587", bug: "#a6b91a", rock: "#b6a136", ghost: "#735797", dragon: "#6f35fc",
   dark: "#705746", steel: "#b7b7ce", fairy: "#d685ad" };
@@ -377,7 +294,7 @@ ${evo}</div>
 <h2>${versions.length} versions on sale</h2>
 <div class="vers" style="--t1:${t1};--t2:${t2}">${versions.map(v => `<a class="ver" href="/card/${v.k}/">${v.img ? `<img src="${esc(v.img)}" alt="${esc(v.name)} card" width="62" height="86" loading="lazy">` : `<span class="ph" aria-hidden="true"><img src="${sprite(p.id)}" alt="" width="56" height="56" loading="lazy"></span>`}
 <span><b>${esc(v.name)}</b><span class="pr">${v.lo === v.hi ? money(v.lo) : `${money(v.lo)} to ${money(v.hi)}`}</span>${v.l.length === 1 ? "1 copy" : `${v.l.length} copies`}${v.sets.length ? ` · ${esc(v.sets.slice(0, 2).join(", "))}${v.sets.length > 2 ? ` +${v.sets.length - 2}` : ""}` : ""}</span></a>`).join("\n")}</div>
-<p><a class="cta" href="/#browse?q=${encodeURIComponent(p.name)}">See photos and message sellers</a><a class="cta alt" href="/sell/">Sell your ${esc(p.name)} free</a></p>
+<p class="cbtns"><a class="btn pri" href="/#browse?q=${encodeURIComponent(p.name)}">See photos and message sellers</a><a class="btn" href="/sell/">Sell your ${esc(p.name)} free</a></p>
 <h2>Every ${esc(p.name)} listing</h2>
 <div class="tw">${table([...all].sort((a, b) => a.price - b.price || a.card_name.localeCompare(b.card_name)), true)}</div>
 <p><small>Listings change daily. This page was updated ${today}. Pokémon facts from <a href="https://pokeapi.co/">PokéAPI</a>.</small></p>`,
@@ -389,8 +306,8 @@ if (pokePages.length) writePoke("pokemon/", {
   crumbs: [["Pokémon", "pokemon/"]],
   body: `<h1>Pokémon cards for sale in Singapore, by Pokémon</h1>
 <p class="lead">Every card of one Pokémon in one place, from cheap janks to chase cards. ${pokePages.length} Pokémon have more than one card on sale right now.</p>
-<div class="pgrid" style="margin-top:16px">${pokePages.map(({ p, cards }) => `<a href="/pokemon/${p.slug}/"><img src="${sprite(p.id)}" alt="" width="72" height="72" loading="lazy">${esc(p.name)}<small>${cards.size} versions</small></a>`).join("\n")}</div>
-<p><a class="cta" href="/cards/">Every card for sale</a><a class="cta alt" href="/cheap-pokemon-cards/">Cheap cards under S$1</a></p>`,
+<div class="pkgrid">${pokePages.map(({ p, cards }) => `<a href="/pokemon/${p.slug}/"><img src="${sprite(p.id)}" alt="" width="72" height="72" loading="lazy">${esc(p.name)}<small>${cards.size} versions</small></a>`).join("\n")}</div>
+<p class="cbtns"><a class="btn pri" href="/cards/">Every card for sale</a><a class="btn" href="/cheap-pokemon-cards/">Cheap cards under S$1</a></p>`,
 });
 
 // cheap playables, the searches janks are for
