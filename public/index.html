@@ -48,6 +48,15 @@ var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunit
  --topbg:linear-gradient(180deg,#1a1a1a 0 64%,#d4a017 64% 69%,#c8102e 69% 86%,#d4a017 86% 91%,#1a1a1a 91%)}
 :root[data-ball][data-skin=duskball]{--bg:#f1f6f2;--card2:#eaf3ec;--ink:#111a13;--ink2:#2c3a2f;--mut:#5d6b60;--line:#d3e3d6;--acc:#1f8a3e;--acc2:#e3f4e8;--top:#1f8a3e;
  --topbg:radial-gradient(ellipse 120px 50px at 10% -20%,#1a1a1a 0 98%,transparent),radial-gradient(ellipse 120px 50px at 90% -20%,#1a1a1a 0 98%,transparent),radial-gradient(ellipse 90px 16px at 50% 118%,#f0a020 0 98%,transparent),#1f8a3e}
+/* pixel-art ball for dropdown arrows and Poké-style icons, one per theme (drawn by tools/ball-icons.mjs) */
+:root{--ball:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23111' d='M4 0h4v1h-4zM2 1h2v1h-2zM8 1h2v1h-2zM1 2h1v1h-1zM10 2h1v1h-1zM1 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM4 4h4v1h-4zM11 4h1v1h-1zM0 5h5v1h-5zM7 5h5v1h-5zM0 6h5v1h-5zM7 6h5v1h-5zM0 7h1v1h-1zM4 7h4v1h-4zM11 7h1v1h-1zM1 8h1v1h-1zM10 8h1v1h-1zM1 9h1v1h-1zM10 9h1v1h-1zM2 10h2v1h-2zM8 10h2v1h-2zM4 11h4v1h-4z'/%3E%3Cpath fill='%23e3350d' d='M4 1h4v1h-4zM2 2h1v1h-1zM4 2h6v1h-6zM2 3h8v1h-8zM1 4h3v1h-3zM8 4h3v1h-3z'/%3E%3Cpath fill='%23fff' d='M3 2h1v1h-1zM5 5h2v1h-2zM5 6h2v1h-2zM1 7h3v1h-3zM8 7h3v1h-3zM2 8h8v1h-8zM2 9h8v1h-8zM4 10h4v1h-4z'/%3E%3C/svg%3E")}
+:root[data-skin=greatball]{--ball:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23111' d='M4 0h4v1h-4zM2 1h2v1h-2zM8 1h2v1h-2zM1 2h1v1h-1zM10 2h1v1h-1zM1 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM4 4h4v1h-4zM11 4h1v1h-1zM0 5h5v1h-5zM7 5h5v1h-5zM0 6h5v1h-5zM7 6h5v1h-5zM0 7h1v1h-1zM4 7h4v1h-4zM11 7h1v1h-1zM1 8h1v1h-1zM10 8h1v1h-1zM1 9h1v1h-1zM10 9h1v1h-1zM2 10h2v1h-2zM8 10h2v1h-2zM4 11h4v1h-4z'/%3E%3Cpath fill='%231f63c6' d='M4 1h4v1h-4zM4 2h4v1h-4zM4 3h5v1h-5zM1 4h3v1h-3zM8 4h3v1h-3z'/%3E%3Cpath fill='%23e0303a' d='M2 2h2v1h-2zM8 2h2v1h-2zM2 3h1v1h-1zM9 3h1v1h-1z'/%3E%3Cpath fill='%23fff' d='M3 3h1v1h-1zM5 5h2v1h-2zM5 6h2v1h-2zM1 7h3v1h-3zM8 7h3v1h-3zM2 8h8v1h-8zM2 9h8v1h-8zM4 10h4v1h-4z'/%3E%3C/svg%3E")}
+:root[data-skin=ultraball]{--ball:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23111' d='M4 0h4v1h-4zM2 1h2v1h-2zM8 1h2v1h-2zM1 2h1v1h-1zM10 2h1v1h-1zM1 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM4 4h4v1h-4zM11 4h1v1h-1zM0 5h5v1h-5zM7 5h5v1h-5zM0 6h5v1h-5zM7 6h5v1h-5zM0 7h1v1h-1zM4 7h4v1h-4zM11 7h1v1h-1zM1 8h1v1h-1zM10 8h1v1h-1zM1 9h1v1h-1zM10 9h1v1h-1zM2 10h2v1h-2zM8 10h2v1h-2zM4 11h4v1h-4z'/%3E%3Cpath fill='%232b2b2b' d='M4 1h4v1h-4zM2 2h1v1h-1zM5 2h3v1h-3zM9 2h1v1h-1zM2 3h1v1h-1zM4 3h4v1h-4zM9 3h1v1h-1zM1 4h2v1h-2zM9 4h2v1h-2z'/%3E%3Cpath fill='%23f2c200' d='M3 2h1v1h-1zM8 2h1v1h-1zM3 3h1v1h-1zM8 3h1v1h-1zM3 4h1v1h-1zM8 4h1v1h-1z'/%3E%3Cpath fill='%23fff' d='M4 2h1v1h-1zM5 5h2v1h-2zM5 6h2v1h-2zM1 7h3v1h-3zM8 7h3v1h-3zM2 8h8v1h-8zM2 9h8v1h-8zM4 10h4v1h-4z'/%3E%3C/svg%3E")}
+:root[data-skin=masterball]{--ball:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23111' d='M4 0h4v1h-4zM2 1h2v1h-2zM8 1h2v1h-2zM1 2h1v1h-1zM10 2h1v1h-1zM1 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM4 4h4v1h-4zM11 4h1v1h-1zM0 5h5v1h-5zM7 5h5v1h-5zM0 6h5v1h-5zM7 6h5v1h-5zM0 7h1v1h-1zM4 7h4v1h-4zM11 7h1v1h-1zM1 8h1v1h-1zM10 8h1v1h-1zM1 9h1v1h-1zM10 9h1v1h-1zM2 10h2v1h-2zM8 10h2v1h-2zM4 11h4v1h-4z'/%3E%3Cpath fill='%236b2fa0' d='M4 1h4v1h-4zM4 2h1v1h-1zM6 2h2v1h-2zM4 3h4v1h-4zM1 4h3v1h-3zM8 4h3v1h-3z'/%3E%3Cpath fill='%23e0408f' d='M2 2h2v1h-2zM8 2h2v1h-2zM2 3h2v1h-2zM8 3h2v1h-2z'/%3E%3Cpath fill='%23fff' d='M5 2h1v1h-1zM5 5h2v1h-2zM5 6h2v1h-2zM1 7h3v1h-3zM8 7h3v1h-3zM2 8h8v1h-8zM2 9h8v1h-8zM4 10h4v1h-4z'/%3E%3C/svg%3E")}
+:root[data-skin=dreamball]{--ball:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23111' d='M4 0h4v1h-4zM2 1h2v1h-2zM8 1h2v1h-2zM1 2h1v1h-1zM10 2h1v1h-1zM1 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM4 4h4v1h-4zM11 4h1v1h-1zM0 5h5v1h-5zM7 5h5v1h-5zM0 6h5v1h-5zM7 6h5v1h-5zM0 7h1v1h-1zM4 7h4v1h-4zM11 7h1v1h-1zM1 8h1v1h-1zM10 8h1v1h-1zM1 9h1v1h-1zM10 9h1v1h-1zM2 10h2v1h-2zM8 10h2v1h-2zM4 11h4v1h-4z'/%3E%3Cpath fill='%239c2a8a' d='M4 1h1v1h-1zM7 1h1v1h-1zM2 2h2v1h-2zM8 2h2v1h-2z'/%3E%3Cpath fill='%23e0569b' d='M5 1h2v1h-2zM5 2h3v1h-3zM2 3h2v1h-2zM8 3h2v1h-2zM1 4h3v1h-3zM8 4h3v1h-3z'/%3E%3Cpath fill='%23fff' d='M4 2h1v1h-1zM5 5h2v1h-2zM5 6h2v1h-2zM1 7h3v1h-3zM8 7h3v1h-3zM2 8h8v1h-8zM2 9h8v1h-8zM4 10h4v1h-4z'/%3E%3Cpath fill='%235b8fd6' d='M4 3h4v1h-4z'/%3E%3C/svg%3E")}
+:root[data-skin=duskball]{--ball:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23111' d='M4 0h4v1h-4zM2 1h3v1h-3zM7 1h3v1h-3zM1 2h3v1h-3zM8 2h3v1h-3zM1 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM4 4h4v1h-4zM11 4h1v1h-1zM0 5h5v1h-5zM7 5h5v1h-5zM0 6h5v1h-5zM7 6h5v1h-5zM0 7h1v1h-1zM4 7h4v1h-4zM11 7h1v1h-1zM1 8h1v1h-1zM10 8h1v1h-1zM1 9h1v1h-1zM10 9h1v1h-1zM2 10h2v1h-2zM8 10h2v1h-2zM4 11h4v1h-4z'/%3E%3Cpath fill='%231f8a3e' d='M5 1h2v1h-2zM5 2h3v1h-3zM2 3h8v1h-8z'/%3E%3Cpath fill='%23fff' d='M4 2h1v1h-1zM5 5h2v1h-2zM5 6h2v1h-2zM1 7h3v1h-3zM8 7h3v1h-3zM2 8h8v1h-8zM2 9h8v1h-8zM4 10h4v1h-4z'/%3E%3Cpath fill='%23f0a020' d='M1 4h3v1h-3zM8 4h3v1h-3z'/%3E%3C/svg%3E")}
+:root[data-skin=premierball]{--ball:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%237a7a7a' d='M4 0h4v1h-4zM2 1h2v1h-2zM8 1h2v1h-2zM1 2h1v1h-1zM10 2h1v1h-1zM1 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM11 4h1v1h-1zM0 7h1v1h-1zM11 7h1v1h-1zM1 8h1v1h-1zM10 8h1v1h-1zM1 9h1v1h-1zM10 9h1v1h-1zM2 10h2v1h-2zM8 10h2v1h-2zM4 11h4v1h-4z'/%3E%3Cpath fill='%23fff' d='M4 1h4v1h-4zM2 2h8v1h-8zM2 3h8v1h-8zM1 4h3v1h-3zM8 4h3v1h-3zM5 5h2v1h-2zM5 6h2v1h-2zM1 7h3v1h-3zM8 7h3v1h-3zM2 8h8v1h-8zM2 9h8v1h-8zM4 10h4v1h-4z'/%3E%3Cpath fill='%23d62828' d='M4 4h4v1h-4zM0 5h5v1h-5zM7 5h5v1h-5zM0 6h5v1h-5zM7 6h5v1h-5zM4 7h4v1h-4z'/%3E%3C/svg%3E")}
+:root[data-skin=luxuryball]{--ball:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23111' d='M4 0h4v1h-4zM2 1h2v1h-2zM8 1h2v1h-2zM1 2h1v1h-1zM10 2h1v1h-1zM1 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM4 4h4v1h-4zM11 4h1v1h-1zM0 5h5v1h-5zM7 5h5v1h-5zM0 6h5v1h-5zM7 6h5v1h-5zM0 7h1v1h-1zM4 7h4v1h-4zM11 7h1v1h-1zM1 8h1v1h-1zM10 8h1v1h-1zM1 9h1v1h-1zM10 9h1v1h-1zM2 10h2v1h-2zM8 10h2v1h-2zM4 11h4v1h-4z'/%3E%3Cpath fill='%231a1a1a' d='M4 1h4v1h-4zM2 2h1v1h-1zM4 2h6v1h-6z'/%3E%3Cpath fill='%23fff' d='M3 2h1v1h-1zM5 5h2v1h-2zM5 6h2v1h-2zM1 7h3v1h-3zM8 7h3v1h-3zM2 8h8v1h-8zM2 9h8v1h-8zM4 10h4v1h-4z'/%3E%3Cpath fill='%23d4a017' d='M2 3h8v1h-8z'/%3E%3Cpath fill='%23c8102e' d='M1 4h3v1h-3zM8 4h3v1h-3z'/%3E%3C/svg%3E")}
 /* Premier Ball is white on top: dark text and a red band instead of black */
 :root[data-ball][data-skin=premierball] header{color:#161616;border-bottom-color:#d62828!important}
 :root[data-ball][data-skin=premierball] header::after{border-color:#d62828!important}
@@ -686,6 +695,49 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 :root[data-theme=light] .ctile .loc{color:#fff}
 .ctile .mk{font-size:10.5px;color:var(--mut)}
 @media (max-width:640px){.cgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.ctile{padding:4px}}
+/* ===== Poké-style controls: a pixel ball on every dropdown, game-menu style popups with a ▶ cursor, chunky buttons ===== */
+:root{--frame:color-mix(in srgb,var(--ink) 70%,var(--card));--frame2:color-mix(in srgb,var(--acc) 50%,var(--line));
+ --cur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 9' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v9H0zM1 1h1v7H1zM2 2h1v5H2zM3 3h1v3H3zM4 4h1v1H4z'/%3E%3C/svg%3E")}
+:root[data-ball]{--frame:#111;--frame2:var(--acc)}
+.pkb{display:inline-block;flex:none;width:18px;height:18px;background:var(--ball) center/contain no-repeat;image-rendering:pixelated;vertical-align:-4px}
+/* dropdowns: the ball replaces the chevron */
+select{background-image:var(--ball)!important;background-size:18px!important;background-position:right 10px center!important;image-rendering:pixelated}
+select:hover{border-color:var(--mut)}
+.fcd>summary::after{content:"";width:18px;height:18px;right:10px;top:50%;margin-top:-9px;opacity:1;background:var(--ball) center/contain no-repeat;image-rendering:pixelated}
+.fcd>summary{padding-right:36px}
+.fcd[open]>summary::after,.combo-btn[aria-expanded=true]::after,.acctbtn[aria-expanded=true] .caret{animation:wobble .45s ease-in-out}
+.combo-btn .chev{display:none}
+.combo-btn::after{content:"";flex:none;width:18px;height:18px;background:var(--ball) center/contain no-repeat;image-rendering:pixelated}
+.acctbtn .caret{display:inline-block;font-size:0;width:14px;height:14px;background:var(--ball) center/contain no-repeat;image-rendering:pixelated}
+@keyframes wobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-18deg)}60%{transform:rotate(14deg)}}
+/* popups look like an in-game menu box: thick outer frame, thin inner line, ▶ cursor on the item you point at */
+.fcdm,#themeMenu,.menu,.bmenu,.combo-pop{border:2px solid var(--frame);border-radius:14px;padding:8px;
+ box-shadow:inset 0 0 0 2px var(--card),inset 0 0 0 3px var(--frame2),0 14px 34px rgba(0,0,0,.3)}
+.fcdm label,#themeMenu button,.menu a,.menu button,.combo-opt,.nitem{position:relative;padding-left:20px}
+.fcdm label::before,#themeMenu button::before,.menu a::before,.menu button::before,.combo-opt::before,.nitem::before{content:"";position:absolute;left:7px;top:50%;width:5px;height:9px;margin-top:-4.5px;
+ background:currentColor;-webkit-mask:var(--cur) center/contain no-repeat;mask:var(--cur) center/contain no-repeat;opacity:0;transition:opacity .1s,transform .1s;transform:translateX(-3px)}
+.fcdm label:hover::before,#themeMenu button:hover::before,#themeMenu button:focus-visible::before,.menu a:hover::before,.menu a:focus-visible::before,.menu button:hover::before,.menu button:focus-visible::before,
+.combo-opt:hover::before,.combo-opt:focus-visible::before,.combo-opt.on::before,.nitem:hover::before{opacity:1;transform:none}
+.fcdm input[type=checkbox]{accent-color:var(--acc);width:16px;height:16px;margin:0}
+input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
+/* buttons: a pressable bottom edge, like the buttons in the games' menus */
+.btn:not(.ghost){box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--ink) 14%,transparent)}
+.btn.pri,.btn.on{box-shadow:inset 0 -3px 0 rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.22)}
+.btn:not(.ghost):active{transform:translateY(1px);box-shadow:inset 0 2px 0 rgba(0,0,0,.16)}
+:root[data-ball] main .btn.pri,:root[data-ball] dialog .btn.pri,:root[data-ball] #tray .btn{border:2px solid #111;box-shadow:0 3px 0 #111}
+:root[data-ball] main .btn.pri:active,:root[data-ball] dialog .btn.pri:active,:root[data-ball] #tray .btn:active{transform:translateY(2px);box-shadow:0 1px 0 #111}
+.btn:focus-visible{box-shadow:var(--ring)!important}
+/* quick filter chips: a ball marks the ones that are on */
+.quick button.on::before{content:"";display:inline-block;width:12px;height:12px;margin:0 5px 0 -2px;vertical-align:-1px;background:var(--ball) center/contain no-repeat;image-rendering:pixelated}
+/* search bar: room for the "/" key hint so the placeholder never runs under it */
+.searchbox input[type=search]{text-overflow:ellipsis}
+.searchbox:has(kbd) input[type=search]{padding-right:42px}
+@media (min-width:641px){.filters .searchbox{flex:1 1 100%}}
+@media (max-width:640px){.searchbox:has(kbd) input[type=search]{padding-right:12px}}
+/* the Pokémon pages link: in the header on computers (the phone tab bar has no room) and on the main page */
+nav a.navpk{display:inline-flex;align-items:center;gap:6px}
+@media (max-width:640px){nav a.navpk{display:none}}
+.flinks a .pkb{width:18px;height:18px;margin:-2px 6px -2px -3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <!-- visit counter: GoatCounter (open source, no cookies, no personal data). Pages are counted by hand from the router below. -->
@@ -699,6 +751,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
     <a href="#browse" data-r="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/></svg>Browse</a>
     <a href="#deck" data-r="deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>Deck import</a>
     <a href="#sets" data-r="sets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/></svg>Sets</a>
+    <a href="/pokemon/" class="navpk" title="Cards on sale, sorted by Pokémon"><span class="pkb" aria-hidden="true"></span>Pokémon</a>
     <a href="#sell" data-r="sell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Sell</a>
     <a href="#me" data-r="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>My listings</a>
     <a href="#about" data-r="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About</a>
@@ -715,6 +768,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 <h2>What you can do</h2>
 <ul>
 <li><a href="/cards/">Pokémon cards for sale in Singapore</a>: every card locals have listed right now, by set, with prices in SGD. Also <a href="/cards/japanese/">Japanese cards</a> and <a href="/cards/chinese/">Chinese cards</a>.</li>
+<li><a href="/pokemon/">Cards by Pokémon</a>: every Pokémon with cards on sale from local sellers, each with its own page.</li>
 <li><a href="/sets/">Master set tracker</a>: tick off the cards you own in any English, Japanese or Chinese set, including holos and reverse holos, and see which missing cards locals are selling.</li>
 <li><a href="/sell/">Sell your cards</a>: list single cards for free with photos, or import a whole list or spreadsheet at once.</li>
 <li><a href="/deck/">Build a deck</a>: paste a decklist and see which players in Singapore have the cards you need.</li>
@@ -3347,7 +3401,7 @@ function viewBrowse() {
   const hp = location.hash.split("?")[1]; if (hp) { const p = new URLSearchParams(hp); if (p.has("q")) browseState.q = p.get("q"); if (LANGS.includes(p.get("lang"))) browseState.lang = p.get("lang"); }
   app().innerHTML = `<div class="shero"><div class="eyebrow">Singapore · Pokémon TCG</div><h1>Pokémon cards from <span class="acc">local players</span></h1>
     <p style="margin:0 0 12px;font-size:15px;color:var(--ink2);max-width:640px">Playables, janks and binder pulls from collectors around Singapore.</p>
-    <div class="flinks" style="margin:0"><a href="#deck">📋 Paste a decklist</a><a href="#sets">✓ Master sets</a><a href="#sell">＋ Sell, it's free</a></div></div>
+    <div class="flinks" style="margin:0"><a href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Cards by Pokémon</a><a href="#deck">📋 Paste a decklist</a><a href="#sets">✓ Master sets</a><a href="#sell">＋ Sell, it's free</a></div></div>
     ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick">${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="#styles" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
 }

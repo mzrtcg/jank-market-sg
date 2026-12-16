@@ -281,7 +281,7 @@ h1{font-size:28px;line-height:1.2;letter-spacing:-.02em;margin:4px 0 6px}h2{font
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.pgrid a{display:flex;flex-direction:column;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;text-decoration:none;color:var(--ink);font-weight:800;font-size:14px}
 .pgrid img{width:72px;height:72px;image-rendering:pixelated}.pgrid small{color:var(--mut);font-weight:600}
 small,.muted{color:var(--mut)}footer{border-top:1px solid var(--line);margin-top:28px;padding:10px 0 24px;font-size:14px;color:var(--ink2)}
-footer label{display:inline-flex;gap:8px;align-items:center}footer select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+footer label{display:inline-flex;gap:8px;align-items:center}footer select{font:inherit;color:var(--ink);background:var(--card) var(--ball) right 7px center/18px no-repeat;border:1px solid var(--line);border-radius:8px;padding:4px 32px 4px 8px;appearance:none;-webkit-appearance:none;image-rendering:pixelated}
 @media(max-width:640px){h1{font-size:23px}.dex{grid-template-columns:1fr;gap:10px}.art{width:200px;margin:0 auto}.dex .head{text-align:center}.tys{justify-content:center}
 .facts{grid-template-columns:repeat(2,1fr)}.facts div:last-child{grid-column:span 2}.top nav a.opt{display:none}:root[data-ball] .top::after{display:none}.vers{grid-template-columns:1fr}}`;
 const LOGO = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--acc)"/><path d="M18.5 5 9 18h6l-2 9 10-13h-6z" fill="#04130d"/></svg>`;
