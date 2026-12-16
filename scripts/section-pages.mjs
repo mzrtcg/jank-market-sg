@@ -3,6 +3,8 @@
 //   - one per section (/sets/, /sell/, /deck/, /about/, /feedback/) with its own title, description, address and text
 //   - /cards/ plus one page per busy set and per language, listing every live card with its price in SGD
 //   - /card/<name>/: one small, fast page per card name on sale (what people type into Google), with price data for rich results
+//   - /pokemon/<name>/: one page per Pokémon with 2+ different cards on sale (all the Pikachu cards in one place), with
+//     its artwork and facts, in the visitor's chosen site theme; plus a /pokemon/ index
 //   - /cheap-pokemon-cards/ and a where-to-buy guide, for the most common Singapore searches
 // and writes sitemap.xml. The app itself is the same file; it opens the matching section from the address.
 // If the database can't be reached, the section pages and sitemap are still written and the deploy goes on.
@@ -37,7 +39,7 @@ function write(path, { title, desc, body, data = {}, crumbs = [] }) {
   written.push(path);
 }
 
-const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/sets/">Master set tracker</a> · <a href="/deck/">Deck checker</a> · <a href="/sell/">Sell for free</a> · <a href="/about/">About</a></p>`;
+const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/pokemon/">Cards by Pokémon</a> · <a href="/sets/">Master set tracker</a> · <a href="/deck/">Deck checker</a> · <a href="/sell/">Sell for free</a> · <a href="/about/">About</a></p>`;
 
 /* ---------- section pages ---------- */
 const SECTIONS = {
@@ -65,10 +67,11 @@ for (const [s, [title, desc, body]] of Object.entries(SECTIONS)) write(s + "/", 
 
 /* ---------- card pages from live listings ---------- */
 async function liveListings() {
+  if (process.env.LISTINGS_JSON) return JSON.parse(readFileSync(process.env.LISTINGS_JSON, "utf8"));   // local test builds
   const url = html.match(/SUPABASE_URL:\s*"([^"]+)"/)?.[1], key = html.match(/SUPABASE_ANON_KEY:\s*"([^"]+)"/)?.[1];
   if (!url || !key) throw new Error("no database settings in index.html");
   const q = new URLSearchParams({
-    select: "card_name,set_name,card_number,lang,condition,variant,price,created_at,image_url,playable",
+    select: "card_name,set_name,card_number,lang,condition,variant,price,created_at,image_url,playable,supertype",
     status: "eq.active", mod_hold: "eq.false", expires_at: "gt." + new Date().toISOString(),
     order: "set_name.asc,card_name.asc", limit: "5000",
   });
@@ -169,6 +172,40 @@ ${body}
 const byName = new Map();
 for (const r of rows) { const k = slug(r.card_name); if (!k) continue; if (!byName.has(k)) byName.set(k, []); byName.get(k).push(r); }
 const setPage = new Map(big.map(([n]) => [n, `/cards/${slug(n)}/`]));
+
+/* ---------- which Pokémon each card is of, for the /pokemon/<name>/ pages ---------- */
+const POKE_MIN = 2;   // a Pokémon gets a page once this many different cards of it are on sale (a one-card page would only repeat its card page)
+let DEX = [];         // facts per species, made by tools/pokemon-data.mjs from PokéAPI's open data
+try { DEX = JSON.parse(readFileSync("scripts/pokemon-data.json", "utf8")); } catch (e) { console.warn("pokemon pages skipped:", e.message); }
+const dexById = new Map(DEX.map(p => [p.id, p]));
+const words = s => String(s).replace(/♀/g, " f ").replace(/♂/g, " m ").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[’']/g, "").split(/[^a-z0-9]+/).filter(Boolean);
+const dexIndex = new Map();
+for (const p of DEX) { const w = words(p.name); if (!dexIndex.has(w[0])) dexIndex.set(w[0], []); dexIndex.get(w[0]).push([w, p]); }
+// A card is of the Pokémon whose name is inside the card name: "Flying Pikachu VMAX", "Team Rocket's Mewtwo ex" and
+// "Alolan Ninetales GX" count for Pikachu, Mewtwo and Ninetales. The longest name wins ("Porygon-Z" over "Porygon"),
+// tag teams ("Mewtwo & Mew GX") count for each, and Trainer and Energy cards count for none even when named after one.
+const NOT_A_POKEMON = /\b(energy|spirit link|cap|doll|plush|bag|band|helmet|feather|fossil|ball|candy|stadium|tool)\b/i;
+function pokemonIn(name, kinds) {
+  if (kinds.size && [...kinds].every(k => k === "Trainer" || k === "Energy")) return [];
+  if (!kinds.has("Pokémon") && NOT_A_POKEMON.test(name)) return [];
+  const w = words(name), hits = [];
+  for (let i = 0; i < w.length; i++) for (const [pw, p] of dexIndex.get(w[i]) || []) if (pw.every((x, j) => w[i + j] === x)) hits.push({ i, n: pw.length, p });
+  hits.sort((a, b) => a.i - b.i || b.n - a.n);
+  const out = []; let end = -1;
+  for (const h of hits) { if (h.i < end || out.includes(h.p)) continue; out.push(h.p); end = h.i + h.n; }
+  return / & /.test(name) ? out : out.slice(0, 1);
+}
+const byPokemon = new Map();
+for (const [k, list] of byName) {
+  for (const p of pokemonIn(list[0].card_name, new Set(list.map(r => r.supertype).filter(Boolean)))) {
+    if (!byPokemon.has(p.id)) byPokemon.set(p.id, { p, cards: new Map() });
+    byPokemon.get(p.id).cards.set(k, list);
+  }
+}
+const pokePages = [...byPokemon.values()].filter(x => x.cards.size >= POKE_MIN).sort((a, b) => a.p.id - b.p.id);
+const pokeLinks = new Map();   // card page -> its Pokémon pages
+for (const { p, cards } of pokePages) for (const k of cards.keys()) { if (!pokeLinks.has(k)) pokeLinks.set(k, []); pokeLinks.get(k).push(p); }
+
 for (const [k, list] of byName) {
   const name = list[0].card_name, p = list.map(r => +r.price), lo = Math.min(...p), hi = Math.max(...p);
   const inSets = [...new Set(list.map(r => r.set_name).filter(Boolean))];
@@ -188,9 +225,171 @@ for (const [k, list] of byName) {
 <p><a class="cta" href="${q}">See photos and message the seller</a><a class="cta alt" href="/sell/">Sell yours free</a></p>
 ${table(list, true)}
 <p><small>Listings change daily. This page was updated ${today}.</small></p>
-<p><a href="/cheap-pokemon-cards/">Cheap Pokémon cards and janks under S$1</a> · <a href="/guides/where-to-buy-pokemon-cards-singapore/">Where to buy Pokémon cards in Singapore</a></p>`,
+<p>${(pokeLinks.get(k) || []).map(p => `<a href="/pokemon/${p.slug}/">All ${esc(p.name)} cards</a> · `).join("")}<a href="/cheap-pokemon-cards/">Cheap Pokémon cards and janks under S$1</a> · <a href="/guides/where-to-buy-pokemon-cards-singapore/">Where to buy Pokémon cards in Singapore</a></p>`,
   });
 }
+
+/* ---------- Pokémon pages: small like the card pages, but in the site's own themes ---------- */
+// The theme colours are copied from index.html at build time, so a theme added or changed there shows up here too.
+// The page opens in the theme and font the visitor picked on the site (saved in the browser), or light/dark from the device.
+const THEME_CSS = (html.match(/^:root(?:\[[^\]]+\])*\{[^}]*\}/gm) || []).join("\n");
+const THEMES = [["dark", "Dark"], ["light", "Light"], ["pokeball", "Poké Ball"], ["masterball", "Master Ball"], ["dreamball", "Dream Ball"],
+  ["greatball", "Great Ball"], ["ultraball", "Ultra Ball"], ["premierball", "Premier Ball"], ["luxuryball", "Luxury Ball"], ["duskball", "Dusk Ball"]];
+const BALL_RE = THEMES.slice(2).map(t => t[0]).join("|");
+const THEME_JS = `(function(){var d=document.documentElement,t,f;try{t=localStorage.getItem("jm_theme");f=localStorage.getItem("jm_font")}catch(e){}
+var F={nunito:"Nunito:wght@400..800",outfit:"Outfit:wght@400..800",fredoka:"Fredoka:wght@400..700",jakarta:"Plus+Jakarta+Sans:wght@400..800",grotesk:"Space+Grotesk:wght@400..700"};
+window.jmTheme=function(t){delete d.dataset.theme;delete d.dataset.skin;delete d.dataset.ball;if(t!=="dark")d.dataset.theme="light";if(/^(${BALL_RE})$/.test(t)){d.dataset.skin=t;d.dataset.ball=""}};
+if(t||f){f=f||"nunito";if(F[f]){var l=document.createElement("link");l.rel="stylesheet";l.href="https://fonts.googleapis.com/css2?family="+F[f]+"&display=swap";document.head.appendChild(l);d.style.setProperty("--font",'"'+decodeURIComponent(F[f].split(":")[0]).replace(/\\+/g," ")+'",')}}
+jmTheme(t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))})()`;
+const POKE_CSS = `${THEME_CSS}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font,) system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--acc)}.wrap{max-width:880px;margin:0 auto;padding:0 16px}main.wrap{padding-bottom:8px}
+.top{background:var(--card);border-bottom:1px solid var(--line);position:relative}.top .wrap{display:flex;align-items:center;gap:4px;min-height:56px}
+.brand{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:18px;letter-spacing:-.02em;text-decoration:none;color:var(--ink);margin-right:auto}
+.brand svg{width:26px;height:26px;flex:none}.brand b{color:var(--acc)}.top nav a{color:var(--ink2);text-decoration:none;font-weight:700;font-size:14px;padding:6px 10px;border-radius:8px}
+:root[data-ball] .top{background:var(--topbg);border-bottom:6px solid #111}
+:root[data-ball] .top::after{content:"";position:absolute;left:50%;bottom:-17px;width:20px;height:20px;transform:translateX(-50%);border-radius:50%;background:#fff;border:6px solid #111;box-shadow:0 0 0 3px #fff inset}
+:root[data-ball] .brand,:root[data-ball] .brand b,:root[data-ball] .top nav a{color:#fff}:root[data-ball] .brand svg rect{fill:#fff}:root[data-ball] .brand svg path{fill:var(--top)}
+:root[data-skin=premierball] .top{border-bottom-color:#d62828}:root[data-skin=premierball] .top::after{border-color:#d62828}
+:root[data-skin=premierball] .brand,:root[data-skin=premierball] .brand b,:root[data-skin=premierball] .top nav a{color:#161616}:root[data-skin=premierball] .brand svg rect{fill:#d62828}:root[data-skin=premierball] .brand svg path{fill:#fff}
+.crumb{font-size:13px;color:var(--mut);margin:22px 0 0}.crumb a{color:inherit}
+h1{font-size:28px;line-height:1.2;letter-spacing:-.02em;margin:4px 0 6px}h2{font-size:19px;margin:26px 0 10px}.lead{color:var(--ink2);margin:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin:16px 0}
+:root[data-ball] .panel{border:2px solid #111;box-shadow:0 4px 0 #111}
+.dex{display:grid;grid-template-columns:230px 1fr;gap:22px;align-items:start}
+.art{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--t1) 60%,transparent),color-mix(in srgb,var(--t2) 22%,transparent) 60%,transparent 70%)}
+.art img{width:86%;height:auto;filter:drop-shadow(0 8px 12px rgba(0,0,0,.28))}
+.no{color:var(--mut);font-weight:800;font-size:14px;letter-spacing:.04em}.dex h2{margin:2px 0 0;font-size:26px}.genus{color:var(--ink2);margin:0}
+.tys{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.ty{padding:3px 12px;border-radius:99px;font-size:13px;font-weight:800;text-transform:capitalize;background:var(--c);color:var(--fg)}
+.rank{padding:3px 10px;border-radius:99px;font-size:13px;font-weight:800;border:1px solid var(--acc);color:var(--acc)}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 16px}.facts div{background:var(--card2);border-radius:10px;padding:8px 10px;font-weight:700}
+.facts b{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.stats{display:grid;grid-template-columns:max-content 30px 1fr;gap:5px 10px;align-items:center;font-size:13px}.stats .k{color:var(--mut);font-weight:700}.stats .v{font-weight:800;text-align:right}
+.bar{height:9px;border-radius:99px;background:var(--card2);overflow:hidden}.bar i{display:block;height:100%;border-radius:99px;background:var(--c)}
+.evo{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:16px}.evo .st{display:flex;flex-wrap:wrap}.evo .ar{color:var(--mut);font-weight:800}
+.evo a,.evo span.m{display:flex;flex-direction:column;align-items:center;font-size:12px;font-weight:700;text-decoration:none;color:var(--ink2);padding:2px 6px 6px;border-radius:10px;min-width:64px}
+.evo a{color:var(--acc)}.evo img{width:60px;height:60px;image-rendering:pixelated}.evo .cur{color:var(--ink);background:var(--card2)}
+.vers{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.ver{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px;text-decoration:none;color:var(--ink2);font-size:13px}
+.ver:hover{border-color:var(--acc)}.ver img,.ver .ph{width:62px;height:86px;border-radius:5px;flex:none;object-fit:cover;background:var(--card2)}
+.ver .ph{background:linear-gradient(150deg,color-mix(in srgb,var(--t1) 55%,var(--card2)),color-mix(in srgb,var(--t2) 35%,var(--card2)))}
+.ver b{display:block;color:var(--acc);font-size:15px}.ver .pr{display:block;color:var(--ink);font-weight:800}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.cta{display:inline-block;margin:12px 8px 0 0;padding:10px 16px;border-radius:10px;background:var(--acc);color:var(--bg);font-weight:800;text-decoration:none}.cta.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.pgrid a{display:flex;flex-direction:column;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;text-decoration:none;color:var(--ink);font-weight:800;font-size:14px}
+.pgrid img{width:72px;height:72px;image-rendering:pixelated}.pgrid small{color:var(--mut);font-weight:600}
+small,.muted{color:var(--mut)}footer{border-top:1px solid var(--line);margin-top:28px;padding:10px 0 24px;font-size:14px;color:var(--ink2)}
+footer label{display:inline-flex;gap:8px;align-items:center}footer select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+@media(max-width:640px){h1{font-size:23px}.dex{grid-template-columns:1fr;gap:10px}.art{width:200px;margin:0 auto}.dex .head{text-align:center}.tys{justify-content:center}
+.facts{grid-template-columns:repeat(2,1fr)}.top nav a.opt{display:none}:root[data-ball] .top::after{display:none}.vers{grid-template-columns:1fr}}`;
+const LOGO = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--acc)"/><path d="M18.5 5 9 18h6l-2 9 10-13h-6z" fill="#04130d"/></svg>`;
+function writePoke(path, { title, desc, body, crumbs = [], ld = [], image }) {
+  const url = BASE + path;
+  const out = `<!doctype html>
+<html lang="en-SG"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${url}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Janks Market SG">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${url}"><meta property="og:locale" content="en_SG"><meta property="og:image" content="${image ? esc(image) : BASE + "og.jpg"}">
+<script>${THEME_JS}</script>
+<style>${POKE_CSS}</style>
+${[crumbs.length ? crumbLd(crumbs) : null, ...ld].filter(Boolean).map(ldTag).join("\n")}
+${GC}
+</head><body>
+<header class="top"><div class="wrap"><a class="brand" href="/">${LOGO}<span>Jank<b>Market</b> SG</span></a>
+<nav><a href="/#browse">Browse</a><a class="opt" href="/pokemon/">Pokémon</a><a href="/sell/">Sell</a></nav></div></header>
+<main class="wrap">
+${crumbs.length ? `<p class="crumb">${[["Home", ""], ...crumbs].map(([n, p], i, a) => i < a.length - 1 ? `<a href="/${p}">${esc(n)}</a>` : esc(n)).join(" › ")}</p>` : ""}
+${body}
+</main>
+<footer class="wrap">${NAV}
+<label>Theme <select id="thm" aria-label="Site theme">${THEMES.map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select></label>
+<script>(function(){var s=document.getElementById("thm"),d=document.documentElement;s.value=d.dataset.skin||(d.dataset.theme==="light"?"light":"dark");
+s.onchange=function(){jmTheme(s.value);try{localStorage.setItem("jm_theme",s.value)}catch(e){}}})()</script></footer>
+</body></html>
+`;
+  mkdirSync(`public/${path}`, { recursive: true });
+  writeFileSync(`public/${path}index.html`, out);
+  written.push(path);
+}
+const TYPE_COLOR = { normal: "#a8a77a", fire: "#ee8130", water: "#6390f0", electric: "#f7d02c", grass: "#7ac74c", ice: "#96d9d6", fighting: "#c22e28",
+  poison: "#a33ea1", ground: "#e2bf65", flying: "#a98ff3", psychic: "#f95587", bug: "#a6b91a", rock: "#b6a136", ghost: "#735797", dragon: "#6f35fc",
+  dark: "#705746", steel: "#b7b7ce", fairy: "#d685ad" };
+const inkOn = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#111" : "#fff"; };
+const typeChip = t => `<span class="ty" style="--c:${TYPE_COLOR[t] || "#888"};--fg:${inkOn(TYPE_COLOR[t] || "#888888")}">${esc(t)}</span>`;
+const REGION = ["", "Kanto", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos", "Alola", "Galar", "Paldea"];
+const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+const STAT_NAMES = ["HP", "Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed"];
+const statColor = v => v < 50 ? "#f34444" : v < 80 ? "#ff7f0f" : v < 100 ? "#ffcc33" : v < 120 ? "#a0e515" : v < 150 ? "#23cd5e" : "#00c2b8";
+const SPRITES = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/";
+const artwork = id => `${SPRITES}other/official-artwork/${id}.png`;
+const sprite = id => `${SPRITES}${id}.png`;
+const andList = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a.at(-1);
+const pokePageIds = new Set(pokePages.map(x => x.p.id));
+function evoLine(p) {   // stages of the evolution family, e.g. [[Pichu], [Pikachu], [Raichu]]; branches share a stage
+  const fam = DEX.filter(x => x.chain === p.chain), depth = x => { let d = 0; for (let y = x; y.from && dexById.get(y.from); y = dexById.get(y.from)) d++; return d; };
+  const stages = []; for (const x of fam) (stages[depth(x)] ||= []).push(x);
+  return stages.filter(Boolean);
+}
+const official = r => /^https:\/\/images\.(pokemontcg\.io|scrydex\.com)\//.test(r.image_url || "");
+
+for (const { p, cards } of pokePages) {
+  const path = `pokemon/${p.slug}/`, all = [...cards.values()].flat(), n = all.length;
+  const versions = [...cards].map(([k, l]) => ({ k, name: l[0].card_name, l, lo: Math.min(...l.map(r => +r.price)), hi: Math.max(...l.map(r => +r.price)), img: l.find(official)?.image_url,
+    sets: [...new Set(l.map(r => r.set_name).filter(Boolean))] })).sort((a, b) => b.l.length - a.l.length || a.lo - b.lo || a.name.localeCompare(b.name));
+  const vNames = versions.map(v => v.name);
+  const [t1, t2 = t1] = p.types.map(t => TYPE_COLOR[t] || "#888");
+  const stages = evoLine(p), before = stages.slice(0, stages.findIndex(s => s.includes(p))).flat(), after = stages.slice(stages.findIndex(s => s.includes(p)) + 1)[0] || [];
+  const typeWords = p.types.map(t => t[0].toUpperCase() + t.slice(1)).join("/");
+  const about = `${esc(p.name)} is ${/^[AEIOU]/.test(typeWords) ? "an" : "a"} ${typeWords}-type Pokémon from Generation ${ROMAN[p.gen]} (${REGION[p.gen]})${p.genus ? `, known as the ${esc(p.genus)}` : ""}.`
+    + (p.from && dexById.get(p.from) ? ` It evolves from ${esc(dexById.get(p.from).name)}` : "")
+    + (after.length ? `${p.from ? " and" : " It"} evolves into ${andList(after.map(x => esc(x.name)))}.` : p.from ? "." : "");
+  const evo = stages.length > 1 ? `<div class="evo" aria-label="Evolution line">${stages.map(s => `<div class="st">${s.map(x => {
+    const inner = `<img src="${sprite(x.id)}" alt="" width="60" height="60" loading="lazy">${esc(x.name)}`;
+    return x.id === p.id ? `<span class="m cur">${inner}</span>` : pokePageIds.has(x.id) ? `<a href="/pokemon/${x.slug}/">${inner}</a>` : `<span class="m">${inner}</span>`;
+  }).join("")}</div>`).join(`<span class="ar" aria-hidden="true">›</span>`)}</div>` : "";
+  writePoke(path, {
+    title: `All ${p.name} Cards for Sale in Singapore (${versions.length} versions) | Janks Market SG`,
+    desc: `Every ${p.name} Pokémon card on sale from Singapore players: ${n} listings across ${versions.length} versions (${vNames.slice(0, 4).join(", ")}${vNames.length > 4 ? " and more" : ""}), ${range(all)}. Free to list, no fees.`,
+    crumbs: [["Pokémon", "pokemon/"], [p.name, path]],
+    image: artwork(p.id),
+    ld: [{ "@context": "https://schema.org", "@type": "CollectionPage", name: `${p.name} cards for sale in Singapore`, url: BASE + path,
+      mainEntity: { "@type": "ItemList", numberOfItems: versions.length,
+        itemListElement: versions.map((v, i) => ({ "@type": "ListItem", position: i + 1, name: `${v.name} (Pokémon TCG)`, url: BASE + `card/${v.k}/` })) } }],
+    body: `<h1>${esc(p.name)} cards for sale in Singapore</h1>
+<p class="lead">${n} ${esc(p.name)} ${n === 1 ? "card" : "cards"} listed by players in Singapore right now, across ${versions.length} versions, ${range(all)}. Pick a version to see every copy, then message the seller directly. No fees.</p>
+<section class="panel dex" style="--t1:${t1};--t2:${t2}">
+<div class="art"><img src="${artwork(p.id)}" alt="${esc(p.name)} official artwork" width="200" height="200" fetchpriority="low"></div>
+<div><div class="head"><span class="no">#${String(p.id).padStart(4, "0")}</span><h2>${esc(p.name)}</h2>${p.genus ? `<p class="genus">${esc(p.genus)}</p>` : ""}
+<div class="tys">${p.types.map(typeChip).join("")}${p.rank ? `<span class="rank">${p.rank === "mythical" ? "Mythical" : "Legendary"}</span>` : ""}</div></div>
+<div class="facts"><div><b>Height</b>${(p.h / 10).toFixed(1)} m</div><div><b>Weight</b>${(p.w / 10).toFixed(1)} kg</div><div><b>Debut</b>Gen ${ROMAN[p.gen]} · ${REGION[p.gen]}</div></div>
+<div class="stats" aria-label="Base stats">${p.stats.map((v, i) => `<span class="k">${STAT_NAMES[i]}</span><span class="v">${v}</span><span class="bar"><i style="width:${Math.min(100, v / 1.8).toFixed(0)}%;--c:${statColor(v)}"></i></span>`).join("")}
+<span class="k">Total</span><span class="v">${p.stats.reduce((a, b) => a + b, 0)}</span><span></span></div>
+${evo}</div>
+</section>
+<p class="muted">${about}</p>
+<h2>${versions.length} versions on sale</h2>
+<div class="vers" style="--t1:${t1};--t2:${t2}">${versions.map(v => `<a class="ver" href="/card/${v.k}/">${v.img ? `<img src="${esc(v.img)}" alt="${esc(v.name)} card" width="62" height="86" loading="lazy">` : `<span class="ph" aria-hidden="true"></span>`}
+<span><b>${esc(v.name)}</b><span class="pr">${v.lo === v.hi ? money(v.lo) : `${money(v.lo)} to ${money(v.hi)}`}</span>${v.l.length === 1 ? "1 copy" : `${v.l.length} copies`}${v.sets.length ? ` · ${esc(v.sets.slice(0, 2).join(", "))}${v.sets.length > 2 ? ` +${v.sets.length - 2}` : ""}` : ""}</span></a>`).join("\n")}</div>
+<p><a class="cta" href="/#browse?q=${encodeURIComponent(p.name)}">See photos and message sellers</a><a class="cta alt" href="/sell/">Sell your ${esc(p.name)} free</a></p>
+<h2>Every ${esc(p.name)} listing</h2>
+<div class="tw">${table([...all].sort((a, b) => a.price - b.price || a.card_name.localeCompare(b.card_name)), true)}</div>
+<p><small>Listings change daily. This page was updated ${today}. Pokémon facts from <a href="https://pokeapi.co/">PokéAPI</a>.</small></p>`,
+  });
+}
+if (pokePages.length) writePoke("pokemon/", {
+  title: "Pokémon Cards for Sale in Singapore by Pokémon | Janks Market SG",
+  desc: `Find every card of your favourite Pokémon on sale in Singapore: ${pokePages.map(x => x.p.name).slice(0, 6).join(", ")} and ${pokePages.length - 6} more. Free to list, no fees.`,
+  crumbs: [["Pokémon", "pokemon/"]],
+  body: `<h1>Pokémon cards for sale in Singapore, by Pokémon</h1>
+<p class="lead">Every card of one Pokémon in one place, from cheap janks to chase cards. ${pokePages.length} Pokémon have more than one card on sale right now.</p>
+<div class="pgrid" style="margin-top:16px">${pokePages.map(({ p, cards }) => `<a href="/pokemon/${p.slug}/"><img src="${sprite(p.id)}" alt="" width="72" height="72" loading="lazy">${esc(p.name)}<small>${cards.size} versions</small></a>`).join("\n")}</div>
+<p><a class="cta" href="/cards/">Every card for sale</a><a class="cta alt" href="/cheap-pokemon-cards/">Cheap cards under S$1</a></p>`,
+});
 
 // cheap playables, the searches janks are for
 const cheap = rows.filter(r => r.playable && +r.price > 0 && +r.price <= 1).sort((a, b) => a.price - b.price || a.card_name.localeCompare(b.card_name));
