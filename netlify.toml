@@ -10,3 +10,10 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Frame-Options = "DENY"
+
+# The real site is janksmarket.sg (GitHub Pages). Send anyone, and search engines, there.
+[[redirects]]
+  from = "/*"
+  to = "https://janksmarket.sg/:splat"
+  status = 301
+  force = true
