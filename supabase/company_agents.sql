@@ -1,5 +1,12 @@
 -- Company agents: control room, hand-off bus, decision queue, finance ledger. Admin-only (RLS + RPC checks).
 -- Edge functions: agenthub (passes hand-offs, answers on/off flag checks), finance (gatekeeper + weekly analysis).
+-- Only the owner (Miau) can see or use the control room. is_admin() is for moderators; this is stricter.
+create function public.is_owner() returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.admins where user_id = (select auth.uid()) and user_id = '25f17ff7-89f1-4fec-a502-3290b5c841ec'::uuid)
+$$;
+revoke all on function public.is_owner() from public, anon;
+grant execute on function public.is_owner() to authenticated;
+
 create table public.agents (
   key text primary key, name text not null, dept text not null, kind text check (kind in ('ai','free')),
   cron_jobs text[] not null default '{}', fn text,
@@ -30,11 +37,11 @@ create table public.fin_settings (key text primary key check (key in ('lot_cap',
 
 alter table public.agents enable row level security; alter table public.agent_bus enable row level security;
 alter table public.decisions enable row level security; alter table public.fin_ledger enable row level security; alter table public.fin_settings enable row level security;
-create policy admin_all on public.agents for all to authenticated using (public.is_admin()) with check (public.is_admin());
-create policy admin_all on public.agent_bus for all to authenticated using (public.is_admin()) with check (public.is_admin());
-create policy admin_all on public.decisions for all to authenticated using (public.is_admin()) with check (public.is_admin());
-create policy admin_all on public.fin_ledger for all to authenticated using (public.is_admin()) with check (public.is_admin());
-create policy admin_all on public.fin_settings for all to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy admin_all on public.agents for all to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy admin_all on public.agent_bus for all to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy admin_all on public.decisions for all to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy admin_all on public.fin_ledger for all to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy admin_all on public.fin_settings for all to authenticated using (public.is_owner()) with check (public.is_owner());
 
 insert into public.agents (key,name,dept,kind,cron_jobs,fn,wired,planned,note,est_cost,sort) values
 ('finance','Finance','Office','free','{finance-report}','finance',true,false,'Checks every purchase idea against the budget',null,10),
@@ -65,7 +72,7 @@ insert into public.agents (key,name,dept,kind,cron_jobs,fn,wired,planned,note,es
 create function public.set_agent(p_key text, p_on boolean) returns boolean language plpgsql security definer set search_path = '' as $$
 declare a public.agents; j text;
 begin
-  if not public.is_admin() then raise exception 'admins only'; end if;
+  if not public.is_owner() then raise exception 'admins only'; end if;
   select * into a from public.agents where key = p_key; if not found then raise exception 'unknown agent'; end if;
   if a.planned then raise exception 'not built yet'; end if;
   if not a.wired then raise exception 'this agent cannot be switched from here yet'; end if;
@@ -80,7 +87,7 @@ end $$;
 create function public.set_all_agents(p_on boolean) returns int language plpgsql security definer set search_path = '' as $$
 declare a record; n int := 0;
 begin
-  if not public.is_admin() then raise exception 'admins only'; end if;
+  if not public.is_owner() then raise exception 'admins only'; end if;
   for a in select key from public.agents where wired and not planned loop perform public.set_agent(a.key, p_on); n := n + 1; end loop;
   return n;
 end $$;
@@ -88,7 +95,7 @@ end $$;
 create function public.agent_overview() returns jsonb language plpgsql security definer set search_path = '' as $$
 declare r jsonb;
 begin
-  if not public.is_admin() then raise exception 'admins only'; end if;
+  if not public.is_owner() then raise exception 'admins only'; end if;
   select coalesce(jsonb_agg(to_jsonb(x) order by x.sort), '[]'::jsonb) into r from (
     select a.key, a.name, a.dept, a.kind, a.enabled, a.wired, a.planned, a.note, a.est_cost, a.sort, a.status, a.current_task, a.last_summary, a.last_error,
       greatest(a.last_run,
@@ -102,7 +109,7 @@ end $$;
 create function public.bus_send(p_from text, p_to text, p_topic text, p_payload jsonb) returns bigint language plpgsql security definer set search_path = '' as $$
 declare i bigint;
 begin
-  if not public.is_admin() then raise exception 'admins only'; end if;
+  if not public.is_owner() then raise exception 'admins only'; end if;
   insert into public.agent_bus (from_agent, to_agent, topic, payload) values (p_from, p_to, p_topic, coalesce(p_payload, '{}')) returning id into i;
   perform net.http_post(url := 'https://zxbnbssnxctzyghhwjxx.supabase.co/functions/v1/agenthub',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-hook-secret', (select hook_secret from private.agent_config where id = 1)),
@@ -112,7 +119,7 @@ end $$;
 
 create function public.decide(p_id bigint, p_status text) returns boolean language plpgsql security definer set search_path = '' as $$
 begin
-  if not public.is_admin() then raise exception 'admins only'; end if;
+  if not public.is_owner() then raise exception 'admins only'; end if;
   if p_status not in ('pending','approved','rejected') then raise exception 'bad status'; end if;
   update public.decisions set status = p_status, decided_at = case when p_status = 'pending' then null else now() end where id = p_id;
   return true;

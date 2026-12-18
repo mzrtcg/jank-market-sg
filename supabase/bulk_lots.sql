@@ -13,8 +13,8 @@ create table public.sourcing_examples (
   title text not null, price numeric, est_count int, verdict text not null check (verdict in ('good','bad','unsure')), note text
 );
 alter table public.lots enable row level security; alter table public.sourcing_examples enable row level security;
-create policy admin_all on public.lots for all to authenticated using (public.is_admin()) with check (public.is_admin());
-create policy admin_all on public.sourcing_examples for all to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy admin_all on public.lots for all to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy admin_all on public.sourcing_examples for all to authenticated using (public.is_owner()) with check (public.is_owner());
 
 update public.agents set planned = false, wired = true, note = 'Finds bulk-lot posts and logs them as leads (runs inside the Telegram reader)' where key = 'sourcing';
 update public.agents set planned = false, wired = true, fn = 'valuation', kind = 'free', note = 'Price per 100 cards vs local bulk prices, then asks Finance' where key = 'valuation';

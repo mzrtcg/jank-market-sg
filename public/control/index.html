@@ -4,34 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#000000"><meta name="color-scheme" content="dark light">
 <title>Control room | Janks Market SG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script>(function(){var F=window.__FONTS={nunito:["Nunito","Nunito:wght@400..800"],outfit:["Outfit","Outfit:wght@400..800"],fredoka:["Fredoka","Fredoka:wght@400..700"],jakarta:["Plus Jakarta Sans","Plus+Jakarta+Sans:wght@400..800"],grotesk:["Space Grotesk","Space+Grotesk:wght@400..700"],system:["",""]};
+window.__setFont=function(k){var f=F[k]||F.nunito,l=document.getElementById("fontLink");if(f[1]){if(!l){l=document.createElement("link");l.rel="stylesheet";l.id="fontLink";document.head.appendChild(l)}l.href="https://fonts.googleapis.com/css2?family="+f[1]+"&display=swap"}else if(l)l.remove();document.documentElement.style.setProperty("--font",f[0]?'"'+f[0]+'",':" ")};
+var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunito")})()</script>
+<script>try{var t=localStorage.getItem("jm_theme")||"pokeball",d=document.documentElement,b=/^(pokeball|masterball|dreamball|greatball|ultraball|premierball|luxuryball|duskball|netball|nestball|repeatball|timerball|quickball|healball|fastball|moonball|loveball|safariball)$/.test(t);if(t==="raikou"||t==="lugia")d.dataset.skin=t;if(t==="light"||t==="raikou"||t==="lugia"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
+<link rel="stylesheet" href="/site.css">
 <style>
-:root{--bg:#fff;--card:#f6f6f7;--ink:#161618;--mut:#6b6b73;--line:#e2e2e6;--ok:#1a9f55;--bad:#d93636;--warn:#d98a00;--off:#9a9aa3;--acc:#e3350d}
-@media (prefers-color-scheme:dark){:root{--bg:#0d0d10;--card:#17171b;--ink:#f0f0f3;--mut:#9b9ba6;--line:#2a2a31}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
-main{max-width:1000px;margin:0 auto;padding:16px}
-h1{font-size:22px;margin:0}h2{font-size:16px;margin:26px 0 10px;font-weight:600}
-.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
-.small{font-size:12.5px;color:var(--mut)}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+h2{font-size:16px;margin:26px 0 10px}.small{font-size:12.5px;color:var(--mut)}
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}.top h1{margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{flex:1}
-button,input,select{font:inherit;color:inherit}button{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer}
-button:hover{border-color:var(--mut)}button.go{background:var(--ok);border-color:var(--ok);color:#fff}button.stop{background:var(--bad);border-color:var(--bad);color:#fff}
-input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 8px;min-width:0}
-.dot{width:12px;height:12px;border-radius:50%;background:var(--off);flex:none}.dot.on{background:var(--ok)}.dot.off{background:var(--bad)}.dot.err{background:var(--warn)}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--mut);flex:none}.dot.on{background:var(--ok)}.dot.off{background:var(--bad)}.dot.err{background:var(--warn)}
 .dot.work{background:var(--ok);animation:p 1s infinite alternate}@keyframes p{to{opacity:.3}}
 .badge{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:0 7px;color:var(--mut)}
-.planned{opacity:.55}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile b{display:block;font-size:20px}
+.planned{opacity:.55}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}.tile b{display:block;font-size:20px}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}
 .msg{padding:30px;text-align:center}.v-ok{color:var(--ok)}.v-bad{color:var(--bad)}.v-warn{color:var(--warn)}
-#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;display:none}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;display:none;z-index:50}
 form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:end}form.f label{display:grid;gap:2px;font-size:12.5px;color:var(--mut)}
 </style>
 </head>
 <body>
+<header><div class="bar">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--acc)"/><path d="M18.5 5 9 18h6l-2 9 10-13h-6z" fill="#04130d"/></svg><span style="color:inherit">Janks Market <span>SG</span></span></a>
+  <span class="small">Control room</span>
+  <div class="hbtns" style="margin-left:auto"><a class="btn sm ghost" href="/">Back to site</a><button class="btn sm ghost" id="themeBtn"></button></div>
+</div></header>
 <main>
   <div class="top"><div><h1>Control room</h1><div class="small" id="stamp">Loading...</div></div>
-    <div class="row"><button class="go" data-act="all-on">All on</button><button class="stop" data-act="all-off">All off</button><a class="small" href="/">Back to site</a></div></div>
+    <div class="row"><button class="btn sm pri" data-act="all-on">All on</button><button class="btn sm bad" data-act="all-off">All off</button></div></div>
   <div id="gate" class="msg">Loading...</div>
   <div id="app" hidden>
     <div class="tiles" id="tiles"></div>
@@ -79,7 +84,7 @@ function render(bus, log) {
     return `<div class="card" style="margin-bottom:8px"><div class="row"><b>${esc(d.title)}</b><span class="badge">from ${esc(d.agent)}</span><span class="sp"></span><span class="small">${ago(d.at)}</span></div>
     <div class="small">Cost ${money(de.cost)} → expected ${money(de.expected_value)} (${f.profit >= 0 ? "+" : ""}${money(f.profit)}, ${f.margin}%)${de.link ? ` · <a href="${esc(de.link)}" target="_blank" rel="noopener noreferrer">link</a>` : ""}</div>
     <div class="small ${d.status === "declined" ? "v-bad" : f.verdict === "ok" ? "v-ok" : "v-warn"}">Finance: ${d.status === "declined" ? "declined - " + esc((f.reasons || []).join("; ")) : f.verdict === "ok" ? "affordable" + (f.notes?.length ? " (" + esc(f.notes.join(", ")) + ")" : "") : "no budget set, so nothing was checked"}</div>
-    <div class="row" style="margin-top:8px">${d.status === "pending" ? `<button class="go" data-act="dec" data-id="${d.id}" data-s="approved">Approve</button><button data-act="dec" data-id="${d.id}" data-s="rejected">Reject</button>` : `<button data-act="dec" data-id="${d.id}" data-s="pending">Send to me anyway</button><button data-act="dec" data-id="${d.id}" data-s="rejected">Dismiss</button>`}</div></div>`; }).join("") : `<div class="card small">Nothing waiting. Agents will queue purchase ideas here after Finance checks them.</div>`)
+    <div class="row" style="margin-top:8px">${d.status === "pending" ? `<button class="btn sm pri" data-act="dec" data-id="${d.id}" data-s="approved">Approve</button><button class="btn sm" data-act="dec" data-id="${d.id}" data-s="rejected">Reject</button>` : `<button class="btn sm" data-act="dec" data-id="${d.id}" data-s="pending">Send to me anyway</button><button class="btn sm" data-act="dec" data-id="${d.id}" data-s="rejected">Dismiss</button>`}</div></div>`; }).join("") : `<div class="card small">Nothing waiting. Agents will queue purchase ideas here after Finance checks them.</div>`)
     + (done.length ? `<div class="small" style="margin-top:6px">Recently decided: ${done.map(d => `${esc(d.title)} (${d.status}${d.status === "approved" ? ` · <a href="#" data-act="bought" data-id="${d.id}">record as bought</a>` : ""})`).join(" · ")}</div>` : "");
 
   $("#lots").innerHTML = lots.length ? lots.map(l => { const v = l.valuation || {}, dc = decisions.find(d => d.id === l.decision_id);
@@ -87,8 +92,8 @@ function render(bus, log) {
     <div class="small">${esc(l.contents || l.post_text || "")}</div>
     ${v.per100 ? `<div class="small">${money(v.per100.low)}-${money(v.per100.high)} per 100 cards vs about ${money(v.bench)} for plain bulk. Hits would need to be worth about ${money(v.breakeven_hits_per100)} per 100 cards to break even. Finance: ${esc(dc ? (dc.status === "declined" ? "declined" : dc.status) : "checking")}.</div>` : v.needs ? `<div class="small v-warn">Needs the ${esc(v.needs)} before it can be valued.</div>` : `<div class="small">Waiting for Valuation.</div>`}
     <div class="row" style="margin-top:8px">${l.link ? `<a href="${esc(l.link)}" target="_blank" rel="noopener noreferrer">Open post</a>` : ""}<span class="sp"></span>
-      <input data-cnt="${l.id}" type="number" min="1" placeholder="cards" style="width:90px"><input data-lp="${l.id}" type="number" min="0" step="any" placeholder="S$" style="width:80px"><button data-act="rev" data-id="${l.id}">Re-value</button>
-      <button class="go" data-act="ex" data-id="${l.id}" data-v="good">Good deal</button><button class="stop" data-act="ex" data-id="${l.id}" data-v="bad">Bad deal</button></div></div>`; }).join("") : `<div class="card small">No bulk lot posts yet. The Telegram reader forwards "WTS ... bulk/jank/lot" posts here.</div>`;
+      <input data-cnt="${l.id}" type="number" min="1" placeholder="cards" style="width:90px"><input data-lp="${l.id}" type="number" min="0" step="any" placeholder="S$" style="width:80px"><button class="btn sm" data-act="rev" data-id="${l.id}">Re-value</button>
+      <button class="btn sm pri" data-act="ex" data-id="${l.id}" data-v="good">Good deal</button><button class="btn sm bad" data-act="ex" data-id="${l.id}" data-v="bad">Bad deal</button></div></div>`; }).join("") : `<div class="card small">No bulk lot posts yet. The Telegram reader forwards "WTS ... bulk/jank/lot" posts here.</div>`;
 
   const depts = [...new Set(agents.map(a => a.dept))];
   $("#agents").innerHTML = depts.map(dp => `<div class="small" style="margin:10px 0 6px">${esc(dp)}</div><div class="grid">${agents.filter(a => a.dept === dp).map(a => {
@@ -97,15 +102,15 @@ function render(bus, log) {
     return `<div class="card ${a.planned ? "planned" : ""}"><div class="row"><span class="dot ${st}"></span><b>${esc(a.name)}</b><span class="sp"></span>${a.kind ? `<span class="badge">${a.kind === "ai" ? "AI" : "free"}</span>` : ""}</div>
     <div class="small">${esc(label)}${a.planned ? "" : " · last run " + ago(a.last_run)}${a.est_cost ? " · " + esc(a.est_cost) : ""}</div>
     <div class="small">${esc(a.current_task || a.last_error || a.last_summary || a.note || "")}</div>
-    ${a.planned ? "" : a.wired ? `<div style="margin-top:8px"><button class="${a.enabled ? "stop" : "go"}" data-act="sw" data-key="${a.key}" data-on="${a.enabled ? 0 : 1}">${a.enabled ? "Turn off" : "Turn on"}</button></div>` : `<div class="small" style="margin-top:6px">Can't be switched here yet</div>`}</div>`; }).join("")}</div>`).join("");
+    ${a.planned ? "" : a.wired ? `<div style="margin-top:8px"><button class="btn sm ${a.enabled ? "bad" : "pri"}" data-act="sw" data-key="${a.key}" data-on="${a.enabled ? 0 : 1}">${a.enabled ? "Turn off" : "Turn on"}</button></div>` : `<div class="small" style="margin-top:6px">Can't be switched here yet</div>`}</div>`; }).join("")}</div>`).join("");
 
   const S = settings, inp = (k, l, u) => `<label>${l}<input data-set="${k}" type="number" min="0" step="any" value="${S[k] ?? ""}" placeholder="not set"></label>`;
   $("#fin").innerHTML = `<div class="card"><div class="small">Limits Finance enforces. Leave blank to not enforce one. Cash comes from the ledger below.</div>
-    <form class="f" id="setf" style="margin-top:8px">${inp("lot_cap", "Max per lot (S$)")}${inp("monthly_cap", "Max per month (S$)")}${inp("min_margin", "Min margin (%)")}${inp("reserve", "Cash reserve (S$)")}<button type="submit">Save limits</button></form></div>
+    <form class="f" id="setf" style="margin-top:8px">${inp("lot_cap", "Max per lot (S$)")}${inp("monthly_cap", "Max per month (S$)")}${inp("min_margin", "Min margin (%)")}${inp("reserve", "Cash reserve (S$)")}<button class="btn sm pri" type="submit">Save limits</button></form></div>
   <div class="card" style="margin-top:8px"><b>Record money</b><form class="f" id="ledf" style="margin-top:8px"><label>Type<select name="kind"><option value="float">Money in (float)</option><option value="buy">Bought a lot</option><option value="supplies">Supplies</option><option value="sale">Sale</option><option value="fee">Fee</option><option value="adjust">Adjustment (+/-)</option></select></label>
-    <label>Amount (S$)<input name="amount" type="number" step="any" required></label><label>Lot or note<input name="lot" placeholder="optional"></label><button type="submit">Add</button></form>
+    <label>Amount (S$)<input name="amount" type="number" step="any" required></label><label>Lot or note<input type="text" name="lot" placeholder="optional"></label><button class="btn sm pri" type="submit">Add</button></form>
     ${ledger.length ? `<table style="margin-top:8px"><tr><th>When</th><th>Type</th><th>Amount</th><th>Lot / note</th></tr>${ledger.slice(0, 8).map(x => `<tr><td>${ago(x.at)}</td><td>${esc(x.kind)}</td><td>${money(x.amount)}</td><td>${esc(x.lot || x.note || "")}</td></tr>`).join("")}</table>` : ""}</div>
-  <div class="card" style="margin-top:8px"><b>Try an idea on Finance</b><div class="small">Sends a purchase idea through the same path Sourcing will use.</div><form class="f" id="propf" style="margin-top:8px"><label>What<input name="title" required maxlength="120"></label><label>Cost (S$)<input name="cost" type="number" step="any" min="0.01" required></label><label>Expected resale (S$)<input name="ev" type="number" step="any" min="0" required></label><button type="submit">Ask Finance</button></form></div>`;
+  <div class="card" style="margin-top:8px"><b>Try an idea on Finance</b><div class="small">Sends a purchase idea through the same path Sourcing will use.</div><form class="f" id="propf" style="margin-top:8px"><label>What<input type="text" name="title" required maxlength="120"></label><label>Cost (S$)<input name="cost" type="number" step="any" min="0.01" required></label><label>Expected resale (S$)<input name="ev" type="number" step="any" min="0" required></label><button class="btn sm pri" type="submit">Ask Finance</button></form></div>`;
 
   $("#bus").innerHTML = bus.length ? `<div class="card"><table>${bus.map(m => { const p = m.payload || {}; return `<tr><td class="small">${ago(m.at)}</td><td>${esc(m.from_agent)} → ${esc(m.to_agent)}</td><td>${esc(m.topic)}</td><td class="small">${esc(p.title || "")}${p.verdict ? " · " + esc(p.verdict) : ""}</td><td class="small">${esc(m.status)}</td></tr>`; }).join("")}</table></div>` : `<div class="card small">No hand-offs yet. They'll show here as agents start passing work to each other.</div>`;
   $("#log").innerHTML = log.length ? `<div class="card"><table>${log.map(x => `<tr><td class="small">${ago(x.at)}</td><td>${esc(x.actor)}</td><td>${esc(x.action || "")}</td><td class="small">${esc(x.summary || "")}</td></tr>`).join("")}</table></div>` : "";
@@ -136,8 +141,9 @@ document.addEventListener("submit", async e => {
 
 const { data: { session } } = await sb.auth.getSession();
 if (!session) $("#gate").innerHTML = `Sign in on the main site first, then reload this page. <a href="/#login">Sign in</a>`;
-else if (!(await sb.rpc("is_admin")).data) $("#gate").textContent = "Admins only.";
+else if (!(await sb.rpc("is_owner")).data) $("#gate").textContent = "Not available.";
 else { $("#gate").hidden = true; $("#app").hidden = false; await load(); setInterval(() => { if (!document.hidden) load(); }, 20000); }
 </script>
+<script src="/shell.js" defer></script>
 </body>
 </html>
