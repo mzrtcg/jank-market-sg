@@ -40,8 +40,12 @@ form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap
     <div class="row"><button class="btn sm pri" data-act="all-on">All on</button><button class="btn sm bad" data-act="all-off">All off</button></div></div>
     <div class="tiles" id="tiles"></div>
     <h2>Needs you</h2><div id="queue"></div>
+    <h2>Drafts to send</h2><div id="drafts"></div>
+    <h2>Drafts to send</h2><div id="drafts"></div>
     <h2>Bulk lot leads</h2><div id="lots"></div>
     <h2>Agents</h2><div id="agents"></div>
+    <h2>Stock</h2><div id="stock"></div>
+    <h2>Stock</h2><div id="stock"></div>
     <h2>AI costs</h2><div id="costs"></div>
     <h2>Finance</h2><div id="fin"></div>
     <h2>Hand-offs between agents</h2><div id="bus"></div>
@@ -59,18 +63,19 @@ const money = n => "S$" + (Math.round(+n * 100) / 100).toLocaleString("en-SG", {
 const ago = iso => { if (!iso) return "never"; const s = (Date.now() - new Date(iso)) / 1000; return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + "m ago" : s < 129600 ? Math.round(s / 3600) + "h ago" : Math.round(s / 86400) + "d ago"; };
 const toast = t => { const e = $("#crToast"); e.textContent = t; e.style.display = "block"; setTimeout(() => e.style.display = "none", 3500); };
 const must = async p => { const r = await p; if (r.error) { toast(r.error.message); throw r.error; } return r.data; };
-let agents = [], decisions = [], ledger = [], settings = {}, lots = [], costs = [], reviewed = { good: 0, bad: 0 };
+let agents = [], decisions = [], ledger = [], settings = {}, lots = [], costs = [], drafts = [], stock = [], drafts = [], stock = [], reviewed = { good: 0, bad: 0 };
 
 async function load() {
-  const [ov, dec, bus, led, set, log, lt, ex, co] = await Promise.all([
+  const [ov, dec, bus, led, set, log, lt, ex, co, dr, st] = await Promise.all([
     sb.rpc("agent_overview"), sb.from("decisions").select("*").order("id", { ascending: false }).limit(30),
     sb.from("agent_bus").select("*").order("id", { ascending: false }).limit(25), sb.from("fin_ledger").select("*").order("id", { ascending: false }).limit(2000),
     sb.from("fin_settings").select("*"), sb.from("agent_log").select("at,actor,action,summary").order("at", { ascending: false }).limit(15),
     sb.from("lots").select("*").neq("status", "skipped").order("id", { ascending: false }).limit(40),
-    sb.from("sourcing_examples").select("lot_id,verdict"), sb.rpc("agent_costs")]);
+    sb.from("sourcing_examples").select("lot_id,verdict"), sb.rpc("agent_costs"),
+    sb.from("drafts").select("*").eq("status", "new").order("id", { ascending: false }).limit(10), sb.from("stock").select("*").order("id", { ascending: false }).limit(30)]);
   const rev = new Map((ex.data || []).filter(x => x.lot_id && x.verdict !== "unsure").map(x => [x.lot_id, x.verdict]));
   reviewed = { good: [...rev.values()].filter(v => v === "good").length, bad: [...rev.values()].filter(v => v === "bad").length };
-  lots = (lt.data || []).filter(l => !rev.has(l.id)).slice(0, 12); costs = co.data || [];
+  lots = (lt.data || []).filter(l => !rev.has(l.id)).slice(0, 12); costs = co.data || []; drafts = dr.data || []; stock = st.data || [];
   agents = ov.data || []; decisions = dec.data || []; ledger = led.data || []; settings = Object.fromEntries((set.data || []).map(x => [x.key, +x.value]));
   render(bus.data || [], log.data || []); $("#stamp").textContent = "Updated " + new Date().toLocaleTimeString("en-SG") + " (refreshes every 20s)";
 }
@@ -99,6 +104,12 @@ function render(bus, log) {
       <button class="btn sm pri" data-act="ex" data-id="${l.id}" data-v="good">Good deal</button><button class="btn sm bad" data-act="ex" data-id="${l.id}" data-v="bad">Bad deal</button></div></div>`; }).join("") : `<div class="card small">No bulk lot leads waiting. The Telegram reader forwards "WTS ... bulk/jank/lot" posts here.</div>`;
   if (reviewed.good + reviewed.bad) $("#lots").insertAdjacentHTML("beforeend", `<div class="small">Reviewed so far: ${reviewed.good} good, ${reviewed.bad} bad (Sourcing keeps these as examples).</div>`);
 
+  $("#drafts").innerHTML = drafts.length ? drafts.map(d => `<div class="card" style="margin-bottom:8px"><div class="row"><b>${esc(d.title)}</b><span class="badge">${esc(d.agent)}</span><span class="sp"></span><span class="small">${ago(d.at)}</span></div>
+    <div class="small" style="white-space:pre-wrap;margin-top:6px">${esc(d.body)}</div>
+    <div class="row" style="margin-top:8px">${d.link ? `<a href="${esc(d.link)}" target="_blank" rel="noopener noreferrer">Open post</a>` : ""}<span class="sp"></span><button class="btn sm pri" data-act="copy" data-id="${d.id}">Copy</button><button class="btn sm" data-act="dr" data-id="${d.id}" data-s="used">Done</button><button class="btn sm" data-act="dr" data-id="${d.id}" data-s="dismissed">Dismiss</button></div></div>`).join("") : `<div class="card small">Nothing drafted. Agents write messages here for you to send; they never send anything themselves.</div>`;
+  const held = stock.filter(x => x.status !== "sold"), sold = stock.filter(x => x.status === "sold");
+  $("#stock").innerHTML = `<div class="card">${held.length ? `<table><tr><th>Item</th><th>Cost</th><th>Stage</th><th></th></tr>${held.map(x => `<tr><td>${esc(x.name)}</td><td>${money(x.cost)}</td><td><select data-stage="${x.id}">${["bought", "sorting", "listed"].map(v => `<option${v === x.status ? " selected" : ""}>${v}</option>`).join("")}</select></td><td><button class="btn sm" data-act="sold" data-id="${x.id}">Sold</button></td></tr>`).join("")}</table>` : `<div class="small">No stock yet. Use "record as bought" on an approved idea and it shows up here.</div>`}
+    ${sold.length ? `<div class="small" style="margin-top:6px">Sold: ${sold.slice(0, 6).map(x => `${esc(x.name)} (${money(x.sold_price)} for ${money(x.cost)}, ${x.sold_price >= x.cost ? "+" : ""}${money(x.sold_price - x.cost)})`).join(" · ")}</div>` : ""}</div>`;
   const tot = k => costs.reduce((a, c) => a + +(c[k] || 0), 0), usd = n => "US$" + (+n).toFixed(n < 0.1 ? 3 : 2);
   $("#costs").innerHTML = `<div class="card"><table><tr><th>Agent</th><th>Today</th><th>7 days</th><th>30 days</th><th>How</th></tr>${costs.map(c => `<tr><td>${esc(c.name)}</td><td>${usd(c.d1)}</td><td>${usd(c.d7)}</td><td>${usd(c.d30)}</td><td class="small">${esc(c.basis)}</td></tr>`).join("")}
     <tr><td><b>Total</b></td><td><b>${usd(tot("d1"))}</b></td><td><b>${usd(tot("d7"))}</b></td><td><b>${usd(tot("d30"))}</b></td><td class="small">about ${usd(tot("d7") / 7 * 30)} a month at the last 7 days' pace</td></tr></table>
@@ -134,10 +145,16 @@ document.addEventListener("click", async e => {
     else if (a === "dec") { await must(sb.rpc("decide", { p_id: +b.dataset.id, p_status: b.dataset.s })); toast("Done"); await load(); }
     else if (a === "ex") { const l = lots.find(x => x.id === +b.dataset.id); if (!l) return; const note = prompt("Why? (optional, helps Sourcing learn)") ?? ""; await must(sb.from("sourcing_examples").insert({ lot_id: l.id, title: String(l.contents || l.post_text || "Bulk lot").slice(0, 120), price: l.price, est_count: l.est_low ? Math.round((l.est_low + (l.est_high || l.est_low)) / 2) : null, verdict: b.dataset.v, note: note || null })); toast("Saved as an example"); await load(); }
     else if (a === "rev") { const id = +b.dataset.id, c = +document.querySelector(`[data-cnt="${id}"]`).value, pr = +document.querySelector(`[data-lp="${id}"]`).value, upd = {}; if (c > 0) { upd.est_low = c; upd.est_high = c; upd.confidence = "high"; } if (pr > 0) upd.price = pr; if (!Object.keys(upd).length) { toast("Enter the card count and/or price first"); return; } upd.status = "new"; upd.valuation = null; await must(sb.from("lots").update(upd).eq("id", id)); await must(sb.rpc("bus_send", { p_from: "you", p_to: "valuation", p_topic: "lot", p_payload: { lot: id } })); toast("Re-valuing - check the queue in a few seconds"); setTimeout(load, 8000); }
-    else if (a === "bought") { const d = decisions.find(x => x.id === +b.dataset.id); if (!d || !confirm(`Record ${money(d.detail.cost)} as spent on "${d.title}"?`)) return; await must(sb.from("fin_ledger").insert({ kind: "buy", amount: -Math.abs(+d.detail.cost), lot: d.title })); toast("Recorded"); }
+    else if (a === "copy") { const d = drafts.find(x => x.id === +b.dataset.id); try { await navigator.clipboard.writeText(d.body); toast("Copied"); } catch (_) { toast("Couldn't copy - select the text instead"); } return; }
+    else if (a === "dr") { await must(sb.from("drafts").update({ status: b.dataset.s }).eq("id", +b.dataset.id)); }
+    else if (a === "sold") { const x = stock.find(y => y.id === +b.dataset.id), p = prompt(`Sold "${x.name}" for how much (S$)?`); if (p === null || p === "" || !(+p >= 0)) return;
+      await must(sb.from("stock").update({ status: "sold", sold_price: +p, sold_at: new Date().toISOString() }).eq("id", x.id)); await must(sb.from("fin_ledger").insert({ kind: "sale", amount: Math.abs(+p), lot: x.name })); toast("Sale recorded"); }
+    else if (a === "bought") { const d = decisions.find(x => x.id === +b.dataset.id); if (!d || !confirm(`Record ${money(d.detail.cost)} as spent on "${d.title}"?`)) return; await must(sb.from("fin_ledger").insert({ kind: "buy", amount: -Math.abs(+d.detail.cost), lot: d.title }));
+      await must(sb.from("stock").insert({ name: d.title, cost: Math.abs(+d.detail.cost), lot_id: (lots.find(l => l.decision_id === d.id) || {}).id || null })); toast("Recorded, and added to Stock"); }
     await load();
   } catch (_) { /* toast already shown */ }
 });
+document.addEventListener("change", async e => { const t = e.target.closest("[data-stage]"); if (!t) return; try { await must(sb.from("stock").update({ status: t.value }).eq("id", +t.dataset.stage)); toast("Updated"); await load(); } catch (_) {} });
 document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, v = Object.fromEntries(new FormData(f));
   try {

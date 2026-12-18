@@ -1,0 +1,3 @@
+-- Procurement, Inventory, Growth/SEO and Seller success. Applied as migration "company_agents_2" (tables drafts and stock,
+-- owner-only; decide() hands approved lots to Procurement; agents un-planned; cron jobs growth-audit Mon 01:30 UTC and seller-success Thu 03:00 UTC).
+-- Also "agent_costs": owner-only RPC returning AI cost per agent (today / 7 / 30 days) for the control room.
