@@ -166,6 +166,16 @@ document.addEventListener("keydown", e => { if (e.key === "/" && q && !/input|te
 const ver = t => createHash("sha1").update(t).digest("hex").slice(0, 10);
 writeFileSync("public/site.css", APP_CSS);
 writeFileSync("public/shell.js", SHELL_JS);
+// The hand-built Price checker page gets the same header and phone tab bar as every other page (its own file keeps a
+// simple header so it still works when opened locally), with Price checker marked as the current tab.
+{
+  const pp = "public/price/index.html";
+  let ph = readFileSync(pp, "utf8");
+  ph = ph.replace(/<header>[\s\S]*?<\/header>/, () => HEADER.replace('<a href="/price/">', '<a href="/price/" class="on" aria-current="page">'))
+    .replace(/href="\/site\.css(\?v=[^"]*)?"/, () => `href="/site.css?v=${ver(APP_CSS)}"`)
+    .replace(/src="\/shell\.js(\?v=[^"]*)?"/, () => `src="/shell.js?v=${ver(SHELL_JS)}"`);
+  writeFileSync(pp, ph);
+}
 const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
 // Same heading as the site's main pages (Deck import, Sell your cards): a small coloured label, a two-tone title, an intro line.
 const head = (label, title, acc, sub) => `<div class="eyebrow ph">${label}</div><h1 class="ph">${title} <span class="acc">${acc}</span></h1>\n<p class="sub">${sub}</p>`;
