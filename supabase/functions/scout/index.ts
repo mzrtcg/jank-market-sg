@@ -13,7 +13,7 @@ const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { a
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 const UA = "Mozilla/5.0 (compatible; JankMarketSG scout; +https://janksmarket.sg)";
 const QUERIES = ["pokemon tcg single", "pokemon card", "japanese pokemon card", "pokemon holo rare card"];
-const PER_RUN = 8, MIN_CONF = 0.75, STANDARD = ["H", "I", "J"], MAX_PRICE = 2000;
+const PER_RUN = 4, MIN_CONF = 0.75, STANDARD = ["H", "I", "J"], MAX_PRICE = 2000;
 // titles that aren't one raw single card
 const NOT_SINGLE = /\b(wtb|want to buy|wanted|buyback|buying|bulk|lots?|bundles?|booster|packs?|boxe?s?|etb|tins?|sealed|decks?|sleeves?|binders?|toploaders?|playmats?|dice|plush|figures?|psa|bgs|cgc|slabs?|graded|albums?|mystery|random|proxy|proxies|custom|fake|replica|orica|digimon|yu-?gi-?oh|one piece|lorcana|mtg|magic the gathering|dragon ball|collection|set of|cards? set|full set|complete set|\d+\s?(pcs|pieces|cards))\b/i;
 
@@ -128,13 +128,14 @@ Deno.serve(async (req) => {
       read++;
       const res = await run("consider", () => consider(token, u, blocked)) as { stop?: boolean; verdict?: string; listed?: { id: number; name: string; price: number; seller: string; conf: number }; error?: string };
       const verdict = res.verdict || res.error || "error";
+      // out of reads for today: leave it unmarked so a later run reads it, and stop
+      if (res.stop) { skipped["daily read limit reached"] = 1; break; }
       await admin.from("scout_seen").upsert({ url: u, verdict: verdict.slice(0, 120) });
       if (res.listed) {
         listed.push(res.listed);
         await admin.from("agent_log").insert({ actor: "scout", kind: "listing", action: "scout_list", listing_id: res.listed.id, confidence: res.listed.conf,
           summary: `Found "${res.listed.name}" S$${res.listed.price} on Carousell (@${res.listed.seller}) and listed it` });
       } else skipped[verdict.replace(/\d+%/, "N%").replace(/#\d+/, "")] = (skipped[verdict.replace(/\d+%/, "N%").replace(/#\d+/, "")] || 0) + 1;
-      if (res.stop) break;
     }
     const up = await run("stillUp", stillUp) as { checked?: number; gone?: number };
     const why = Object.entries(skipped).map(([k, v]) => `${v} ${k}`).join(", ");
