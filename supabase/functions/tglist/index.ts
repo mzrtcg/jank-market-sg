@@ -27,7 +27,10 @@ async function posterAccount(user: string): Promise<string> {
 
 Deno.serve(async (req) => {
   const { data: ok } = await admin.rpc("agent_hook_ok", { s: req.headers.get("x-hook-secret") ?? "" });
-  if (!ok) return json({ error: "no" }, 401);
+  let allowed = ok === true;
+  const tok = req.headers.get("x-run-token");
+  if (!allowed && tok) allowed = (await admin.rpc("check_run_token", { t: tok })).data === true;   // tgauto forwards the reader's token
+  if (!allowed) return json({ error: "no" }, 401);
   try {
     const b = await req.json();
     const user = String(b.user || "").replace(/^@/, "");
@@ -38,12 +41,14 @@ Deno.serve(async (req) => {
     const cond = ["NM", "LP", "MP", "HP", "DMG"].includes(b.condition) ? b.condition : "UNK";
     const seller = await posterAccount(user), exp = new Date(Date.now() + (+b.days || 14) * 864e5).toISOString();
     const { data: have } = await admin.from("listings").select("card_name,card_number,variant,price,notes").eq("seller_id", seller).eq("source", "tgphoto").eq("status", "active");
+    const norm = (t: string) => t.toLowerCase().replace(/\b(hisuian|ex|gx)\b/g, "").replace(/[^a-z0-9]/g, "");   // "Terapagos ex" = "Terapagos", "Espeon-GX" = "Espeon GX"
+    const same = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)));   // "Ralts" = "Ralts (1st Ed Holo)"
     const had = new Set<string>();   // within this call; cards already listed are checked against `have` (the note tells apart e.g. two different reverse-holo patterns of the same card)
     const rows: Record<string, unknown>[] = [];
     for (const x of (Array.isArray(b.rows) ? b.rows : []).slice(0, 400)) {
       const name = clean(x.n, 120), no = clean(x.no, 16), price = +x.p, variant = clean(x.v || "Normal", 30), qty = Math.max(1, Math.min(99, Math.round(+x.q || 1)));
       const note = clean(x.note, 60), key = `${name}|${no}|${variant}|${price}|${note}`, rcode = clean(x.s, 12) || code, rsn = clean(x.sn, 80) || (clean(x.s, 12) ? "" : setName), rc = ["NM", "LP", "MP", "HP", "DMG"].includes(x.c) ? x.c : cond, rl = ["EN", "JP", "CN", "KR"].includes(x.l) ? x.l : lang;
-      if (!name || !(price > 0) || price > 2000 || had.has(key) || (have || []).some(l => l.card_name === name && l.card_number === (no || null) && l.variant === variant && +l.price === price && String(l.notes || "").includes(note))) continue;
+      if (!name || !(price > 0) || price > 2000 || had.has(key) || (have || []).some(l => +l.price === price && same(norm(l.card_name), norm(name))) || (have || []).some(l => l.card_name === name && l.card_number === (no || null) && l.variant === variant && +l.price === price && String(l.notes || "").includes(note))) continue;
       had.add(key);
       const n = no.split("/")[0].replace(/^0+(?=\d)/, "");
       rows.push({ seller_id: seller, card_name: name, set_name: rsn || null, set_code: /^[A-Za-z0-9.-]{1,12}$/.test(rcode) ? rcode : null, card_number: no || null, lang: rl, condition: rc, variant, price, qty,

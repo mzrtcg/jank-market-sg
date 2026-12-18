@@ -26,6 +26,8 @@ Deno.serve(async (req) => {
   if (!(await authed(req))) return json({ error: "no" }, 401);
   const b = await req.json().catch(() => ({}));
   const out = { new: 0, skipped: 0 };
+  let autoStarted = 0;
+  const queue: string[] = [];   // handled one after another, so two reposts of the same list can't both insert
   for (const x of (Array.isArray(b.sheets) ? b.sheets : []).slice(0, 20)) {
     if (x.kind === "text") {   // a long text price list posted in a buy/sell topic: announce once, list only on the admin's go-ahead (tglist)
       const tid = String(x.id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60), key = `text_seen_${tid}`;
@@ -34,10 +36,15 @@ Deno.serve(async (req) => {
         const tk = `textlist_${tid}`, { data: have } = await admin.from("import_settings").select("key").eq("key", tk).maybeSingle();
         if (!have) await admin.from("import_settings").upsert({ key: tk, value: JSON.stringify({ user: x.user, chat: clean(x.chat_title, 60), msg_id: x.msg_id, text: String(x.text ?? "").slice(0, 40000) }) });
       }
-      if (!tid || seen || !/^[A-Za-z0-9_]{4,32}$/.test(String(x.user || ""))) { out.skipped++; continue; }
+      if (!tid || !/^[A-Za-z0-9_]{4,32}$/.test(String(x.user || ""))) { out.skipped++; continue; }
+      // auto-list it (tgauto: Haiku reads the text, code enforces the rules, reports to the admin). At most 3 per run; later runs pick up the rest.
+      const { data: done } = await admin.from("import_settings").select("key").eq("key", `text_auto_${tid}`).maybeSingle();
+      const { data: er } = await admin.from("import_settings").select("value").eq("key", `text_autoerr_${tid}`).maybeSingle();
+      if (!done && +(er?.value || 0) < 2 && autoStarted < 3) {
+        autoStarted++; queue.push(tid);
+      }
+      if (seen) { out.skipped++; continue; }
       await admin.from("import_settings").upsert({ key, value: "seen" });
-      await ping(`📝 Text price list spotted\n@${x.user} posted a long price list in "${clean(x.chat_title, 60)}":\n\n"${clean(x.text, 600)}"\n\nIf it's one you want, forward or paste it to Claude and say "list these".`);
-      await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "sheet_spotted", summary: `Text price list from @${x.user} in "${clean(x.chat_title, 60)}": waiting for your go-ahead to list.` });
       out.new++; continue;
     }
     const id = String(x.id || "").replace(/[^A-Za-z0-9_-]/g, "");
@@ -51,5 +58,8 @@ Deno.serve(async (req) => {
     await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "sheet_spotted", summary: `Sheet link from ${who} in "${clean(x.chat_title, 60)}": waiting for your go-ahead to import.` });
     out.new++;
   }
+  const work = (async () => { for (const tid of queue) await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/tgauto`, { method: "POST", headers: { "content-type": "application/json", "x-run-token": req.headers.get("x-run-token") ?? "", "x-hook-secret": req.headers.get("x-hook-secret") ?? "" }, body: JSON.stringify({ tid }) }).then(r => r.text()).catch(() => {}); })();
+  // @ts-ignore EdgeRuntime is provided by the Supabase runtime
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work); else await work;
   return json(out);
 });
