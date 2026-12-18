@@ -61,10 +61,22 @@ Deno.serve(async (req) => {
     }
     if (b.q) {
       const q = String(b.q).trim().slice(0, 60); if (q.length < 2) return json({ cards: [] });
-      const list = await get(`/${lang}/cards?name=${encodeURIComponent(q)}`).catch(() => []);
-      const all = (Array.isArray(list) ? list : []).map((c: any) => ({ id: c.id, name: c.name, num: c.localId, image: c.image ? c.image + "/high.webp" : null }));
-      // cards with a picture first, then the rest; the page fills in a missing picture when a card is opened
-      return json({ cards: [...all.filter((c: any) => c.image), ...all.filter((c: any) => !c.image)].slice(0, 80), total: all.length });
+      // Words like "mega evo" or "scarlet violet" name a series, not part of the card name: use them to rank, never to exclude.
+      const SERIES: [string, RegExp][] = [["mega", /^me\d/i], ["evolution", /^me\d/i], ["scarlet", /^(z|r)?sv/i], ["violet", /^(z|r)?sv/i], ["sv", /^(z|r)?sv/i],
+        ["sword", /^(swsh|cel25)/i], ["shield", /^(swsh|cel25)/i], ["swsh", /^(swsh|cel25)/i], ["sun", /^sm/i], ["moon", /^sm/i], ["sm", /^sm/i], ["xy", /^xy/i],
+        ["black", /^(bw|sv11b)/i], ["white", /^(bw|sv11w)/i], ["bw", /^bw/i], ["diamond", /^(dp|pl)/i], ["pearl", /^(dp|pl)/i], ["dp", /^dp/i], ["neo", /^neo/i]];
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean); let ser: RegExp | null = null; const nameWords: string[] = [];
+      for (const w of words) { const hit = SERIES.find(([k]) => w === k || (w.length >= 3 && k.startsWith(w) && k !== "sv")); if (hit && words.length > 1) ser = ser || hit[1]; else nameWords.push(w); }
+      if (!nameWords.length) nameWords.push(...words);
+      const key = [...nameWords].sort((x, y) => y.length - x.length)[0];
+      const list = await get(`/${lang}/cards?name=${encodeURIComponent(key)}`).catch(() => []);
+      const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9\u3040-\u30ff\u4e00-\u9fff]+/g, " ");
+      const all = (Array.isArray(list) ? list : []).filter((c: any) => { const n = norm(String(c.name)); return nameWords.every(w => n.includes(norm(w).trim())); })
+        .map((c: any) => ({ id: c.id, name: c.name, num: c.localId, image: c.image ? c.image + "/high.webp" : null, ser: ser ? ser.test(String(c.id)) : false }));
+      // series matches first, then cards with a picture, then the rest; the page fills in a missing picture when a card is opened
+      const rank = (c: any) => (c.ser ? 0 : 2) + (c.image ? 0 : 1);
+      all.sort((x: any, y: any) => rank(x) - rank(y));
+      return json({ cards: all.slice(0, 80).map(({ ser: _s, ...c }: any) => c), total: all.length, series: !!ser });
     }
     let id = b.price ? String(b.price) : "", ids: string[] = [];
     if (b.ext) {

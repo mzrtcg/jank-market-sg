@@ -91,12 +91,15 @@ const cmLang = { "": "en", EN: "en", JP: "ja", CN: "zh-tw" };
 let state = { q: "", lang: "", cond: "", items: [] }, cur = null;
 const L3 = { "": "EN", EN: "EN", JP: "JP", CN: "CN" };
 let seq = 0;
+// "mega evo", "scarlet violet" and similar name a series, not the card: leave them out of our own listing search
+const SERW = ["mega", "evolution", "scarlet", "violet", "sword", "shield", "sun", "moon", "black", "white", "diamond", "pearl"];
+function siteQ(q) { const w = q.toLowerCase().split(/\s+/).filter(Boolean); const k = w.filter(x => !SERW.some(y => x === y || (x.length >= 3 && y.startsWith(x)))); return (k.length ? k : w).join(" "); }
 async function search() {
   const my = ++seq, q = state.q;
   if (q.length < 2) { state.items = []; $("#strip").innerHTML = ""; $("#detail").innerHTML = `<div class="small" id="hint">Type a card name above. The best match opens right here with its photo, Singapore prices and the market price, and you can flip between other printings without leaving the page.</div>`; return; }
   if (!state.items.length) $("#detail").innerHTML = `<div class="small" id="hint">Searching...</div>`;
   const [site, cat] = await Promise.all([
-    sb.rpc("price_cards", { q, sort: "listed", lim: 24, off: 0, lang_f: state.lang || null }),
+    sb.rpc("price_cards", { q: siteQ(q), sort: "listed", lim: 24, off: 0, lang_f: state.lang || null }),
     sb.functions.invoke("cardsearch", { body: { q, lang: cmLang[state.lang] || "en" } }).then(x => x.data?.cards || []).catch(() => [])]);
   if (my !== seq) return;   // a newer search started
   const list = site.data || [], lang3 = L3[state.lang];
