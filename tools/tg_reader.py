@@ -42,6 +42,18 @@ def call(body, timeout=170):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read())
 
+def call_fn(name, body, timeout=90):
+    req = urllib.request.Request(f"{SB}/functions/v1/{name}", data=json.dumps(body).encode(), method="POST",
+                                 headers={"content-type": "application/json", "x-run-token": TOKEN})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read())
+
+# bulk-lot sale posts ("WTS japanese janks ... all for 100") are not single cards: they go to the Sourcing agent as leads instead
+LOT_SELL = re.compile(r"\b(wts|for sale|selling)\b", re.I)
+LOT_BULK = re.compile(r"\b(janks?|bulk|lot|trays?|\d[\d,]{2,5}\s*(?:cards|pcs))\b", re.I)
+LOT_NOT = re.compile(r"\b(wtb|want to buy|looking for|lf)\b", re.I)
+def is_lot(cap): return bool(cap) and len(cap) < 1200 and LOT_SELL.search(cap) and LOT_BULK.search(cap) and not LOT_NOT.search(cap[:80])
+
 def shrink(raw):
     im = Image.open(io.BytesIO(raw)).convert("RGB")
     im.thumbnail((1280, 1280))
@@ -133,6 +145,16 @@ async def main():
                 with urllib.request.urlopen(req, timeout=60) as r: print("sheet links:", json.loads(r.read()))
             except Exception as e: print(f"(sheet links skipped: {type(e).__name__})")
         posts.sort(key=lambda p: p[0], reverse=True)
+        try:   # bulk-lot leads: keyword match here (free), one cheap look at the photo in the Sourcing agent
+            lots = [p for p in posts if is_lot(p[5])]
+            if lots:
+                newl = {(f["c"], f["m"]) for f in call_fn("lotintake", {"check": [{"c": p[1], "m": p[3]} for p in lots]}).get("fresh", [])}
+                for date, gid, title, mid, user, cap, ms in [p for p in lots if (p[1], p[3]) in newl][:5]:
+                    raw = await tg.download_media(ms[0], bytes)
+                    r = call_fn("lotintake", {"post": {"chat_id": gid, "chat_title": title, "topic": topic_of(ms[0]), "msg_id": mid, "username": user, "caption": cap, "image": shrink(raw) if raw else None}})
+                    print(f"bulk lot lead {title} @{user} #{mid}: {r}"); time.sleep(1)
+        except Exception as e:
+            print(f"(bulk lot leads skipped: {type(e).__name__}: {str(e)[:100]})")
         fresh = call({"check": [{"c": p[1], "m": p[3]} for p in posts]})["fresh"] if posts else []
         want = {(f["c"], f["m"]) for f in fresh}
         todo, per = [], {}
