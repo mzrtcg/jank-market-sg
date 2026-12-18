@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#000000"><meta name="color-scheme" content="dark light">
-<title>Control room | Janks Market SG</title>
+<title>Janks Market SG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>(function(){var F=window.__FONTS={nunito:["Nunito","Nunito:wght@400..800"],outfit:["Outfit","Outfit:wght@400..800"],fredoka:["Fredoka","Fredoka:wght@400..700"],jakarta:["Plus Jakarta Sans","Plus+Jakarta+Sans:wght@400..800"],grotesk:["Space Grotesk","Space+Grotesk:wght@400..700"],system:["",""]};
 window.__setFont=function(k){var f=F[k]||F.nunito,l=document.getElementById("fontLink");if(f[1]){if(!l){l=document.createElement("link");l.rel="stylesheet";l.id="fontLink";document.head.appendChild(l)}l.href="https://fonts.googleapis.com/css2?family="+f[1]+"&display=swap"}else if(l)l.remove();document.documentElement.style.setProperty("--font",f[0]?'"'+f[0]+'",':" ")};
@@ -24,31 +24,31 @@ h2{font-size:16px;margin:26px 0 10px}.small{font-size:12.5px;color:var(--mut)}
 .planned{opacity:.55}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}.tile b{display:block;font-size:20px}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}
 .msg{padding:30px;text-align:center}.v-ok{color:var(--ok)}.v-bad{color:var(--bad)}.v-warn{color:var(--warn)}
-#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;display:none;z-index:50}
+#crToast{position:fixed;bottom:16px;left:50%;top:auto;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;display:none;z-index:50;width:auto;height:auto;max-width:90vw;font-weight:600;font-size:14px;box-shadow:none;white-space:normal}
 form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:end}form.f label{display:grid;gap:2px;font-size:12.5px;color:var(--mut)}
 </style>
 </head>
 <body>
 <header><div class="bar">
   <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--acc)"/><path d="M18.5 5 9 18h6l-2 9 10-13h-6z" fill="#04130d"/></svg><span style="color:inherit">Janks Market <span>SG</span></span></a>
-  <span class="small">Control room</span>
-  <div class="hbtns" style="margin-left:auto"><a class="btn sm ghost" href="/">Back to site</a><button class="btn sm ghost" id="themeBtn"></button></div>
+    <div class="hbtns" style="margin-left:auto"><a class="btn sm ghost" href="/">Back to site</a><button class="btn sm ghost" id="themeBtn"></button></div>
 </div></header>
 <main>
-  <div class="top"><div><h1>Control room</h1><div class="small" id="stamp">Loading...</div></div>
-    <div class="row"><button class="btn sm pri" data-act="all-on">All on</button><button class="btn sm bad" data-act="all-off">All off</button></div></div>
-  <div id="gate" class="msg">Loading...</div>
+    <div id="gate" class="msg"></div>
   <div id="app" hidden>
+    <div class="top"><div><h1>Control room</h1><div class="small" id="stamp">Loading...</div></div>
+    <div class="row"><button class="btn sm pri" data-act="all-on">All on</button><button class="btn sm bad" data-act="all-off">All off</button></div></div>
     <div class="tiles" id="tiles"></div>
     <h2>Needs you</h2><div id="queue"></div>
     <h2>Bulk lot leads</h2><div id="lots"></div>
     <h2>Agents</h2><div id="agents"></div>
+    <h2>AI costs</h2><div id="costs"></div>
     <h2>Finance</h2><div id="fin"></div>
     <h2>Hand-offs between agents</h2><div id="bus"></div>
     <h2>Recent activity</h2><div id="log"></div>
   </div>
 </main>
-<div id="toast"></div>
+<div id="crToast"></div>
 <script type="module">
 const SB = "https://zxbnbssnxctzyghhwjxx.supabase.co", KEY = "sb_publishable_Iq98SQkDodsOd6spUy9zxg_V4MLTLAC";
 const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
@@ -57,17 +57,20 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = n => "S$" + (Math.round(+n * 100) / 100).toLocaleString("en-SG", { maximumFractionDigits: 2 });
 const ago = iso => { if (!iso) return "never"; const s = (Date.now() - new Date(iso)) / 1000; return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + "m ago" : s < 129600 ? Math.round(s / 3600) + "h ago" : Math.round(s / 86400) + "d ago"; };
-const toast = t => { const e = $("#toast"); e.textContent = t; e.style.display = "block"; setTimeout(() => e.style.display = "none", 3500); };
+const toast = t => { const e = $("#crToast"); e.textContent = t; e.style.display = "block"; setTimeout(() => e.style.display = "none", 3500); };
 const must = async p => { const r = await p; if (r.error) { toast(r.error.message); throw r.error; } return r.data; };
-let agents = [], decisions = [], ledger = [], settings = {}, lots = [];
+let agents = [], decisions = [], ledger = [], settings = {}, lots = [], costs = [], reviewed = { good: 0, bad: 0 };
 
 async function load() {
-  const [ov, dec, bus, led, set, log, lt] = await Promise.all([
+  const [ov, dec, bus, led, set, log, lt, ex, co] = await Promise.all([
     sb.rpc("agent_overview"), sb.from("decisions").select("*").order("id", { ascending: false }).limit(30),
     sb.from("agent_bus").select("*").order("id", { ascending: false }).limit(25), sb.from("fin_ledger").select("*").order("id", { ascending: false }).limit(2000),
     sb.from("fin_settings").select("*"), sb.from("agent_log").select("at,actor,action,summary").order("at", { ascending: false }).limit(15),
-    sb.from("lots").select("*").neq("status", "skipped").order("id", { ascending: false }).limit(12)]);
-  lots = lt.data || [];
+    sb.from("lots").select("*").neq("status", "skipped").order("id", { ascending: false }).limit(40),
+    sb.from("sourcing_examples").select("lot_id,verdict"), sb.rpc("agent_costs")]);
+  const rev = new Map((ex.data || []).filter(x => x.lot_id && x.verdict !== "unsure").map(x => [x.lot_id, x.verdict]));
+  reviewed = { good: [...rev.values()].filter(v => v === "good").length, bad: [...rev.values()].filter(v => v === "bad").length };
+  lots = (lt.data || []).filter(l => !rev.has(l.id)).slice(0, 12); costs = co.data || [];
   agents = ov.data || []; decisions = dec.data || []; ledger = led.data || []; settings = Object.fromEntries((set.data || []).map(x => [x.key, +x.value]));
   render(bus.data || [], log.data || []); $("#stamp").textContent = "Updated " + new Date().toLocaleTimeString("en-SG") + " (refreshes every 20s)";
 }
@@ -93,7 +96,13 @@ function render(bus, log) {
     ${v.per100 ? `<div class="small">${money(v.per100.low)}-${money(v.per100.high)} per 100 cards vs about ${money(v.bench)} for plain bulk. Hits would need to be worth about ${money(v.breakeven_hits_per100)} per 100 cards to break even. Finance: ${esc(dc ? (dc.status === "declined" ? "declined" : dc.status) : "checking")}.</div>` : v.needs ? `<div class="small v-warn">Needs the ${esc(v.needs)} before it can be valued.</div>` : `<div class="small">Waiting for Valuation.</div>`}
     <div class="row" style="margin-top:8px">${l.link ? `<a href="${esc(l.link)}" target="_blank" rel="noopener noreferrer">Open post</a>` : ""}<span class="sp"></span>
       <input data-cnt="${l.id}" type="number" min="1" placeholder="cards" style="width:90px"><input data-lp="${l.id}" type="number" min="0" step="any" placeholder="S$" style="width:80px"><button class="btn sm" data-act="rev" data-id="${l.id}">Re-value</button>
-      <button class="btn sm pri" data-act="ex" data-id="${l.id}" data-v="good">Good deal</button><button class="btn sm bad" data-act="ex" data-id="${l.id}" data-v="bad">Bad deal</button></div></div>`; }).join("") : `<div class="card small">No bulk lot posts yet. The Telegram reader forwards "WTS ... bulk/jank/lot" posts here.</div>`;
+      <button class="btn sm pri" data-act="ex" data-id="${l.id}" data-v="good">Good deal</button><button class="btn sm bad" data-act="ex" data-id="${l.id}" data-v="bad">Bad deal</button></div></div>`; }).join("") : `<div class="card small">No bulk lot leads waiting. The Telegram reader forwards "WTS ... bulk/jank/lot" posts here.</div>`;
+  if (reviewed.good + reviewed.bad) $("#lots").insertAdjacentHTML("beforeend", `<div class="small">Reviewed so far: ${reviewed.good} good, ${reviewed.bad} bad (Sourcing keeps these as examples).</div>`);
+
+  const tot = k => costs.reduce((a, c) => a + +(c[k] || 0), 0), usd = n => "US$" + (+n).toFixed(n < 0.1 ? 3 : 2);
+  $("#costs").innerHTML = `<div class="card"><table><tr><th>Agent</th><th>Today</th><th>7 days</th><th>30 days</th><th>How</th></tr>${costs.map(c => `<tr><td>${esc(c.name)}</td><td>${usd(c.d1)}</td><td>${usd(c.d7)}</td><td>${usd(c.d30)}</td><td class="small">${esc(c.basis)}</td></tr>`).join("")}
+    <tr><td><b>Total</b></td><td><b>${usd(tot("d1"))}</b></td><td><b>${usd(tot("d7"))}</b></td><td><b>${usd(tot("d30"))}</b></td><td class="small">about ${usd(tot("d7") / 7 * 30)} a month at the last 7 days' pace</td></tr></table>
+    <div class="small" style="margin-top:6px">Haiku 5.5 at $0.10 / $0.50 per million input / output tokens. Measured rows come from logged token counts; estimates are a count times an average cost. Your Anthropic console is the exact bill.</div></div>`;
 
   const depts = [...new Set(agents.map(a => a.dept))];
   $("#agents").innerHTML = depts.map(dp => `<div class="small" style="margin:10px 0 6px">${esc(dp)}</div><div class="grid">${agents.filter(a => a.dept === dp).map(a => {
@@ -122,8 +131,8 @@ document.addEventListener("click", async e => {
     const a = b.dataset.act;
     if (a === "sw") { await must(sb.rpc("set_agent", { p_key: b.dataset.key, p_on: b.dataset.on === "1" })); toast(b.dataset.on === "1" ? "Switched on" : "Switched off"); }
     else if (a === "all-on" || a === "all-off") { if (a === "all-off" && !confirm("Switch every agent off?")) return; const n = await must(sb.rpc("set_all_agents", { p_on: a === "all-on" })); toast(`${n} agents ${a === "all-on" ? "on" : "off"}`); }
-    else if (a === "dec") { await must(sb.rpc("decide", { p_id: +b.dataset.id, p_status: b.dataset.s })); toast("Done"); }
-    else if (a === "ex") { const l = lots.find(x => x.id === +b.dataset.id); if (!l) return; const note = prompt("Why? (optional, helps Sourcing learn)") ?? ""; await must(sb.from("sourcing_examples").insert({ lot_id: l.id, title: String(l.contents || l.post_text || "Bulk lot").slice(0, 120), price: l.price, est_count: l.est_low ? Math.round((l.est_low + (l.est_high || l.est_low)) / 2) : null, verdict: b.dataset.v, note: note || null })); toast("Saved as an example"); }
+    else if (a === "dec") { await must(sb.rpc("decide", { p_id: +b.dataset.id, p_status: b.dataset.s })); toast("Done"); await load(); }
+    else if (a === "ex") { const l = lots.find(x => x.id === +b.dataset.id); if (!l) return; const note = prompt("Why? (optional, helps Sourcing learn)") ?? ""; await must(sb.from("sourcing_examples").insert({ lot_id: l.id, title: String(l.contents || l.post_text || "Bulk lot").slice(0, 120), price: l.price, est_count: l.est_low ? Math.round((l.est_low + (l.est_high || l.est_low)) / 2) : null, verdict: b.dataset.v, note: note || null })); toast("Saved as an example"); await load(); }
     else if (a === "rev") { const id = +b.dataset.id, c = +document.querySelector(`[data-cnt="${id}"]`).value, pr = +document.querySelector(`[data-lp="${id}"]`).value, upd = {}; if (c > 0) { upd.est_low = c; upd.est_high = c; upd.confidence = "high"; } if (pr > 0) upd.price = pr; if (!Object.keys(upd).length) { toast("Enter the card count and/or price first"); return; } upd.status = "new"; upd.valuation = null; await must(sb.from("lots").update(upd).eq("id", id)); await must(sb.rpc("bus_send", { p_from: "you", p_to: "valuation", p_topic: "lot", p_payload: { lot: id } })); toast("Re-valuing - check the queue in a few seconds"); setTimeout(load, 8000); }
     else if (a === "bought") { const d = decisions.find(x => x.id === +b.dataset.id); if (!d || !confirm(`Record ${money(d.detail.cost)} as spent on "${d.title}"?`)) return; await must(sb.from("fin_ledger").insert({ kind: "buy", amount: -Math.abs(+d.detail.cost), lot: d.title })); toast("Recorded"); }
     await load();

@@ -1,0 +1,2 @@
+-- Owner-only AI cost summary for the control room (Haiku 5.5: $0.10 / $0.50 per million tokens).
+-- Applied as migration "agent_costs". See the migration for the full function body.
