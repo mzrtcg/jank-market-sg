@@ -41,10 +41,8 @@ form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap
     <div class="tiles" id="tiles"></div>
     <h2>Needs you</h2><div id="queue"></div>
     <h2>Drafts to send</h2><div id="drafts"></div>
-    <h2>Drafts to send</h2><div id="drafts"></div>
     <h2>Bulk lot leads</h2><div id="lots"></div>
     <h2>Agents</h2><div id="agents"></div>
-    <h2>Stock</h2><div id="stock"></div>
     <h2>Stock</h2><div id="stock"></div>
     <h2>AI costs</h2><div id="costs"></div>
     <h2>Finance</h2><div id="fin"></div>
@@ -63,7 +61,7 @@ const money = n => "S$" + (Math.round(+n * 100) / 100).toLocaleString("en-SG", {
 const ago = iso => { if (!iso) return "never"; const s = (Date.now() - new Date(iso)) / 1000; return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + "m ago" : s < 129600 ? Math.round(s / 3600) + "h ago" : Math.round(s / 86400) + "d ago"; };
 const toast = t => { const e = $("#crToast"); e.textContent = t; e.style.display = "block"; setTimeout(() => e.style.display = "none", 3500); };
 const must = async p => { const r = await p; if (r.error) { toast(r.error.message); throw r.error; } return r.data; };
-let agents = [], decisions = [], ledger = [], settings = {}, lots = [], costs = [], drafts = [], stock = [], drafts = [], stock = [], reviewed = { good: 0, bad: 0 };
+let agents = [], decisions = [], ledger = [], settings = {}, lots = [], costs = [], drafts = [], stock = [], reviewed = { good: 0, bad: 0 };
 
 async function load() {
   const [ov, dec, bus, led, set, log, lt, ex, co, dr, st] = await Promise.all([
