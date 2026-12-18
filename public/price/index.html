@@ -38,6 +38,18 @@ h3{font-size:14px;margin:18px 0 6px;display:flex;gap:8px;align-items:baseline;fl
 .pc.hero2{margin-bottom:10px;border-color:var(--acc)}.pc.hero2 .val{font-size:44px}.pc.sm .val{font-size:22px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.acts .btn{text-decoration:none}
 .bar2{height:10px;background:var(--line);border-radius:99px;position:relative;margin:14px 0 4px}.bar2 i{position:absolute;top:0;bottom:0;background:var(--acc);border-radius:99px}.bar2 u{position:absolute;top:-3px;width:3px;height:16px;background:var(--ink);text-decoration:none}
+/* layout polish */
+.row.srch{max-width:720px}
+.chips .lab{font-size:12.5px;color:var(--mut);align-self:center;min-width:68px}
+.chips{align-items:center;margin:8px 0}.chips+.strip,#cchips{margin-bottom:14px}
+.strip{scrollbar-width:thin;scrollbar-color:var(--line) transparent}.strip::-webkit-scrollbar{height:6px}.strip::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
+.strip .tile .small{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.strip .tile .pz{margin-top:auto}
+.big.none{display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:13px;border:1px dashed var(--line);background:transparent}
+@media(max-width:640px){.big.none{display:none}.dw{padding:14px;gap:14px}.ttl{font-size:20px}.pc.hero2 .val{font-size:34px}}
+.pc .val.dim,.pc.hero2 .val.dim{font-size:20px;color:var(--mut)}
+.tw td:first-child{white-space:nowrap}.tw td.wh{color:var(--mut);text-align:right;white-space:nowrap}
+.acts .btn{flex:0 0 auto}
+.note{margin-top:20px}
 </style>
 </head>
 <body>
@@ -48,12 +60,12 @@ h3{font-size:14px;margin:18px 0 6px;display:flex;gap:8px;align-items:baseline;fl
 <main>
   <h1>Price checker</h1>
   <p class="small">Search any Pokémon card for what sellers in Singapore ask, recent sold or claimed prices, and the TCGplayer market price to compare.</p>
-  <div class="row"><input class="q" id="q" type="search" placeholder="Search any card, e.g. Umbreon VMAX" autocomplete="off" autofocus></div>
-  <div class="chips" id="chips"><button class="chip on" data-l="">All</button><button class="chip" data-l="EN">English</button><button class="chip" data-l="JP">Japanese</button><button class="chip" data-l="CN">Chinese</button></div>
-  <div class="chips" id="cchips"><span class="small" style="align-self:center">Condition</span><button class="chip on" data-c="">Any</button><button class="chip" data-c="NM">NM</button><button class="chip" data-c="LP">LP</button><button class="chip" data-c="MP">MP</button><button class="chip" data-c="HP">HP</button><button class="chip" data-c="DMG">Damaged</button></div>
+  <div class="row srch"><input class="q" id="q" type="search" placeholder="Search any card, e.g. Umbreon VMAX" autocomplete="off" autofocus></div>
+  <div class="chips" id="chips"><span class="lab">Language</span><button class="chip on" data-l="">All</button><button class="chip" data-l="EN">English</button><button class="chip" data-l="JP">Japanese</button><button class="chip" data-l="CN">Chinese</button></div>
+  <div class="chips" id="cchips"><span class="lab">Condition</span><button class="chip on" data-c="">Any</button><button class="chip" data-c="NM">NM</button><button class="chip" data-c="LP">LP</button><button class="chip" data-c="MP">MP</button><button class="chip" data-c="HP">HP</button><button class="chip" data-c="DMG">Damaged</button></div>
   <div class="strip" id="strip"></div>
   <div id="detail"><div class="small" id="hint">Type a card name above. The best match opens right here with its photo, Singapore prices and the market price, and you can flip between other printings without leaving the page.</div></div>
-  <p class="small">Local prices come from listings on Janks Market SG and the Telegram and Carousell posts it follows. "Sold or claimed" means the post was marked sold or disappeared, so the asking price is shown, not a confirmed sale price. Market prices come from TCGplayer (USD, converted to SGD) with Cardmarket (EU) as a fallback, via TCGdex, and update through the day. Some cards, especially very new or Chinese ones, have no market price yet.</p>
+  <p class="small note">Local prices come from listings on Janks Market SG and the Telegram and Carousell posts it follows. "Sold or claimed" means the post was marked sold or disappeared, so the asking price is shown, not a confirmed sale price. Market prices come from TCGplayer (USD, converted to SGD) with Cardmarket (EU) as a fallback, via TCGdex, and update through the day. Some cards, especially very new or Chinese ones, have no market price yet.</p>
 </main>
 <script type="module">
 const SB = "https://zxbnbssnxctzyghhwjxx.supabase.co", KEY = "sb_publishable_Iq98SQkDodsOd6spUy9zxg_V4MLTLAC";
@@ -61,8 +73,7 @@ const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/su
 const sb = createClient(SB, KEY, { auth: { persistSession: false } });
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const money = n => n == null ? "-" : "S$" + (Math.round(+n * 100) / 100).toLocaleString("en-SG", { minimumFractionDigits: +n < 100 && +n % 1 ? 2 : 0, maximumFractionDigits: 2 });
-const slug = s => String(s).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const money = n => n == null ? "-" : "S$" + (Math.round(+n * 100) / 100).toLocaleString("en-SG", { minimumFractionDigits: Math.round(+n * 100) % 100 ? 2 : 0, maximumFractionDigits: 2 });
 let FX = { usd: 1.3, eur: 1.5 };
 try { const c = JSON.parse(localStorage.getItem("jm_fx_p2") || "null"); if (c && Date.now() - c.t < 864e5) FX = c.v; else { const r = await (await fetch("https://open.er-api.com/v6/latest/USD")).json(); if (r?.rates?.SGD) { FX = { usd: r.rates.SGD, eur: r.rates.SGD / (r.rates.EUR || 0.9) }; localStorage.setItem("jm_fx_p2", JSON.stringify({ t: Date.now(), v: FX })); } } } catch (_) {}
 const PREF = ["holofoil", "normal", "reverse-holofoil", "reverseHolofoil", "1st-edition-holofoil", "1stEditionHolofoil", "unlimited-holofoil", "unlimitedHolofoil", "1st-edition-normal", "1stEditionNormal"];
@@ -83,6 +94,7 @@ let seq = 0;
 async function search() {
   const my = ++seq, q = state.q;
   if (q.length < 2) { state.items = []; $("#strip").innerHTML = ""; $("#detail").innerHTML = `<div class="small" id="hint">Type a card name above. The best match opens right here with its photo, Singapore prices and the market price, and you can flip between other printings without leaving the page.</div>`; return; }
+  if (!state.items.length) $("#detail").innerHTML = `<div class="small" id="hint">Searching...</div>`;
   const [site, cat] = await Promise.all([
     sb.rpc("price_cards", { q, sort: "listed", lim: 24, off: 0, lang_f: state.lang || null }),
     sb.functions.invoke("cardsearch", { body: { q, lang: cmLang[state.lang] || "en" } }).then(x => x.data?.cards || []).catch(() => [])]);
@@ -92,7 +104,7 @@ async function search() {
   const others = cat.filter(c => !have.has(nkey(c.name) + "|" + String(c.num || "").replace(/^0+/, "") + "|" + lang3))
     .map(k => ({ card_key: nkey(k.name), card_name: k.name, set_name: null, num: String(k.num).replace(/^0+/, ""), lang: lang3, image_url: k.image, catId: k.id, catLang: cmLang[state.lang] || "en", unlisted: true, active_n: 0 }));
   state.items = [...list, ...others];
-  $("#strip").innerHTML = state.items.map((c, i) => `<button class="tile" data-i="${i}"><div class="im">${c.image_url ? `<img loading="lazy" src="${esc(c.image_url)}" alt="">` : "No photo"}</div><div class="nm">${esc(c.card_name)}</div><div class="small">${c.num ? "#" + esc(c.num) + " " : ""}<span class="tag">${esc(c.lang)}</span></div>${c.active_n ? `<div class="small"><b>${money(c.med)}</b></div>` : ""}</button>`).join("");
+  $("#strip").innerHTML = state.items.map((c, i) => `<button class="tile" data-i="${i}"><div class="im">${c.image_url ? `<img loading="lazy" src="${esc(c.image_url)}" alt="">` : "No photo"}</div><div class="nm">${esc(c.card_name)}</div><div class="small">${c.num ? "#" + esc(c.num) + " " : ""}<span class="tag">${esc(c.lang)}</span></div>${c.active_n ? `<div class="small pz"><b>${money(c.med)}</b></div>` : ""}</button>`).join("");
   if (!state.items.length) { $("#detail").innerHTML = `<div class="small" id="hint">No cards found for "${esc(q)}". Try another spelling, or pick a different language.</div>`; return; }
   show(state.items[0], 0);
 }
@@ -102,7 +114,7 @@ $("#chips").addEventListener("click", e => { const b = e.target.closest("[data-l
 $("#strip").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) show(state.items[+b.dataset.i], +b.dataset.i); });
 async function show(c, idx) {
   document.querySelectorAll("#strip .tile").forEach((t, k) => t.classList.toggle("on", k === idx));
-  const my = ++seq; let r = ref(c.tcg), extra = null; $("#detail").innerHTML = `<div class="dw"><div class="big">${c.image_url ? `<img src="${esc(c.image_url)}" alt="">` : ""}</div><div class="small">Loading...</div></div>`;
+  const my = ++seq; let r = ref(c.tcg), extra = null; $("#detail").innerHTML = `<div class="dw"><div class="big${c.image_url ? "" : " none"}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="">` : "No photo"}</div><div class="small">Loading...</div></div>`;
   const needLive = !r && (c.catId || c.ext_card_id);
   const [{ data: d }, live] = await Promise.all([c.unlisted ? Promise.resolve({ data: null }) : sb.rpc("price_detail", { p_key: c.card_key, p_num: c.num || "", p_lang: c.lang }),
     needLive ? sb.functions.invoke("cardsearch", { body: c.catId ? { price: c.catId, lang: c.catLang } : { ext: c.ext_card_id } }).then(x => x.data).catch(() => null) : Promise.resolve(null)]);
@@ -123,23 +135,24 @@ function paint() {
   const diff = r && a.median ? Math.round((a.median / r.sgd - 1) * 100) : null;
   const CN = { NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged" };
   const conds = d?.conds || [], sconds = d?.sold_conds || [];
-  const condTable = `<h3>Prices by condition</h3><div class="tw"><table class="ct"><tr><th>Condition</th><th>Singapore asking</th>${sconds.length ? "<th>Sold / claimed</th>" : ""}</tr>${["NM", "LP", "MP", "HP", "DMG"].map(k => { const g = conds.find(x => x.c === k), sc = sconds.find(x => x.c === k);
+  const condTable = !conds.some(x => CN[x.c]) && !sconds.some(x => CN[x.c]) ? `<h3>Prices by condition</h3><div class="small">None of these listings state a condition yet.</div>` : `<h3>Prices by condition</h3><div class="tw"><table class="ct"><tr><th>Condition</th><th>Singapore asking</th>${sconds.length ? "<th>Sold / claimed</th>" : ""}</tr>${["NM", "LP", "MP", "HP", "DMG"].map(k => { const g = conds.find(x => x.c === k), sc = sconds.find(x => x.c === k);
     return `<tr${F === k ? ' style="background:var(--line)"' : ""}><td><b>${k}</b><div class="small">${CN[k]}</div></td><td>${g ? `<b>${money(g.median)}</b><div class="small">${g.n} listed${g.n > 1 ? " · from " + money(g.min) : ""}</div>` : `<span class="small">no listings</span>`}</td>${sconds.length ? `<td>${sc ? `<b>${money(sc.median)}</b><div class="small">${sc.n} sold</div>` : `<span class="small">-</span>`}</td>` : ""}</tr>`; }).join("")}</table></div><div class="small">From Singapore listings and the sold or claimed history we keep. A condition shows "no listings" until someone lists it, and the sold column appears once sales are recorded.</div>`;
+  const cv = x => [x.condition && x.condition !== "UNK" ? x.condition : "", x.variant && x.variant !== "Normal" ? x.variant : ""].filter(Boolean).map(esc).join(" · ") || "-";
   const btn = (href, txt, cls = "") => `<a class="btn sm ${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${txt}</a>`;
-  $("#detail").innerHTML = `<div class="dw"><div><div class="big">${c.image_url ? `<img src="${esc(c.image_url)}" alt="${esc(c.card_name)}">` : ""}</div></div><div>
+  $("#detail").innerHTML = `<div class="dw"><div><div class="big${c.image_url ? "" : " none"}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="${esc(c.card_name)}">` : "No photo"}</div></div><div>
     <h2 class="ttl">${esc(c.card_name)}</h2>
     <div class="meta">${[c.set_name, c.num && "#" + c.num, extra?.rarity].filter(Boolean).map(x => `<span class="pill">${esc(x)}</span>`).join("")}<span class="pill acc">${esc(c.lang)}</span></div>
     <div class="pc hero2"><div class="lbl">Recently sold or claimed in Singapore${fl}</div>${s.n ? `<div class="val">${money(s.median)}</div><div class="sub">typical of ${s.n} sale${s.n == 1 ? "" : "s"}${s.max > s.min ? " · " + money(s.min) + " to " + money(s.max) : ""} · last ${new Date(s.last).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}</div>` : `<div class="val dim">No sales yet</div><div class="sub">Nothing sold or claimed${F ? " in " + F : ""} since we started keeping history in December 2026. The asking price below is the best guide for now.</div>`}</div>
     <div class="pcgrid">
-      <div class="pc sm"><div class="lbl">Singapore sellers ask${fl}</div>${a.n ? `<div class="val">${money(a.median)}</div><div class="sub">typical · ${money(a.min)} to ${money(a.max)} · ${a.n} listing${a.n == 1 ? "" : "s"}</div>${bar}` : `<div class="val dim">Not listed</div><div class="sub">No Singapore sellers have this yet</div>`}</div>
+      <div class="pc sm"><div class="lbl">Singapore sellers ask${fl}</div>${a.n ? `<div class="val">${money(a.median)}</div><div class="sub">typical${a.max > a.min ? " · " + money(a.min) + " to " + money(a.max) : ""} · ${a.n} listing${a.n == 1 ? "" : "s"}</div>${bar}` : `<div class="val dim">Not listed</div><div class="sub">No Singapore sellers have this yet</div>`}</div>
       <div class="pc sm"><div class="lbl">${r ? esc(r.src) + " market" : "Market price"}</div>${r ? `<div class="val">${money(r.sgd)}</div><div class="sub">${r.rows.length ? "US$" + (+r.rows[0].usd).toFixed(2) + " · " + esc(r.rows[0].k) : "converted from EUR"}${diff != null ? ` · <span class="${diff > 5 ? "up" : diff < -5 ? "down" : ""}">Singapore ${Math.abs(diff)}% ${diff >= 0 ? "above" : "below"}</span>` : ""}</div>
         ${r.rows.length > 1 ? `<div class="vrow">${r.rows.map(x => `<span class="pill">${esc(x.k)} <b>${money(x.usd * FX.usd)}</b></span>`).join("")}</div>` : ""}` : `<div class="val dim">No price</div><div class="sub">${c.lang !== "EN" && !extra ? "No market price found for this card yet." : "Not published yet, common for brand-new sets."}</div>`}</div>
     </div>
     ${condTable}
     <h3>Sold or claimed recently${fl} ${s.n ? `<span class="small">${s.n} so far</span>` : ""}</h3>
-    ${rec.length ? `<div class="tw"><table><tr><th>When</th><th>Asked</th><th>Condition</th><th>Where</th></tr>${rec.map(x => `<tr><td>${new Date(x.at).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}</td><td><b>${money(x.price)}</b></td><td>${esc(x.condition === "UNK" ? "-" : x.condition)}${x.variant && x.variant !== "Normal" ? " · " + esc(x.variant) : ""}</td><td>${esc(x.where)}</td></tr>`).join("")}</table></div>` : `<div class="small">None recorded${F ? " for " + F : ""} yet. We started keeping this history in December 2026, so it fills up as cards sell.</div>`}
-    ${ls.length ? `<h3>Cheapest for sale now${fl}</h3><div class="tw"><table>${ls.map(x => `<tr><td><b>${money(x.price)}</b></td><td>${esc(x.condition === "UNK" ? "-" : x.condition)}${x.variant && x.variant !== "Normal" ? " · " + esc(x.variant) : ""}</td><td class="small">${esc(x.where)}</td></tr>`).join("")}</table></div>` : ""}
-    <div class="acts">${c.unlisted ? "" : `<a class="btn sm pri" href="/card/${slug(c.card_name)}/">View listings &amp; contact sellers</a>`}${r?.url || c.tcg?.url ? btn(r?.url || c.tcg.url, "TCGplayer ↗") : ""}${btn("https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent(c.card_name + " " + (c.num || "") + " pokemon") + "&LH_Sold=1&LH_Complete=1", "eBay sold ↗", "ghost")}</div></div></div>`;
+    ${rec.length ? `<div class="tw"><table><tr><th>When</th><th>Asked</th><th>Condition</th><th>Where</th></tr>${rec.map(x => `<tr><td>${new Date(x.at).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}</td><td><b>${money(x.price)}</b></td><td>${cv(x)}</td><td class="wh">${esc(x.where)}</td></tr>`).join("")}</table></div>` : `<div class="small">None recorded${F ? " for " + F : ""} yet. We started keeping this history in December 2026, so it fills up as cards sell.</div>`}
+    ${ls.length ? `<h3>Cheapest for sale now${fl}</h3><div class="tw"><table>${ls.map(x => `<tr><td><b>${money(x.price)}</b></td><td>${cv(x)}</td><td class="wh small">${esc(x.where)}</td></tr>`).join("")}</table></div>` : ""}
+    <div class="acts">${c.unlisted ? "" : `<a class="btn sm pri" href="/?q=${encodeURIComponent(c.card_name)}">View listings &amp; contact sellers</a>`}${r?.url || c.tcg?.url ? btn(r?.url || c.tcg.url, "TCGplayer ↗") : ""}${btn("https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent(c.card_name + " " + (c.num || "") + " pokemon") + "&LH_Sold=1&LH_Complete=1", "eBay sold ↗", "ghost")}</div></div></div>`;
 }
 const q0 = new URLSearchParams(location.search).get("q"); if (q0) { $("#q").value = q0; state.q = q0.trim(); search(); }
 </script>
