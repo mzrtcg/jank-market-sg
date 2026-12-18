@@ -4,7 +4,7 @@
 create table if not exists private.thumb_fail (name text primary key, at timestamptz not null default now(), err text);
 
 -- what the function should do next: originals with no small copy yet (newest first), and small copies whose original is gone
-create or replace function public.thumb_todo(n int default 3) returns table (name text, kind text)
+create or replace function public.thumb_todo(n int default 2) returns table (name text, kind text)
 language sql stable security definer set search_path = '' as $$
   (select o.name, 'make'::text from storage.objects o
     where o.bucket_id = 'photos' and o.name not like 'thumbs/%' and lower(o.name) ~ '\.(jpe?g|png)$'

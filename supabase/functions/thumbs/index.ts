@@ -8,7 +8,7 @@ import { Image } from "https://deno.land/x/imagescript@1.3.0/mod.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
-const W = 480, Q = 60, N = 3;
+const W = 480, Q = 60, N = 2;
 
 // EXIF orientation of a JPEG (1 = as stored), so a phone photo taken sideways stays upright
 function orientation(b: Uint8Array): number {
