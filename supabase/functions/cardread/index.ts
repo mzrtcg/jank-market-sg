@@ -5,9 +5,10 @@
 //      preview (title, price, description, its photos), photos copied to our storage, card read from the main photo + title
 //    or { publish: { carousell: "...", row: {...} } }               - list it under the "Carousell listings" account, tagged Carousell,
 //      with the Carousell seller's username in the notes (re-read from the page, never taken from the browser)
-// The reading code below is copied from tgsync/index.ts - keep the two in step.
+// The card lookup is shared with the other importers: ../_shared/cardmatch.ts.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { matchCard, matchByCaption } from "../_shared/cardmatch.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -48,86 +49,7 @@ async function readCard(bytes: ArrayBuffer, mime: string, caption: string, maxCa
   const out: Record<string, unknown> = { ...use.input };
   out.tokens = (j.usage?.input_tokens || 0) + (j.usage?.output_tokens || 0);
   await matchCard(out);
-  return out;
-}
-// confirm an AI reading against the card databases (English cards): name + number -> exact set.
-// pokemontcg.io first; TCGdex when it's down or has nothing.
-async function matchCard(out: Record<string, unknown>) {
-  delete out.match; delete out.candidates;
-  const name = String(out.card_name || "").replace(/["*\\]/g, "").trim(), raw = String(out.number || "").split("/")[0].trim(), num = raw.replace(/^0+(?=\d)/, "");
-  if (!name || !num) return out;
-  if ((out.lang || "EN") === "JP") return jpMatch(out, name, num);
-  if ((out.lang || "EN") === "CN") return cnMatch(out, name, num);
-  if ((out.lang || "EN") !== "EN") return out;
-  const hints = [out.set_hint, out.set_code].map(x => String(x || "").toLowerCase()).filter(Boolean), hit = (xs: string[]) => xs.some(x => x && hints.includes(x.toLowerCase()));
-  try {
-    const q = encodeURIComponent(`name:"${name}" number:${num}`);
-    const r = await fetch(`https://api.pokemontcg.io/v2/cards?q=${q}&pageSize=10&select=id,name,number,set,images,supertype,regulationMark`, { signal: AbortSignal.timeout(8000) });
-    if (r.ok) {
-      const hits = (await r.json())?.data || [];
-      const best = hits.find((c: { set: { name: string; ptcgoCode?: string; id: string } }) => hit([c.set.name, c.set.ptcgoCode || "", c.set.id])) || (hits.length === 1 ? hits[0] : null);
-      if (best) { out.match = { id: best.id, name: best.name, number: best.number, set_name: best.set.name, set_code: best.set.ptcgoCode || "", image: best.images?.small || "", supertype: best.supertype, regulationMark: best.regulationMark || null }; return out; }
-      if (hits.length) { out.candidates = hits.slice(0, 5).map((c: { id: string; set: { name: string; ptcgoCode?: string } }) => ({ id: c.id, set_name: c.set.name, set_code: c.set.ptcgoCode || "" })); return out; }
-    }
-  } catch { /* down - try TCGdex */ }
-  try {
-    const ids = new Set<string>();
-    for (const n of new Set([num, raw])) {
-      const r = await fetch(`https://api.tcgdex.net/v2/en/cards?name=eq:${encodeURIComponent(name)}&localId=${encodeURIComponent(n)}`, { signal: AbortSignal.timeout(8000) });   // localId "eq:" misses plain numbers, so filter here
-      if (r.ok) for (const c of await r.json()) if (String(c.localId).replace(/^0+(?=\d)/, "").toLowerCase() === num.toLowerCase()) ids.add(c.id);
-    }
-    const full = await Promise.all([...ids].slice(0, 6).map(async id => (await fetch(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(8000) })).json()));
-    const best = full.find(c => hit([c.set?.name, c.set?.id])) || (full.length === 1 ? full[0] : null);
-    const SUP: Record<string, string> = { Pokemon: "Pokémon", Trainer: "Trainer", Energy: "Energy" };
-    if (best) out.match = { id: best.id, name: best.name, number: String(best.localId).replace(/^0+(?=\d)/, ""), set_name: best.set?.name || "", set_code: "", image: best.image ? `${best.image}/low.webp` : "", supertype: SUP[best.category] || best.category || null, regulationMark: best.regulationMark || null, via: "tcgdex" };
-    else if (full.length) out.candidates = full.map(c => ({ id: c.id, set_name: c.set?.name || "", set_code: "" }));
-  } catch { /* keep the AI reading */ }
-  return out;
-}
-// Japanese cards: set code + number -> the card in Limitless' Japanese list (via our cached cardsrc proxy)
-const firstWord = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().split(/\s+/)[0] || "";
-async function jpMatch(out: Record<string, unknown>, name: string, num: string) {
-  const code = String(out.set_code || "").trim(); if (!code) return out;
-  try {
-    const src = `${URL_}/functions/v1/cardsrc`, get = async (q: string) => (await fetch(`${src}?${q}`, { signal: AbortSignal.timeout(20000) })).json();
-    const idx = await get("jpindex=1"), k = (x: string) => x.toLowerCase().replace(/-/g, ""), set = Array.isArray(idx) ? idx.find((x: { code: string }) => k(x.code) === k(code)) : null;   // promos print SM-P, Limitless files SMP
-    if (!set) return out;
-    const list = await get(`jpset=${encodeURIComponent(set.code)}`);
-    const c = Array.isArray(list) ? list.find((x: { num: string }) => String(x.num).replace(/^0+(?=\d)/, "").toLowerCase() === num.toLowerCase()) : null;
-    if (!c) return out;
-    const n = String(c.num).replace(/^0+(?=\d)/, ""), m = { id: `jp/${set.code}-${n}`, name: c.name, number: n, set_name: set.name, set_code: set.code, lang: "JP",
-      image: `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${set.code}/${set.code}_${n}_R_JP_SM.png`, supertype: null, regulationMark: null, via: "limitless" };
-    // Limitless lists Japanese names (コダック): the printed set code + number already pins the card, so keep the AI's English name
-    if (/[^\x00-\x7F]/.test(c.name)) out.match = { ...m, name, jp_name: c.name };
-    else if (firstWord(c.name) === firstWord(name)) out.match = m;
-    else out.candidates = [{ id: m.id, set_name: `${set.name}: ${c.name}`, set_code: set.code }];   // number fits but the name doesn't - let a human look
-  } catch { /* keep the AI reading */ }
-  return out;
-}
-// Simplified Chinese cards: set code + number -> tcgcollector's mainland list (English names), via cardsrc.
-// The AI often misreads Chinese set codes (SV8 for CSV9.5C), so when the code doesn't fit, look for name + number in the newest sets.
-async function cnMatch(out: Record<string, unknown>, name: string, num: string) {
-  const code = String(out.set_code || "").trim();
-  try {
-    const src = `${URL_}/functions/v1/cardsrc`, get = async (q: string) => (await fetch(`${src}?${q}`, { signal: AbortSignal.timeout(25000) })).json();
-    const idx = await get("cnindex=1"); if (!Array.isArray(idx)) return out;
-    type S = { code: string; name: string; tid: string; slug: string };
-    const cards = async (set: S) => { const l = await get(`cnset=${encodeURIComponent(set.tid)}&slug=${encodeURIComponent(set.slug)}`).catch(() => []); return Array.isArray(l) ? l : []; };
-    const sameNum = (x: { num: string }) => String(x.num).replace(/^0+(?=\d)/, "").toLowerCase() === num.toLowerCase();
-    const found = (set: S, c: { name: string; img?: string }) => ({ id: `cn/${set.code}-${num}`.slice(0, 40), name: c.name, number: num, set_name: set.name, set_code: set.code, lang: "CN", image: c.img || "", supertype: null, regulationMark: null, via: "tcgcollector" });
-    // 1. the printed code (CSV8C, or misread as SV8 / sv9.5C)
-    if (code) {
-      const bare = code.toUpperCase().replace(/^C(?=SV|SM|S\d)/, "").replace(/C$/, ""), tries = [code.toUpperCase(), `C${bare}C`, `${bare}C`, `C${bare}`];
-      const set = tries.map(t => (idx as S[]).find(x => x.code && x.code.toUpperCase() === t)).find(Boolean);
-      if (set) { const c = (await cards(set)).find(x => sameNum(x) && firstWord(x.name) === firstWord(name)); if (c) { out.match = found(set, c); return out; } }
-    }
-    // 2. name + number in the 30 newest mainland sets
-    const hits: { set: S; c: { name: string; img?: string } }[] = [], recent = (idx as S[]).filter(x => x.code).slice(0, 30);
-    for (let i = 0; i < recent.length; i += 6) await Promise.all(recent.slice(i, i + 6).map(async set => {
-      const c = (await cards(set)).find(x => sameNum(x) && firstWord(x.name) === firstWord(name)); if (c) hits.push({ set, c }); }));
-    if (hits.length === 1) out.match = { ...found(hits[0].set, hits[0].c), note: `set code read as ${code || "?"}, found by name + number` };
-    else if (hits.length) out.candidates = hits.map(h => ({ id: `cn/${h.set.code}-${num}`, set_name: `${h.set.name}: ${h.c.name}`, set_code: h.set.code }));
-  } catch { /* keep the AI reading */ }
+  if (!out.match) await matchByCaption(out, caption.slice(0, maxCaption));
   return out;
 }
 

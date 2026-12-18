@@ -5,6 +5,7 @@
 // Auth: x-run-token or x-hook-secret. Calls: {check:[{c,m}]} -> ids not seen yet; {post:{...}} -> read + list; {done:{...}} -> log one line.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { findCard } from "../_shared/cardmatch.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -58,20 +59,8 @@ async function gate(images: string[], caption: string): Promise<{ ok: boolean; t
     return { ok: use?.input?.for_sale !== false, tok: (j.usage?.input_tokens || 0) + (j.usage?.output_tokens || 0) };   // if the check itself fails, do the full read
   } catch { return { ok: true, tok: 0 }; }
 }
-// confirm a card in the English database: name + number -> exact set; name + set hint when no number is readable
-async function match(c: Record<string, any>) {
-  if ((c.lang || "EN") !== "EN") return null;
-  const name = String(c.card_name || "").replace(/["*\\]/g, "").trim(), num = String(c.number || "").split("/")[0].trim().replace(/^0+(?=\d)/, ""), hint = setHint(c.set_hint).toLowerCase();
-  if (!name) return null;
-  try {
-    const q = encodeURIComponent(num ? `name:"${name}" number:${num}` : `name:"${name}"`);
-    const r = await fetch(`https://api.pokemontcg.io/v2/cards?q=${q}&pageSize=20&select=id,name,number,set,images,supertype,regulationMark`, { signal: AbortSignal.timeout(8000) });
-    if (!r.ok) return null;
-    const hits = (await r.json())?.data || [];
-    const hit = hint ? hits.find((x: any) => [x.set.name, x.set.ptcgoCode, x.set.id].some((s: string) => s && s.toLowerCase() === hint)) : null;
-    return hit || (num && hits.length === 1 ? hits[0] : null);
-  } catch { return null; }
-}
+// confirm a card in the English database (shared lookup): name + number -> exact set; name + set hint when no number is readable
+const match = (c: Record<string, any>) => findCard({ ...c, set_hint: setHint(c.set_hint) }).catch(() => null);
 async function posterAccount(user: string): Promise<string> {
   const key = `tgposter_${user.toLowerCase()}`;
   const { data } = await admin.from("import_settings").select("value").eq("key", key).maybeSingle();
@@ -168,12 +157,12 @@ async function handlePost(p: Record<string, any>) {
     const { data: dup } = await admin.from("listings").select("id").eq("seller_id", seller).eq("source", "tgphoto").eq("status", "active").ilike("card_name", clean(c.card_name, 120)).eq("price", +c.price).limit(1);
     if (dup?.length) continue;
     const own = photos[idx(c) >= 0 ? idx(c) : 0] || photos.find(Boolean)!, m = await match(c), reg = String(m?.regulationMark || "").slice(0, 1), cond = ["NM", "LP", "MP", "HP", "DMG"].includes(String(c.condition)) ? c.condition : "UNK";
-    const code = String(m?.set?.ptcgoCode || "");
+    const code = String(m?.set_code || "");
     seen.set(k, rows.length);
-    rows.push({ seller_id: seller, card_name: clean(m?.name || c.card_name, 120), set_name: clean(m?.set?.name || setHint(c.set_hint), 80) || null, set_code: /^[A-Za-z0-9.-]{1,12}$/.test(code) ? code : null,
+    rows.push({ seller_id: seller, card_name: clean(m?.name || c.card_name, 120), set_name: clean(m?.set_name || setHint(c.set_hint), 80) || null, set_code: /^[A-Za-z0-9.-]{1,12}$/.test(code) ? code : null,
       card_number: clean(m?.number || c.number, 16) || null, ext_card_id: m ? clean(m.id, 40) : null, lang: ["EN", "JP", "CN", "KR", "OTHER"].includes(String(c.lang)) ? c.lang : "EN",
       condition: cond, variant: clean(c.variant || "Normal", 30) || "Normal", price: +c.price, qty: 1, supertype: ["Pokémon", "Trainer", "Energy"].includes(String(m?.supertype)) ? m.supertype : null,
-      regulation_mark: /^[A-Z]$/.test(reg) ? reg : null, playable: STANDARD.includes(reg), image_url: m?.images?.small || own, photos: [own],
+      regulation_mark: /^[A-Z]$/.test(reg) ? reg : null, playable: STANDARD.includes(reg), image_url: m?.image || own, photos: [own],
       notes: `${cond === "UNK" ? "Condition not stated by the seller · " : ""}From a Telegram group post, price as written ${c.price_from === "caption" ? "in the post" : "on the photo"} · message @${user} to buy`.slice(0, 300),
       ...(c.slab === "unsure" ? { review_state: "held", mod_hold: true, review_reason: "Might be a graded slab - check the photo" } : !m && !(setHint(c.set_hint) && clean(c.number, 16)) && +c.confidence < 0.9 ? { review_state: "held", mod_hold: true, review_reason: "No set or card number - check the photo" } : { review_state: "ok", review_reason: null, mod_hold: false }), source: "tgphoto", source_url: null, source_name: `@${user}`, expires_at: new Date(Date.now() + DAYS * 864e5).toISOString() });
   }
