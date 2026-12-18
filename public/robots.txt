@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
+Disallow: /control/
 Sitemap: https://janksmarket.sg/sitemap.xml

@@ -16,6 +16,16 @@ TOKEN = os.environ["INGEST_TOKEN"]
 for _k in ("TG_API_ID", "TG_API_HASH", "TG_SESSION", "TG_GROUPS"):
     if not os.environ.get(_k, "").strip(): sys.exit(f"{_k} is not set")
 if not os.environ["TG_API_ID"].strip().isdigit(): sys.exit("TG_API_ID must be the number from my.telegram.org (digits only) - check the secrets weren't entered in the wrong boxes")
+def switched_off():
+    """The control room can switch this agent off. If the check itself fails, carry on as before."""
+    try:
+        req = urllib.request.Request(f"{SB}/functions/v1/agenthub", data=json.dumps({"flag": "tg_reader"}).encode(), method="POST",
+                                     headers={"content-type": "application/json", "x-run-token": TOKEN})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.loads(r.read()).get("enabled") is False
+    except Exception:
+        return False
+if switched_off(): sys.exit("Telegram reader is switched off in the control room - nothing read")
 GROUPS = [int(x) for x in os.environ["TG_GROUPS"].replace("\n", ",").split(",") if x.strip()]
 LOOKBACK = timedelta(hours=int(os.environ.get("LOOKBACK_HOURS", "24")))   # only posts this recent are looked at
 DEAD_AFTER = timedelta(days=14)                                         # a group with nothing newer than this is skipped
