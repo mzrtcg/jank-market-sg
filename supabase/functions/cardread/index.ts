@@ -5,7 +5,7 @@
 //      preview (title, price, description, its photos), photos copied to our storage, card read from the main photo + title
 //    or { publish: { carousell: "...", row: {...} } }               - list it under the "Carousell listings" account, tagged Carousell,
 //      with the Carousell seller's username in the notes (re-read from the page, never taken from the browser)
-// The reading code below is copied from tgsync/index.ts - keep the two in step.
+// The card lookup is shared with the other importers: ../_shared/cardmatch.ts.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { matchCard, matchByCaption } from "../_shared/cardmatch.ts";
