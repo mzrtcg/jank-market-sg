@@ -108,19 +108,28 @@ async function publishCarousell(url: string, raw: Record<string, unknown>, uid: 
   if (error) throw new Error(error.message);
   return { id: data.id, seller };
 }
+// Carousell sometimes serves photos as application/octet-stream, which storage refuses: go by the file's first bytes instead
+function imageType(buf: ArrayBuffer) {
+  const u = new Uint8Array(buf.slice(0, 12));
+  if (u[0] === 0xff && u[1] === 0xd8) return "image/jpeg";
+  if (u[0] === 0x89 && u[1] === 0x50 && u[2] === 0x4e && u[3] === 0x47) return "image/png";
+  if (String.fromCharCode(...u.subarray(0, 4)) === "RIFF" && String.fromCharCode(...u.subarray(8, 12)) === "WEBP") return "image/webp";
+  return "";
+}
 async function fromCarousell(url: string, uid: string) {
   const { html, title, desc, og, seller } = await peek(url);
   const price = (desc.match(/^S\$\s*([\d,]+(?:\.\d{1,2})?)/) || [])[1];
   // the listing's own photos: the preview image plus its full-size siblings (same upload), main photo first
-  const prefix = og.replace(/_[0-9a-f]{6,}$/i, "_"), esc = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const full = [...new Set([...html.matchAll(new RegExp(`${esc}[0-9a-f]{6,}_progressive`, "gi"))].map(m => m[0]))];
-  const main = full.find(u => u.startsWith(og)) || og, srcs = [main, ...full.filter(u => u !== main)].slice(0, 4);
+  // (og:image can end in .jpg: drop it so the siblings still match)
+  const base = og.replace(/\.jpe?g$/i, ""), prefix = base.replace(/_[0-9a-f]{6,}$/i, "_"), esc = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const full = [...new Set([...html.matchAll(new RegExp(`${esc}[0-9a-f]{6,}_progressive(?:\\.jpe?g)?`, "gi"))].map(m => m[0]))];
+  const main = full.find(u => u.startsWith(base)) || og, srcs = [main, ...full.filter(u => u !== main)].slice(0, 4);
   const id = (url.match(/-(\d{6,})\/?$/) || [])[1] || String(Date.now());
   const photos: string[] = []; let first: { bytes: ArrayBuffer; mime: string } | null = null;
   for (const [i, src] of srcs.entries()) {
     try {
       const img = await fetch(src, { signal: AbortSignal.timeout(15000) }); if (!img.ok) continue;
-      const bytes = await img.arrayBuffer(), mime = img.headers.get("content-type") || "image/jpeg"; if (bytes.byteLength > 8e6) continue;
+      const bytes = await img.arrayBuffer(), mime = imageType(bytes); if (!mime || bytes.byteLength > 8e6) continue;
       if (!first) first = { bytes, mime };
       const path = `carousell/${uid}/${id}-${i}.jpg`;
       const { error } = await admin.storage.from("photos").upload(path, bytes, { contentType: mime, upsert: true });
