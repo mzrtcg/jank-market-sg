@@ -11,9 +11,7 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Frame-Options = "DENY"
 
-# The real site is janksmarket.sg (GitHub Pages). Send anyone, and search engines, there.
-[[redirects]]
-  from = "/*"
-  to = "https://janksmarket.sg/:splat"
-  status = 301
-  force = true
+# The real site is janksmarket.sg (GitHub Pages). The Netlify production site sends anyone, and search engines, there.
+# Deploy previews keep their own pages so a change can be checked before it goes live (Netlify marks previews noindex).
+[context.production]
+  command = "node scripts/section-pages.mjs && printf '/* https://janksmarket.sg/:splat 301!\\n' > public/_redirects"

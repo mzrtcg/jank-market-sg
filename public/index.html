@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- connect early to the database and photo host and the script CDN, and fetch the database script while the page loads (faster first screen on phones) -->
+<link rel="preconnect" href="https://zxbnbssnxctzyghhwjxx.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm" crossorigin>
 <script>(function(){var F=window.__FONTS={nunito:["Nunito","Nunito:wght@400..800"],outfit:["Outfit","Outfit:wght@400..800"],fredoka:["Fredoka","Fredoka:wght@400..700"],jakarta:["Plus Jakarta Sans","Plus+Jakarta+Sans:wght@400..800"],grotesk:["Space Grotesk","Space+Grotesk:wght@400..700"],system:["",""]};
 window.__setFont=function(k){var f=F[k]||F.nunito,l=document.getElementById("fontLink");if(f[1]){if(!l){l=document.createElement("link");l.rel="stylesheet";l.id="fontLink";document.head.appendChild(l)}l.href="https://fonts.googleapis.com/css2?family="+f[1]+"&display=swap"}else if(l)l.remove();document.documentElement.style.setProperty("--font",f[0]?'"'+f[0]+'",':" ")};
 var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunito")})()</script>
@@ -2152,7 +2155,8 @@ async function boot() {
   if (contactCfg()) { $("#footDon").insertAdjacentHTML("beforebegin", `<a href="#" id="footCon">Contact us</a>`); $("#footCon").onclick = e => { e.preventDefault(); viewContact(); }; }
   if (donateCfg()) { $("#footDon").innerHTML = `<a href="#" id="footDonA">Support the site ♥</a>`; $("#footDonA").onclick = e => { e.preventDefault(); viewDonate(); }; }
   S.be.onAuth(async u => { S.user = u; S.profile = u ? await S.be.getProfile(u.id).catch(() => null) : null; await loadTgUser(); S.isAdmin = u ? await S.be.isAdmin().catch(() => false) : false; S.sanction = undefined; renderWho(); route(); });
-  S.settings = await S.be.settings().catch(() => ({}));
+  S.settings = {};   // site settings only drive the guest box on the login page: fetch them without holding the first page back
+  S.be.settings().catch(() => ({})).then(v => { S.settings = { ...v, ...S.settings }; renderGuestBox(); });
   S.user = await S.be.session();
   S.profile = S.user ? await S.be.getProfile(S.user.id).catch(() => null) : null;
   await loadTgUser();
@@ -3020,6 +3024,8 @@ const SOURCES = { telegram: { label: "Telegram", icon: "✈" }, sheet: { label: 
 const isExt = l => !!l && !!l.source && l.source !== "site" && !!l.source_url;
 const srcLabel = l => SOURCES[l.source]?.label || (l.source ? l.source[0].toUpperCase() + l.source.slice(1) : "");
 const claimBtn = (l, cls = "btn sm pri", short = false) => `<a class="${cls} claimb" href="${esc(l.source_url)}" target="_blank" rel="noopener" title="This listing lives on ${esc(srcLabel(l))}${l.source_name ? ` (${esc(l.source_name)})` : ""} - claim or message the seller there">${short ? "Claim" : `Claim on ${esc(srcLabel(l))}`} ↗</a>`;   // listings drawn on screen, for the gallery
+// grid cards show the small copy of a stored photo (photos/thumbs/..., made by the "thumbs" function); the original if the copy is not there yet
+const thumbOf = u => typeof u === "string" && /\/storage\/v1\/object\/public\/photos\/(?!thumbs\/)/.test(u) ? u.replace("/object/public/photos/", "/object/public/photos/thumbs/") : u;
 const photosOf = l => [...new Set([...(l.photos || []), l.image_url].filter(Boolean))];
 function galBadge(l) {
   LSEEN.set(String(l.id), l); const n = photosOf(l).length, src = isExt(l) || ["sheet", "tgphoto"].includes(l.source) ? `<span class="srcb s-${esc(l.source)}" title="Listed on ${esc(srcLabel(l))}${l.source_name ? ` by ${esc(l.source_name)}` : ""}">${SOURCES[l.source]?.icon || "↗"} ${esc(srcLabel(l))}</span>${l.claim_state === "pending" ? `<span class="srcb s-claim" title="Someone commented Claim on ${esc(srcLabel(l))} - the seller hasn't confirmed yet">⏳ Claim pending</span>` : ""}` : "";
@@ -3321,7 +3327,7 @@ const ago = t => { const m = (Date.now() - new Date(t)) / 6e4; return !t ? "" : 
 function cardVariant(l, showSeller, style) {
   const p = l.profiles || {}, mkt = null, off = 0;   // market prices hidden: no reliable SG price source
   const own = l.seller_id === S.user?.id, id = esc(l.id), set = esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "));
-  const img = l.image_url ? `<img loading="lazy" decoding="async" src="${esc(l.image_url)}" alt="${esc(l.card_name)}">` : `<span class="noimg">${esc(l.card_name)}</span>`;
+  const img = l.image_url ? `<img loading="lazy" decoding="async" src="${esc(thumbOf(l.image_url))}"${thumbOf(l.image_url) !== l.image_url ? ` data-full="${esc(l.image_url)}" onerror="this.onerror=null;this.src=this.dataset.full"` : ""} alt="${esc(l.card_name)}">` : `<span class="noimg">${esc(l.card_name)}</span>`;
   const gal = galBadge(l);
   const pick = `<label class="lpick" title="Select"><input type="checkbox" data-pick="${id}" aria-label="Select ${esc(l.card_name)}"></label>`;
   const adm = S.isAdmin ? `<div class="admo"><button data-adm="hold" data-id="${id}" title="Pause listing (admin)" aria-label="Pause listing">⏸</button><button data-adm="remove" data-id="${id}" title="Delete listing (admin)" aria-label="Delete listing">✕</button></div>` : "";
@@ -3387,7 +3393,7 @@ function listingCardClassic(l, { showSeller = true } = {}) {
   const condCls = l.condition === "NM" ? "ok" : l.condition === "LP" || l.condition === "UNK" ? "" : "warn";
   const off = mkt ? Math.round((1 - l.price / mkt) * 100) : 0;
   return `<article class="lcard" data-lid="${esc(l.id)}" data-own="${l.seller_id === S.user?.id ? 1 : ""}">
-    <div class="img">${esc(l.card_name)}${l.image_url ? `<img loading="lazy" decoding="async" src="${esc(l.image_url)}" alt="${esc(l.card_name)}">` : ""}${galBadge(l)}
+    <div class="img">${esc(l.card_name)}${l.image_url ? `<img loading="lazy" decoding="async" src="${esc(thumbOf(l.image_url))}"${thumbOf(l.image_url) !== l.image_url ? ` data-full="${esc(l.image_url)}" onerror="this.onerror=null;this.src=this.dataset.full"` : ""} alt="${esc(l.card_name)}">` : ""}${galBadge(l)}
       <label class="lpick" title="Select"><input type="checkbox" data-pick="${esc(l.id)}" aria-label="Select ${esc(l.card_name)}"></label>
       <div class="ov"><div class="chips"><span class="chip">${esc(l.lang)}</span>${l.condition === "UNK" ? "" : `<span class="chip ${condCls}">${esc(condLbl(l.condition))}</span>`}${l.playable ? `<span class="chip std" title="Standard-legal">STD</span>` : ""}</div>${off >= 10 ? `<span class="deal" title="Below the reference market price">${off}% under</span>` : ""}</div>
       <span class="pp">${sgd(l.price)}</span>${isExt(l) ? `<a class="qa" href="${esc(l.source_url)}" target="_blank" rel="noopener" title="Claim on ${esc(srcLabel(l))}">↗</a>` : `<button class="qa" data-add="${esc(l.id)}" title="Add to basket" aria-label="Add ${esc(l.card_name)} to basket">+</button>`}
@@ -3561,6 +3567,7 @@ async function listingsView(el, st) {
       const rows = await S.be.search({ ...st, offset, limit: 48 });
       all = all.concat(rows); offset += rows.length;
       grid.innerHTML = all.length ? all.map(l => listingCard(l, { showSeller: !st.seller })).join("") : `<div class="empty">No listings match. ${st.seller ? "" : `Be the first — <a href="/sell/">list your cards</a>.`}</div>`;
+      if (all.length === rows.length) $$(".lcard img", grid).slice(0, 2).forEach(i => { i.loading = "eager"; i.fetchPriority = "high"; });   // first row on a phone: load now, not lazily
       wireCards(grid, all);
       more.style.display = rows.length === 48 ? "inline-flex" : "none";
     } catch (e) { fail(grid, e); }
