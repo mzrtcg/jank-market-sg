@@ -58,6 +58,7 @@ async function readCard(bytes: ArrayBuffer, mime: string, caption: string) {
   const out: Record<string, unknown> = { ...use.input };
   out.tokens = (j.usage?.input_tokens || 0) + (j.usage?.output_tokens || 0);
   await matchCard(out);
+  if (!out.match) await matchByCaption(out, caption);
   return out;
 }
 // confirm an AI reading against the card databases (English cards): name + number -> exact set.
@@ -92,6 +93,48 @@ async function matchCard(out: Record<string, unknown>) {
     if (best) out.match = { id: best.id, name: best.name, number: String(best.localId).replace(/^0+(?=\d)/, ""), set_name: best.set?.name || "", set_code: "", image: best.image ? `${best.image}/low.webp` : "", supertype: SUP[best.category] || best.category || null, regulationMark: best.regulationMark || null, via: "tcgdex" };
     else if (full.length) out.candidates = full.map(c => ({ id: c.id, set_name: c.set?.name || "", set_code: "" }));
   } catch { /* keep the AI reading */ }
+  return out;
+}
+// ---- the seller's caption often names the set even when the photo's number can't be read ----
+// "[21] Roserade TG\n(SWSH Lost Origin)", "[26] Hisuian Samurott V GG\n(SWSH Crown Zenith)", "Giratina V #185 Lost Origin".
+// "[21]" is the seller's post index and "#26" alone (no set) is usually their stock number, so neither is used as a card number.
+const SUBSET: Record<string, string> = { TG: "Trainer Gallery", GG: "Galarian Gallery" };
+function captionCard(caption: string) {
+  const lines = String(caption || "").split("\n").map(l => l.trim()).filter(Boolean);
+  const first = (lines[0] || "").replace(/^\[\d+\]\s*/, "").replace(/\s*-\s*free to claim!?\s*$/i, "");
+  const tagM = first.match(/\s(TG|GG|AA|FA)\s*$/i), tag = tagM ? tagM[1].toUpperCase() : "";
+  let set = ((caption || "").match(/\(([^)]{3,60})\)/) || [])[1] || "";
+  set = set.replace(/^(SWSH|SV|SM|XY|BW|S&V|Sword\s*(?:&|and)\s*Shield|Scarlet\s*(?:&|and)\s*Violet)\s*[:-]?\s*/i, "").trim();
+  const numM = first.match(/#\s*(\d{1,3})\b\s*([A-Za-z][A-Za-z &'-]{2,40})?\s*$/);
+  if (!set && numM?.[2]) set = numM[2].trim();
+  const num = numM && set ? numM[1] : "";
+  const name = (tagM ? first.slice(0, tagM.index) : first).replace(/\s*#.*$/, "").trim();
+  return { name, set, tag, num };
+}
+// name + the set the caption names -> one card. Used only after name + number found nothing.
+async function matchByCaption(out: Record<string, unknown>, caption: string) {
+  if (out.match || ((out.lang || "EN") !== "EN")) return out;
+  const c = captionCard(caption); if (!c.set) return out;
+  const setName = SUBSET[c.tag] ? `${c.set} ${SUBSET[c.tag]}` : c.set;
+  const names = [...new Set([c.name, String(out.card_name || "")].map(x => x.replace(/["*\\]/g, "").trim()).filter(x => x && x.length < 60))];
+  for (const name of names) {
+    try {
+      const q = encodeURIComponent(`name:"${name}" set.name:"${setName}"${c.num ? ` number:${c.num}` : ""}`);
+      const r = await fetch(`https://api.pokemontcg.io/v2/cards?q=${q}&pageSize=20&select=id,name,number,rarity,set,images,supertype,regulationMark`, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) continue;
+      let pool = ((await r.json())?.data || []).filter((x: any) => String(x.set?.name || "").toLowerCase() === setName.toLowerCase());
+      if (c.tag === "AA" || c.tag === "FA") pool = pool.filter((x: any) => /ultra|secret|special|illustration/i.test(x.rarity || ""));
+      const byNum = (x: any) => parseInt(String(x.number).replace(/\D/g, ""), 10) || 0;
+      // SWSH alternate arts are printed right after the matching full art, so "AA" takes the later of the two
+      const best = pool.length === 1 ? pool[0] : c.tag === "AA" && pool.length > 1 ? [...pool].sort((a: any, b: any) => byNum(b) - byNum(a))[0] : null;
+      if (best) {
+        out.match = { id: best.id, name: best.name, number: best.number, set_name: best.set.name, set_code: best.set.ptcgoCode || "", image: best.images?.small || "",
+          supertype: best.supertype, regulationMark: best.regulationMark || null, via: "caption set", from_caption: true, ...(pool.length > 1 ? { note: "alt art: took the later print" } : {}) };
+        delete out.candidates; return out;
+      }
+      if (pool.length) { out.candidates = pool.slice(0, 5).map((x: any) => ({ id: x.id, set_name: `${x.set.name} ${x.number}`, set_code: x.set.ptcgoCode || "" })); return out; }
+    } catch { /* keep the AI reading */ }
+  }
   return out;
 }
 // Japanese cards: set code + number -> the card in Limitless' Japanese list (via our cached cardsrc proxy)
@@ -250,6 +293,7 @@ function verdict(it: Item): { do: "list" | "skip" | "ask"; why: string } {
   if (!(it.images || []).some(u => /^https:\/\//.test(u))) return { do: "ask", why: "No photo of the actual card - never listed by itself" };
   if (it.claim_state) return { do: "ask", why: "Someone already commented Claim" };
   if (!(+(it.price || 0) > 0)) return { do: "ask", why: "No price in the post" };
+  if (ai.match?.from_caption) return { do: "list", why: "" };   // the seller's caption named the card and its set, and the card database has exactly that card
   if (!ai.match && conf >= AUTO_MIN && captionConfirms(it)) return { do: "list", why: "" };
   if (!ai.match) return { do: "ask", why: ai.candidates?.length ? (ai.candidates.length === 1 ? `The number fits ${ai.candidates[0].set_name}, but the name doesn't - check it` : `Could be ${ai.candidates.length} different cards - pick one`) : `Read as ${ai.card_name || "?"} ${ai.number || ""} but couldn't confirm it in the card database` };
   if (conf < AUTO_MIN) return { do: "ask", why: `Only ${Math.round(conf * 100)}% sure it's ${ai.match.name}` };
@@ -311,9 +355,9 @@ Deno.serve(async req => {
     return json({ ok: true });
   }
   // re-check AI readings that have no card match yet against the card databases (no AI cost)
-  const rematch = async () => { const { data: todo } = await admin.from("import_inbox").select("id, ai").eq("status", "new").not("ai", "is", null).limit(60);
+  const rematch = async () => { const { data: todo } = await admin.from("import_inbox").select("id, ai, text").eq("status", "new").not("ai", "is", null).limit(60);
     const list = (todo ?? []).filter(x => !x.ai?.error && x.ai?.is_card !== false && !x.ai?.match); let n = 0;
-    for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(async it => { const ai = await matchCard({ ...it.ai }); if (ai.match) { n++; await admin.from("import_inbox").update({ ai }).eq("id", it.id); } }));
+    for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(async it => { const ai = await matchCard({ ...it.ai }); if (!ai.match) await matchByCaption(ai, it.text || ""); if (ai.match) { n++; await admin.from("import_inbox").update({ ai }).eq("id", it.id); } }));
     return n; };
   if (reread) {   // read photos of inbox items that have no AI result yet
     const { data: todo } = await admin.from("import_inbox").select("id, text, images").eq("status", "new").or("ai.is.null,ai->>error.not.is.null,ai->>card_name.is.null").limit(25);
