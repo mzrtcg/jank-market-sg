@@ -86,9 +86,9 @@ Deno.serve(async (req) => {
     if (x.kind === "sealed" || !name) continue;
     if (x.kind === "sold") { soldRows.push(x); continue; }
     if (x.kind === "slab") { slabs++; continue; }
-    if (x.kind !== "single" || !(p > 0) || p > 300) { unsure++; continue; }
+    if (x.kind !== "single" || !(p > 0) || p > 2000) { unsure++; continue; }
     const row = { n: name, no: clean(x.no, 16), p, q: Math.max(1, Math.min(20, Math.round(+x.q || 1))), s: clean(x.s, 12), sn: clean(x.sn, 80), l: x.l, c: x.c, v: clean(x.v || "Normal", 30), r: clean(x.r, 10), note: lnote };
-    (row.s || row.no ? live : held).push(row);
+    (row.s || row.no ? (p > 300 ? held : live) : held).push(row);   // dear cards (over S$300) are always held for the admin to check, never dropped
   }
   const call = async (rowsIn: any[], hold: boolean) => {
     if (!rowsIn.length) return 0;
