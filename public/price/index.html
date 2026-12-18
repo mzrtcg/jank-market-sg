@@ -103,7 +103,7 @@ async function show(c, idx) {
   const needLive = !r && (c.catId || c.ext_card_id);
   const [{ data: d }, live] = await Promise.all([c.unlisted ? Promise.resolve({ data: null }) : sb.rpc("price_detail", { p_key: c.card_key, p_num: c.num || "", p_lang: c.lang }),
     needLive ? sb.functions.invoke("cardsearch", { body: c.catId ? { price: c.catId, lang: c.catLang } : { ext: c.ext_card_id } }).then(x => x.data).catch(() => null) : Promise.resolve(null)]);
-  if (live && !live.error) { extra = live; r = ref(live); c = { ...c, image_url: c.image_url || live.image, set_name: c.set_name || live.set, tcg: { ...(c.tcg || {}), url: live.url || c.tcg?.url } }; }
+  if (live && !live.error) { extra = live; r = ref(live); c = { ...c, image_url: live.image || c.image_url, set_name: c.set_name || live.set, tcg: { ...(c.tcg || {}), url: live.url || c.tcg?.url } }; }
   const a = d?.active || {}, s = d?.sold || {}, rec = d?.recent || [], ls = d?.listings || [];
   const bar = a.n > 1 && a.max > a.min ? (() => { const sp = a.max - a.min, pos = v => ((v - a.min) / sp * 100).toFixed(1); return `<div class="bar2"><i style="left:${pos(a.p25)}%;width:${Math.max(1, pos(a.p75) - pos(a.p25)).toFixed(1)}%"></i><u style="left:${pos(a.median)}%"></u></div><div class="row small"><span>${money(a.min)}</span><span class="sp"></span><span>most listings ${money(a.p25)} to ${money(a.p75)}</span><span class="sp"></span><span>${money(a.max)}</span></div>`; })() : "";
   const diff = r && a.median ? Math.round((a.median / r.sgd - 1) * 100) : null;

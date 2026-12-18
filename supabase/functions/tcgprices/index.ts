@@ -66,6 +66,7 @@ Deno.serve(async (req) => {
       const t = c?.pricing?.tcgplayer, cm = c?.pricing?.cardmarket;
       if (t) for (const [key, v] of Object.entries(t) as [string, any][]) if (v && typeof v === "object" && v.marketPrice != null) { tcg[key] = { market: round(v.marketPrice), low: round(v.lowPrice), high: round(v.highPrice) }; pid = pid ?? v.productId ?? null; }
       rows.push({ ext_card_id: ext, prices: Object.keys(tcg).length ? tcg : null, url: pid ? `https://www.tcgplayer.com/product/${pid}` : null,
+        image: c?.image ? `${c.image}/high.webp` : null,
         cm: cm && (cm.trend != null || cm.avg != null) ? { trendPrice: round(cm.trend), averageSellPrice: round(cm.avg) } : null, updated_at: new Date().toISOString() });
     });
     if (rows.length) { const { error } = await admin.from("tcg_prices").upsert(rows); if (error) failed += rows.length; else saved += rows.length; }
