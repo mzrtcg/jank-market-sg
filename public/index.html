@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- connect early to the database and photo host and the script CDN, and fetch the database script while the page loads (faster first screen on phones) -->
+<link rel="preconnect" href="https://zxbnbssnxctzyghhwjxx.supabase.co" crossorigin><link rel="preconnect" href="https://zxbnbssnxctzyghhwjxx.supabase.co"><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm" crossorigin>
 <script>(function(){var F=window.__FONTS={nunito:["Nunito","Nunito:wght@400..800"],outfit:["Outfit","Outfit:wght@400..800"],fredoka:["Fredoka","Fredoka:wght@400..700"],jakarta:["Plus Jakarta Sans","Plus+Jakarta+Sans:wght@400..800"],grotesk:["Space Grotesk","Space+Grotesk:wght@400..700"],system:["",""]};
 window.__setFont=function(k){var f=F[k]||F.nunito,l=document.getElementById("fontLink");if(f[1]){if(!l){l=document.createElement("link");l.rel="stylesheet";l.id="fontLink";document.head.appendChild(l)}l.href="https://fonts.googleapis.com/css2?family="+f[1]+"&display=swap"}else if(l)l.remove();document.documentElement.style.setProperty("--font",f[0]?'"'+f[0]+'",':" ")};
 var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunito")})()</script>
@@ -2152,7 +2155,8 @@ async function boot() {
   if (contactCfg()) { $("#footDon").insertAdjacentHTML("beforebegin", `<a href="#" id="footCon">Contact us</a>`); $("#footCon").onclick = e => { e.preventDefault(); viewContact(); }; }
   if (donateCfg()) { $("#footDon").innerHTML = `<a href="#" id="footDonA">Support the site ♥</a>`; $("#footDonA").onclick = e => { e.preventDefault(); viewDonate(); }; }
   S.be.onAuth(async u => { S.user = u; S.profile = u ? await S.be.getProfile(u.id).catch(() => null) : null; await loadTgUser(); S.isAdmin = u ? await S.be.isAdmin().catch(() => false) : false; S.sanction = undefined; renderWho(); route(); });
-  S.settings = await S.be.settings().catch(() => ({}));
+  S.settings = {};   // site settings only drive the guest box on the login page: fetch them without holding the first page back
+  S.be.settings().catch(() => ({})).then(v => { S.settings = { ...v, ...S.settings }; renderGuestBox(); });
   S.user = await S.be.session();
   S.profile = S.user ? await S.be.getProfile(S.user.id).catch(() => null) : null;
   await loadTgUser();
@@ -3561,6 +3565,7 @@ async function listingsView(el, st) {
       const rows = await S.be.search({ ...st, offset, limit: 48 });
       all = all.concat(rows); offset += rows.length;
       grid.innerHTML = all.length ? all.map(l => listingCard(l, { showSeller: !st.seller })).join("") : `<div class="empty">No listings match. ${st.seller ? "" : `Be the first — <a href="/sell/">list your cards</a>.`}</div>`;
+      if (all.length === rows.length) $$(".lcard img", grid).slice(0, 4).forEach(i => { i.loading = "eager"; i.fetchPriority = "high"; });   // first row on screen: load now, not lazily
       wireCards(grid, all);
       more.style.display = rows.length === 48 ? "inline-flex" : "none";
     } catch (e) { fail(grid, e); }
