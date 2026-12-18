@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000"><meta name="color-scheme" content="dark light">
+<title>Pokémon Card Price Checker Singapore | Janks Market SG</title>
+<meta name="description" content="Check what a Pokémon card really sells for in Singapore: recent sold and claimed prices from Telegram and Carousell, the live price range, and the TCGplayer market price.">
+<link rel="canonical" href="https://janksmarket.sg/price/">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script>(function(){var F=window.__FONTS={nunito:["Nunito","Nunito:wght@400..800"],outfit:["Outfit","Outfit:wght@400..800"],fredoka:["Fredoka","Fredoka:wght@400..700"],jakarta:["Plus Jakarta Sans","Plus+Jakarta+Sans:wght@400..800"],grotesk:["Space Grotesk","Space+Grotesk:wght@400..700"],system:["",""]};
+window.__setFont=function(k){var f=F[k]||F.nunito,l=document.getElementById("fontLink");if(f[1]){if(!l){l=document.createElement("link");l.rel="stylesheet";l.id="fontLink";document.head.appendChild(l)}l.href="https://fonts.googleapis.com/css2?family="+f[1]+"&display=swap"}else if(l)l.remove();document.documentElement.style.setProperty("--font",f[0]?'"'+f[0]+'",':" ")};
+var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunito")})()</script>
+<script>try{var t=localStorage.getItem("jm_theme")||"pokeball",d=document.documentElement,b=/^(pokeball|masterball|dreamball|greatball|ultraball|premierball|luxuryball|duskball|netball|nestball|repeatball|timerball|quickball|healball|fastball|moonball|loveball|safariball)$/.test(t);if(t==="raikou"||t==="lugia")d.dataset.skin=t;if(t==="light"||t==="raikou"||t==="lugia"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
+<link rel="stylesheet" href="/site.css">
+<style>
+h2{font-size:16px;margin:22px 0 8px}.small{font-size:12.5px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{flex:1}
+.res{display:block;width:100%;text-align:left;margin-bottom:6px;cursor:pointer;color:inherit;font:inherit}.res:hover{border-color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:8px}.stats b{display:block;font-size:19px}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);font-size:13px}
+.bar2{height:10px;background:var(--line);border-radius:99px;position:relative;margin:12px 0 4px}.bar2 i{position:absolute;top:0;bottom:0;background:var(--acc);border-radius:99px}.bar2 u{position:absolute;top:-3px;width:3px;height:16px;background:var(--ink);text-decoration:none}
+input.q{width:100%;padding:11px 12px;font-size:16px}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--acc)"/><path d="M18.5 5 9 18h6l-2 9 10-13h-6z" fill="#04130d"/></svg><span style="color:inherit">Janks Market <span>SG</span></span></a>
+  <div class="hbtns" style="margin-left:auto"><a class="btn sm ghost" href="/">Back to site</a><button class="btn sm ghost" id="themeBtn"></button></div>
+</div></header>
+<main>
+  <h1>Price checker</h1>
+  <p class="small">What a card really goes for in Singapore: the live range from sellers here, recent sold or claimed prices from Telegram and Carousell, and the TCGplayer market price to compare. Prices are guides, not offers.</p>
+  <input class="q" id="q" type="search" placeholder="Type a card name, e.g. Charizard ex" autocomplete="off" autofocus>
+  <div id="results" style="margin-top:10px"></div>
+  <div id="out"></div>
+  <p class="small" style="margin-top:22px">Local prices come from listings on Janks Market SG and the Telegram and Carousell posts it follows. "Sold or claimed" means the post was marked sold or disappeared, so the asking price is shown, not a confirmed sale price. Few matches means we have little data for that card yet.</p>
+</main>
+<script type="module">
+const SB = "https://zxbnbssnxctzyghhwjxx.supabase.co", KEY = "sb_publishable_Iq98SQkDodsOd6spUy9zxg_V4MLTLAC";
+const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+const sb = createClient(SB, KEY, { auth: { persistSession: false } });
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = n => n == null ? "-" : "S$" + (Math.round(+n * 100) / 100).toLocaleString("en-SG", { maximumFractionDigits: 2 });
+let FX = 1.3; try { const c = JSON.parse(localStorage.getItem("jm_fx_p") || "null"); if (c && Date.now() - c.t < 864e5) FX = c.v; else { const r = await (await fetch("https://open.er-api.com/v6/latest/USD")).json(); if (r?.rates?.SGD) { FX = r.rates.SGD; localStorage.setItem("jm_fx_p", JSON.stringify({ t: Date.now(), v: FX })); } } } catch (_) {}
+let timer, list = [];
+$("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 300); });
+async function search() {
+  const q = $("#q").value.trim(); if (q.length < 2) { $("#results").innerHTML = ""; return; }
+  const { data, error } = await sb.rpc("price_search", { q }); if (error) { $("#results").innerHTML = `<div class="small">Search failed. Try again.</div>`; return; }
+  list = data || [];
+  $("#results").innerHTML = list.length ? list.map((c, i) => `<button class="card res" data-i="${i}"><b>${esc(c.card_name)}</b> <span class="small">${esc([c.set_name, c.card_number, c.lang].filter(Boolean).join(" · "))}</span><span class="small"> · ${c.active_n} for sale, ${c.sold_n} sold/claimed</span></button>`).join("") : `<div class="small">No cards found yet for "${esc(q)}". We only show cards that have been listed here.</div>`;
+}
+$("#results").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) show(list[+b.dataset.i]); });
+const tcg = async c => {
+  try {
+    const num = String(c.card_number || "").split("/")[0].replace(/^0+(?=\d)/, "");
+    const q = `name:"${String(c.card_name).replace(/["\\]/g, "")}"` + (num && /^[A-Za-z0-9-]+$/.test(num) ? ` number:"${num}"` : "");
+    const r = await fetch("https://api.pokemontcg.io/v2/cards?pageSize=4&select=name,number,set,tcgplayer&q=" + encodeURIComponent(q), { signal: AbortSignal.timeout(8000) });
+    return (await r.json()).data || [];
+  } catch (_) { return null; }
+};
+async function show(c) {
+  $("#out").innerHTML = `<div class="card" style="margin-top:12px"><div class="small">Checking...</div></div>`;
+  const [pc, tp] = await Promise.all([sb.rpc("price_check", { p_key: c.card_key, p_set_code: c.set_code, p_number: c.card_number, p_lang: c.lang }), c.lang === "EN" ? tcg(c) : Promise.resolve("skip")]);
+  const d = pc.data || {}, a = d.active || {}, s = d.sold || {}, rec = d.recent || [];
+  const bar = a.n > 1 && a.max > a.min ? (() => { const sp = a.max - a.min, pos = v => ((v - a.min) / sp * 100).toFixed(1); return `<div class="bar2"><i style="left:${pos(a.p25)}%;width:${(pos(a.p75) - pos(a.p25)).toFixed(1)}%"></i><u style="left:${pos(a.median)}%"></u></div><div class="row small"><span>${money(a.min)}</span><span class="sp"></span><span>middle half ${money(a.p25)} to ${money(a.p75)}</span><span class="sp"></span><span>${money(a.max)}</span></div>`; })() : "";
+  let tcgHtml = "";
+  if (tp === "skip") tcgHtml = `<div class="small">TCGplayer prices are for English cards only.</div>`;
+  else if (tp === null) tcgHtml = `<div class="small">Couldn't reach the TCGplayer price source just now.</div>`;
+  else if (!tp.length) tcgHtml = `<div class="small">No TCGplayer match found for this card.</div>`;
+  else tcgHtml = tp.map(m => { const p = m.tcgplayer?.prices || {}; const rows = Object.entries(p).filter(([, v]) => v?.market != null);
+    return `<div style="margin-top:6px"><b>${esc(m.name)}</b> <span class="small">${esc(m.set?.name || "")} #${esc(m.number)}</span>${rows.length ? `<table>${rows.map(([k, v]) => `<tr><td>${esc(k.replace(/([A-Z])/g, " $1").toLowerCase())}</td><td>market ${money(v.market * FX)}</td><td class="small">US$${(+v.market).toFixed(2)}</td></tr>`).join("")}</table>` : `<div class="small">No price listed.</div>`}${m.tcgplayer?.url ? `<a class="small" href="${esc(m.tcgplayer.url)}" target="_blank" rel="noopener noreferrer">Open on TCGplayer</a>` : ""}</div>`; }).join("");
+  const ebay = "https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent(`${c.card_name} ${String(c.card_number || "").split("/")[0]} pokemon`) + "&LH_Sold=1&LH_Complete=1";
+  $("#out").innerHTML = `<div class="card" style="margin-top:12px"><h2 style="margin-top:0">${esc(c.card_name)} <span class="small">${esc([c.set_name, c.card_number, c.lang].filter(Boolean).join(" · "))}</span></h2>
+    <div class="stats"><div class="card"><span class="small">For sale now</span><b>${a.n || 0}</b></div><div class="card"><span class="small">Lowest</span><b>${money(a.min)}</b></div><div class="card"><span class="small">Typical (middle)</span><b>${money(a.median)}</b></div><div class="card"><span class="small">Highest</span><b>${money(a.max)}</b></div></div>${bar}
+    <h2>Sold or claimed recently ${s.n ? `<span class="small">(${s.n} so far, middle ${money(s.median)})</span>` : ""}</h2>
+    ${rec.length ? `<table><tr><th>When</th><th>Asked</th><th>Condition</th><th>Where</th></tr>${rec.map(r => `<tr><td>${new Date(r.at).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}</td><td>${money(r.price)}</td><td>${esc(r.condition)}${r.variant && r.variant !== "Normal" ? " · " + esc(r.variant) : ""}</td><td>${esc(r.where)}</td></tr>`).join("")}</table>` : `<div class="small">None recorded yet. We started keeping this history in December 2026, so it fills up as cards sell.</div>`}
+    <h2>TCGplayer market (converted to SGD)</h2>${tcgHtml}
+    <p class="small" style="margin-top:10px"><a href="${esc(ebay)}" target="_blank" rel="noopener noreferrer">See eBay sold listings for this card</a> (opens eBay)</p></div>`;
+  $("#out").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+</script>
+<script src="/shell.js" defer></script>
+</body>
+</html>

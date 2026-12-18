@@ -41,7 +41,7 @@ function write(path, { title, desc, body, data = {}, crumbs = [], ld: extraLd = 
   if (!noindex) written.push(path);   // pages behind a login stay out of the sitemap
 }
 
-const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/pokemon/">Pokédex</a> · <a href="/sets/">Master set tracker</a> · <a href="/deck/">Deck checker</a> · <a href="/sell/">Sell for free</a> · <a href="/about/">About</a></p>`;
+const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/pokemon/">Pokédex</a> · <a href="/sets/">Master set tracker</a> · <a href="/deck/">Deck checker</a> · <a href="/price/">Price checker</a> · <a href="/sell/">Sell for free</a> · <a href="/about/">About</a></p>`;
 
 /* ---------- section pages ---------- */
 const SECTIONS = {
@@ -394,6 +394,7 @@ try {
   console.log(`sets snapshot: ${d.length} sets`);
 } catch (e) { console.warn("sets snapshot skipped:", e.message); }
 
+written.push("price/");   // hand-built page (public/price/index.html), kept out of the generator
 writeFileSync("public/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${written.map(p => `  <url><loc>${BASE}${p}</loc><lastmod>${today}</lastmod></url>`).join("\n")}
