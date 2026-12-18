@@ -1527,6 +1527,8 @@ const store = {
   get(k, maxH) { try { const v = JSON.parse(localStorage.getItem(k)); if (!v) return null; if (maxH && Date.now() - v.t > maxH * 3600e3) return null; return v.d; } catch { return null; } },
   set(k, d) { try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d })); } catch {} },
 };
+const tmo = ms => (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(ms) } : {});   // give up on a stuck request instead of waiting forever
+const wait = ms => new Promise(r => setTimeout(() => r(null), ms));
 function toast(msg, ms = 2600) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", ms); }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; }
@@ -1595,7 +1597,15 @@ const API = "https://api.pokemontcg.io/v2";
 const SEL = "id,name,number,set,images,tcgplayer,rarity,supertype,subtypes,regulationMark,nationalPokedexNumbers";
 const CardDB = {
   _sets: null, _byCode: new Map(),
-  async json(url) { const r = await fetch(url); if (!r.ok) throw new Error("card database: " + r.status); return r.json(); },
+  async json(url) {   // pokemontcg.io often answers 500/502 on a cold request: one quick retry, and never more than 15s a try
+    let last;
+    for (let i = 0; i < 2; i++) {
+      try { const r = await fetch(url, tmo(15000)); if (r.ok) return await r.json(); last = new Error("card database: " + r.status); if (r.status < 500) break; }
+      catch (e) { last = e; }
+      if (!i) await wait(700);
+    }
+    throw last;
+  },
   async sets() {
     if (this._sets) return this._sets;
     let s = store.get("jm_sets3", 24 * 7);
@@ -2746,7 +2756,7 @@ const ERA_ORDER = ["MEGA", "Scarlet & Violet", "Sword & Shield", "Sun & Moon", "
 const SERIES_RANK = ["M", "SV", "S", "SM", "XY", "BW", "LEGEND", "DPt", "DP", "PCG", "ADV", "VS", "web", "E", "neo", "PMCG"];
 const DexDB = {
   _cards: new Map(),
-  async json(path) { const r = await fetch(`${TCGDEX}/${path}`); if (!r.ok) throw new Error("card database: " + r.status); return r.json(); },
+  async json(path) { const r = await fetch(`${TCGDEX}/${path}`, tmo(12000)); if (!r.ok) throw new Error("card database: " + r.status); return r.json(); },
   async sets(lang) {   // newest series first; inside a series, highest set number first
     const k = `jm_dex5_${lang}`; let s = store.get(k, 24 * 7); if (s) return s;
     const series = await this.json(`${lang}/series`);
@@ -2773,7 +2783,7 @@ const DexDB = {
 /* Limitless TCG (via our cardsrc function): every Japanese set from Black & White on, with English names, dates and full card lists. */
 const LtcDB = {
   url: () => CONFIG.CARD_PROXY || (CONFIG.SUPABASE_URL ? `${CONFIG.SUPABASE_URL}/functions/v1/cardsrc` : ""),
-  async get(q) { const u = this.url(); if (!u) throw new Error("no card proxy"); const r = await fetch(`${u}?${q}`); if (!r.ok) throw new Error("card source: " + r.status); return r.json(); },
+  async get(q) { const u = this.url(); if (!u) throw new Error("no card proxy"); const r = await fetch(`${u}?${q}`, tmo(25000)); if (!r.ok) throw new Error("card source: " + r.status); return r.json(); },
   async index() { let s = store.get("jm_ltc_idx", 24 * 3); if (s) return s; s = await this.get("jpindex=1"); if (Array.isArray(s) && s.length) store.set("jm_ltc_idx", s); return s; },
   _sets: new Map(),
   async twIndex() { let s = store.get("jm_tw_idx", 24 * 3); if (s) return s; s = await this.get("twindex=1"); if (Array.isArray(s) && s.length) store.set("jm_tw_idx", s); return s; },
@@ -2926,12 +2936,42 @@ function dexEnSetId(id) {   // pokemontcg.io -> TCGdex
   const m = String(id).match(/^([a-z]+)(\d+)(pt5)?$/); if (!m) return id;
   return m[1] + (m[1] === "sv" || m[1] === "me" ? m[2].padStart(2, "0") : m[2]) + (m[3] ? ".5" : "");
 }
-async function enSetFromDex(set) {
-  const dexId = dexEnSetId(set.id);
-  const [d, vars] = await Promise.all([DexDB.json(`en/sets/${encodeURIComponent(dexId)}`), LtcDB.enVariants(dexId).catch(() => [])]);
+async function enSetFromDex(set, info = {}) {
+  const dexId = dexEnSetId(set.id), vp = LtcDB.enVariants(dexId).catch(() => []);
+  // the printing list (normal / holo / reverse) is slow the first time a set is asked for (our proxy reads every card), so wait at most 6s for it;
+  // the proxy keeps going and caches it, and the page reloads the set when it lands
+  const [d, vars] = await Promise.all([DexDB.json(`en/sets/${encodeURIComponent(dexId)}`), Promise.race([vp, wait(6000)])]);
+  if (vars === null) { info.partial = true; info.late = vp; }
   const V = new Map((Array.isArray(vars) ? vars : []).map(x => [x.n, x.v]));   // normal / holo / reverse per card number
+  if (!(d.cards || []).length) throw new Error("no cards on TCGdex");
   return (d.cards || []).map(c => ({ tcgplayer: { prices: Object.fromEntries((V.get(String(c.localId).replace(/^0+(?=\d)/, "")) || []).map(k => [k, {}])) }, id: set.id + "-" + String(c.localId).replace(/^0+(?=\d)/, ""), name: c.name, number: String(c.localId).replace(/^0+(?=\d)/, ""),
     images: { small: c.image ? `${c.image}/low.webp` : "" }, set: { id: set.id, name: set.name, ptcgoCode: set.code } }));
+}
+// English set card lists, kept on this device for a week (only what the tracker uses), so a set opens at once the second time
+const slimCard = c => ({ id: c.id, name: c.name, number: c.number, images: { small: c.images?.small || "" }, set: { id: c.set?.id, name: c.set?.name, ptcgoCode: c.set?.ptcgoCode },
+  tcgplayer: { prices: Object.fromEntries(Object.keys(c.tcgplayer?.prices || {}).map(k => [k, {}])) } });
+const SETCACHE = {
+  key: id => `jm_cl_${id}`,
+  get(id) { const d = store.get(this.key(id), 24 * 7); return Array.isArray(d) && d.length ? d : null; },
+  put(id, cards) {   // newest 12 sets only, so the browser's storage doesn't fill up
+    const idx = (store.get("jm_cl_idx") || []).filter(x => x !== id).concat(id);
+    while (idx.length > 12) { try { localStorage.removeItem(this.key(idx.shift())); } catch {} }
+    store.set(this.key(id), cards.map(slimCard)); store.set("jm_cl_idx", idx);
+  }
+};
+const firstFull = ps => new Promise((ok, no) => { let left = ps.length, err;   // first promise that gives a non-empty list: { v, i }
+  ps.forEach((p, i) => p.then(v => { if (Array.isArray(v) && v.length) ok({ v, i }); else if (!--left) no(err || new Error("no cards")); }, e => { err = e; if (!--left) no(e); })); });
+async function enSetCards(set, info = {}) {
+  const hit = SETCACHE.get(set.id); if (hit) { info.cached = true; return hit; }
+  // pokemontcg.io has every printing built in but is slow and often down; TCGdex usually answers in about a second.
+  // Ask both at once, give pokemontcg.io a 2.5s head start, then take whichever has the cards first.
+  const main = CardDB.setCards(set.id), dexInfo = {}, dex = enSetFromDex(set, dexInfo);
+  main.catch(() => {}); dex.catch(() => {});
+  let cards = await Promise.race([main.catch(() => null), wait(2500)]);
+  if (cards?.length) return cards;
+  const w = await firstFull([main, dex]);
+  if (w.i === 1) Object.assign(info, dexInfo);
+  return w.v;
 }
 /* ---------- collection import / export (Dex app CSV, or our own export) ---------- */
 async function readTextFile(file) {
@@ -3207,7 +3247,7 @@ async function loadChecklist() {
   const run = ++CL_RUN, stale = () => run !== CL_RUN || !document.body.contains(body);
   const body = $("#sbody"), side = $("#sside"); body.innerHTML = `<div class="empty">Loading every card…</div>`;
   try {
-    let cards, listings;
+    let cards, listings; const enInfo = {};
     const dex = SST.lang !== "en" && SST.mode === "set", set = SST.mode === "set" ? SETCTX?.sets.find(x => x.id === SST.setId) : null;
     const L = SET_LANGS.find(x => x[0] === SST.lang)[2];
     const fromLtc = async code => (await LtcDB.set(code)).map(c => ({ id: `${SST.lang}/${code}-${pad3(c.num)}`, name: c.name, number: pad3(c.num), images: { small: ltcImg(code, c.num) },
@@ -3226,20 +3266,20 @@ async function loadChecklist() {
       cards = cards.map(c => ({ ...c, L })).slice().sort(byNum);
     }
     else if (SST.mode === "set") {
-      LtcDB.enVariants(dexEnSetId(SST.setId)).catch(() => {});   // start the printing info now rather than after the card list
-      // pokemontcg.io can take 20s+; if it hasn't answered in 7s, use the same set from TCGdex (it keeps loading for next time)
-      const main = CardDB.setCards(SST.setId), slow = new Promise(r => setTimeout(() => r(null), 5000));
-      cards = await Promise.race([main.catch(() => null), slow]);
-      if (!cards) { const alt = await enSetFromDex(set).catch(() => []);
-        cards = alt.length ? alt : await main.catch(() => CardDB.setCards(SST.setId)); }   // a cold first request to pokemontcg.io often fails; the second usually works
-      cards = cards.map(c => ({ ...c, L: "EN" })).sort(byNum);
+      cards = (await enSetCards(set, enInfo)).map(c => ({ ...c, L: "EN" })).sort(byNum);
     }
     else cards = await cardsAnyLang(SST.q, SST.langs?.length ? SST.langs : ["en"]);
     if (SST.mode === "set" && !dex && cards.some(c => !Object.keys(c.tcgplayer?.prices || {}).length)) {
       // new sets often have no printing info on pokemontcg.io yet: fill Normal / Holo / Reverse from TCGdex
-      const vars = await LtcDB.enVariants(dexEnSetId(SST.setId)).catch(() => []), V = new Map((Array.isArray(vars) ? vars : []).map(x => [x.n, x.v]));
+      const vp = LtcDB.enVariants(dexEnSetId(SST.setId)).catch(() => []), vars = await Promise.race([vp, wait(6000)]);
+      if (vars === null) { enInfo.partial = true; enInfo.late = vp; }
+      const V = new Map((Array.isArray(vars) ? vars : []).map(x => [x.n, x.v]));
       cards = cards.map(c => Object.keys(c.tcgplayer?.prices || {}).length || !V.get(String(c.number).replace(/^0+(?=\d)/, ""))?.length ? c
         : { ...c, tcgplayer: { ...(c.tcgplayer || {}), prices: Object.fromEntries(V.get(String(c.number).replace(/^0+(?=\d)/, "")).map(k => [k, {}])) } });
+    }
+    if (SST.mode === "set" && !dex && cards.length && !enInfo.cached && cards.every(c => Object.keys(c.tcgplayer?.prices || {}).length)) SETCACHE.put(SST.setId, cards);
+    if (enInfo.partial) {   // reverse-holo info is still on its way: show the cards now, and reload this set once it lands
+      const sid = SST.setId; enInfo.late.then(v => { if (Array.isArray(v) && v.length && run === CL_RUN && SST.setId === sid && document.body.contains(body)) loadChecklist(); });
     }
     if (stale()) return;
     if (!cards.length) { body.innerHTML = `<div class="empty">${dex ? "This set's card list isn't in any card database yet." : "No cards found - try the English name (e.g. Raikou) or tick more languages."}</div>`; return; }
@@ -3306,7 +3346,12 @@ async function loadChecklist() {
         keys.forEach(k => on ? owned.add(k) : owned.delete(k)); render(); try { await saveOwned(keys, on); } catch (er) { toast(er.message); } };
     };
     render();
-  } catch (e) { fail(body, e); side.innerHTML = sideIdle("Couldn't load this set"); }
+  } catch (e) {
+    if (run !== CL_RUN) return;
+    body.innerHTML = `<div class="panel"><b>The card lists didn't answer just now.</b><p class="small">We load each set from free card databases, and they sometimes go down for a few minutes. Your ticks are safe.</p>
+      <button class="btn pri" id="sRetry">Try again</button> <span class="small">(${esc(e.message || e)})</span></div>`;
+    $("#sRetry", body).onclick = () => loadChecklist(); side.innerHTML = sideIdle("Couldn't load this set");
+  }
 }
 /* ==========================================================================
    Listing card + basket (cards to message sellers about)
