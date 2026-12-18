@@ -1,0 +1,5 @@
+-- Price checker. Applied as migrations: price_history, price_check_rpcs, price_check_source_labels, price_checker_v2.
+--  * price_history: permanent record of every sold/claimed/removed listing (trigger private.log_price_history on listings)
+--  * tcg_prices: nightly copy of pokemontcg.io TCGplayer/Cardmarket prices (edge function tcgprices, cron every 30 min, only stale rows)
+--  * public.price_cards(q, sort, lim, off, lang_f) and public.price_detail(key, num, lang): anon-readable, no seller details
+-- See the migrations in the Supabase project for the full SQL.

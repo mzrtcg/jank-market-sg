@@ -14,14 +14,24 @@ var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunit
 <script>try{var t=localStorage.getItem("jm_theme")||"pokeball",d=document.documentElement,b=/^(pokeball|masterball|dreamball|greatball|ultraball|premierball|luxuryball|duskball|netball|nestball|repeatball|timerball|quickball|healball|fastball|moonball|loveball|safariball)$/.test(t);if(t==="raikou"||t==="lugia")d.dataset.skin=t;if(t==="light"||t==="raikou"||t==="lugia"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
 <link rel="stylesheet" href="/site.css">
 <style>
-h2{font-size:16px;margin:22px 0 8px}.small{font-size:12.5px;color:var(--mut)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+h2{font-size:16px;margin:20px 0 8px}.small{font-size:12.5px;color:var(--mut)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{flex:1}
-.res{display:block;width:100%;text-align:left;margin-bottom:6px;cursor:pointer;color:inherit;font:inherit}.res:hover{border-color:var(--acc)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:8px}.stats b{display:block;font-size:19px}
+input.q{flex:1;min-width:200px;padding:11px 12px;font-size:16px}
+select.sel{padding:10px 8px;font-size:14px}
+.chips{display:flex;gap:6px;margin:10px 0 12px;flex-wrap:wrap}.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:5px 12px;font-size:13px;cursor:pointer}.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;cursor:pointer;display:flex;flex-direction:column;gap:6px;text-align:left;color:inherit;font:inherit}.tile:hover{border-color:var(--acc)}
+.tile .im{aspect-ratio:63/88;background:var(--line);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mut)}.tile .im img{width:100%;height:100%;object-fit:contain;display:block}
+.tile .nm{font-weight:700;font-size:14px;line-height:1.2}.tile .pr{font-size:21px;font-weight:800;line-height:1}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:99px;padding:0 7px;color:var(--mut)}
+.cmp{font-size:12px;margin-top:2px}.up{color:var(--bad)}.down{color:var(--ok)}
+dialog{max-width:760px}
+.dw{display:grid;grid-template-columns:minmax(0,230px) 1fr;gap:16px;padding:16px}@media(max-width:640px){.dw{grid-template-columns:1fr}.dw .big{max-width:220px;margin:0 auto}}
+.big{aspect-ratio:63/88;border-radius:10px;overflow:hidden;background:var(--line)}.big img{width:100%;height:100%;object-fit:contain}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:8px}.stat{border:1px solid var(--line);border-radius:10px;padding:8px}.stat b{display:block;font-size:19px}
+.hero{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px}.hero b{font-size:26px;font-weight:800}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);font-size:13px}
-.bar2{height:10px;background:var(--line);border-radius:99px;position:relative;margin:12px 0 4px}.bar2 i{position:absolute;top:0;bottom:0;background:var(--acc);border-radius:99px}.bar2 u{position:absolute;top:-3px;width:3px;height:16px;background:var(--ink);text-decoration:none}
-input.q{width:100%;padding:11px 12px;font-size:16px}
+.bar2{height:10px;background:var(--line);border-radius:99px;position:relative;margin:14px 0 4px}.bar2 i{position:absolute;top:0;bottom:0;background:var(--acc);border-radius:99px}.bar2 u{position:absolute;top:-3px;width:3px;height:16px;background:var(--ink);text-decoration:none}
 </style>
 </head>
 <body>
@@ -31,57 +41,78 @@ input.q{width:100%;padding:11px 12px;font-size:16px}
 </div></header>
 <main>
   <h1>Price checker</h1>
-  <p class="small">What a card really goes for in Singapore: the live range from sellers here, recent sold or claimed prices from Telegram and Carousell, and the TCGplayer market price to compare. Prices are guides, not offers.</p>
-  <input class="q" id="q" type="search" placeholder="Type a card name, e.g. Charizard ex" autocomplete="off" autofocus>
-  <div id="results" style="margin-top:10px"></div>
-  <div id="out"></div>
-  <p class="small" style="margin-top:22px">Local prices come from listings on Janks Market SG and the Telegram and Carousell posts it follows. "Sold or claimed" means the post was marked sold or disappeared, so the asking price is shown, not a confirmed sale price. Few matches means we have little data for that card yet.</p>
+  <p class="small">Every card on Janks Market SG with what sellers in Singapore ask, recent sold or claimed prices, and the TCGplayer market price to compare. Tap a card for the full picture.</p>
+  <div class="row"><input class="q" id="q" type="search" placeholder="Search a card, e.g. Charizard ex" autocomplete="off"><select class="sel" id="sort"><option value="listed">Most listed</option><option value="high">Price: high to low</option><option value="low">Price: low to high</option><option value="sold">Most sold</option><option value="name">A to Z</option></select></div>
+  <div class="chips" id="chips"><button class="chip on" data-l="">All</button><button class="chip" data-l="EN">English</button><button class="chip" data-l="JP">Japanese</button><button class="chip" data-l="CN">Chinese</button></div>
+  <div class="small" id="count"></div>
+  <div class="grid" id="grid"></div>
+  <div class="row" style="justify-content:center;margin:16px 0"><button class="btn" id="more" hidden>Show more</button></div>
+  <p class="small">Local prices come from listings on Janks Market SG and the Telegram and Carousell posts it follows. "Sold or claimed" means the post was marked sold or disappeared, so the asking price is shown, not a confirmed sale price. TCGplayer prices are USD market prices converted to SGD and refreshed daily; Japanese cards have none.</p>
 </main>
+<dialog id="dlg"><div id="dbody"></div><div class="row" style="padding:0 16px 16px"><span class="sp"></span><button class="btn sm" id="dclose">Close</button></div></dialog>
 <script type="module">
 const SB = "https://zxbnbssnxctzyghhwjxx.supabase.co", KEY = "sb_publishable_Iq98SQkDodsOd6spUy9zxg_V4MLTLAC";
 const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
 const sb = createClient(SB, KEY, { auth: { persistSession: false } });
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const money = n => n == null ? "-" : "S$" + (Math.round(+n * 100) / 100).toLocaleString("en-SG", { maximumFractionDigits: 2 });
-let FX = 1.3; try { const c = JSON.parse(localStorage.getItem("jm_fx_p") || "null"); if (c && Date.now() - c.t < 864e5) FX = c.v; else { const r = await (await fetch("https://open.er-api.com/v6/latest/USD")).json(); if (r?.rates?.SGD) { FX = r.rates.SGD; localStorage.setItem("jm_fx_p", JSON.stringify({ t: Date.now(), v: FX })); } } } catch (_) {}
-let timer, list = [];
-$("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 300); });
-async function search() {
-  const q = $("#q").value.trim(); if (q.length < 2) { $("#results").innerHTML = ""; return; }
-  const { data, error } = await sb.rpc("price_search", { q }); if (error) { $("#results").innerHTML = `<div class="small">Search failed. Try again.</div>`; return; }
-  list = data || [];
-  $("#results").innerHTML = list.length ? list.map((c, i) => `<button class="card res" data-i="${i}"><b>${esc(c.card_name)}</b> <span class="small">${esc([c.set_name, c.card_number, c.lang].filter(Boolean).join(" · "))}</span><span class="small"> · ${c.active_n} for sale, ${c.sold_n} sold/claimed</span></button>`).join("") : `<div class="small">No cards found yet for "${esc(q)}". We only show cards that have been listed here.</div>`;
+const money = n => n == null ? "-" : "S$" + (Math.round(+n * 100) / 100).toLocaleString("en-SG", { minimumFractionDigits: +n < 100 && +n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const slug = s => String(s).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+let FX = { usd: 1.3, eur: 1.5 };
+try { const c = JSON.parse(localStorage.getItem("jm_fx_p2") || "null"); if (c && Date.now() - c.t < 864e5) FX = c.v; else { const r = await (await fetch("https://open.er-api.com/v6/latest/USD")).json(); if (r?.rates?.SGD) { FX = { usd: r.rates.SGD, eur: r.rates.SGD / (r.rates.EUR || 0.9) }; localStorage.setItem("jm_fx_p2", JSON.stringify({ t: Date.now(), v: FX })); } } } catch (_) {}
+const PREF = ["holofoil", "normal", "reverseHolofoil", "1stEditionHolofoil", "unlimitedHolofoil", "1stEditionNormal"];
+const label = k => ({ holofoil: "Holo", normal: "Normal", reverseHolofoil: "Reverse holo", "1stEditionHolofoil": "1st ed. holo", unlimitedHolofoil: "Unlimited holo", "1stEditionNormal": "1st ed." }[k] || k);
+// Best TCGplayer market price in SGD for a card, else the Cardmarket trend as a fallback.
+function ref(t) {
+  if (!t) return null;
+  const p = t.prices || {}, ks = Object.keys(p).filter(k => p[k]?.market != null).sort((a, b) => (PREF.indexOf(a) + 99) % 99 - (PREF.indexOf(b) + 99) % 99);
+  if (ks.length) return { sgd: p[ks[0]].market * FX.usd, src: "TCGplayer", rows: ks.map(k => ({ k: label(k), usd: p[k].market, low: p[k].low, high: p[k].high })), url: t.url };
+  const cm = t.cm; if (cm && (cm.trendPrice || cm.averageSellPrice)) return { sgd: (cm.trendPrice || cm.averageSellPrice) * FX.eur, src: "Cardmarket (EU)", rows: [], url: t.url };
+  return null;
 }
-$("#results").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) show(list[+b.dataset.i]); });
-const tcg = async c => {
-  try {
-    const num = String(c.card_number || "").split("/")[0].replace(/^0+(?=\d)/, "");
-    const q = `name:"${String(c.card_name).replace(/["\\]/g, "")}"` + (num && /^[A-Za-z0-9-]+$/.test(num) ? ` number:"${num}"` : "");
-    const r = await fetch("https://api.pokemontcg.io/v2/cards?pageSize=4&select=name,number,set,tcgplayer&q=" + encodeURIComponent(q), { signal: AbortSignal.timeout(8000) });
-    return (await r.json()).data || [];
-  } catch (_) { return null; }
-};
+let state = { q: "", sort: "listed", lang: "", off: 0, list: [] };
+const PAGE = 48;
+async function load(reset) {
+  if (reset) { state.off = 0; state.list = []; }
+  const { data, error } = await sb.rpc("price_cards", { q: state.q, sort: state.sort, lim: PAGE, off: state.off, lang_f: state.lang || null });
+  if (error) { $("#count").textContent = "Couldn't load prices. Try again."; return; }
+  state.list = state.list.concat(data || []); const total = data?.[0]?.total ?? state.list.length;
+  $("#count").textContent = state.list.length ? `${total.toLocaleString()} card${total == 1 ? "" : "s"}` : "";
+  $("#grid").innerHTML = state.list.length ? state.list.map((c, i) => tile(c, i)).join("") : `<div class="small">No cards found${state.q ? ` for "${esc(state.q)}"` : ""}. We only show cards that have been listed here.</div>`;
+  $("#more").hidden = state.list.length >= total; state.off = state.list.length;
+}
+function tile(c, i) {
+  const r = ref(c.tcg), cmp = r && c.med ? Math.round((c.med / r.sgd - 1) * 100) : null;
+  return `<button class="tile" data-i="${i}"><div class="im">${c.image_url ? `<img loading="lazy" src="${esc(c.image_url)}" alt="${esc(c.card_name)}">` : "No photo"}</div>
+    <div class="nm">${esc(c.card_name)}</div><div class="small">${esc([c.set_name, c.num && "#" + c.num].filter(Boolean).join(" · "))} <span class="tag">${esc(c.lang)}</span></div>
+    ${c.active_n ? `<div class="pr">${money(c.med)}</div><div class="small">typical · from ${money(c.lo)} · ${c.active_n} for sale</div>` : `<div class="small">None for sale now</div>`}
+    ${r ? `<div class="cmp"><b>${money(r.sgd)}</b> <span class="small">${r.src === "TCGplayer" ? "TCGplayer" : "Cardmarket"}</span>${cmp != null ? ` <span class="${cmp > 5 ? "up" : cmp < -5 ? "down" : "small"}">${cmp > 0 ? "+" : ""}${cmp}%</span>` : ""}</div>` : ""}
+    ${c.sold_n ? `<div class="small">${c.sold_n} sold or claimed</div>` : ""}</button>`;
+}
+let timer; $("#q").addEventListener("input", e => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value.trim(); load(true); }, 300); });
+$("#sort").addEventListener("change", e => { state.sort = e.target.value; load(true); });
+$("#chips").addEventListener("click", e => { const b = e.target.closest("[data-l]"); if (!b) return; document.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === b)); state.lang = b.dataset.l; load(true); });
+$("#more").addEventListener("click", () => load(false));
+$("#grid").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) show(state.list[+b.dataset.i]); });
+$("#dclose").addEventListener("click", () => $("#dlg").close());
 async function show(c) {
-  $("#out").innerHTML = `<div class="card" style="margin-top:12px"><div class="small">Checking...</div></div>`;
-  const [pc, tp] = await Promise.all([sb.rpc("price_check", { p_key: c.card_key, p_set_code: c.set_code, p_number: c.card_number, p_lang: c.lang }), c.lang === "EN" ? tcg(c) : Promise.resolve("skip")]);
-  const d = pc.data || {}, a = d.active || {}, s = d.sold || {}, rec = d.recent || [];
-  const bar = a.n > 1 && a.max > a.min ? (() => { const sp = a.max - a.min, pos = v => ((v - a.min) / sp * 100).toFixed(1); return `<div class="bar2"><i style="left:${pos(a.p25)}%;width:${(pos(a.p75) - pos(a.p25)).toFixed(1)}%"></i><u style="left:${pos(a.median)}%"></u></div><div class="row small"><span>${money(a.min)}</span><span class="sp"></span><span>middle half ${money(a.p25)} to ${money(a.p75)}</span><span class="sp"></span><span>${money(a.max)}</span></div>`; })() : "";
-  let tcgHtml = "";
-  if (tp === "skip") tcgHtml = `<div class="small">TCGplayer prices are for English cards only.</div>`;
-  else if (tp === null) tcgHtml = `<div class="small">Couldn't reach the TCGplayer price source just now.</div>`;
-  else if (!tp.length) tcgHtml = `<div class="small">No TCGplayer match found for this card.</div>`;
-  else tcgHtml = tp.map(m => { const p = m.tcgplayer?.prices || {}; const rows = Object.entries(p).filter(([, v]) => v?.market != null);
-    return `<div style="margin-top:6px"><b>${esc(m.name)}</b> <span class="small">${esc(m.set?.name || "")} #${esc(m.number)}</span>${rows.length ? `<table>${rows.map(([k, v]) => `<tr><td>${esc(k.replace(/([A-Z])/g, " $1").toLowerCase())}</td><td>market ${money(v.market * FX)}</td><td class="small">US$${(+v.market).toFixed(2)}</td></tr>`).join("")}</table>` : `<div class="small">No price listed.</div>`}${m.tcgplayer?.url ? `<a class="small" href="${esc(m.tcgplayer.url)}" target="_blank" rel="noopener noreferrer">Open on TCGplayer</a>` : ""}</div>`; }).join("");
-  const ebay = "https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent(`${c.card_name} ${String(c.card_number || "").split("/")[0]} pokemon`) + "&LH_Sold=1&LH_Complete=1";
-  $("#out").innerHTML = `<div class="card" style="margin-top:12px"><h2 style="margin-top:0">${esc(c.card_name)} <span class="small">${esc([c.set_name, c.card_number, c.lang].filter(Boolean).join(" · "))}</span></h2>
-    <div class="stats"><div class="card"><span class="small">For sale now</span><b>${a.n || 0}</b></div><div class="card"><span class="small">Lowest</span><b>${money(a.min)}</b></div><div class="card"><span class="small">Typical (middle)</span><b>${money(a.median)}</b></div><div class="card"><span class="small">Highest</span><b>${money(a.max)}</b></div></div>${bar}
+  const r = ref(c.tcg); $("#dbody").innerHTML = `<div class="dw"><div class="big">${c.image_url ? `<img src="${esc(c.image_url)}" alt="">` : ""}</div><div class="small">Loading...</div></div>`; $("#dlg").showModal();
+  const { data: d } = await sb.rpc("price_detail", { p_key: c.card_key, p_num: c.num || "", p_lang: c.lang });
+  const a = d?.active || {}, s = d?.sold || {}, rec = d?.recent || [], ls = d?.listings || [];
+  const bar = a.n > 1 && a.max > a.min ? (() => { const sp = a.max - a.min, pos = v => ((v - a.min) / sp * 100).toFixed(1); return `<div class="bar2"><i style="left:${pos(a.p25)}%;width:${Math.max(1, pos(a.p75) - pos(a.p25)).toFixed(1)}%"></i><u style="left:${pos(a.median)}%"></u></div><div class="row small"><span>${money(a.min)}</span><span class="sp"></span><span>most listings ${money(a.p25)} to ${money(a.p75)}</span><span class="sp"></span><span>${money(a.max)}</span></div>`; })() : "";
+  const diff = r && a.median ? Math.round((a.median / r.sgd - 1) * 100) : null;
+  $("#dbody").innerHTML = `<div class="dw"><div><div class="big">${c.image_url ? `<img src="${esc(c.image_url)}" alt="${esc(c.card_name)}">` : ""}</div></div><div>
+    <h2 style="margin-top:0">${esc(c.card_name)}</h2><div class="small">${esc([c.set_name, c.num && "#" + c.num].filter(Boolean).join(" · "))} <span class="tag">${esc(c.lang)}</span></div>
+    <div class="hero"><div class="small">Singapore sellers ask (typical)</div><b>${a.n ? money(a.median) : "None for sale"}</b>${a.n ? ` <span class="small">from ${money(a.min)} to ${money(a.max)} · ${a.n} listing${a.n == 1 ? "" : "s"}</span>` : ""}${bar}</div>
+    <div class="hero"><div class="small">${r ? esc(r.src) + " market" : "TCGplayer market"}</div>${r ? `<b>${money(r.sgd)}</b>${diff != null ? ` <span class="${diff > 5 ? "up" : diff < -5 ? "down" : "small"}">Singapore is ${Math.abs(diff)}% ${diff >= 0 ? "above" : "below"}</span>` : ""}
+      ${r.rows.length ? `<table>${r.rows.map(x => `<tr><td>${esc(x.k)}</td><td>${money(x.usd * FX.usd)}</td><td class="small">US$${(+x.usd).toFixed(2)}${x.low != null ? ` (low ${(+x.low).toFixed(2)})` : ""}</td></tr>`).join("")}</table>` : ""}
+      ${r.url ? `<a class="small" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Open on TCGplayer</a>` : ""}` : `<div class="small">${c.lang !== "EN" ? "TCGplayer doesn't price Japanese or Chinese cards." : c.tcg?.url ? "TCGplayer hasn't published a market price for this card yet (common for brand-new sets)." : "No TCGplayer price on file for this card yet."}</div>${c.tcg?.url && !r ? `<a class="small" href="${esc(c.tcg.url)}" target="_blank" rel="noopener noreferrer">Open on TCGplayer</a>` : ""}`}</div>
     <h2>Sold or claimed recently ${s.n ? `<span class="small">(${s.n} so far, middle ${money(s.median)})</span>` : ""}</h2>
-    ${rec.length ? `<table><tr><th>When</th><th>Asked</th><th>Condition</th><th>Where</th></tr>${rec.map(r => `<tr><td>${new Date(r.at).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}</td><td>${money(r.price)}</td><td>${esc(r.condition)}${r.variant && r.variant !== "Normal" ? " · " + esc(r.variant) : ""}</td><td>${esc(r.where)}</td></tr>`).join("")}</table>` : `<div class="small">None recorded yet. We started keeping this history in December 2026, so it fills up as cards sell.</div>`}
-    <h2>TCGplayer market (converted to SGD)</h2>${tcgHtml}
-    <p class="small" style="margin-top:10px"><a href="${esc(ebay)}" target="_blank" rel="noopener noreferrer">See eBay sold listings for this card</a> (opens eBay)</p></div>`;
-  $("#out").scrollIntoView({ behavior: "smooth", block: "start" });
+    ${rec.length ? `<table><tr><th>When</th><th>Asked</th><th>Condition</th><th>Where</th></tr>${rec.map(x => `<tr><td>${new Date(x.at).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}</td><td>${money(x.price)}</td><td>${esc(x.condition === "UNK" ? "" : x.condition)}${x.variant && x.variant !== "Normal" ? " " + esc(x.variant) : ""}</td><td>${esc(x.where)}</td></tr>`).join("")}</table>` : `<div class="small">None recorded yet. We started keeping this history in December 2026, so it fills up as cards sell.</div>`}
+    ${ls.length ? `<h2>Cheapest for sale now</h2><table>${ls.map(x => `<tr><td>${money(x.price)}</td><td>${esc(x.condition === "UNK" ? "" : x.condition)}${x.variant && x.variant !== "Normal" ? " " + esc(x.variant) : ""}</td><td class="small">${esc(x.where)}</td></tr>`).join("")}</table>` : ""}
+    <p class="small" style="margin-top:12px"><a class="btn sm pri" href="/card/${slug(c.card_name)}/">See listings and contact sellers</a> <a class="small" href="https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(c.card_name + " " + (c.num || "") + " pokemon")}&LH_Sold=1&LH_Complete=1" target="_blank" rel="noopener noreferrer">eBay sold listings</a></p></div></div>`;
 }
+await load(true);
 </script>
 <script src="/shell.js" defer></script>
 </body>
