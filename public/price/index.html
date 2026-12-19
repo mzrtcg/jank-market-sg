@@ -167,7 +167,9 @@ async function show(c, idx) {
     needLive ? sb.functions.invoke("cardsearch", { body: c.catId ? { price: c.catId, lang: c.catLang } : { ext: c.ext_card_id } }).then(x => x.data).catch(() => null) : Promise.resolve(null)]);
   if (live && !live.error) { extra = live; r = ref(live); c = { ...c, image_url: live.image || c.image_url, set_name: c.set_name || live.set, tcg: { ...(c.tcg || {}), url: live.url || c.tcg?.url } }; }
   if (my !== seq) return;   // another card was picked meanwhile
-  cur = { c, d, r, extra }; paint();
+  cur = { c, d, r, extra, os: null }; paint();
+  const ext = c.ext_card_id || c.catId;
+  if (ext) sb.functions.invoke("overseas", { body: { ext } }).then(x => { if (my === seq && x.data?.ok && x.data.data?.ungraded) { cur.os = x.data.data; paint(); } }).catch(() => {});
 }
 function paint() {
   const { c, d, r, extra } = cur;
@@ -188,6 +190,9 @@ function paint() {
   const cond = x => x.condition && x.condition !== "UNK" ? x.condition : "", varr = x => x.variant && x.variant !== "Normal" ? x.variant : "";
   const lcard = (x, i, sold) => { const low = !sold && i === 0, tag = x.id && !sold ? `a href="/?l=${esc(x.id)}" title="Open this listing"` : "div";
     return `<${tag} class="lc-card${low ? " low" : ""}"><div class="lc-top"><span class="lc-p">${money(x.price)}</span>${low ? `<span class="lc-tag">Lowest</span>` : ""}</div><div class="lc-m">${cond(x) ? `<span class="lc-pill">${cond(x)}</span>` : `<span class="lc-v">Condition not stated</span>`}${varr(x) ? `<span class="lc-v">${esc(varr(x))}</span>` : ""}</div><div class="lc-who">${x.seller ? `<b>${esc(x.seller)}</b>` : sold ? `<b>${new Date(x.at).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}</b>` : ""}<span class="lc-s">${esc(x.where)}${sold && x.seller ? " · " + new Date(x.at).toLocaleDateString("en-SG", { day: "numeric", month: "short" }) : ""}</span></div></${x.id && !sold ? "a" : "div"}>`; };
+  const OSK = { NM: "near_mint", LP: "lightly_played", MP: "moderately_played", HP: "heavily_played", DMG: "damaged" };
+  const ou = cur.os?.ungraded, oc = ou && F ? ou.by_condition?.[OSK[F]] : null, ov = oc || (!F ? ou : null);
+  const osCard = !ou ? "" : `<div class="pc sm"><div class="lbl">Overseas sold${fl}</div>${ov && ov.median_usd ? `<div class="val">${money(ov.median_usd * FX.usd)}</div><div class="sub">US$${(+ov.median_usd).toFixed(2)} typical · ${ov.sales} completed sale${ov.sales == 1 ? "" : "s"} in the last ${ov.window_days} days${ov.high_usd > ov.low_usd ? " · " + money(ov.low_usd * FX.usd) + " to " + money(ov.high_usd * FX.usd) : ""}${diff != null && a.median ? ` · <span>Singapore asks ${Math.abs(Math.round((a.median / (ov.median_usd * FX.usd) - 1) * 100))}% ${a.median >= ov.median_usd * FX.usd ? "above" : "below"}</span>` : ""}</div>` : `<div class="val dim">No sales</div><div class="sub">No overseas completed sales found${F ? " for " + F : ""} recently.</div>`}<div class="small" style="margin-top:6px">Ungraded cards, completed sales. <a href="https://www.pokeinvest.io" target="_blank" rel="noopener noreferrer">Prices by PokeInvest</a></div></div>`;
   const btn = (href, txt, cls = "") => `<a class="btn sm ${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${txt}</a>`;
   $("#detail").innerHTML = `<div class="dw"><div class="bw${c.image_url ? "" : " none"}"><div class="big${c.image_url ? "" : " none"}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="${esc(c.card_name)}">` : "No photo"}</div></div><div>
     <h2 class="ttl">${esc(c.card_name)}</h2>
@@ -198,20 +203,21 @@ function paint() {
       <div class="pc sm"><div class="lbl">${r ? esc(r.src) + " market" : "Market price"}</div>${r ? `<div class="val">${money(r.sgd)}</div><div class="sub">${r.rows.length ? "US$" + (+r.rows[0].usd).toFixed(2) + " · " + esc(r.rows[0].k) : "converted from EUR"}${diff != null ? ` · <span class="${diff > 5 ? "up" : diff < -5 ? "down" : ""}">Singapore ${Math.abs(diff)}% ${diff >= 0 ? "above" : "below"}</span>` : ""}</div>
         ${r.rows.length > 1 ? `<div class="vrow">${r.rows.map(x => `<span class="pill">${esc(x.k)} <b>${money(x.usd * FX.usd)}</b></span>`).join("")}</div>` : ""}` : `<div class="val dim">No price</div><div class="sub">${c.lang !== "EN" && !extra ? "No market price found for this card yet." : "Not published yet, common for brand-new sets."}</div>`}</div>
     </div>
+    ${osCard}
     ${condTable}
     <h3>Sold or claimed recently${fl} ${s.n ? `<span class="small">${s.n} so far</span>` : ""}</h3>
     ${rec.length ? `<div class="lc-grid">${rec.map((x, i) => lcard(x, i, true)).join("")}</div>` : `<div class="small">None recorded${F ? " for " + F : ""} yet. We started keeping this history in December 2026, so it fills up as cards sell.</div>`}
     ${ls.length ? `<h3>Cheapest for sale now${fl}</h3><div class="lc-grid">${ls.map((x, i) => lcard(x, i, false)).join("")}</div>` : ""}
     <div class="acts">${c.unlisted ? "" : `<a class="btn sm pri" href="/?q=${encodeURIComponent(c.card_name)}">View listings &amp; contact sellers</a>`}${r?.url || c.tcg?.url ? btn(r?.url || c.tcg.url, "TCGplayer ↗") : ""}${btn("https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent(c.card_name + " " + (c.num || "") + " pokemon") + "&LH_Sold=1&LH_Complete=1", "eBay sold ↗", "ghost")}</div></div></div>`;
 }
-const q0 = new URLSearchParams(location.search).get("q"); if (q0) { $("#q").value = q0; state.q = q0.trim(); search(); }
-</script>
-<script src="/shell.js?v=53c36e9e66" defer>// a card image that fails to load: try the smaller catalogue size once, then show "No photo" instead of a blank grey tile
+// a card image that fails to load: try the smaller catalogue size once, then show "No photo" instead of a blank grey tile
 document.addEventListener("error", e => {
   const t = e.target; if (!t || t.tagName !== "IMG" || !t.closest("#strip,#detail")) return;
   if (!t.dataset.r && /\/high\.webp$/.test(t.src)) { t.dataset.r = "1"; t.src = t.src.replace("/high.webp", "/low.webp"); return; }
   const sp = document.createElement("span"); sp.textContent = "No photo"; t.replaceWith(sp);
 }, true);
+const q0 = new URLSearchParams(location.search).get("q"); if (q0) { $("#q").value = q0; state.q = q0.trim(); search(); }
 </script>
+<script src="/shell.js?v=53c36e9e66" defer></script>
 </body>
 </html>
