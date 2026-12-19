@@ -1,11 +1,14 @@
 // Telegram bot for the admin: visitor stats (GoatCounter) + site numbers.
 //   - Telegram webhook: the admin sends /stats (today + last 7 days) or /stats30. Only TG_ADMIN_CHAT gets answers.
-//   - ?digest=1  (pg_cron, every evening): yesterday's summary, sent to the admin.
+//   - /raikou <name, set or number> (admin only): the admin's Raikou collection list with card picture and prices (raikou.ts).
+//   - ?digest=1  (pg_cron, 9:40 PM SGT): the daily owner note - what needs the owner in each business, in a few lines.
+//   - /log [market|bulk|needs|agent|number] (admin only): agent detail from public.bot_log, which agents write instead of pinging.
 //   - ?setup=1   (run token): points the bot's webhook here.
-//   - ?notify=1  (database hook, x-hook-secret): one message per agent action written to public.agent_log.
+//   - ?notify=1  (database hook, x-hook-secret): agent actions that need the owner go to public.bot_log (no Telegram ping).
 // Secrets: TG_BOT_TOKEN, TG_ADMIN_CHAT (shared with tgsync), GOATCOUNTER_TOKEN (GoatCounter API key with "Read statistics" only).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { raikouCmd } from "./raikou.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -18,6 +21,21 @@ const hookSecret = async () => [...new Uint8Array(await crypto.subtle.digest("SH
   .map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 48);
 const send = (chat: string, text: string) => fetch(`https://api.telegram.org/bot${BOT}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
   body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }), signal: AbortSignal.timeout(10000) });
+// a picture by URL (Telegram fetches it); false if Telegram couldn't use that URL
+const sendPhoto = async (chat: string, photo: string, caption: string) => {
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${BOT}/sendPhoto`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: chat, photo, caption }), signal: AbortSignal.timeout(15000) });
+    return !!(await r.json().catch(() => ({}))).ok;
+  } catch { return false; }
+};
+// fallback picture for /raikou: a photo from a janksmarket.sg listing of the same card (language + card number)
+const raikouListingPhoto = async (c: { lang: string; num: string }) => {
+  const k = (s: string) => String(s || "").split("/")[0].toLowerCase().replace(/^([a-z]*)0+(?=\d)/, "$1");
+  const { data } = await db.from("listings").select("card_number, lang, image_url").ilike("card_name", "%raikou%").eq("lang", c.lang)
+    .not("image_url", "is", null).in("status", ["active", "sold"]).limit(50);
+  return (data || []).find(r => k(r.card_number) === k(c.num))?.image_url || null;
+};
 
 // Singapore days (UTC+8), rounded to the hour as GoatCounter wants
 const SG = 8 * 3600e3;
@@ -159,7 +177,70 @@ async function agentPing(id: number) {
   const ICON: Record<string, string> = { approve: "✅", import_run: "📥", dismiss_report: "🙅", hold_listing: "⛔", remove_listing: "🗑", warn: "⚠️", needs_human: "❓", error: "💥", scout_run: "🔎", scout_list: "🛍", scout_gone: "💤", optout_request: "🙋" };
   const who = x.actor === "importer" ? "Importer" : x.actor === "scout" ? "Scout" : "Moderator";
   const what = x.action === "approve" ? `approved ${card || "a listing"}` : x.action === "import_run" || x.action === "scout_run" ? "ran" : x.action === "scout_list" ? `listed ${card || "a card"}` : x.action === "scout_gone" ? "found a listing gone" : x.action === "optout_request" ? "handled a removal request" : `${String(x.action || x.kind).replace(/_/g, " ")}${card ? ` ${card}` : ""}`;
-  await send(ADMIN, `${ICON[x.action] || (x.kind === "error" ? "💥" : "🤖")} ${who} ${what}${conf}\n${sum}`);
+  // Light split: routine activity stays in agent_log (control page). Only what needs the owner goes to bot_log,
+  // which the daily note counts and /log shows. Nothing is sent to Telegram from here.
+  const needs = ["needs_human", "hold_listing", "warn", "error"].includes(x.action) || x.kind === "error";
+  if (!needs && x.action !== "optout_request") return;
+  await db.from("bot_log").insert({ biz: "market", agent: String(x.actor || "agent"), level: needs ? "needs" : "info",
+    title: `${ICON[x.action] || (x.kind === "error" ? "💥" : "🤖")} ${who} ${what}`.slice(0, 140), body: `${who} ${what}${conf}\n${sum}` }).then(() => {}, () => {});
+}
+
+const ago = (iso: string) => { const m = (Date.now() - +new Date(iso)) / 6e4; return m < 60 ? `${Math.max(1, Math.round(m))}m` : m < 2880 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`; };
+const cnt = (q: PromiseLike<{ count: number | null }>) => Promise.resolve(q).then(r => r.count ?? 0, () => 0);
+const AGENT_NAME: Record<string, string> = { growth: "Growth", seller_success: "Seller success", finance: "Finance", radar: "Jank Radar", ops: "Ops" };
+
+// The one Telegram message the owner gets each evening: what needs them, per business, in a few lines.
+async function dailyNote() {
+  const since = new Date(Date.now() - 24 * 36e5).toISOString();
+  const [held, inbox, reports, newL, pend, drafts, logs] = await Promise.all([
+    cnt(db.from("listings").select("id", { count: "exact", head: true }).eq("status", "active").eq("mod_hold", true)),
+    cnt(db.from("import_inbox").select("id", { count: "exact", head: true }).eq("status", "new")),
+    cnt(db.from("reports").select("id", { count: "exact", head: true }).eq("status", "open")),
+    cnt(db.from("listings").select("id", { count: "exact", head: true }).gte("created_at", since)),
+    cnt(db.from("decisions").select("id", { count: "exact", head: true }).eq("status", "pending")),
+    cnt(db.from("drafts").select("id", { count: "exact", head: true }).eq("status", "new")),
+    Promise.resolve(db.from("bot_log").select("biz,agent,level,title").gte("at", since).order("id", { ascending: false }).limit(300)).then(r => r.data || [], () => [])]);
+  let vis: number | null = null;
+  if (GC_KEY) { try { vis = (await visitors(sgMidnight(1) as Date, sgMidnight(0) as Date)).total; } catch { /* no visitor stats */ } }
+  const other = (b: string) => logs.filter(x => x.biz === b && x.level !== "info" && !["tg_import", "watch"].includes(x.agent)).length;
+  const m: string[] = [];
+  if (held) m.push(`${held} held card${held === 1 ? "" : "s"} to check`);
+  if (inbox) m.push(`${inbox} import${inbox === 1 ? "" : "s"} waiting`);
+  if (reports) m.push(`${reports} open report${reports === 1 ? "" : "s"}`);
+  if (other("market")) m.push(`${other("market")} other note${other("market") === 1 ? "" : "s"}`);
+  const b: string[] = [];
+  if (pend) b.push(`${pend} lot${pend === 1 ? "" : "s"} waiting for your yes`);
+  if (drafts) b.push(`${drafts} offer draft${drafts === 1 ? "" : "s"} to send`);
+  if (other("bulk")) b.push(`${other("bulk")} other note${other("bulk") === 1 ? "" : "s"}`);
+  const health = logs.find(x => x.agent === "watch");
+  const reps = [...new Set(logs.filter(x => x.level === "info" && AGENT_NAME[x.agent]).map(x => AGENT_NAME[x.agent]))];
+  const day = new Date(Date.now() + 8 * 36e5).toUTCString().slice(0, 11);
+  const lines = [`🌙 Janks · ${day}`, "",
+    "🃏 Janks Market SG", `• ${m.length ? m.join(", ") : "Nothing needs you"}`, `• Last 24h: ${newL} new listing${newL === 1 ? "" : "s"}${vis != null ? `, ${vis} visitors yesterday` : ""}`, "",
+    "📦 Bulk buying", `• ${b.length ? b.join(", ") : "Nothing needs you"}`];
+  if ((health && health.level !== "info") || reps.length) lines.push("");
+  if (health && health.level !== "info") lines.push(`⚠️ ${health.title}`);
+  if (reps.length) lines.push(`📄 New report${reps.length === 1 ? "" : "s"}: ${reps.join(", ")}`);
+  lines.push("", "Detail: /log · Control room: janksmarket.sg/control/");
+  return lines.join("\n");
+}
+
+// /log: agent detail, newest first. /log 12 reads one entry in full.
+async function logCmd(arg: string) {
+  const a = arg.trim().toLowerCase();
+  if (/^#?\d+$/.test(a)) {
+    const { data: x } = await db.from("bot_log").select("*").eq("id", +a.replace("#", "")).maybeSingle();
+    return x ? `#${x.id} · ${x.agent} · ${ago(x.at)} ago\n\n${x.body || x.title}`.slice(0, 4000) : "No log entry with that number.";
+  }
+  let q = db.from("bot_log").select("id,at,biz,agent,level,title").order("id", { ascending: false }).limit(12);
+  if (["market", "bulk", "shared"].includes(a)) q = q.eq("biz", a);
+  else if (a === "needs") q = q.neq("level", "info");
+  else if (a) q = q.eq("agent", a);
+  const { data } = await q;
+  if (!data?.length) return a ? `Nothing in the log for "${a}".` : "Nothing in the log yet.";
+  return `Agent log${a ? ` (${a})` : ""}, newest first. ❗ = needs you.\n\n`
+    + data.map(x => `#${x.id} ${x.level !== "info" ? "❗" : "·"} ${ago(x.at)} ${x.agent}: ${x.title}`).join("\n")
+    + "\n\nRead one: /log 12 · Filter: /log market, /log bulk, /log needs";
 }
 
 Deno.serve(async req => {
@@ -182,7 +263,7 @@ Deno.serve(async req => {
       return new Response(JSON.stringify(await r.json()), { headers: { "content-type": "application/json" } });
     }
     if (qp.get("donate")) return new Response(String(await donationsCheck().catch(() => -1)));
-    await send(ADMIN, await report("yesterday"));
+    await send(ADMIN, await dailyNote());
     return new Response("sent");
   }
   // Telegram webhook
@@ -204,9 +285,17 @@ Deno.serve(async req => {
   if (cmd === "/link") { await tgLink(chat, msg?.from, msg?.chat?.type === "private", String(msg?.text || "").split(/\s+/)[1] || ""); return new Response("ok"); }
   if (["/takeover", "/claim", "/manage", "/pause", "/resume", "/status"].includes(cmd)) { await tgManage(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private", cmd); return new Response("ok"); }
   if (cmd === "/donations" || cmd === "/donate") { await send(ADMIN, await donationsReport().catch(e => `Couldn't check donations: ${(e as Error).message}`)); return new Response("ok"); }
+  // the admin's own Raikou collection lookup (admin chat only)
+  if (cmd === "/raikou" || cmd === "/rk") {
+    await raikouCmd(ADMIN, String(msg?.text || "").trim().split(/\s+/).slice(1).join(" "), { send, photo: sendPhoto, listingPhoto: raikouListingPhoto })
+      .catch(e => send(ADMIN, `Raikou lookup failed: ${(e as Error).message}`));
+    return new Response("ok");
+  }
+  if (cmd === "/log") { await send(ADMIN, await logCmd(String(msg?.text || "").trim().split(/\s+/).slice(1).join(" "))); return new Response("ok"); }
+  if (cmd === "/note") { await send(ADMIN, await dailyNote()); return new Response("ok"); }
   const reply = cmd === "/stats" || cmd === "/today" ? await report("today")
     : cmd === "/yesterday" ? await report("yesterday") : cmd === "/week" || cmd === "/stats7" ? await report("week") : cmd === "/stats30" || cmd === "/month" ? await report("month")
-    : "Commands:\n/stats - today so far\n/yesterday\n/week - last 7 days\n/month - last 30 days\n/donations - crypto donations received\n\nYou also get a summary every evening, plus a ping whenever an agent does something.";
+    : "Commands:\n/note - what needs you now, per business\n/log - agent detail (/log 12 reads one, /log bulk, /log needs)\n/stats - today so far\n/yesterday\n/week - last 7 days\n/month - last 30 days\n/donations - crypto donations received\n/raikou - look up a card in your Raikou collection (picture + prices)\n\nYou get one short note every evening at 9:40 PM. Agents only ping you right away when a bulk lot needs your yes.";
   await send(ADMIN, reply);
   return new Response("ok");
 });

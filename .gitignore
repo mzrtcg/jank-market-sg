@@ -18,3 +18,4 @@ public/guides/
 public/pokemon/
 public/site.css
 public/shell.js
+supabase/functions/tgbot/raikou_data.ts

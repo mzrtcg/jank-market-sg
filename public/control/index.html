@@ -25,6 +25,8 @@ h2{font-size:16px;margin:26px 0 10px}.small{font-size:12.5px;color:var(--mut)}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}
 .msg{padding:30px;text-align:center}.v-ok{color:var(--ok)}.v-bad{color:var(--bad)}.v-warn{color:var(--warn)}
 #crToast{position:fixed;bottom:16px;left:50%;top:auto;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;display:none;z-index:50;width:auto;height:auto;max-width:90vw;font-weight:600;font-size:14px;box-shadow:none;white-space:normal}
+.tabs{display:flex;gap:6px;margin:14px 0 4px;flex-wrap:wrap}.tabs button[aria-selected=true]{background:var(--acc);color:#04130d;border-color:var(--acc)}
+.lv{font-size:12px;white-space:nowrap}
 form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:end}form.f label{display:grid;gap:2px;font-size:12.5px;color:var(--mut)}
 </style>
 </head>
@@ -38,16 +40,26 @@ form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap
   <div id="app" hidden>
     <div class="top"><div><h1>Control room</h1><div class="small" id="stamp">Loading...</div></div>
     <div class="row"><button class="btn sm pri" data-act="all-on">All on</button><button class="btn sm bad" data-act="all-off">All off</button></div></div>
-    <div class="tiles" id="tiles"></div>
-    <h2>Needs you</h2><div id="queue"></div>
-    <h2>Drafts to send</h2><div id="drafts"></div>
-    <h2>Bulk lot leads</h2><div id="lots"></div>
-    <h2>Agents</h2><div id="agents"></div>
-    <h2>Stock</h2><div id="stock"></div>
-    <h2>AI costs</h2><div id="costs"></div>
-    <h2>Finance</h2><div id="fin"></div>
-    <h2>Hand-offs between agents</h2><div id="bus"></div>
-    <h2>Recent activity</h2><div id="log"></div>
+    <div class="tabs" role="tablist"><button class="btn sm" role="tab" data-tab="market">🃏 Janks Market SG</button><button class="btn sm" role="tab" data-tab="bulk">📦 Bulk buying</button></div>
+    <section data-pane="market">
+      <div class="tiles" id="mtiles"></div>
+      <h2>Needs you</h2><div id="mqueue"></div>
+      <h2>Agents</h2><div id="magents"></div>
+      <h2>Agent log</h2><div id="mlog"></div>
+      <h2>AI costs</h2><div id="costs"></div>
+      <h2>Recent activity</h2><div id="log"></div>
+    </section>
+    <section data-pane="bulk" hidden>
+      <div class="tiles" id="tiles"></div>
+      <h2>Needs you</h2><div id="queue"></div>
+      <h2>Drafts to send</h2><div id="drafts"></div>
+      <h2>Bulk lot leads</h2><div id="lots"></div>
+      <h2>Agents</h2><div id="agents"></div>
+      <h2>Agent log</h2><div id="blog"></div>
+      <h2>Stock</h2><div id="stock"></div>
+      <h2>Finance</h2><div id="fin"></div>
+      <h2>Hand-offs between agents</h2><div id="bus"></div>
+    </section>
   </div>
 </main>
 <div id="crToast"></div>
@@ -61,16 +73,18 @@ const money = n => "S$" + (Math.round(+n * 100) / 100).toLocaleString("en-SG", {
 const ago = iso => { if (!iso) return "never"; const s = (Date.now() - new Date(iso)) / 1000; return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + "m ago" : s < 129600 ? Math.round(s / 3600) + "h ago" : Math.round(s / 86400) + "d ago"; };
 const toast = t => { const e = $("#crToast"); e.textContent = t; e.style.display = "block"; setTimeout(() => e.style.display = "none", 3500); };
 const must = async p => { const r = await p; if (r.error) { toast(r.error.message); throw r.error; } return r.data; };
-let agents = [], decisions = [], ledger = [], settings = {}, lots = [], costs = [], drafts = [], stock = [], reviewed = { good: 0, bad: 0 };
+let mkt = {}, botlog = [], agents = [], decisions = [], ledger = [], settings = {}, lots = [], costs = [], drafts = [], stock = [], reviewed = { good: 0, bad: 0 };
 
 async function load() {
-  const [ov, dec, bus, led, set, log, lt, ex, co, dr, st] = await Promise.all([
+  const [ov, dec, bus, led, set, log, lt, ex, co, dr, st, mo, bl] = await Promise.all([
     sb.rpc("agent_overview"), sb.from("decisions").select("*").order("id", { ascending: false }).limit(30),
     sb.from("agent_bus").select("*").order("id", { ascending: false }).limit(25), sb.from("fin_ledger").select("*").order("id", { ascending: false }).limit(2000),
     sb.from("fin_settings").select("*"), sb.from("agent_log").select("at,actor,action,summary").order("at", { ascending: false }).limit(15),
     sb.from("lots").select("*").neq("status", "skipped").order("id", { ascending: false }).limit(40),
     sb.from("sourcing_examples").select("lot_id,verdict"), sb.rpc("agent_costs"),
-    sb.from("drafts").select("*").eq("status", "new").order("id", { ascending: false }).limit(10), sb.from("stock").select("*").order("id", { ascending: false }).limit(30)]);
+    sb.from("drafts").select("*").eq("status", "new").order("id", { ascending: false }).limit(10), sb.from("stock").select("*").order("id", { ascending: false }).limit(30),
+    sb.rpc("market_overview"), sb.from("bot_log").select("id,at,biz,agent,level,title,body").order("id", { ascending: false }).limit(60)]);
+  mkt = mo.data || {}; botlog = bl.data || [];
   const rev = new Map((ex.data || []).filter(x => x.lot_id && x.verdict !== "unsure").map(x => [x.lot_id, x.verdict]));
   reviewed = { good: [...rev.values()].filter(v => v === "good").length, bad: [...rev.values()].filter(v => v === "bad").length };
   lots = (lt.data || []).filter(l => !rev.has(l.id)).slice(0, 12); costs = co.data || []; drafts = dr.data || []; stock = st.data || [];
@@ -113,14 +127,22 @@ function render(bus, log) {
     <tr><td><b>Total</b></td><td><b>${usd(tot("d1"))}</b></td><td><b>${usd(tot("d7"))}</b></td><td><b>${usd(tot("d30"))}</b></td><td class="small">about ${usd(tot("d7") / 7 * 30)} a month at the last 7 days' pace</td></tr></table>
     <div class="small" style="margin-top:6px">Haiku 5.5 at $0.10 / $0.50 per million input / output tokens. Measured rows come from logged token counts; estimates are a count times an average cost. Your Anthropic console is the exact bill.</div></div>`;
 
-  const depts = [...new Set(agents.map(a => a.dept))];
-  $("#agents").innerHTML = depts.map(dp => `<div class="small" style="margin:10px 0 6px">${esc(dp)}</div><div class="grid">${agents.filter(a => a.dept === dp).map(a => {
+  const agentHtml = depts => depts.filter(dp => agents.some(a => a.dept === dp)).map(dp => `<div class="small" style="margin:10px 0 6px">${esc(dp)}</div><div class="grid">${agents.filter(a => a.dept === dp).map(a => {
     const st = a.planned ? "" : !a.enabled ? "off" : a.status === "error" ? "err" : a.status === "working" ? "work" : "on";
     const label = a.planned ? "Planned" : !a.enabled ? "Off" : a.status === "error" ? "Error" : a.status === "working" ? "Working" : "On";
     return `<div class="card ${a.planned ? "planned" : ""}"><div class="row"><span class="dot ${st}"></span><b>${esc(a.name)}</b><span class="sp"></span>${a.kind ? `<span class="badge">${a.kind === "ai" ? "AI" : "free"}</span>` : ""}</div>
     <div class="small">${esc(label)}${a.planned ? "" : " · last run " + ago(a.last_run)}${a.est_cost ? " · " + esc(a.est_cost) : ""}</div>
     <div class="small">${esc(a.current_task || a.last_error || a.last_summary || a.note || "")}</div>
     ${a.planned ? "" : a.wired ? `<div style="margin-top:8px"><button class="btn sm ${a.enabled ? "bad" : "pri"}" data-act="sw" data-key="${a.key}" data-on="${a.enabled ? 0 : 1}">${a.enabled ? "Turn off" : "Turn on"}</button></div>` : `<div class="small" style="margin-top:6px">Can't be switched here yet</div>`}</div>`; }).join("")}</div>`).join("");
+  $("#magents").innerHTML = agentHtml(["Janks Market SG", "Shared tools"]);
+  $("#agents").innerHTML = agentHtml(["Janks bulk buying", "Shared tools"]);
+  const M = mkt, mt = [["Held cards", M.held ?? "?"], ["Imports waiting", M.inbox ?? "?"], ["Open reports", M.reports ?? "?"], ["Live listings", M.live ?? "?"], ["New in 24h", M.new_24h ?? "?"]];
+  $("#mtiles").innerHTML = mt.map(([k, v]) => `<div class="card tile"><span class="small">${k}</span><b>${esc(v)}</b></div>`).join("");
+  const mn = [M.held ? `${M.held} held card(s) to check` : "", M.inbox ? `${M.inbox} import(s) waiting` : "", M.reports ? `${M.reports} open report(s)` : ""].filter(Boolean);
+  $("#mqueue").innerHTML = `<div class="card">${mn.length ? `<div>${mn.join(" · ")}</div><div class="small" style="margin-top:6px">Review them on the site: <a href="/#admin">Admin</a></div>` : `<div class="small">Nothing waiting on the marketplace side.</div>`}</div>`;
+  const logHtml = biz => { const xs = botlog.filter(x => x.biz === biz || x.biz === "shared").slice(0, 20);
+    return xs.length ? `<div class="card"><table>${xs.map(x => `<tr><td class="small lv">${ago(x.at)}</td><td>${x.level !== "info" ? "❗ " : ""}${esc(x.agent)}</td><td><details><summary class="small">${esc(x.title)}</summary><div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(x.body || "")}</div></details></td></tr>`).join("")}</table><div class="small" style="margin-top:6px">❗ needs you. The same log is in the bot: /log</div></div>` : `<div class="card small">Nothing logged yet. Agents write their detail here instead of messaging you.</div>`; };
+  $("#mlog").innerHTML = logHtml("market"); $("#blog").innerHTML = logHtml("bulk");
 
   const S = settings, inp = (k, l, u) => `<label>${l}<input data-set="${k}" type="number" min="0" step="any" value="${S[k] ?? ""}" placeholder="not set"></label>`;
   $("#fin").innerHTML = `<div class="card"><div class="small">Limits Finance enforces. Leave blank to not enforce one. Cash comes from the ledger below.</div>
@@ -163,6 +185,10 @@ document.addEventListener("submit", async e => {
   } catch (_) { /* toast already shown */ }
 });
 
+const showTab = t => { t = t === "bulk" ? "bulk" : "market"; document.querySelectorAll("[data-pane]").forEach(x => x.hidden = x.dataset.pane !== t);
+  document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t))); try { localStorage.setItem("jm_ctab", t); } catch (_) {} if (location.hash !== "#" + t) history.replaceState(null, "", "#" + t); };
+document.addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
+let t0 = location.hash.slice(1); if (!t0) { try { t0 = localStorage.getItem("jm_ctab") || ""; } catch (_) {} } showTab(t0);
 const { data: { session } } = await sb.auth.getSession();
 if (!session) $("#gate").innerHTML = `Sign in on the main site first, then reload this page. <a href="/#login">Sign in</a>`;
 else if (!(await sb.rpc("is_owner")).data) $("#gate").textContent = "Not available.";

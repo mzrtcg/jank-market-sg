@@ -13,6 +13,18 @@ import { matchCard, matchByCaption, firstWord } from "../_shared/cardmatch.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+// Owner feed (light split, Dec 2026): detail goes to bot_log, which the owner reads with /log in the bot or on the
+// control page. Only "urgent" items also ping the owner's Telegram; everything else is summed up in the daily note.
+async function ownerLog(level: "info" | "needs" | "urgent", title: string, body: string) {
+  await admin.from("bot_log").insert({ biz: "market", agent: "tg_import", level, title: title.slice(0, 140), body: body.slice(0, 4000) }).then(() => {}, () => {});
+  if (level !== "urgent") return true;
+  const t = Deno.env.get("TG_BOT_TOKEN"), chat = Deno.env.get("TG_ADMIN_CHAT"); if (!t || !chat) return false;
+  const r = await fetch(`https://api.telegram.org/bot${t}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chat, text: title.slice(0, 500), disable_web_page_preview: true }), signal: AbortSignal.timeout(8000) }).catch(() => null);
+  return !!r?.ok;
+}
+
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, GET, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const unesc = (s: string) => s.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&#036;/g, "$").replace(/&#33;/g, "!").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
@@ -178,11 +190,8 @@ function verdict(it: Item): { do: "list" | "skip" | "ask"; why: string } {
   if (conf < AUTO_MIN) return { do: "ask", why: `Only ${Math.round(conf * 100)}% sure it's ${ai.match.name}` };
   return { do: "list", why: "" };
 }
-async function notify(text: string) {
-  const t = Deno.env.get("TG_BOT_TOKEN"), chat = Deno.env.get("TG_ADMIN_CHAT"); if (!t || !chat) return false;
-  const r = await fetch(`https://api.telegram.org/bot${t}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }), signal: AbortSignal.timeout(10000) }).catch(() => null);
-  return !!r?.ok;
+async function notify(text: string, level: "info" | "needs" = "info", title?: string) {
+  return await ownerLog(level, title || text.split("\n")[0], text);
 }
 async function autopilot() {
   const out = { listed: 0, skipped: 0, ask: 0, pinged: false };
@@ -197,7 +206,7 @@ async function autopilot() {
   }
   if (fresh.length || out.listed) {
     const msg = `🃏 Jank Market imports\n${out.listed ? `Listed ${out.listed} by itself.\n` : ""}${fresh.length ? `${fresh.length} need you:\n${fresh.slice(0, 10).join("\n")}\n\nReview: ${SITE}#admin` : ""}`;
-    out.pinged = await notify(msg);
+    out.pinged = await notify(msg, fresh.length ? "needs" : "info", fresh.length ? `${fresh.length} imported card(s) need a look${out.listed ? `, ${out.listed} listed by itself` : ""}` : `Listed ${out.listed} imported card(s) by itself`);
     if (out.pinged && fresh.length) await admin.from("import_inbox").update({ notified: true }).eq("status", "new").eq("notified", false);
   }
   return out;
