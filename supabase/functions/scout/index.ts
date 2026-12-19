@@ -4,6 +4,9 @@
 // Sure = a single card (not graded, not a bundle), >= 75% confident, found in the card database by name + number, has a price and photos.
 // Caps: cardread allows 30 reads and 30 listings a day per account, so the scout can never flood the site.
 // Sellers who asked to be removed (carousell_optout) are never listed again.
+// Bulk lots: a few extra searches ("pokemon bulk" etc.) find bulk/jank lot sales. Those are never listed as singles: up to
+// LOTS_PER_RUN new ones a run go to Sourcing (lotintake, source 'carousell') with the listing's text, photo and link, like the
+// Telegram reader's bulk posts. Reading a lot page is a plain page fetch, not a cardread read; lotintake keeps its own daily cap.
 // Auth: x-run-token (pg_cron) or x-hook-secret. ?dry=1 searches and filters only.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -13,6 +16,11 @@ const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { a
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 const UA = "Mozilla/5.0 (compatible; JankMarketSG scout; +https://janksmarket.sg)";
 const QUERIES = ["pokemon tcg single", "pokemon card", "japanese pokemon card", "pokemon holo rare card"];
+const LOT_QUERIES = ["pokemon bulk", "pokemon jank", "pokemon cards lot"], LOTS_PER_RUN = 2;
+// a bulk-lot sale title (wanted/buying posts are not sales); the Telegram reader uses the same words
+const BULK = /\b(bulk|janks?|lots?)\b/i, WANTED = /\b(wtb|want to buy|wanted|buying|buyback|looking for|lf)\b/i;
+// bulk-word titles that are sealed product, grading services or another game: not a card lot, so they fall through to the usual skip
+const NOT_LOT = /\b(psa|bgs|cgc|grading|slabs?|graded|box(es)?|packs?|booster|etb|sealed|tins?|one piece|yu-?gi-?oh|digimon|lorcana|mtg|dragon ball)\b/i;
 const PER_RUN = 4, MIN_CONF = 0.75, STANDARD = ["H", "I", "J"], MAX_PRICE = 2000;
 // titles that aren't one raw single card
 const NOT_SINGLE = /\b(wtb|want to buy|wanted|buyback|buying|bulk|lots?|bundles?|booster|packs?|boxe?s?|etb|tins?|sealed|decks?|sleeves?|binders?|toploaders?|playmats?|dice|plush|figures?|psa|bgs|cgc|slabs?|graded|albums?|mystery|random|proxy|proxies|custom|fake|replica|orica|digimon|yu-?gi-?oh|one piece|lorcana|mtg|magic the gathering|dragon ball|collection|set of|cards? set|full set|complete set|\d+\s?(pcs|pieces|cards))\b/i;
@@ -39,7 +47,7 @@ async function session() {
 }
 async function search() {
   const found = new Map<string, string>();   // url -> slug title
-  for (const q of QUERIES) {
+  for (const q of [...QUERIES, ...LOT_QUERIES]) {
     try {
       const r = await fetch(`https://www.carousell.sg/search/${encodeURIComponent(q)}?sort_by=3`, { headers: { "User-Agent": UA, "Accept-Language": "en-SG" }, signal: AbortSignal.timeout(25000) });
       if (!r.ok) continue;
@@ -80,6 +88,36 @@ async function consider(token: string, url: string, sellerBlocked: Set<string>) 
   if (pub.status !== 200) return { verdict: `couldn't list it (${clean((pub.body as { error?: string }).error, 80)})` };
   return { listed: { id: (pub.body as { id: number }).id, name: row.card_name, price: row.price, seller: L.seller, conf }, verdict: `listed #${(pub.body as { id: number }).id}` };
 }
+// a bulk lot -> Sourcing: read the listing page's own title, description and first photo, and hand them to lotintake
+const meta = (html: string, k: string) => { const m = html.match(new RegExp(`<meta[^>]+(?:property|name)="${k}"[^>]+content="([^"]*)"`, "i")) || html.match(new RegExp(`<meta[^>]+content="([^"]*)"[^>]+(?:property|name)="${k}"`, "i")); return m ? m[1].replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">") : ""; };
+async function toSourcing(req: Request, url: string) {
+  const r = await fetch(url, { headers: { "User-Agent": UA, "Accept-Language": "en-SG" }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) return { verdict: `lot page ${r.status}` };
+  const html = await r.text(), title = clean(meta(html, "og:title"), 200), desc = clean(meta(html, "og:description") || meta(html, "description"), 1200);
+  if (WANTED.test(title)) return { verdict: "lot: wanted post" };
+  let image: string | undefined, media_type: string | undefined;
+  const img = meta(html, "og:image");
+  if (/^https:\/\//.test(img)) {
+    try {
+      const ir = await fetch(img, { signal: AbortSignal.timeout(15000) }), ct = (ir.headers.get("content-type") || "").split(";")[0];
+      const buf = new Uint8Array(await ir.arrayBuffer());
+      if (ir.ok && /^image\/(jpeg|png|webp|gif)$/.test(ct) && buf.length < 1_800_000) {
+        let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+        image = btoa(bin); media_type = ct;
+      }
+    } catch { /* text only */ }
+  }
+  const seller = clean((html.match(/"seller"\s*:\s*\{[^}]*?"username"\s*:\s*"([A-Za-z0-9_.-]{2,40})"/) || [])[1], 40);
+  const hdr: Record<string, string> = { "Content-Type": "application/json" }, sec = req.headers.get("x-hook-secret"), tok = req.headers.get("x-run-token");
+  if (sec) hdr["x-hook-secret"] = sec; if (tok) hdr["x-run-token"] = tok;
+  const lr = await fetch(`${URL_}/functions/v1/lotintake`, { method: "POST", headers: hdr, signal: AbortSignal.timeout(90000),
+    body: JSON.stringify({ post: { source: "carousell", url, caption: `${title}\n\n${desc}`.trim(), chat_title: "Carousell", username: seller || undefined, image, media_type } }) });
+  const lb = await lr.json().catch(() => ({})) as Record<string, any>;
+  if (lb.skipped === "daily cap") return { stop: true, verdict: "lot: Sourcing daily cap" };
+  if (lb.paused) return { stop: true, verdict: "lot: Sourcing paused" };
+  if (!lr.ok || lb.error) return { verdict: `lot: Sourcing error (${clean(lb.error, 60)})` };
+  return { lot: lb.ok ? lb.lot : null, verdict: lb.ok ? `lot -> Sourcing #${lb.lot}` : lb.dup ? "lot: already a lead" : `lot: not a bulk lot (${clean(lb.skipped, 20)})` };
+}
 // listings we brought over that Carousell says are gone
 async function stillUp() {
   const { data } = await admin.from("listings").select("id, card_name, source_url, source_name").eq("source", "carousell").eq("status", "active").not("source_url", "is", null)
@@ -112,16 +150,27 @@ Deno.serve(async (req) => {
     }
     const { data: opt } = await admin.from("carousell_optout").select("username");
     const known = new Set(knownUrls), blocked = new Set((opt || []).map(x => x.username));
-    const fresh = urls.filter(u => !known.has(u)), skipped: Record<string, number> = {}, queue: string[] = [];
+    const fresh = urls.filter(u => !known.has(u)), skipped: Record<string, number> = {}, queue: string[] = [], lotQ: string[] = [];
     for (const u of fresh) {
       const title = found.get(u) || "";
-      if (NOT_SINGLE.test(title) || (title.match(/\b\d{1,3} \d{2,3}\b/g) || []).length >= 3) { skipped["not a single card (title)"] = (skipped["not a single card (title)"] || 0) + 1; if (!dry) await admin.from("scout_seen").upsert({ url: u, verdict: "title: not a single card" }); }
+      if (BULK.test(title) && !WANTED.test(title) && !NOT_LOT.test(title)) lotQ.push(u);
+      else if (NOT_SINGLE.test(title) || (title.match(/\b\d{1,3} \d{2,3}\b/g) || []).length >= 3) { skipped["not a single card (title)"] = (skipped["not a single card (title)"] || 0) + 1; if (!dry) await admin.from("scout_seen").upsert({ url: u, verdict: "title: not a single card" }); }
       else queue.push(u);
     }
     // spend the few reads on the likeliest single cards first: a card number like "076 095" or a rarity word beats a vague title
     const score = (u: string) => { const t = found.get(u) || ""; return (/\b\d{1,3} \d{2,3}\b/.test(t) ? 2 : 0) + (/\b(ex|vmax|vstar|sar|sr|ar|ur|hr|rr|holo|promo|full art|illustration)\b/i.test(t) ? 1 : 0) - (/\b(cards|singles|collection|assorted|various)\b/i.test(t) && !/\b\d{1,3} \d{2,3}\b/.test(t) ? 1 : 0); };
     queue.sort((a, b) => score(b) - score(a));
-    if (dry) return json({ found: urls.length, fresh: fresh.length, skippedByTitle: skipped, wouldRead: queue.slice(0, PER_RUN), titles: queue.slice(0, 12).map(u => found.get(u)) });
+    if (dry) return json({ found: urls.length, fresh: fresh.length, skippedByTitle: skipped, wouldRead: queue.slice(0, PER_RUN), titles: queue.slice(0, 12).map(u => found.get(u)), bulkLots: lotQ.slice(0, 12).map(u => found.get(u)) });
+    // bulk lots first (cheap page fetches, Sourcing's own cap); ones left over wait for a later run
+    const lots: number[] = []; let lotsTried = 0;
+    for (const u of lotQ.slice(0, LOTS_PER_RUN)) {
+      lotsTried++;
+      const res = await run("lot", () => toSourcing(req, u)) as { stop?: boolean; verdict?: string; lot?: number; error?: string };
+      if (res.stop) { skipped[res.verdict || "lot stop"] = 1; break; }
+      const v = res.verdict || res.error || "lot error";
+      if (!/Sourcing error|^lot page (?!404|410)|^lot: /.test(v) || /^lot: (wanted|not a bulk|already)/.test(v)) await admin.from("scout_seen").upsert({ url: u, verdict: v.slice(0, 120) });
+      if (res.lot) lots.push(res.lot); else skipped[v.replace(/#\d+/, "").replace(/\(.*\)/, "").trim()] = (skipped[v.replace(/#\d+/, "").replace(/\(.*\)/, "").trim()] || 0) + 1;
+    }
     const { token } = await session(), listed: unknown[] = []; let read = 0;
     for (const u of queue.slice(0, PER_RUN)) {
       if (Date.now() - t0 > 110000) break;
@@ -140,9 +189,9 @@ Deno.serve(async (req) => {
     const up = await run("stillUp", stillUp) as { checked?: number; gone?: number };
     const why = Object.entries(skipped).map(([k, v]) => `${v} ${k}`).join(", ");
     await admin.from("agent_log").insert({ actor: "scout", kind: "scout", action: "scout_run",
-      summary: `Searched Carousell: ${urls.length} results, ${fresh.length} new · read ${read}, listed ${listed.length}${why ? ` (skipped: ${why})` : ""}${up.checked ? ` · checked ${up.checked} listings still up${up.gone ? `, ${up.gone} gone` : ""}` : ""}`,
-      detail: { found: urls.length, fresh: fresh.length, read, listed, skipped, stillUp: up } });
-    return json({ found: urls.length, fresh: fresh.length, read, listed, skipped, stillUp: up });
+      summary: `Searched Carousell: ${urls.length} results, ${fresh.length} new · read ${read}, listed ${listed.length}${lotsTried ? ` · ${lots.length} bulk lot${lots.length === 1 ? "" : "s"} to Sourcing` : ""}${why ? ` (skipped: ${why})` : ""}${up.checked ? ` · checked ${up.checked} listings still up${up.gone ? `, ${up.gone} gone` : ""}` : ""}`,
+      detail: { found: urls.length, fresh: fresh.length, read, listed, lots, skipped, stillUp: up } });
+    return json({ found: urls.length, fresh: fresh.length, read, listed, lots, skipped, stillUp: up });
   } catch (e) {
     await admin.from("agent_log").insert({ actor: "scout", kind: "error", action: "error", summary: `Scout failed: ${String((e as Error).message || e).slice(0, 200)}` });
     return json({ error: String((e as Error).message || e) }, 500);

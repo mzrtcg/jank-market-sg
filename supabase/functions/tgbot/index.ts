@@ -1,6 +1,7 @@
 // Telegram bot for the admin: visitor stats (GoatCounter) + site numbers.
 //   - Telegram webhook: the admin sends /stats (today + last 7 days) or /stats30. Only TG_ADMIN_CHAT gets answers.
 //   - /raikou <name, set or number> (admin only): the admin's Raikou collection list with card picture and prices (raikou.ts).
+//   - /lot <link> <post text> (admin only, optionally as a screenshot's caption): hands a bulk lot found by hand, e.g. on Facebook Marketplace, to Sourcing (lot.ts).
 //   - ?digest=1  (pg_cron, 9:40 PM SGT): the daily owner note - what needs the owner in each business, in a few lines.
 //   - /log [market|bulk|needs|agent|number] (admin only): agent detail from public.bot_log, which agents write instead of pinging.
 //   - ?setup=1   (run token): points the bot's webhook here.
@@ -9,6 +10,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { raikouCmd } from "./raikou.ts";
+import { lotCmd } from "./lot.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -269,7 +271,8 @@ Deno.serve(async req => {
   // Telegram webhook
   if (req.headers.get("x-telegram-bot-api-secret-token") !== await hookSecret()) return new Response("forbidden", { status: 403 });
   const u = await req.json().catch(() => ({}));
-  const msg = u?.message, chat = String(msg?.chat?.id ?? ""), text = String(msg?.text || "").trim().toLowerCase();
+  // a photo's caption counts as its text, so /lot can come as a screenshot's caption
+  const msg = u?.message, chat = String(msg?.chat?.id ?? ""), full = String(msg?.text || msg?.caption || "").trim(), text = full.toLowerCase();
   if (!chat) return new Response("ok");
   if (chat !== ADMIN) {
     const c0 = text.split(/[\s@]/)[0];
@@ -291,11 +294,19 @@ Deno.serve(async req => {
       .catch(e => send(ADMIN, `Raikou lookup failed: ${(e as Error).message}`));
     return new Response("ok");
   }
+  // a bulk lot the owner found by hand (e.g. Facebook Marketplace) -> Sourcing (admin chat only)
+  if (cmd === "/lot") {
+    await lotCmd(ADMIN, msg, full, { send, bot: BOT, url: URL_, key: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")! })
+      .catch(e => send(ADMIN, `Couldn't log that lot: ${(e as Error).message}`));
+    return new Response("ok");
+  }
   if (cmd === "/log") { await send(ADMIN, await logCmd(String(msg?.text || "").trim().split(/\s+/).slice(1).join(" "))); return new Response("ok"); }
   if (cmd === "/note") { await send(ADMIN, await dailyNote()); return new Response("ok"); }
+  // a photo with no command (no caption, or a caption that isn't a command) gets no help text
+  if (!msg?.text && msg?.photo) return new Response("ok");
   const reply = cmd === "/stats" || cmd === "/today" ? await report("today")
     : cmd === "/yesterday" ? await report("yesterday") : cmd === "/week" || cmd === "/stats7" ? await report("week") : cmd === "/stats30" || cmd === "/month" ? await report("month")
-    : "Commands:\n/note - what needs you now, per business\n/log - agent detail (/log 12 reads one, /log bulk, /log needs)\n/stats - today so far\n/yesterday\n/week - last 7 days\n/month - last 30 days\n/donations - crypto donations received\n/raikou - look up a card in your Raikou collection (picture + prices)\n\nYou get one short note every evening at 9:40 PM. Agents only ping you right away when a bulk lot needs your yes.";
+    : "Commands:\n/note - what needs you now, per business\n/log - agent detail (/log 12 reads one, /log bulk, /log needs)\n/stats - today so far\n/yesterday\n/week - last 7 days\n/month - last 30 days\n/donations - crypto donations received\n/raikou - look up a card in your Raikou collection (picture + prices)\n/lot - send a bulk lot you found (e.g. Facebook Marketplace link + post text) to Sourcing\n\nYou get one short note every evening at 9:40 PM. Agents only ping you right away when a bulk lot needs your yes.";
   await send(ADMIN, reply);
   return new Response("ok");
 });
