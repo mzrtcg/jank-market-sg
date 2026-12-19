@@ -42,6 +42,11 @@ h3{font-size:14px;margin:18px 0 6px;display:flex;gap:8px;align-items:baseline;fl
 .row.srch{max-width:720px}
 .chips .lab{font-size:12.5px;color:var(--mut);align-self:center;min-width:68px}
 .chips{align-items:center;margin:8px 0}.chips+.strip,#cchips{margin-bottom:14px}
+.stripw{position:relative}
+.sarr{position:absolute;top:50%;transform:translateY(-60%);z-index:2;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card,#fff);color:var(--ink);font-size:24px;line-height:1;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;padding:0 0 3px}
+.sarr.l{left:-12px}.sarr.r{right:-12px}.sarr[hidden]{display:none}
+@media(max-width:640px){.sarr{display:none}}
+.strip{cursor:grab}
 .strip{scrollbar-width:thin;scrollbar-color:var(--line) transparent}.strip::-webkit-scrollbar{height:6px}.strip::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
 .strip .tile .small{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.strip .tile .pz{margin-top:auto}
 .big.none{display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:13px;border:1px dashed var(--line);background:transparent}
@@ -87,7 +92,7 @@ a.lc-card{color:inherit;text-decoration:none;cursor:pointer;transition:transform
   <div class="row srch"><input class="q" id="q" type="search" placeholder="Search any card, e.g. Umbreon VMAX" autocomplete="off" autofocus></div>
   <div class="chips" id="chips"><span class="lab">Language</span><button class="chip on" data-l="">All</button><button class="chip" data-l="EN">English</button><button class="chip" data-l="JP">Japanese</button><button class="chip" data-l="CN">Chinese</button></div>
   <div class="chips" id="cchips"><span class="lab">Condition</span><button class="chip on" data-c="">Any</button><button class="chip" data-c="NM">NM</button><button class="chip" data-c="LP">LP</button><button class="chip" data-c="MP">MP</button><button class="chip" data-c="HP">HP</button><button class="chip" data-c="DMG">Damaged</button></div>
-  <div class="strip" id="strip"></div>
+  <div class="stripw"><button type="button" class="sarr l" id="sL" aria-label="Scroll left">‹</button><div class="strip" id="strip"></div><button type="button" class="sarr r" id="sR" aria-label="Scroll right">›</button></div>
   <div id="detail"><div class="small" id="hint">Type a card name above. The best match opens right here with its photo, Singapore prices and the market price, and you can flip between other printings without leaving the page.</div></div>
   <p class="small note">Local prices come from listings on Janks Market SG and the Telegram and Carousell posts it follows. "Sold or claimed" means the post was marked sold or disappeared, so the asking price is shown, not a confirmed sale price. Market prices come from TCGplayer (USD, converted to SGD) with Cardmarket (EU) as a fallback, via TCGdex, and update through the day. Some cards, especially very new or Chinese ones, have no market price yet.</p>
 </main>
@@ -114,6 +119,20 @@ const nkey = n => String(n || "").toLowerCase().normalize("NFKD").replace(/[\u03
 const cmLang = { "": "en", EN: "en", JP: "ja", CN: "zh-tw" };
 let state = { q: "", lang: "", cond: "", items: [] }, cur = null;
 const L3 = { "": "EN", EN: "EN", JP: "JP", CN: "CN" };
+{ // desktop: arrow buttons, mouse wheel and click-and-drag all scroll the card strip sideways
+  const st = $("#strip"), L = $("#sL"), R = $("#sR");
+  const upd = () => { L.hidden = st.scrollLeft < 8; R.hidden = st.scrollLeft + st.clientWidth >= st.scrollWidth - 8; };
+  L.onclick = () => st.scrollBy({ left: -st.clientWidth * .8, behavior: "smooth" });
+  R.onclick = () => st.scrollBy({ left: st.clientWidth * .8, behavior: "smooth" });
+  st.addEventListener("scroll", upd, { passive: true }); new MutationObserver(upd).observe(st, { childList: true }); window.addEventListener("resize", upd); setTimeout(upd, 300);
+  st.addEventListener("wheel", e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && st.scrollWidth > st.clientWidth) { e.preventDefault(); st.scrollLeft += e.deltaY; } }, { passive: false });
+  let dx = 0, sx = 0, drag = false, moved = false;
+  st.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") return; drag = true; moved = false; sx = e.clientX; dx = st.scrollLeft; });
+  window.addEventListener("pointermove", e => { if (!drag) return; const d = e.clientX - sx; if (Math.abs(d) > 5) moved = true; if (moved) st.scrollLeft = dx - d; });
+  window.addEventListener("pointerup", () => { drag = false; });
+  st.addEventListener("click", e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+}
+
 let seq = 0;
 // "mega evo", "scarlet violet" and similar name a series, not the card: leave them out of our own listing search
 const SERW = ["mega", "evolution", "scarlet", "violet", "sword", "shield", "sun", "moon", "black", "white", "diamond", "pearl"];
