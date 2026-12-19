@@ -52,6 +52,8 @@ const SYSTEM = `You turn a Singapore Pokemon TCG seller's Telegram price-list po
 Deno.serve(async (req) => {
   if (!(await authed(req))) return json({ error: "no" }, 401);
   const b = await req.json().catch(() => ({})), tid = String(b.tid || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60);
+  // The control room switch (agents.tg_auto.enabled): when off, nothing is marked, so a later run lists the post once it is back on.
+  if ((await admin.from("agents").select("enabled").eq("key", "tg_auto").maybeSingle()).data?.enabled === false) return json({ skipped: "switched off" });
   if (!tid) return json({ error: "no tid" }, 400);
   const autoKey = `text_auto_${tid}`;
   if ((await admin.from("import_settings").select("key").eq("key", autoKey).maybeSingle()).data) return json({ skipped: "already handled" });
