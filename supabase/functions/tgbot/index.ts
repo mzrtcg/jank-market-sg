@@ -1,5 +1,5 @@
 // Telegram bot for the admin: visitor stats (GoatCounter) + site numbers.
-//   - Telegram webhook: the admin sends /stats (today + last 7 days) or /stats30. Only TG_ADMIN_CHAT gets answers.
+//   - Telegram webhook: the admin sends /stats (today + last 7 days) or /stats30. Answers only the owner (TG_OWNER_CHAT) in their private chat or in the TG_ADMIN_CHAT group.
 //   - /raikou <name, set or number> (admin only): the admin's Raikou collection list with card picture and prices (raikou.ts).
 //   - /lot <link> <post text> (admin only, optionally as a screenshot's caption): hands a bulk lot found by hand, e.g. on Facebook Marketplace, to Sourcing (lot.ts).
 //   - ?digest=1  (pg_cron, 9:40 PM SGT): the daily owner note - what needs the owner in each business, in a few lines.
@@ -14,7 +14,7 @@ import { lotCmd } from "./lot.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-const BOT = Deno.env.get("TG_BOT_TOKEN") || "", ADMIN = String(Deno.env.get("TG_ADMIN_CHAT") || "");
+const BOT = Deno.env.get("TG_BOT_TOKEN") || "", ADMIN = String(Deno.env.get("TG_ADMIN_CHAT") || ""), OWNER = String(Deno.env.get("TG_OWNER_CHAT") || ADMIN);   // ADMIN: where agents post (the group); OWNER: the owner's own Telegram id
 const GC = "https://amzartcg.goatcounter.com/api/v0", GC_KEY = Deno.env.get("GOATCOUNTER_TOKEN") || "";
 const SITE = Deno.env.get("SITE_URL") || "https://janksmarket.sg/";
 
@@ -80,51 +80,6 @@ async function report(kind: "today" | "yesterday" | "week" | "month") {
   return parts.join("\n\n");
 }
 
-// A poster from a Telegram group messages the bot /remove: Telegram itself tells us their username, so no one else can do this for them.
-async function tgRemove(chat: string, un: string, isPrivate: boolean) {
-  if (!isPrivate) return;
-  if (!/^[A-Za-z0-9_]{4,32}$/.test(un)) { await send(chat, "To remove your listings I need your Telegram username (Settings > Username). Set one and send /remove again."); return; }
-  const u = un.toLowerCase();
-  await db.from("tg_optout").upsert({ username: u, note: "asked the bot" });
-  const { data: hid } = await db.from("listings").update({ status: "hidden" }).eq("source", "tgphoto").ilike("source_name", `@${u}`).in("status", ["active", "sold"]).select("id");
-  await db.from("agent_log").insert({ actor: "importer", kind: "optout", action: "optout_request", summary: `Telegram poster @${u} asked to be removed: hid ${hid?.length || 0} listing${hid?.length === 1 ? "" : "s"}, won't list them again. (Undo: delete their row in tg_optout and unhide.)` });
-  await send(chat, `Done. ${hid?.length ? `I took down ${hid.length} listing${hid.length === 1 ? "" : "s"} of yours and ` : ""}I won't list your posts again. Thanks for letting me know.`);
-}
-// /manage: a poster controls their mirrored listings from Telegram itself (Telegram tells us their username), no login or link needed.
-//   /pause  stop adding new posts (current listings stay until sold, deleted in the group, or expired);  /resume  start again;  /remove  take everything down for good.
-async function tgManage(chat: string, un: string, isPrivate: boolean, cmd: string) {
-  if (!isPrivate) return;
-  if (!/^[A-Za-z0-9_]{4,32}$/.test(un)) { await send(chat, "I need your Telegram username (Settings > Username) to find your listings. Set one and try again."); return; }
-  const u = un.toLowerCase();
-  const { data: oo } = await db.from("tg_optout").select("note").eq("username", u).maybeSingle();
-  const paused = !!oo && String(oo.note || "").startsWith("paused");
-  if (cmd === "/pause" || cmd === "/resume") {
-    if (cmd === "/pause") { if (!oo) await db.from("tg_optout").upsert({ username: u, note: "paused by the poster via the bot" }); }
-    else if (paused) await db.from("tg_optout").delete().eq("username", u);
-    else if (oo) { await send(chat, "You asked to be removed earlier, so I won't list you again. If you've changed your mind, message us from the About page on janksmarket.sg."); return; }
-    await db.from("agent_log").insert({ actor: "importer", kind: "optout", action: "optout_request", summary: `Telegram poster @${u} ${cmd === "/pause" ? "paused" : "resumed"} automatic listing via the bot.` });
-    await send(chat, cmd === "/pause" ? "Paused. I won't add any new posts of yours. Your current listings stay up until you mark them sold or delete the post in the group (I follow that), or they expire. Send /resume to start again, or /remove to take everything down." : "Resumed. I'll add your new buy/sell posts again.");
-    return;
-  }
-  const { count } = await db.from("listings").select("id", { count: "exact", head: true }).eq("source", "tgphoto").ilike("source_name", `@${u}`).in("status", ["active"]);
-  await send(chat, `Hi @${un}! ${count ? `I have ${count} active listing${count === 1 ? "" : "s"} of yours from the group chats on janksmarket.sg, each with a link back to you.` : "I don't have any active listings of yours right now."} Prices and photos are copied as you posted them, and when you mark a post sold or delete it, I update the listing too.\n\nYou're in control, from this chat:\n/pause - stop adding my new posts (current ones stay until sold or expired)\n/resume - add my new posts again\n/remove - take everything down and never list me\n\nStatus: ${oo ? (paused ? "paused" : "removed") : "listing automatically"}. Nothing here needs a login.`);
-}
-// /link JM123456: the code comes from the signed-in user's profile page on the site. Telegram tells us who is sending it, so we can tie that Telegram account to the site account.
-async function tgLink(chat: string, from: any, isPrivate: boolean, raw: string) {
-  if (!isPrivate) return;
-  const c = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (!/^JM\d{6}$/.test(c)) { await send(chat, "To link your Telegram to your Janks Market account: log in on janksmarket.sg, open My profile > Link Telegram, then send me the code like this: /link JM123456"); return; }
-  const { data: row } = await db.from("tg_link_codes").select("user_id").eq("code", c).is("used_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
-  if (!row) { await send(chat, "That code didn't work. It may have expired (they last 15 minutes) or been used. Get a fresh one from My profile on the site."); return; }
-  const tgId = Number(from?.id), un = from?.username ? String(from.username).slice(0, 32) : null;
-  const { data: other } = await db.from("tg_identities").select("user_id").eq("tg_id", tgId).maybeSingle();
-  if (other && other.user_id !== row.user_id) { await send(chat, "This Telegram account is already linked to a different account on the site. Log in with Telegram there instead."); return; }
-  await db.from("tg_identities").delete().eq("user_id", row.user_id);
-  const { error } = await db.from("tg_identities").insert({ user_id: row.user_id, tg_id: tgId, username: un });
-  if (error) { await send(chat, "Couldn't link just now, please try again."); return; }
-  await db.from("tg_link_codes").update({ used_at: new Date().toISOString() }).eq("code", c);
-  await send(chat, `Linked${un ? ` as @${un}` : ""}! Go back to My profile on janksmarket.sg. ${un ? "If I have listings of yours from the group chats, you can take them over there." : "Set a public Telegram username (Settings > Username) if you want to take over listings copied from group chats."}`);
-}
 // Donations: the site's crypto address (USDT/USDC on any EVM chain). We read public explorers (Blockscout, no key) for Ethereum and Optimism.
 const DON_ADDR = "0xEb4b68468a86512AFCEdc6Ba1B5aDbD3b79F7dbd", DON_LOW = DON_ADDR.toLowerCase();
 const DON_CHAINS: [string, string][] = [["Ethereum", "eth.blockscout.com"], ["Optimism", "optimism.blockscout.com"]];
@@ -274,39 +229,29 @@ Deno.serve(async req => {
   // a photo's caption counts as its text, so /lot can come as a screenshot's caption
   const msg = u?.message, chat = String(msg?.chat?.id ?? ""), full = String(msg?.text || msg?.caption || "").trim(), text = full.toLowerCase();
   if (!chat) return new Response("ok");
-  if (chat !== ADMIN) {
-    const c0 = text.split(/[\s@]/)[0];
-    if (c0 === "/remove" || c0 === "/stop") await tgRemove(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private");
-    else if (c0 === "/link") await tgLink(chat, msg?.from, msg?.chat?.type === "private", String(msg?.text || "").split(/\s+/)[1] || "");
-    else if (["/takeover", "/claim", "/manage", "/pause", "/resume", "/status"].includes(c0)) await tgManage(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private", c0);
-    else if (msg?.chat?.type === "private") await send(chat, "Janks Market SG (janksmarket.sg) lists cards that people post for sale in Singapore Pokémon Telegram groups, with a link back to you. If you'd rather not be listed, send /remove from your own Telegram account and I'll take your listings down and stop listing you. To see or control them yourself, send /manage.");
-    return new Response("ok");
-  }
+  // The backend bot is the owner's only: it answers the owner's private chat and the Janks Control group (TG_ADMIN_CHAT), and in the group only the owner. Sellers use the public bot (tgpublic).
+  if ((chat !== ADMIN && chat !== OWNER) || String(msg?.from?.id ?? "") !== OWNER) return new Response("ok");
   const cmd = text.split(/[\s@]/)[0];
-  // the admin can try the seller commands too (they act on the admin's own Telegram username)
-  if (cmd === "/remove" || cmd === "/stop") { await tgRemove(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private"); return new Response("ok"); }
-  if (cmd === "/link") { await tgLink(chat, msg?.from, msg?.chat?.type === "private", String(msg?.text || "").split(/\s+/)[1] || ""); return new Response("ok"); }
-  if (["/takeover", "/claim", "/manage", "/pause", "/resume", "/status"].includes(cmd)) { await tgManage(chat, String(msg?.from?.username || ""), msg?.chat?.type === "private", cmd); return new Response("ok"); }
-  if (cmd === "/donations" || cmd === "/donate") { await send(ADMIN, await donationsReport().catch(e => `Couldn't check donations: ${(e as Error).message}`)); return new Response("ok"); }
+  if (cmd === "/donations" || cmd === "/donate") { await send(chat, await donationsReport().catch(e => `Couldn't check donations: ${(e as Error).message}`)); return new Response("ok"); }
   // the admin's own Raikou collection lookup (admin chat only)
   if (cmd === "/raikou" || cmd === "/rk") {
-    await raikouCmd(ADMIN, String(msg?.text || "").trim().split(/\s+/).slice(1).join(" "), { send, photo: sendPhoto, listingPhoto: raikouListingPhoto })
-      .catch(e => send(ADMIN, `Raikou lookup failed: ${(e as Error).message}`));
+    await raikouCmd(chat, String(msg?.text || "").trim().split(/\s+/).slice(1).join(" "), { send, photo: sendPhoto, listingPhoto: raikouListingPhoto })
+      .catch(e => send(chat, `Raikou lookup failed: ${(e as Error).message}`));
     return new Response("ok");
   }
   // a bulk lot the owner found by hand (e.g. Facebook Marketplace) -> Sourcing (admin chat only)
   if (cmd === "/lot") {
-    await lotCmd(ADMIN, msg, full, { send, bot: BOT, url: URL_, key: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")! })
-      .catch(e => send(ADMIN, `Couldn't log that lot: ${(e as Error).message}`));
+    await lotCmd(chat, msg, full, { send, bot: BOT, url: URL_, key: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")! })
+      .catch(e => send(chat, `Couldn't log that lot: ${(e as Error).message}`));
     return new Response("ok");
   }
-  if (cmd === "/log") { await send(ADMIN, await logCmd(String(msg?.text || "").trim().split(/\s+/).slice(1).join(" "))); return new Response("ok"); }
-  if (cmd === "/note") { await send(ADMIN, await dailyNote()); return new Response("ok"); }
+  if (cmd === "/log") { await send(chat, await logCmd(String(msg?.text || "").trim().split(/\s+/).slice(1).join(" "))); return new Response("ok"); }
+  if (cmd === "/note") { await send(chat, await dailyNote()); return new Response("ok"); }
   // a photo with no command (no caption, or a caption that isn't a command) gets no help text
   if (!msg?.text && msg?.photo) return new Response("ok");
   const reply = cmd === "/stats" || cmd === "/today" ? await report("today")
     : cmd === "/yesterday" ? await report("yesterday") : cmd === "/week" || cmd === "/stats7" ? await report("week") : cmd === "/stats30" || cmd === "/month" ? await report("month")
     : "Commands:\n/note - what needs you now, per business\n/log - agent detail (/log 12 reads one, /log bulk, /log needs)\n/stats - today so far\n/yesterday\n/week - last 7 days\n/month - last 30 days\n/donations - crypto donations received\n/raikou - look up a card in your Raikou collection (picture + prices)\n/lot - send a bulk lot you found (e.g. Facebook Marketplace link + post text) to Sourcing\n\nYou get one short note every evening at 9:40 PM. Agents only ping you right away when a bulk lot needs your yes.";
-  await send(ADMIN, reply);
+  await send(chat, reply);
   return new Response("ok");
 });
