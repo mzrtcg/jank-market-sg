@@ -6,6 +6,18 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+// Owner feed (light split, Dec 2026): detail goes to bot_log, which the owner reads with /log in the bot or on the
+// control page. Only "urgent" items also ping the owner's Telegram; everything else is summed up in the daily note.
+async function ownerLog(level: "info" | "needs" | "urgent", title: string, body: string) {
+  await admin.from("bot_log").insert({ biz: "market", agent: "tg_import", level, title: title.slice(0, 140), body: body.slice(0, 4000) }).then(() => {}, () => {});
+  if (level !== "urgent") return true;
+  const t = Deno.env.get("TG_BOT_TOKEN"), chat = Deno.env.get("TG_ADMIN_CHAT"); if (!t || !chat) return false;
+  const r = await fetch(`https://api.telegram.org/bot${t}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chat, text: title.slice(0, 500), disable_web_page_preview: true }), signal: AbortSignal.timeout(8000) }).catch(() => null);
+  return !!r?.ok;
+}
+
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 const IMPORTED = ["18KgXXwbippPR0gjzVF7V5d1lMfTFuq5ZHsABIMDRefQ"];   // sheets already imported (@Josefuteo)
 const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -16,11 +28,7 @@ async function authed(req: Request) {
   if (sec) { const { data } = await admin.rpc("agent_hook_ok", { s: sec }); if (data === true) return true; }
   return false;
 }
-async function ping(text: string) {
-  const t = Deno.env.get("TG_BOT_TOKEN"), chat = Deno.env.get("TG_ADMIN_CHAT"); if (!t || !chat) return;
-  await fetch(`https://api.telegram.org/bot${t}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }), signal: AbortSignal.timeout(8000) }).catch(() => {});
-}
+async function ping(text: string) { await ownerLog("needs", "A seller posted a price-list sheet", text); }
 
 Deno.serve(async (req) => {
   if (!(await authed(req))) return json({ error: "no" }, 401);

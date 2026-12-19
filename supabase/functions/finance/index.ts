@@ -11,6 +11,18 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+// Owner feed (light split, Dec 2026): detail goes to bot_log, which the owner reads with /log in the bot or on the
+// control page. Only "urgent" items also ping the owner's Telegram; everything else is summed up in the daily note.
+async function ownerLog(level: "info" | "needs" | "urgent", title: string, body: string) {
+  await admin.from("bot_log").insert({ biz: "bulk", agent: "finance", level, title: title.slice(0, 140), body: body.slice(0, 4000) }).then(() => {}, () => {});
+  if (level !== "urgent") return true;
+  const t = Deno.env.get("TG_BOT_TOKEN"), chat = Deno.env.get("TG_ADMIN_CHAT"); if (!t || !chat) return false;
+  const r = await fetch(`https://api.telegram.org/bot${t}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chat, text: title.slice(0, 500), disable_web_page_preview: true }), signal: AbortSignal.timeout(8000) }).catch(() => null);
+  return !!r?.ok;
+}
+
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 async function authed(req: Request) {
   const tok = req.headers.get("x-run-token"), sec = req.headers.get("x-hook-secret");
@@ -19,10 +31,7 @@ async function authed(req: Request) {
   return false;
 }
 const money = (n: number) => "S$" + (Math.round(n * 100) / 100).toLocaleString("en-SG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const tell = async (text: string) => {
-  const t = Deno.env.get("TG_BOT_TOKEN"), chat = Deno.env.get("TG_ADMIN_CHAT");
-  if (t && chat) await fetch(`https://api.telegram.org/bot${t}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: text.slice(0, 4000), disable_web_page_preview: true }), signal: AbortSignal.timeout(8000) }).catch(() => {});
-};
+const tell = async (text: string, level: "info" | "needs" | "urgent" = "info", title?: string) => { await ownerLog(level, title || text.split("\n")[0], text); };
 const mark = (patch: Record<string, unknown>) => admin.from("agents").update({ ...patch, updated_at: new Date().toISOString() }).eq("key", "finance");
 
 async function state() {
@@ -88,7 +97,7 @@ Deno.serve(async (req) => {
     await admin.from("agent_bus").update({ status: "done", result: fin, done_at: new Date().toISOString() }).eq("id", m.id);
     if (verdict === "blocked") blocked++; else {
       ok++;
-      await tell(`🛒 Purchase idea waiting for you\n${title}\nCost ${money(cost)} → expected ${money(ev)} (${money(profit)}, ${Math.round(margin)}%)\nFinance: ${verdict === "ok" ? "affordable" : "no budget set yet, so nothing was checked"}${notes.length && verdict === "ok" ? ` (${notes.join(", ")})` : ""}\nApprove or reject: https://janksmarket.sg/control/`);
+      await tell(`🛒 Purchase idea waiting for you\n${title}\nCost ${money(cost)} → expected ${money(ev)} (${money(profit)}, ${Math.round(margin)}%)\nFinance: ${verdict === "ok" ? "affordable" : "no budget set yet, so nothing was checked"}${notes.length && verdict === "ok" ? ` (${notes.join(", ")})` : ""}\nApprove or reject: https://janksmarket.sg/control/`, "urgent", `🛒 Bulk lot waiting for your yes: ${title}. Cost ${money(cost)}, expected ${money(ev)}. janksmarket.sg/control/#bulk`);
     }
   }
   const summary = (msgs || []).length ? `Checked ${(msgs || []).length}: ${ok} to you, ${blocked} declined${failed ? `, ${failed} bad` : ""}` : "Nothing waiting";

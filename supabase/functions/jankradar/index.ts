@@ -5,6 +5,18 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+// Owner feed (light split, Dec 2026): detail goes to bot_log, which the owner reads with /log in the bot or on the
+// control page. Only "urgent" items also ping the owner's Telegram; everything else is summed up in the daily note.
+async function ownerLog(level: "info" | "needs" | "urgent", title: string, body: string) {
+  await admin.from("bot_log").insert({ biz: "shared", agent: "radar", level, title: title.slice(0, 140), body: body.slice(0, 4000) }).then(() => {}, () => {});
+  if (level !== "urgent") return true;
+  const t = Deno.env.get("TG_BOT_TOKEN"), chat = Deno.env.get("TG_ADMIN_CHAT"); if (!t || !chat) return false;
+  const r = await fetch(`https://api.telegram.org/bot${t}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chat, text: title.slice(0, 500), disable_web_page_preview: true }), signal: AbortSignal.timeout(8000) }).catch(() => null);
+  return !!r?.ok;
+}
+
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 const CHEAP = new Set(["common", "uncommon", "rare", "holo rare"]), MIN_USD = 1, SETS = 4, PER_SET = 6;
 async function authed(req: Request) {
@@ -38,7 +50,6 @@ Deno.serve(async (req) => {
   const tally = (st: string) => { const m = new Map<string, number>(); for (const l of ls || []) if (l.status === st) m.set(l.card_name, (m.get(l.card_name) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n, c]) => `${n} ×${c}`).join(", ") || "none yet"; };
   out.push(`\n🇸🇬 Last 14 days on Janks Market\nMost listed: ${tally("active")}\nMarked sold: ${tally("sold")}`);
   out.push("\nArtist and eBay-sold views come later (needs a card-data key).");
-  const t = Deno.env.get("TG_BOT_TOKEN"), chat = Deno.env.get("TG_ADMIN_CHAT");
-  if (t && chat) await fetch(`https://api.telegram.org/bot${t}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: out.join("\n").slice(0, 3900), disable_web_page_preview: true }), signal: AbortSignal.timeout(8000) }).catch(() => {});
+  await ownerLog("info", "Jank Radar: weekly set and demand report", out.join("\n"));
   return json({ ok: true, lines: out.length });
 });

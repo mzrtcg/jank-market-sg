@@ -7,6 +7,18 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+// Owner feed (light split, Dec 2026): detail goes to bot_log, which the owner reads with /log in the bot or on the
+// control page. Only "urgent" items also ping the owner's Telegram; everything else is summed up in the daily note.
+async function ownerLog(level: "info" | "needs" | "urgent", title: string, body: string) {
+  await admin.from("bot_log").insert({ biz: "market", agent: "tg_auto", level, title: title.slice(0, 140), body: body.slice(0, 4000) }).then(() => {}, () => {});
+  if (level !== "urgent") return true;
+  const t = Deno.env.get("TG_BOT_TOKEN"), chat = Deno.env.get("TG_ADMIN_CHAT"); if (!t || !chat) return false;
+  const r = await fetch(`https://api.telegram.org/bot${t}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chat, text: title.slice(0, 500), disable_web_page_preview: true }), signal: AbortSignal.timeout(8000) }).catch(() => null);
+  return !!r?.ok;
+}
+
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const MODEL = Deno.env.get("AUTO_MODEL") ?? "claude-haiku-5-5", DAILY_CAP = 10, MAX_CHARS = 9000;
@@ -18,11 +30,7 @@ async function authed(req: Request) {
   if (sec) { const { data } = await admin.rpc("agent_hook_ok", { s: sec }); if (data === true) return true; }
   return false;
 }
-async function ping(text: string) {
-  const t = Deno.env.get("TG_BOT_TOKEN"), chat = Deno.env.get("TG_ADMIN_CHAT"); if (!t || !chat) return;
-  await fetch(`https://api.telegram.org/bot${t}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }), signal: AbortSignal.timeout(8000) }).catch(() => {});
-}
+async function ping(text: string, level: "info" | "needs" = "needs") { await ownerLog(level, text.split("\n")[0], text); }
 const setKey = (key: string, value: string) => admin.from("import_settings").upsert({ key, value });
 
 const TOOL = { name: "lines", description: "Return the price list as rows.", input_schema: { type: "object", required: ["list_kind", "rows"], properties: {
@@ -113,6 +121,6 @@ Deno.serve(async (req) => {
   await setKey(autoKey, `done: ${nLive} live, ${nHeld} held, ${review.length} for review, ${slabs} slabs, ${sold} sold (trust ${thr})`);
   const bits = [`${nLive} live`, nHeld && `${nHeld} held (no set/number)`, slabs && `${slabs} slab(s) NOT listed`, review.length && `${review.length} doubtful NOT listed (below ${Math.round(thr * 100)}% trust)`, sold && `${sold} marked sold`].filter(Boolean).join(", ");
   await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "auto_list", summary: `Auto-listed @${user}'s text list: ${bits}.` });
-  await ping(`🤖 Auto-listed @${user}'s text list in "${clean(post.chat, 60)}": ${bits}.${slabs || review.length ? "\nSome items need you; tell Claude to look at them." : ""}\nThey expire in 14 days; @${user} can /remove.`);
+  await ping(`🤖 Auto-listed @${user}'s text list in "${clean(post.chat, 60)}": ${bits}.${slabs || review.length ? "\nSome items need you; tell Claude to look at them." : ""}\nThey expire in 14 days; @${user} can /remove.`, slabs || review.length ? "needs" : "info");
   return json({ live: nLive, held: nHeld, slabs, review: review.length, sold });
 });
