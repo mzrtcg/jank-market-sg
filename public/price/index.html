@@ -49,7 +49,17 @@ h3{font-size:14px;margin:18px 0 6px;display:flex;gap:8px;align-items:baseline;fl
 .pc .val.dim,.pc.hero2 .val.dim{font-size:20px;color:var(--mut)}
 .tw td:first-child{white-space:nowrap}.tw td.wh{color:var(--mut);text-align:right;white-space:nowrap}
 .acts .btn{flex:0 0 auto}
-@media(min-width:641px){.dw{grid-template-columns:minmax(0,250px) minmax(0,620px);justify-content:center}.tw{max-width:620px}}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.lcard{position:relative;border:1px solid var(--line);border-radius:12px;padding:12px 12px 10px;display:flex;flex-direction:column;gap:8px;background:var(--card,transparent)}
+.lcard.low{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.lowtag{position:absolute;top:-9px;left:10px;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:var(--acc);color:#fff;border-radius:99px;padding:1px 8px}
+.lp{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.lm{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:22px}
+.cpill{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;background:var(--line)}.cpill.none{font-weight:500;color:var(--mut);background:transparent;border:1px dashed var(--line)}
+.vt{font-size:12px;color:var(--mut)}
+.lf{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--mut);margin-top:auto;border-top:1px solid var(--line);padding-top:8px}
+.lf .src:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-right:6px}
+@media(min-width:641px){.dw{grid-template-columns:minmax(0,250px) minmax(0,620px);justify-content:center}.tw{max-width:620px}.lgrid{max-width:620px}}
 .note{margin-top:20px}
 </style>
 </head>
@@ -153,6 +163,8 @@ function paint() {
   const condTable = !conds.some(x => CN[x.c]) && !sconds.some(x => CN[x.c]) ? `<h3>Prices by condition</h3><div class="small">None of these listings state a condition yet.</div>` : `<h3>Prices by condition</h3><div class="tw"><table class="ct"><tr><th>Condition</th><th>Singapore asking</th>${sconds.length ? "<th>Sold / claimed</th>" : ""}</tr>${["NM", "LP", "MP", "HP", "DMG"].map(k => { const g = conds.find(x => x.c === k), sc = sconds.find(x => x.c === k);
     return `<tr${F === k ? ' style="background:var(--line)"' : ""}><td><b>${k}</b><div class="small">${CN[k]}</div></td><td>${g ? `<b>${money(g.median)}</b><div class="small">${g.n} listed${g.n > 1 ? " · from " + money(g.min) : ""}</div>` : `<span class="small">no listings</span>`}</td>${sconds.length ? `<td>${sc ? `<b>${money(sc.median)}</b><div class="small">${sc.n} sold</div>` : `<span class="small">-</span>`}</td>` : ""}</tr>`; }).join("")}</table></div><div class="small">From Singapore listings and the sold or claimed history we keep. A condition shows "no listings" until someone lists it, and the sold column appears once sales are recorded.</div>`;
   const cv = x => [x.condition && x.condition !== "UNK" ? x.condition : "", x.variant && x.variant !== "Normal" ? x.variant : ""].filter(Boolean).map(esc).join(" · ") || "-";
+  const cond = x => x.condition && x.condition !== "UNK" ? x.condition : "", varr = x => x.variant && x.variant !== "Normal" ? x.variant : "";
+  const lcard = (x, i, sold) => `<div class="lcard${!sold && i === 0 ? " low" : ""}">${!sold && i === 0 ? `<span class="lowtag">Lowest</span>` : ""}<div class="lp">${money(x.price)}</div><div class="lm">${cond(x) ? `<span class="cpill">${cond(x)}</span>` : `<span class="cpill none">Condition not stated</span>`}${varr(x) ? `<span class="vt">${esc(varr(x))}</span>` : ""}</div><div class="lf"><span class="src">${esc(x.where)}</span>${sold ? `<span class="dt">${new Date(x.at).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}</span>` : ""}</div></div>`;
   const btn = (href, txt, cls = "") => `<a class="btn sm ${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${txt}</a>`;
   $("#detail").innerHTML = `<div class="dw"><div class="bw${c.image_url ? "" : " none"}"><div class="big${c.image_url ? "" : " none"}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="${esc(c.card_name)}">` : "No photo"}</div></div><div>
     <h2 class="ttl">${esc(c.card_name)}</h2>
@@ -165,8 +177,8 @@ function paint() {
     </div>
     ${condTable}
     <h3>Sold or claimed recently${fl} ${s.n ? `<span class="small">${s.n} so far</span>` : ""}</h3>
-    ${rec.length ? `<div class="tw"><table><tr><th>When</th><th>Asked</th><th>Condition</th><th>Where</th></tr>${rec.map(x => `<tr><td>${new Date(x.at).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}</td><td><b>${money(x.price)}</b></td><td>${cv(x)}</td><td class="wh">${esc(x.where)}</td></tr>`).join("")}</table></div>` : `<div class="small">None recorded${F ? " for " + F : ""} yet. We started keeping this history in December 2026, so it fills up as cards sell.</div>`}
-    ${ls.length ? `<h3>Cheapest for sale now${fl}</h3><div class="tw"><table>${ls.map(x => `<tr><td><b>${money(x.price)}</b></td><td>${cv(x)}</td><td class="wh small">${esc(x.where)}</td></tr>`).join("")}</table></div>` : ""}
+    ${rec.length ? `<div class="lgrid">${rec.map((x, i) => lcard(x, i, true)).join("")}</div>` : `<div class="small">None recorded${F ? " for " + F : ""} yet. We started keeping this history in December 2026, so it fills up as cards sell.</div>`}
+    ${ls.length ? `<h3>Cheapest for sale now${fl}</h3><div class="lgrid">${ls.map((x, i) => lcard(x, i, false)).join("")}</div>` : ""}
     <div class="acts">${c.unlisted ? "" : `<a class="btn sm pri" href="/?q=${encodeURIComponent(c.card_name)}">View listings &amp; contact sellers</a>`}${r?.url || c.tcg?.url ? btn(r?.url || c.tcg.url, "TCGplayer ↗") : ""}${btn("https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent(c.card_name + " " + (c.num || "") + " pokemon") + "&LH_Sold=1&LH_Complete=1", "eBay sold ↗", "ghost")}</div></div></div>`;
 }
 const q0 = new URLSearchParams(location.search).get("q"); if (q0) { $("#q").value = q0; state.q = q0.trim(); search(); }
