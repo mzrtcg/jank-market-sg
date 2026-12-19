@@ -36,6 +36,14 @@ async function fill() {
 const rawUsd = (p: any) => { const v: number[] = []; for (const k of Object.keys(p || {})) { const m = Number(p[k]?.market ?? p[k]?.mid); if (m > 0) v.push(m); } return v.length ? Math.min(...v) : null; };
 const psa10 = (d: any) => { const g = (d?.graded || []).filter((x: any) => x.grader === "PSA" && String(x.grade) === "10").sort((a: any, b: any) => (b.sales || 0) - (a.sales || 0))[0]; return g ? { usd: Number(g.median_usd) || null, sales: Number(g.sales) || 0 } : null; };
 
+// PSA 9 / PSA 10 sales picture from the cached overseas data (no real population: PSA pop needs a paid source)
+const gradeInfo = (d: any) => {
+  const L = (d?.graded || []).filter((x: any) => x.grader === "PSA");
+  const best = (g: string) => L.filter((x: any) => String(x.grade) === g).sort((a: any, b: any) => (b.sales || 0) - (a.sales || 0))[0];
+  const e9 = best("9"), e10 = best("10");
+  return { has: L.length > 0, s10: Number(e10?.sales) || 0, m9: Number(e9?.median_usd) || null, s9: Number(e9?.sales) || 0 };
+};
+
 async function report(quiet: boolean) {
   const [{ data: meta }, { data: px }, { data: ov }] = await Promise.all([
     db.from("card_meta").select("*").not("name", "is", null).limit(5000),
@@ -55,13 +63,16 @@ async function report(quiet: boolean) {
   // look up PSA 10 for the best un-priced picks (cached 7 days by the overseas function; max 12 per run)
   const ranked = (meta || []).map((m: any) => ({ m, ...base(m) })).filter(x => x.s >= 3).sort((a, b) => b.s - a.s);
   let looked = 0;
-  for (const x of ranked) {
-    if (looked >= 12) break;
-    if (over.has(x.m.ext_card_id)) continue;
-    const r = await fetch(`${URL_}/functions/v1/overseas`, { method: "POST", headers: { "content-type": "application/json", apikey: Deno.env.get("SUPABASE_ANON_KEY") || "" }, body: JSON.stringify({ ext: x.m.ext_card_id }), signal: AbortSignal.timeout(15000) }).then(r => r.json()).catch(() => null);
-    looked++; if (r?.data) over.set(x.m.ext_card_id, r.data);
-  }
-  const rows = ranked.map(({ m, s, why }) => {
+  const lookup = async (id: string) => {
+    const r = await fetch(`${URL_}/functions/v1/overseas`, { method: "POST", headers: { "content-type": "application/json", apikey: Deno.env.get("SUPABASE_ANON_KEY") || "" }, body: JSON.stringify({ ext: id }), signal: AbortSignal.timeout(15000) }).then(r => r.json()).catch(() => null);
+    looked++; if (r?.data) over.set(id, r.data);
+  };
+  for (const x of ranked) { if (looked >= 12) break; if (!over.has(x.m.ext_card_id)) await lookup(x.m.ext_card_id); }
+  // thin-market scan: also price-check pricier cards of ANY rarity (max 20 new lookups a run; cached 7 days)
+  const extra = (meta || []).filter((m: any) => !over.has(m.ext_card_id) && ((price.get(m.ext_card_id) as number) || 0) >= 3).sort((a: any, b: any) => (price.get(b.ext_card_id) as number) - (price.get(a.ext_card_id) as number));
+  for (const m of extra) { if (looked >= 32) break; await lookup(m.ext_card_id); }
+  const cands = (meta || []).map((m: any) => ({ m, ...base(m) })).filter(x => x.s >= 3 || over.has(x.m.ext_card_id));
+  const rows = cands.map(({ m, s, why }) => {
     const raw = price.get(m.ext_card_id) as number | null, g = psa10(over.get(m.ext_card_id));
     let sc = s; const reasons = [...why];
     if (g?.usd && g.sales >= 2) {
@@ -70,17 +81,21 @@ async function report(quiet: boolean) {
       else if (net >= 10) { sc += 2; reasons.push(`PSA 10 ≈ US$${Math.round(g.usd)} (${g.sales} sales)`); }
       else reasons.push(`PSA 10 only ≈ US$${Math.round(g.usd)}: grading fee eats it`);
     }
+    const gi = gradeInfo(over.get(m.ext_card_id));
+    if (gi.has && gi.s10 <= 1 && gi.m9 && gi.m9 >= 30 && gi.s9 >= 2) { sc += 5; reasons.unshift(`THIN PSA 10 market (${gi.s10} sale${gi.s10 === 1 ? "" : "s"}) but PSA 9 ≈ US$${Math.round(gi.m9)} (${gi.s9} sales)`); }
     return { ext_card_id: m.ext_card_id, score: sc, reasons, raw_usd: raw, psa10_usd: g?.usd ?? null, psa10_sales: g?.sales ?? null, name: m.name, set_name: m.set_name, num: m.num };
   }).sort((a, b) => b.score - a.score);
   await db.from("grade_flags").upsert(rows.map(({ name, set_name, num, ...r }) => ({ ...r, updated_at: new Date().toISOString() })));
-  const top = rows.filter(r => r.score >= 5).slice(0, 10);
+  const thin = rows.filter(r => r.reasons[0]?.startsWith("THIN")).slice(0, 8);
+  const top = rows.filter(r => r.score >= 5 && !r.reasons[0]?.startsWith("THIN")).slice(0, 10);
   const lines = ["🔎 Grading watch: cards worth a look for PSA 10 (draft only, you decide)", ""];
   for (const t of top) lines.push(`• ${t.name} ${t.set_name ?? ""} #${t.num ?? ""} (${t.ext_card_id}) score ${t.score}${t.raw_usd ? ` · raw ≈ US$${t.raw_usd.toFixed(0)}` : ""}\n  ${t.reasons.join(" · ")}`);
   if (!top.length) lines.push("Nothing scores high enough yet. More cards are still being profiled.");
+  if (thin.length) { lines.push("", "🕳 Thin PSA 10 market (few or no PSA 10 sales, real pop not checked; verify on PSA before submitting):"); for (const t of thin) lines.push(`• ${t.name} ${t.set_name ?? ""} #${t.num ?? ""} (${t.ext_card_id})${t.raw_usd ? ` raw ≈ US$${t.raw_usd.toFixed(0)}` : ""}\n  ${t.reasons[0]}`); }
   const text = lines.join("\n").slice(0, 3900);
   if (BOT && ADMIN && !quiet) await fetch(`https://api.telegram.org/bot${BOT}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: ADMIN, text, disable_web_page_preview: true }) });
-  await db.from("agent_log").insert({ actor: "valuation", kind: "grading", action: "grade_watch", summary: `Grading watch: ${rows.length} candidates scored, ${top.length} flagged, ${looked} PSA lookups.` }).then(() => {}, () => {});
-  return { scored: rows.length, flagged: top.length, looked, text };
+  await db.from("agent_log").insert({ actor: "valuation", kind: "grading", action: "grade_watch", summary: `Grading watch: ${rows.length} candidates scored, ${top.length} flagged, ${thin.length} thin-market, ${looked} PSA lookups.` }).then(() => {}, () => {});
+  return { scored: rows.length, flagged: top.length, thin: thin.length, looked, text };
 }
 
 Deno.serve(async (req) => {
