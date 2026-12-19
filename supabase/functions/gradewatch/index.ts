@@ -1,0 +1,92 @@
+// Grading-candidate flagger (no AI, no cost). mode=fill: fetch name/illustrator/Pokemon id/rarity from TCGdex for cards in tcg_prices (up to 60 a call, cached in card_meta).
+// mode=report (weekly): score every card by Pokemon popularity, artist and rarity, add the overseas PSA 10 price when known (PokeInvest, cached, max 12 new lookups a run),
+// save to grade_flags and post the top picks to the Janks Control group. Draft only: it flags, you decide what to send for grading.
+// Auth: x-hook-secret (agent_hook_ok). Secrets: TG_BOT_TOKEN, TG_ADMIN_CHAT.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const URL_ = Deno.env.get("SUPABASE_URL")!;
+const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const BOT = Deno.env.get("TG_BOT_TOKEN") || "", ADMIN = String(Deno.env.get("TG_ADMIN_CHAT") || "");
+const API = "https://api.tcgdex.net/v2/en/cards/";
+const GRADE_FEE = 25; // rough US$ per card (fee + shipping), used for the "worth it" test
+const TIER1 = new Set([6, 25, 133, 150, 151, 197, 249, 384, 94, 448, 282, 658, 143, 243]); // Charizard, Pikachu, Eevee, Mewtwo, Mew, Umbreon, Lugia, Rayquaza, Gengar, Lucario, Gardevoir, Greninja, Snorlax, Raikou
+const TIER2 = new Set([1, 3, 4, 5, 7, 9, 38, 39, 54, 59, 104, 130, 131, 134, 135, 136, 149, 155, 175, 196, 244, 245, 250, 380, 381, 445, 470, 471, 487, 493, 570, 700, 745, 778, 1007, 1008]);
+const ARTISTS = ["mitsuhiro arita", "yuu nishida", "atsushi furusawa", "narumi sato", "kouki saitou", "akira komayama", "5ban graphics", "shigenori negishi", "aky cg works", "sanosuke sakuma", "ryuta fuse", "tomokazu komiya", "naoki saito", "sowsow", "saya tsuruta", "mizue", "kawayoo", "you iribi", "hideki ishikawa", "midori harada", "ken sugimori", "planeta tsuji", "teeziro", "shin nagasawa", "oswaluigi", "anesaki dynamic", "gidora", "jerky", "eske yoshinob", "toyste beach", "kirisaki", "nelnal", "nagimiso", "satoshi shirai", "kagemaru himeno", "takumi wada", "souichirou gunjima", "tika matsuno", "hasuno", "ayaka yoshida"];
+
+async function fill() {
+  const { data: have } = await db.from("card_meta").select("ext_card_id");
+  const seen = new Set((have || []).map((r: any) => r.ext_card_id));
+  const { data: all } = await db.from("tcg_prices").select("ext_card_id").limit(5000);
+  const todo = (all || []).map((r: any) => r.ext_card_id).filter((i: string) => !seen.has(i)).slice(0, 60);
+  let done = 0;
+  for (let i = 0; i < todo.length; i += 10) {
+    await Promise.all(todo.slice(i, i + 10).map(async (id: string) => {
+      let row: any = { ext_card_id: id, name: null };
+      try {
+        const r = await fetch(API + encodeURIComponent(id), { signal: AbortSignal.timeout(8000) });
+        if (r.ok) { const c = await r.json(); row = { ext_card_id: id, name: c.name ?? null, set_name: c.set?.name ?? null, num: c.localId ?? null, rarity: c.rarity ?? null, illustrator: c.illustrator ?? null, dex: Array.isArray(c.dexId) ? c.dexId : [] }; done++; }
+      } catch { /* leave null row; retried by report mode never, fine */ }
+      await db.from("card_meta").upsert(row);
+    }));
+  }
+  return { fetched: done, tried: todo.length, left: Math.max(0, (all || []).length - seen.size - todo.length) };
+}
+
+const rawUsd = (p: any) => { const v: number[] = []; for (const k of Object.keys(p || {})) { const m = Number(p[k]?.market ?? p[k]?.mid); if (m > 0) v.push(m); } return v.length ? Math.min(...v) : null; };
+const psa10 = (d: any) => { const g = (d?.graded || []).filter((x: any) => x.grader === "PSA" && String(x.grade) === "10").sort((a: any, b: any) => (b.sales || 0) - (a.sales || 0))[0]; return g ? { usd: Number(g.median_usd) || null, sales: Number(g.sales) || 0 } : null; };
+
+async function report(quiet: boolean) {
+  const [{ data: meta }, { data: px }, { data: ov }] = await Promise.all([
+    db.from("card_meta").select("*").not("name", "is", null).limit(5000),
+    db.from("tcg_prices").select("ext_card_id,prices").limit(5000),
+    db.from("overseas_prices").select("ext_card_id,data").limit(5000)]);
+  const price = new Map((px || []).map((r: any) => [r.ext_card_id, rawUsd(r.prices)]));
+  const over = new Map((ov || []).map((r: any) => [r.ext_card_id, r.data]));
+  const base = (m: any) => {
+    let s = 0; const why: string[] = [];
+    const dex: number[] = m.dex || [];
+    if (dex.some(d => TIER1.has(d))) { s += 3; why.push("top-tier Pokémon"); } else if (dex.some(d => TIER2.has(d))) { s += 2; why.push("fan-favourite Pokémon"); }
+    if (m.illustrator && ARTISTS.includes(String(m.illustrator).toLowerCase())) { s += 2; why.push(`artist ${m.illustrator}`); }
+    const r = String(m.rarity || "").toLowerCase();
+    if (/illustration|hyper|secret|ultra|rainbow|special|gold|shiny/.test(r)) { s += 2; why.push(m.rarity); } else if (/holo|rare/.test(r)) { s += 1; }
+    return { s, why };
+  };
+  // look up PSA 10 for the best un-priced picks (cached 7 days by the overseas function; max 12 per run)
+  const ranked = (meta || []).map((m: any) => ({ m, ...base(m) })).filter(x => x.s >= 3).sort((a, b) => b.s - a.s);
+  let looked = 0;
+  for (const x of ranked) {
+    if (looked >= 12) break;
+    if (over.has(x.m.ext_card_id)) continue;
+    const r = await fetch(`${URL_}/functions/v1/overseas`, { method: "POST", headers: { "content-type": "application/json", apikey: Deno.env.get("SUPABASE_ANON_KEY") || "" }, body: JSON.stringify({ ext: x.m.ext_card_id }), signal: AbortSignal.timeout(15000) }).then(r => r.json()).catch(() => null);
+    looked++; if (r?.data) over.set(x.m.ext_card_id, r.data);
+  }
+  const rows = ranked.map(({ m, s, why }) => {
+    const raw = price.get(m.ext_card_id) as number | null, g = psa10(over.get(m.ext_card_id));
+    let sc = s; const reasons = [...why];
+    if (g?.usd && g.sales >= 2) {
+      const net = g.usd - (raw ?? 0) - GRADE_FEE;
+      if (net >= 30) { sc += 3; reasons.push(`PSA 10 ≈ US$${Math.round(g.usd)} (${g.sales} sales), net ≈ US$${Math.round(net)} after grading`); }
+      else if (net >= 10) { sc += 2; reasons.push(`PSA 10 ≈ US$${Math.round(g.usd)} (${g.sales} sales)`); }
+      else reasons.push(`PSA 10 only ≈ US$${Math.round(g.usd)}: grading fee eats it`);
+    }
+    return { ext_card_id: m.ext_card_id, score: sc, reasons, raw_usd: raw, psa10_usd: g?.usd ?? null, psa10_sales: g?.sales ?? null, name: m.name, set_name: m.set_name, num: m.num };
+  }).sort((a, b) => b.score - a.score);
+  await db.from("grade_flags").upsert(rows.map(({ name, set_name, num, ...r }) => ({ ...r, updated_at: new Date().toISOString() })));
+  const top = rows.filter(r => r.score >= 5).slice(0, 10);
+  const lines = ["🔎 Grading watch: cards worth a look for PSA 10 (draft only, you decide)", ""];
+  for (const t of top) lines.push(`• ${t.name} ${t.set_name ?? ""} #${t.num ?? ""} (${t.ext_card_id}) score ${t.score}${t.raw_usd ? ` · raw ≈ US$${t.raw_usd.toFixed(0)}` : ""}\n  ${t.reasons.join(" · ")}`);
+  if (!top.length) lines.push("Nothing scores high enough yet. More cards are still being profiled.");
+  const text = lines.join("\n").slice(0, 3900);
+  if (BOT && ADMIN && !quiet) await fetch(`https://api.telegram.org/bot${BOT}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: ADMIN, text, disable_web_page_preview: true }) });
+  await db.from("agent_log").insert({ actor: "valuation", kind: "grading", action: "grade_watch", summary: `Grading watch: ${rows.length} candidates scored, ${top.length} flagged, ${looked} PSA lookups.` }).then(() => {}, () => {});
+  return { scored: rows.length, flagged: top.length, looked, text };
+}
+
+Deno.serve(async (req) => {
+  const { data: ok } = await db.rpc("agent_hook_ok", { s: req.headers.get("x-hook-secret") ?? "" });
+  if (ok !== true) return new Response("forbidden", { status: 403 });
+  const q = new URL(req.url).searchParams;
+  if (q.get("mode") === "report") return Response.json({ ok: true, ...(await report(q.get("quiet") === "1")) });
+  return Response.json({ ok: true, ...(await fill()) });
+});
