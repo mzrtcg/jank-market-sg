@@ -41,7 +41,10 @@ function parse(html: string, handle: string) {
   }
   return out;
 }
-const priceOf = (t: string) => { const m = t.match(/(?:S\$|\$)\s*(\d+(?:\.\d{1,2})?)/i); return m ? +m[1] : null; };
+const priceOf = (t: string) => { const m = t.match(/(?:S\$|\$)\s*(\d+(?:\.\d{1,2})?)/i); return m ? +m[1] : (isFree(t) ? 0 : null); };
+// "free to claim" / "giveaway" / "$0" posts are listed at S$0, which the site shows as "Free to claim" (owner's rule, 19 Dec 2026).
+// "free mailing" / "free postage" alone doesn't count.
+const isFree = (t: string) => /free\s*(?:to\s*)?claim|\bgiv(?:e|ing)\s*away\b|(?:S?\$)\s*0(?:\.0+)?(?![\d.])/i.test(t || "");
 const KEY = (Deno.env.get("ANTHROPIC_API_KEY") || "").trim().replace(/^["'`]+|["'`]+$/g, "").replace(/^ANTHROPIC_API_KEY\s*=\s*/, "").trim();
 // The AI answers by filling in this form (tool use), so its reply is always valid data.
 const TOOL = { name: "report_card", description: "Report which Pokemon TCG card the sales photo shows.", input_schema: { type: "object", properties: {
@@ -164,7 +167,7 @@ async function publishItem(it: Item, f?: Record<string, any>, auto = false) {
     regulation_mark: reg && /^[A-Z]$/.test(reg) ? reg : null, source: it.source, source_url: it.source_url, source_name: clean(it.source_name, 60) };
   row.playable = STANDARD.includes(String(row.regulation_mark));
   if (!row.card_name) throw new Error("Which card is it? Fill in the card name");
-  if (!(+row.price! > 0)) throw new Error("Set a price");
+  if (!(+row.price! > 0) && !isFree(String(it.text || ""))) throw new Error("Set a price");
   const { data, error } = await admin.from("listings").insert(row).select("id").single(); if (error) throw error;
   await admin.from("import_inbox").update({ status: "published", listing_id: data.id, auto, agent_note: auto ? `Listed by itself: ${Math.round((+ai.confidence || 0) * 100)}% sure, ${mt.name ? `matched ${mt.set_name || "the card database"}` : "the seller's caption names the same card and number"}` : "Published by admin" }).eq("id", it.id);
   return data.id;
@@ -183,7 +186,7 @@ function verdict(it: Item): { do: "list" | "skip" | "ask"; why: string } {
   if (ai.is_card === false) return { do: "skip", why: "Not a single card (bundle, box or no card)" };
   if (!(it.images || []).some(u => /^https:\/\//.test(u))) return { do: "ask", why: "No photo of the actual card - never listed by itself" };
   if (it.claim_state) return { do: "ask", why: "Someone already commented Claim" };
-  if (!(+(it.price || 0) > 0)) return { do: "ask", why: "No price in the post" };
+  if (!(+(it.price || 0) > 0) && !isFree(String(it.text || ""))) return { do: "ask", why: "No price in the post" };
   if (ai.match?.from_caption) return { do: "list", why: "" };   // the seller's caption named the card and its set, and the card database has exactly that card
   if (!ai.match && conf >= AUTO_MIN && captionConfirms(it)) return { do: "list", why: "" };
   if (!ai.match) return { do: "ask", why: ai.candidates?.length ? (ai.candidates.length === 1 ? `The number fits ${ai.candidates[0].set_name}, but the name doesn't - check it` : `Could be ${ai.candidates.length} different cards - pick one`) : `Read as ${ai.card_name || "?"} ${ai.number || ""} but couldn't confirm it in the card database` };
