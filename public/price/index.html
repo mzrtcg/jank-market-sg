@@ -206,6 +206,12 @@ function paint() {
 }
 const q0 = new URLSearchParams(location.search).get("q"); if (q0) { $("#q").value = q0; state.q = q0.trim(); search(); }
 </script>
-<script src="/shell.js?v=53c36e9e66" defer></script>
+<script src="/shell.js?v=53c36e9e66" defer>// a card image that fails to load: try the smaller catalogue size once, then show "No photo" instead of a blank grey tile
+document.addEventListener("error", e => {
+  const t = e.target; if (!t || t.tagName !== "IMG" || !t.closest("#strip,#detail")) return;
+  if (!t.dataset.r && /\/high\.webp$/.test(t.src)) { t.dataset.r = "1"; t.src = t.src.replace("/high.webp", "/low.webp"); return; }
+  const sp = document.createElement("span"); sp.textContent = "No photo"; t.replaceWith(sp);
+}, true);
+</script>
 </body>
 </html>
