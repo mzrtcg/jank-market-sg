@@ -69,6 +69,14 @@ a.lc-card{color:inherit;text-decoration:none;cursor:pointer;transition:transform
 .lc-s{color:var(--mut);font-size:12px}
 @media(min-width:641px){.dw{grid-template-columns:minmax(0,250px) minmax(0,620px);justify-content:center}.tw{max-width:620px}.lc-grid{max-width:620px}}
 .note{margin-top:20px}
+/* price checker polish: bigger search, quick-start chips, softer cards */
+.row.srch{max-width:760px}
+.row.srch input.q{font-size:18px;padding:15px 18px 15px 48px;border-radius:16px;border:1.5px solid var(--line);background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") 16px center/22px no-repeat;box-shadow:0 4px 18px rgba(0,0,0,.08);transition:border-color .15s,box-shadow .15s}
+.row.srch input.q:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent),0 4px 18px rgba(0,0,0,.08)}
+#try[hidden]{display:none}#try .chip{font-weight:600}.chip:hover{border-color:var(--acc)}
+.hint2{padding:22px 20px;color:var(--ink2);font-size:15px;line-height:1.5}.hint2 b{color:var(--ink)}
+#detail{box-shadow:0 8px 28px rgba(0,0,0,.07)}.tile{transition:transform .12s,box-shadow .12s}.tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.12)}
+.pc.hero2{background:color-mix(in srgb,var(--acc) 6%,var(--bg))}
 </style>
 </head>
 <body>
@@ -76,11 +84,11 @@ a.lc-card{color:inherit;text-decoration:none;cursor:pointer;transition:transform
   <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--acc)"/><path d="M18.5 5 9 18h6l-2 9 10-13h-6z" fill="#04130d"/></svg><span id="brand" style="color:inherit">Janks Market <span>SG</span></span></a>
   <nav id="nav">
     <a href="/" data-r="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/></svg>Browse</a>
+    <a href="/price/" class="on" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Price checker</a>
+    <a href="/sell/" data-r="sell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>List cards free</a>
     <a href="/deck/" data-r="deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>Deck import</a>
     <a href="/sets/" data-r="sets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/></svg>Sets</a>
-    <a href="/price/" class="on" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Price checker</a>
     <a href="/pokemon/" class="navpk" title="Cards on sale, sorted by Pokémon"><span class="pkb" aria-hidden="true"></span>Pokédex</a>
-    <a href="/sell/" data-r="sell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Sell</a>
     <a href="/me/" data-r="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>My listings</a>
     <a href="/about/" data-r="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About</a>
   </nav>
@@ -90,11 +98,12 @@ a.lc-card{color:inherit;text-decoration:none;cursor:pointer;transition:transform
 <main>
   <div class="eyebrow ph">Price checker</div><h1 class="ph">What's it really <span class="acc">worth?</span></h1>
   <p class="sub">Search any Pokémon card for what sellers in Singapore ask, recent sold or claimed prices, and the TCGplayer market price to compare.</p>
-  <div class="row srch"><input class="q" id="q" type="search" placeholder="Search any card, e.g. Umbreon VMAX" autocomplete="off" autofocus></div>
+  <div class="row srch"><input class="q" id="q" type="search" placeholder="Search any card, e.g. Umbreon VMAX  (press / to jump here)" autocomplete="off" autofocus enterkeyhint="search"></div>
+  <div class="chips try" id="try"><span class="lab">Try</span><button class="chip" data-t="Charizard ex">Charizard ex</button><button class="chip" data-t="Pikachu">Pikachu</button><button class="chip" data-t="Umbreon VMAX">Umbreon VMAX</button><button class="chip" data-t="Mewtwo">Mewtwo</button><button class="chip" data-t="Raikou ex">Raikou ex</button><button class="chip" data-t="Sylveon ex">Sylveon ex</button></div>
   <div class="chips" id="chips"><span class="lab">Language</span><button class="chip on" data-l="">All</button><button class="chip" data-l="EN">English</button><button class="chip" data-l="JP">Japanese</button><button class="chip" data-l="CN">Chinese</button></div>
   <div class="chips" id="cchips"><span class="lab">Condition</span><button class="chip on" data-c="">Any</button><button class="chip" data-c="NM">NM</button><button class="chip" data-c="LP">LP</button><button class="chip" data-c="MP">MP</button><button class="chip" data-c="HP">HP</button><button class="chip" data-c="DMG">Damaged</button></div>
   <div class="stripw"><button type="button" class="sarr l" id="sL" aria-label="Scroll left">‹</button><div class="strip" id="strip"></div><button type="button" class="sarr r" id="sR" aria-label="Scroll right">›</button></div>
-  <div id="detail"><div class="small" id="hint">Type a card name above. The best match opens right here with its photo, Singapore prices and the market price, and you can flip between other printings without leaving the page.</div></div>
+  <div id="detail"><div id="hint"><div class="hint2"><b>Type a card name</b> to see what it really sells for in Singapore, against the market price. The best match opens here, and you can flip between printings without leaving the page.</div></div></div>
   <p class="small note">Local prices come from listings on Janks Market SG and the Telegram and Carousell posts it follows. "Sold or claimed" means the post was marked sold or disappeared, so the asking price is shown, not a confirmed sale price. Market prices come from TCGplayer (USD, converted to SGD) with Cardmarket (EU) as a fallback, via TCGdex, and update through the day. Some cards, especially very new or Chinese ones, have no market price yet.</p>
 </main>
 <script type="module">
@@ -102,7 +111,7 @@ const SB = "https://zxbnbssnxctzyghhwjxx.supabase.co", KEY = "sb_publishable_Iq9
 const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
 const sb = createClient(SB, KEY, { auth: { persistSession: false } });
 // signed-in header, same look as the other pages. Reads the stored login without touching it (the main site refreshes it); only "Log out" uses the auth client.
-try {
+(async () => { try {
   const raw = localStorage.getItem("sb-" + new URL(SB).hostname.split(".")[0] + "-auth-token"), ss = raw && JSON.parse(raw);
   if (ss && ss.user && ss.user.id && (ss.refresh_token || ss.access_token)) {
     const E = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -123,12 +132,12 @@ try {
     document.addEventListener("click", e => { if (!menu.hidden && !menu.contains(e.target)) shut(); }); document.addEventListener("keydown", e => { if (e.key === "Escape") shut(); });
     document.getElementById("logout").onclick = async () => { if (ss.user.is_anonymous && !confirm("You're on a guest account - once you log out you can't get back into it. Log out anyway?")) return; const a = createClient(SB, KEY, { auth: { persistSession: true, autoRefreshToken: false, detectSessionInUrl: false } }); await a.auth.signOut(); location.reload(); };
   }
-} catch (_) {}
+} catch (_) {} })();
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = n => n == null ? "-" : "S$" + (Math.round(+n * 100) / 100).toLocaleString("en-SG", { minimumFractionDigits: Math.round(+n * 100) % 100 ? 2 : 0, maximumFractionDigits: 2 });
 let FX = { usd: 1.3, eur: 1.5 };
-try { const c = JSON.parse(localStorage.getItem("jm_fx_p2") || "null"); if (c && Date.now() - c.t < 864e5) FX = c.v; else { const r = await (await fetch("https://open.er-api.com/v6/latest/USD")).json(); if (r?.rates?.SGD) { FX = { usd: r.rates.SGD, eur: r.rates.SGD / (r.rates.EUR || 0.9) }; localStorage.setItem("jm_fx_p2", JSON.stringify({ t: Date.now(), v: FX })); } } } catch (_) {}
+try { const c = JSON.parse(localStorage.getItem("jm_fx_p2") || "null"); if (c && c.v) FX = c.v; if (!c || Date.now() - c.t >= 864e5) fetch("https://open.er-api.com/v6/latest/USD").then(r => r.json()).then(r => { if (r?.rates?.SGD) { FX = { usd: r.rates.SGD, eur: r.rates.SGD / (r.rates.EUR || 0.9) }; localStorage.setItem("jm_fx_p2", JSON.stringify({ t: Date.now(), v: FX })); if (cur) paint(); } }).catch(() => {}); } catch (_) {}
 const PREF = ["holofoil", "normal", "reverse-holofoil", "reverseHolofoil", "1st-edition-holofoil", "1stEditionHolofoil", "unlimited-holofoil", "unlimitedHolofoil", "1st-edition-normal", "1stEditionNormal"];
 const label = k => ({ holofoil: "Holo", normal: "Normal", "reverse-holofoil": "Reverse holo", reverseHolofoil: "Reverse holo", "1st-edition-holofoil": "1st ed. holo", "1stEditionHolofoil": "1st ed. holo", "unlimited-holofoil": "Unlimited holo", unlimitedHolofoil: "Unlimited holo", "1st-edition-normal": "1st ed.", "1stEditionNormal": "1st ed." }[k] || k);
 // Best TCGplayer market price in SGD for a card, else the Cardmarket trend as a fallback. t = {prices|tcg, cm, url}
@@ -161,29 +170,43 @@ let seq = 0;
 // "mega evo", "scarlet violet" and similar name a series, not the card: leave them out of our own listing search
 const SERW = ["mega", "evolution", "scarlet", "violet", "sword", "shield", "sun", "moon", "black", "white", "diamond", "pearl"];
 function siteQ(q) { const w = q.toLowerCase().split(/\s+/).filter(Boolean); const k = w.filter(x => !SERW.some(y => x === y || (x.length >= 3 && y.startsWith(x)))); return (k.length ? k : w).join(" "); }
+let sseq = 0, selIdx = 0;
+const HINT = `<div class="hint2"><b>Type a card name</b> to see what it really sells for in Singapore, against the market price. The best match opens here, and you can flip between printings without leaving the page.</div>`;
+const drawStrip = () => { $("#strip").innerHTML = state.items.map((c, i) => `<button class="tile" data-i="${i}"><div class="im">${c.image_url ? `<img loading="lazy" src="${esc(c.image_url)}" alt="">` : "No photo"}</div><div class="nm">${esc(c.card_name)}</div><div class="small">${c.num ? "#" + esc(c.num) + " " : ""}<span class="tag">${esc(c.lang)}</span></div>${c.active_n ? `<div class="small pz"><b>${money(c.med)}</b></div>` : ""}</button>`).join("");
+  document.querySelectorAll("#strip .tile").forEach((t, k) => t.classList.toggle("on", k === selIdx)); };
 async function search() {
-  const my = ++seq, q = state.q;
-  if (q.length < 2) { state.items = []; $("#strip").innerHTML = ""; $("#detail").innerHTML = `<div class="small" id="hint">Type a card name above. The best match opens right here with its photo, Singapore prices and the market price, and you can flip between other printings without leaving the page.</div>`; return; }
+  const my = ++sseq, q = state.q;
+  $("#try").hidden = q.length >= 2;
+  try { history.replaceState(null, "", q.length >= 2 ? "?q=" + encodeURIComponent(q) : location.pathname); } catch (_) {}
+  if (q.length < 2) { state.items = []; $("#strip").innerHTML = ""; $("#detail").innerHTML = `<div id="hint">${HINT}</div>`; return; }
   if (!state.items.length) $("#detail").innerHTML = `<div class="small" id="hint">Searching...</div>`;
-  const [site, cat] = await Promise.all([
-    sb.rpc("price_cards", { q: siteQ(q), sort: "listed", lim: 24, off: 0, lang_f: state.lang || null }),
-    sb.functions.invoke("cardsearch", { body: { q, lang: cmLang[state.lang] || "en" } }).then(x => x.data?.cards || []).catch(() => [])]);
-  if (my !== seq) return;   // a newer search started
-  const list = site.data || [], lang3 = L3[state.lang];
-  const have = new Set(list.map(c => nkey(c.card_name) + "|" + String(c.num || "").replace(/^0+/, "") + "|" + c.lang));
-  const others = cat.filter(c => !have.has(nkey(c.name) + "|" + String(c.num || "").replace(/^0+/, "") + "|" + lang3))
-    .map(k => ({ card_key: nkey(k.name), card_name: k.name, set_name: null, num: String(k.num).replace(/^0+/, ""), lang: lang3, image_url: k.image, catId: k.id, catLang: cmLang[state.lang] || "en", unlisted: true, active_n: 0 }));
-  state.items = [...list, ...others];
-  $("#strip").innerHTML = state.items.map((c, i) => `<button class="tile" data-i="${i}"><div class="im">${c.image_url ? `<img loading="lazy" src="${esc(c.image_url)}" alt="">` : "No photo"}</div><div class="nm">${esc(c.card_name)}</div><div class="small">${c.num ? "#" + esc(c.num) + " " : ""}<span class="tag">${esc(c.lang)}</span></div>${c.active_n ? `<div class="small pz"><b>${money(c.med)}</b></div>` : ""}</button>`).join("");
+  const lang3 = L3[state.lang];
+  const siteP = sb.rpc("price_cards", { q: siteQ(q), sort: "listed", lim: 24, off: 0, lang_f: state.lang || null });
+  const catP = sb.functions.invoke("cardsearch", { body: { q, lang: cmLang[state.lang] || "en" } }).then(x => x.data?.cards || []).catch(() => []);
+  const merge = (list, cat) => {
+    const have = new Set(list.map(c => nkey(c.card_name) + "|" + String(c.num || "").replace(/^0+/, "") + "|" + c.lang));
+    const others = cat.filter(c => !have.has(nkey(c.name) + "|" + String(c.num || "").replace(/^0+/, "") + "|" + lang3))
+      .map(k => ({ card_key: nkey(k.name), card_name: k.name, set_name: null, num: String(k.num).replace(/^0+/, ""), lang: lang3, image_url: k.image, catId: k.id, catLang: cmLang[state.lang] || "en", unlisted: true, active_n: 0 }));
+    return [...list, ...others];
+  };
+  // show Singapore results the moment they arrive; the catalogue (slower) fills in more printings afterwards
+  const site = await siteP; if (my !== sseq) return;
+  const list = site.data || [];
+  state.items = merge(list, []); selIdx = 0; drawStrip();
+  if (state.items.length) show(state.items[0], 0); else $("#detail").innerHTML = `<div class="small" id="hint">Looking for more printings...</div>`;
+  const cat = await catP; if (my !== sseq) return;
+  state.items = merge(list, cat); drawStrip();
   if (!state.items.length) { $("#detail").innerHTML = `<div class="small" id="hint">No cards found for "${esc(q)}". Try another spelling, or pick a different language.</div>`; return; }
-  show(state.items[0], 0);
+  if (!list.length) show(state.items[0], 0);
 }
-let timer; $("#q").addEventListener("input", e => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value.trim(); search(); }, 300); });
+let timer; $("#q").addEventListener("input", e => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value.trim(); search(); }, 180); });
 $("#cchips").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; document.querySelectorAll("#cchips .chip").forEach(x => x.classList.toggle("on", x === b)); state.cond = b.dataset.c; if (cur) paint(); });
 $("#chips").addEventListener("click", e => { const b = e.target.closest("[data-l]"); if (!b) return; document.querySelectorAll("#chips .chip").forEach(x => x.classList.toggle("on", x === b)); state.lang = b.dataset.l; search(); });
-$("#strip").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) show(state.items[+b.dataset.i], +b.dataset.i); });
+$("#strip").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) { show(state.items[+b.dataset.i], +b.dataset.i); if (innerWidth <= 640) $("#detail").scrollIntoView({ behavior: "smooth", block: "start" }); } });
+$("#try").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (!b) return; $("#q").value = b.dataset.t; state.q = b.dataset.t; search(); $("#q").blur(); });
+document.addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) { e.preventDefault(); $("#q").focus(); $("#q").select(); } });
 async function show(c, idx) {
-  document.querySelectorAll("#strip .tile").forEach((t, k) => t.classList.toggle("on", k === idx));
+  selIdx = idx; document.querySelectorAll("#strip .tile").forEach((t, k) => t.classList.toggle("on", k === idx));
   const my = ++seq; let r = ref(c.tcg), extra = null; $("#detail").innerHTML = `<div class="dw"><div class="big${c.image_url ? "" : " none"}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="">` : "No photo"}</div><div class="small">Loading...</div></div>`;
   const needLive = !r && (c.catId || c.ext_card_id);
   const [{ data: d }, live] = await Promise.all([c.unlisted ? Promise.resolve({ data: null }) : sb.rpc("price_detail", { p_key: c.card_key, p_num: c.num || "", p_lang: c.lang }),
