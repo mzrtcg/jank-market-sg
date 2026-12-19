@@ -1,0 +1,2 @@
+-- Applied 19 Dec 2026: the Text-list auto-lister can be switched from the control room (tgauto v6 checks agents.enabled).
+update public.agents set wired = true, enabled = true, cron_jobs = '{}', note = 'Lists sellers'' text price lists from the Telegram buy/sell topics when the importer runs (every 4 hours). Singles only, at most 10 lists a day; slabs, sealed and doubtful rows come to you. Turn off here to pause it.', updated_at = now() where key = 'tg_auto';
