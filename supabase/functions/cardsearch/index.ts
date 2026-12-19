@@ -71,7 +71,8 @@ Deno.serve(async (req) => {
       const key = [...nameWords].sort((x, y) => y.length - x.length)[0];
       const list = await get(`/${lang}/cards?name=${encodeURIComponent(key)}`).catch(() => []);
       const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9\u3040-\u30ff\u4e00-\u9fff]+/g, " ");
-      const all = (Array.isArray(list) ? list : []).filter((c: any) => { const n = norm(String(c.name)); return nameWords.every(w => n.includes(norm(w).trim())); })
+      const POCKET = /^(?:[AB]\d+[a-z]?|P-[AB])-/i;   // Pokémon TCG Pocket (phone game) cards cannot be bought, so leave them out
+      const all = (Array.isArray(list) ? list : []).filter((c: any) => !POCKET.test(String(c.id)) && !String(c.image || "").includes("/tcgp/")).filter((c: any) => { const n = norm(String(c.name)); return nameWords.every(w => n.includes(norm(w).trim())); })
         .map((c: any) => ({ id: c.id, name: c.name, num: c.localId, image: c.image ? c.image + "/high.webp" : null, ser: ser ? ser.test(String(c.id)) : false }));
       // series matches first, then cards with a picture, then the rest; the page fills in a missing picture when a card is opened
       const rank = (c: any) => (c.ser ? 0 : 2) + (c.image ? 0 : 1);
