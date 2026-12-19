@@ -54,19 +54,19 @@ h3{font-size:14px;margin:18px 0 6px;display:flex;gap:8px;align-items:baseline;fl
 .pc .val.dim,.pc.hero2 .val.dim{font-size:20px;color:var(--mut)}
 .tw td:first-child{white-space:nowrap}.tw td.wh{color:var(--mut);text-align:right;white-space:nowrap}
 .acts .btn{flex:0 0 auto}
-.lc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,180px));gap:10px}
-a.lc-card{color:inherit;text-decoration:none;cursor:pointer;transition:transform .12s,box-shadow .12s}a.lc-card:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.12)}
-.lc-open{font-size:11.5px;font-weight:700;color:var(--acc)}
-.lc-card{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
-.lc-card.low{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
-.lc-tag{align-self:flex-start;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:var(--acc);color:#fff;border-radius:99px;padding:1px 8px}
+.lc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,190px));gap:10px}
+.lc-card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-height:104px}
+a.lc-card{color:inherit;text-decoration:none;cursor:pointer;transition:transform .12s,box-shadow .12s}a.lc-card:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.12);border-color:var(--acc)}
+.lc-card.low{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,transparent)}
+.lc-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .lc-p{font-size:22px;font-weight:800;letter-spacing:-.01em;line-height:1.1}
-.lc-m{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.lc-pill{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;background:var(--line)}.lc-pill.none{font-weight:500;color:var(--mut);background:transparent;border:1px dashed var(--line)}
-.lc-n{font-size:12.5px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lc-v{font-size:12px;color:var(--mut)}
-.lc-f{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--mut);margin-top:auto;border-top:1px solid var(--line);padding-top:8px}
-.lc-s:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-right:6px}
+.lc-tag{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:var(--acc);color:#fff;border-radius:99px;padding:2px 8px}
+.lc-m{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px}
+.lc-pill{font-size:12px;font-weight:700;border-radius:6px;padding:1px 8px;background:var(--line)}
+.lc-v{color:var(--mut)}
+.lc-who{margin-top:auto;display:flex;flex-direction:column;gap:1px;font-size:12.5px;min-width:0}
+.lc-who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lc-s{color:var(--mut);font-size:12px}
 @media(min-width:641px){.dw{grid-template-columns:minmax(0,250px) minmax(0,620px);justify-content:center}.tw{max-width:620px}.lc-grid{max-width:620px}}
 .note{margin-top:20px}
 </style>
@@ -186,7 +186,8 @@ function paint() {
     return `<tr${F === k ? ' style="background:var(--line)"' : ""}><td><b>${k}</b><div class="small">${CN[k]}</div></td><td>${g ? `<b>${money(g.median)}</b><div class="small">${g.n} listed${g.n > 1 ? " · from " + money(g.min) : ""}</div>` : `<span class="small">no listings</span>`}</td>${sconds.length ? `<td>${sc ? `<b>${money(sc.median)}</b><div class="small">${sc.n} sold</div>` : `<span class="small">-</span>`}</td>` : ""}</tr>`; }).join("")}</table></div><div class="small">From Singapore listings and the sold or claimed history we keep. A condition shows "no listings" until someone lists it, and the sold column appears once sales are recorded.</div>`;
   const cv = x => [x.condition && x.condition !== "UNK" ? x.condition : "", x.variant && x.variant !== "Normal" ? x.variant : ""].filter(Boolean).map(esc).join(" · ") || "-";
   const cond = x => x.condition && x.condition !== "UNK" ? x.condition : "", varr = x => x.variant && x.variant !== "Normal" ? x.variant : "";
-  const lcard = (x, i, sold) => `<${x.id && !sold ? `a href="/?l=${esc(x.id)}" title="Open this listing"` : "div"} class="lc-card${!sold && i === 0 ? " low" : ""}">${!sold && i === 0 ? `<span class="lc-tag">Lowest</span>` : ""}<div class="lc-p">${money(x.price)}</div><div class="lc-m">${cond(x) ? `<span class="lc-pill">${cond(x)}</span>` : `<span class="lc-pill none">Condition not stated</span>`}${varr(x) ? `<span class="lc-v">${esc(varr(x))}</span>` : ""}</div>${x.seller ? `<div class="lc-n">by <b>${esc(x.seller)}</b></div>` : ""}<div class="lc-f"><span class="lc-s">${esc(x.where)}</span>${sold ? `<span class="lc-d">${new Date(x.at).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}</span>` : ""}</div></${x.id && !sold ? "a" : "div"}>`;
+  const lcard = (x, i, sold) => { const low = !sold && i === 0, tag = x.id && !sold ? `a href="/?l=${esc(x.id)}" title="Open this listing"` : "div";
+    return `<${tag} class="lc-card${low ? " low" : ""}"><div class="lc-top"><span class="lc-p">${money(x.price)}</span>${low ? `<span class="lc-tag">Lowest</span>` : ""}</div><div class="lc-m">${cond(x) ? `<span class="lc-pill">${cond(x)}</span>` : `<span class="lc-v">Condition not stated</span>`}${varr(x) ? `<span class="lc-v">${esc(varr(x))}</span>` : ""}</div><div class="lc-who">${x.seller ? `<b>${esc(x.seller)}</b>` : sold ? `<b>${new Date(x.at).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}</b>` : ""}<span class="lc-s">${esc(x.where)}${sold && x.seller ? " · " + new Date(x.at).toLocaleDateString("en-SG", { day: "numeric", month: "short" }) : ""}</span></div></${x.id && !sold ? "a" : "div"}>`; };
   const btn = (href, txt, cls = "") => `<a class="btn sm ${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${txt}</a>`;
   $("#detail").innerHTML = `<div class="dw"><div class="bw${c.image_url ? "" : " none"}"><div class="big${c.image_url ? "" : " none"}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="${esc(c.card_name)}">` : "No photo"}</div></div><div>
     <h2 class="ttl">${esc(c.card_name)}</h2>
