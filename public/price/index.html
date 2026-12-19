@@ -45,7 +45,7 @@ h3{font-size:14px;margin:18px 0 6px;display:flex;gap:8px;align-items:baseline;fl
 .strip{scrollbar-width:thin;scrollbar-color:var(--line) transparent}.strip::-webkit-scrollbar{height:6px}.strip::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
 .strip .tile .small{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.strip .tile .pz{margin-top:auto}
 .big.none{display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:13px;border:1px dashed var(--line);background:transparent}
-@media(max-width:640px){.big.none{display:none}.dw{padding:14px;gap:14px}.ttl{font-size:20px}.pc.hero2 .val{font-size:34px}}
+@media(max-width:640px){.big.none,.bw.none{display:none}.dw{padding:14px;gap:14px}.ttl{font-size:20px}.pc.hero2 .val{font-size:34px}}
 .pc .val.dim,.pc.hero2 .val.dim{font-size:20px;color:var(--mut)}
 .tw td:first-child{white-space:nowrap}.tw td.wh{color:var(--mut);text-align:right;white-space:nowrap}
 .acts .btn{flex:0 0 auto}
@@ -153,7 +153,7 @@ function paint() {
     return `<tr${F === k ? ' style="background:var(--line)"' : ""}><td><b>${k}</b><div class="small">${CN[k]}</div></td><td>${g ? `<b>${money(g.median)}</b><div class="small">${g.n} listed${g.n > 1 ? " · from " + money(g.min) : ""}</div>` : `<span class="small">no listings</span>`}</td>${sconds.length ? `<td>${sc ? `<b>${money(sc.median)}</b><div class="small">${sc.n} sold</div>` : `<span class="small">-</span>`}</td>` : ""}</tr>`; }).join("")}</table></div><div class="small">From Singapore listings and the sold or claimed history we keep. A condition shows "no listings" until someone lists it, and the sold column appears once sales are recorded.</div>`;
   const cv = x => [x.condition && x.condition !== "UNK" ? x.condition : "", x.variant && x.variant !== "Normal" ? x.variant : ""].filter(Boolean).map(esc).join(" · ") || "-";
   const btn = (href, txt, cls = "") => `<a class="btn sm ${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${txt}</a>`;
-  $("#detail").innerHTML = `<div class="dw"><div><div class="big${c.image_url ? "" : " none"}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="${esc(c.card_name)}">` : "No photo"}</div></div><div>
+  $("#detail").innerHTML = `<div class="dw"><div class="bw${c.image_url ? "" : " none"}"><div class="big${c.image_url ? "" : " none"}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="${esc(c.card_name)}">` : "No photo"}</div></div><div>
     <h2 class="ttl">${esc(c.card_name)}</h2>
     <div class="meta">${[c.set_name, c.num && "#" + c.num, extra?.rarity].filter(Boolean).map(x => `<span class="pill">${esc(x)}</span>`).join("")}<span class="pill acc">${esc(c.lang)}</span></div>
     <div class="pc hero2"><div class="lbl">Recently sold or claimed in Singapore${fl}</div>${s.n ? `<div class="val">${money(s.median)}</div><div class="sub">typical of ${s.n} sale${s.n == 1 ? "" : "s"}${s.max > s.min ? " · " + money(s.min) + " to " + money(s.max) : ""} · last ${new Date(s.last).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}</div>` : `<div class="val dim">No sales yet</div><div class="sub">Nothing sold or claimed${F ? " in " + F : ""} since we started keeping history in December 2026. The asking price below is the best guide for now.</div>`}</div>

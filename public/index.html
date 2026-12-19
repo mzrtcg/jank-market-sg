@@ -460,7 +460,7 @@ input[type=text],input[type=email],input[type=number],input[type=search],select,
 .lcard .name{font-size:14.5px;line-height:1.25;letter-spacing:-.005em}
 .lcard .price{font-size:19px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:6px}
 .lcard .mk{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
-.lcard .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em}
+.lcard .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .lcard .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lcard .note{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lcard .foot{margin-top:auto;padding-top:8px;display:flex;flex-direction:column;gap:6px}
@@ -705,11 +705,16 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 
 @media (max-width:640px){
   .filters{display:grid!important;grid-template-columns:1fr 1fr;gap:6px}
-  .filters .searchbox{grid-column:1/-1}
+  .filters .searchbox,.filters #fs{grid-column:1/-1}
   .filters select,.filters input[type=number]{width:100%;min-width:0;padding:8px 10px;font-size:13.5px}
   .qrow{gap:6px}
   .qrow #alertBtn,.qrow #selBtn,.qrow a[href="/styles/"]{padding:5px 10px}
+  .dkopts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .dkopts .dkchk,.dkopts .dkgo{grid-column:1/-1}
+  .dkopts .dkgo .btn{width:100%}
+  .dkopts .field{margin-bottom:0}
 }
+.dkex{color:var(--acc);margin-left:4px}
 
 /* ===== set completer ===== */
 .shero{margin:4px 0 14px}.shero h1{font-size:clamp(28px,5vw,40px);margin:2px 0 4px;letter-spacing:-.02em}.shero h1 .acc{color:var(--acc)}
@@ -3170,8 +3175,8 @@ function photoPicker(host, existing = []) {
 }
 let SETCTX = null;   // { lang, sets, map: listingId -> setId, count: setId -> n }
 function sideIdle(msg) {
-  return `<div class="eyebrow">Cheapest way to finish · locally</div><div class="sbig">S$0.00</div><div class="small">${esc(msg)}</div>
-    <div class="sopt off"><b>Available from local sellers</b><span>0 cards</span></div><div class="sopt off"><b>Not listed yet</b><span>0 cards</span></div>
+  return `<div class="eyebrow">Cheapest way to finish · locally</div><div class="sbig" style="color:var(--mut)">S$ -</div><div class="small">${esc(msg)}</div>
+    <div class="sopt off"><b>Available from local sellers</b><span>-</span></div><div class="sopt off"><b>Not listed yet</b><span>-</span></div>
     <p class="small mt">Totals use what Singapore sellers are asking.</p>`;
 }
 async function viewSets() {
@@ -3575,7 +3580,7 @@ function wireSelect(el, reload) {
   window.addEventListener("jm:leave", stop, { once: true });
 }
 // users get one design switch: Minimal on/off (the other designs are admin-only trials on #styles)
-const minToggle = () => `<button type="button" class="btn sm ${CSTYLE === "minimal" ? "on" : "ghost"}" id="minBtn" aria-pressed="${CSTYLE === "minimal"}" title="Photo, name and price only">${CSTYLE === "minimal" ? "✓ " : ""}Minimal</button>`;
+const minToggle = () => `<button type="button" class="btn sm${CSTYLE === "minimal" ? " on" : ""}" id="minBtn" aria-pressed="${CSTYLE === "minimal"}" title="Photo, name and price only">${CSTYLE === "minimal" ? "✓ " : ""}Minimal</button>`;
 document.addEventListener("click", e => { if (!e.target.closest("#minBtn")) return;
   setCardStyle(CSTYLE === "minimal" ? "classic" : "minimal"); route(); });
 function layoutSwitch() {
@@ -3725,15 +3730,15 @@ function viewDeck() {
     <p class="sub">Paste a decklist from Pokémon TCG Live or Limitless. We'll find which local sellers have the cards and build one message per seller.</p>
     <div class="panel">
       <div class="row">
-        <div class="field wide"><label for="dk">Decklist <button class="btn sm ghost" id="ex" type="button">use an example</button></label><textarea id="dk" placeholder="4 Buddy-Buddy Poffin TEF 144&#10;4 Ultra Ball SVI 196&#10;…">${esc(d.deck)}</textarea></div>
+        <div class="field wide"><label for="dk">Decklist <button class="btn sm ghost dkex" id="ex" type="button">Use an example</button></label><textarea id="dk" placeholder="4 Buddy-Buddy Poffin TEF 144&#10;4 Ultra Ball SVI 196&#10;…">${esc(d.deck)}</textarea></div>
         <div class="field wide"><label for="hv">Cards you already own (optional, same format)</label><textarea id="hv" placeholder="2 Iono PAL 185&#10;4 Nest Ball SVI 181">${esc(d.have)}</textarea></div>
       </div>
-      <div class="row">
-        <div class="field"><label><input type="checkbox" id="se" ${d.skipEnergy ? "checked" : ""}> Skip basic energy</label>
+      <div class="row dkopts">
+        <div class="field dkchk"><label><input type="checkbox" id="se" ${d.skipEnergy ? "checked" : ""}> Skip basic energy</label>
           <label><input type="checkbox" id="xp" ${d.exact ? "checked" : ""}> Exact printing only</label><div class="hint">Off = any printing with the same name counts.</div></div>
         <div class="field"><label for="dl">Language</label><select id="dl"><option value="">Any</option>${LANGS.map(x => `<option ${d.lang === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
         <div class="field"><label for="dc">Condition</label><select id="dc"><option value="">Any</option>${CONDS.slice(0, 4).map(x => `<option value="${x}" ${d.cond === x ? "selected" : ""}>${x} or better</option>`).join("")}</select></div>
-        <div class="field" style="flex:0 0 auto"><button class="btn pri" id="go">Find cards</button></div>
+        <div class="field dkgo" style="flex:0 0 auto"><button class="btn pri" id="go">Find cards</button></div>
       </div>
     </div>
     <div id="out"></div>`;
@@ -4030,7 +4035,8 @@ function wireProfile(root, after) {
    ========================================================================== */
 let sellTab = "one";
 function viewSell() {
-  if (!S.user) { app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1><div class="panel">Log in to list cards. <a class="btn sm pri" href="/login/">Log in</a></div>`; return; }
+  if (!S.user) { app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1><p class="sub">Listing is free. Add single cards with photos, or import a whole list or spreadsheet at once. Buyers message you directly.</p><div class="panel"><b>Log in to start listing</b><p class="small">We email you a code to log in.</p><a class="btn pri" id="sellLogin" href="/login/">Log in</a></div>`;
+    $("#sellLogin").onclick = () => { try { sessionStorage.setItem("jm_after_login", "/sell/"); } catch {} }; return; }
   if (!S.profile) {
     app().innerHTML = `<h1>Set up your seller profile</h1><p class="sub">Buyers contact you directly — no fees, no payments through the site.</p><div class="panel">${profileForm()}</div>`;
     wireProfile(app(), viewSell); return;
