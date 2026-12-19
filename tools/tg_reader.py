@@ -2,13 +2,15 @@
 tgphoto edge function, which reads the photo with AI and lists the cards (see supabase/functions/tgphoto).
 Runs on GitHub Actions every few hours (.github/workflows/tg-reader.yml). Needs these secrets/variables:
   TG_API_ID, TG_API_HASH, TG_SESSION (secrets), INGEST_TOKEN (secret), TG_GROUPS (variable: comma-separated group ids).
-It only reads. It never posts, joins, reacts or marks anything as read."""
+It only reads. It never posts, reacts or marks anything as read. The one thing it does besides reading: it joins up to 2 PUBLIC buy/sell or claims groups per run
+that the Facebook scan found (table tg_group_finds, via the tggroups function), then reads them like the rest."""
 import re, asyncio, base64, io, json, os, sys, time, urllib.request
 from datetime import datetime, timedelta, timezone
 from telethon import TelegramClient
 from telethon.sessions import StringSession
 from PIL import Image
 from telethon.tl import functions
+from telethon.utils import get_peer_id
 
 SB = os.environ.get("SUPABASE_URL", "https://zxbnbssnxctzyghhwjxx.supabase.co").rstrip("/")
 TOKEN = os.environ["INGEST_TOKEN"]
@@ -82,6 +84,29 @@ async def main():
     stats = dict(groups=0, new=0, listed=0, errors=0)
     async with TelegramClient(StringSession(os.environ["TG_SESSION"]), int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"]) as tg:
         await tg.get_dialogs()          # fills the cache so group ids resolve
+        if not DISCOVER:   # groups found by the Facebook scan: read the ones already joined, and join up to 2 new public ones (any failure here must never stop the normal run)
+            try:
+                info = call_fn("tggroups", {"list": True})
+                for g in info.get("groups", []):
+                    if g not in GROUPS: GROUPS.append(g)
+                for t in info.get("todo", [])[:2]:
+                    uname = t["url"].rsplit("/", 1)[1]
+                    try:
+                        ent = await tg.get_entity(uname)
+                        if not (getattr(ent, "megagroup", False) or getattr(ent, "broadcast", False)):
+                            call_fn("tggroups", {"mark": {"url": t["url"], "status": "rejected"}}); print(f"not a group/channel: {uname}"); continue
+                        await tg(functions.channels.JoinChannelRequest(ent))
+                        gid = get_peer_id(ent)
+                        call_fn("tggroups", {"mark": {"url": t["url"], "status": "added", "chat_id": gid, "title": getattr(ent, "title", uname)}})
+                        if gid not in GROUPS: GROUPS.append(gid)
+                        print(f"joined {getattr(ent, 'title', uname)} ({uname})"); await asyncio.sleep(5)
+                    except Exception as e:
+                        print(f"(could not join {uname}: {type(e).__name__}: {str(e)[:80]})")
+                        if "USERNAME" in type(e).__name__.upper() or "NOTOCCUPIED" in type(e).__name__.upper() or "INVALID" in type(e).__name__.upper():
+                            call_fn("tggroups", {"mark": {"url": t["url"], "status": "rejected"}})
+                await tg.get_dialogs()
+            except Exception as e:
+                print(f"(facebook-found groups skipped: {type(e).__name__}: {str(e)[:100]})")
         sheets = {}
         posts = []                      # (date, chat_id, title, msg_id, username, caption, [messages])
         for gid in GROUPS:
