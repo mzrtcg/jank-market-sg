@@ -44,6 +44,7 @@ form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap
     <section data-pane="market">
       <div class="tiles" id="mtiles"></div>
       <h2>Needs you</h2><div id="mqueue"></div>
+      <h2>Who is signing up</h2><div id="ubreak"></div>
       <h2>Agents</h2><div id="magents"></div>
       <h2>Agent log</h2><div id="mlog"></div>
       <h2>AI costs</h2><div id="costs"></div>
@@ -74,18 +75,18 @@ const money = n => "S$" + (Math.round(+n * 100) / 100).toLocaleString("en-SG", {
 const ago = iso => { if (!iso) return "never"; const s = (Date.now() - new Date(iso)) / 1000; return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + "m ago" : s < 129600 ? Math.round(s / 3600) + "h ago" : Math.round(s / 86400) + "d ago"; };
 const toast = t => { const e = $("#crToast"); e.textContent = t; e.style.display = "block"; setTimeout(() => e.style.display = "none", 3500); };
 const must = async p => { const r = await p; if (r.error) { toast(r.error.message); throw r.error; } return r.data; };
-let sorted = [], mkt = {}, botlog = [], agents = [], decisions = [], ledger = [], settings = {}, lots = [], costs = [], drafts = [], stock = [], reviewed = { good: 0, bad: 0 };
+let ub = {}, sorted = [], mkt = {}, botlog = [], agents = [], decisions = [], ledger = [], settings = {}, lots = [], costs = [], drafts = [], stock = [], reviewed = { good: 0, bad: 0 };
 
 async function load() {
-  const [ov, dec, bus, led, set, log, lt, ex, co, dr, st, mo, bl, sc] = await Promise.all([
+  const [ov, dec, bus, led, set, log, lt, ex, co, dr, st, mo, bl, sc, ubr] = await Promise.all([
     sb.rpc("agent_overview"), sb.from("decisions").select("*").order("id", { ascending: false }).limit(30),
     sb.from("agent_bus").select("*").order("id", { ascending: false }).limit(25), sb.from("fin_ledger").select("*").order("id", { ascending: false }).limit(2000),
     sb.from("fin_settings").select("*"), sb.from("agent_log").select("at,actor,action,summary").order("at", { ascending: false }).limit(15),
     sb.from("lots").select("*").in("status", ["new", "valued", "proposed"]).order("id", { ascending: false }).limit(40),
     sb.from("sourcing_examples").select("lot_id,verdict"), sb.rpc("agent_costs"),
     sb.from("drafts").select("*").eq("status", "new").order("id", { ascending: false }).limit(10), sb.from("stock").select("*").order("id", { ascending: false }).limit(30),
-    sb.rpc("market_overview"), sb.from("bot_log").select("id,at,biz,agent,level,title,body").order("id", { ascending: false }).limit(60), sb.from("sort_counts").select("*").order("id", { ascending: false }).limit(5000)]);
-  mkt = mo.data || {}; botlog = bl.data || []; sorted = sc.data || [];
+    sb.rpc("market_overview"), sb.from("bot_log").select("id,at,biz,agent,level,title,body").order("id", { ascending: false }).limit(60), sb.from("sort_counts").select("*").order("id", { ascending: false }).limit(5000), sb.rpc("user_breakdown")]);
+  mkt = mo.data || {}; botlog = bl.data || []; sorted = sc.data || []; ub = ubr.data || {};
   const rev = new Map((ex.data || []).filter(x => x.lot_id && x.verdict !== "unsure").map(x => [x.lot_id, x.verdict]));
   reviewed = { good: [...rev.values()].filter(v => v === "good").length, bad: [...rev.values()].filter(v => v === "bad").length };
   lots = (lt.data || []).filter(l => !rev.has(l.id)).slice(0, 12); costs = co.data || []; drafts = dr.data || []; stock = st.data || [];
@@ -132,6 +133,10 @@ function render(bus, log) {
       <label>How many (negative to take out)<input name="qty" type="number" step="1" required></label><button class="btn sm pri" type="submit">Add</button></form>
       <datalist id="setlist">${[...new Set(sorted.map(r => r.set_name))].map(x => `<option value="${esc(x)}">`).join("")}</datalist>
       ${bins.size ? `<div class="small" style="margin:8px 0">${total} cards in ${bins.size} bin${bins.size === 1 ? "" : "s"} · ${cands} marked as grading candidates</div><table><tr><th>Bin</th><th>Cards</th><th>What is in it</th></tr>${[...bins.entries()].sort().map(([b, o]) => `<tr><td>${esc(b)}</td><td>${o.n}</td><td class="small">${[...o.rows.entries()].filter(([, q]) => q).map(([k, q]) => { const [st, lg, ct] = k.split("|"); return `${esc(st)} ${esc(lg)} ${esc(ct)}: ${q}`; }).join(" · ")}</td></tr>`).join("")}</table>` : `<div class="small" style="margin-top:8px">Nothing counted yet. Log each batch as you sort: bin, set, language, type, how many. Mark cards you think could grade as "candidate".</div>`}</div>`; }
+  { const u = ub || {}; $("#ubreak").innerHTML = `<div class="card"><div class="small">Accounts are not the same as people. Only the last two lines could be real visitors.</div><table style="margin-top:6px">
+    <tr><td>Total accounts</td><td>${u.total ?? "-"}</td></tr><tr><td>Ours (imported sellers and system)</td><td>${u.ours ?? "-"}</td></tr><tr><td>Anonymous visits</td><td>${u.anonymous ?? "-"}</td></tr><tr><td>Marked as test / owner</td><td>${u.test ?? "-"}</td></tr>
+    <tr><td><b>Not yet reviewed</b> (email or Telegram sign-ups)</td><td><b>${u.unreviewed ?? "-"}</b> (${u.unreviewed_7d ?? 0} in the last 7 days)</td></tr><tr><td><b>Of those with a listing</b></td><td><b>${u.real_with_listings ?? "-"}</b></td></tr></table>
+    <div class="small" style="margin-top:6px">Latest unreviewed sign-up: ${u.last_real_signup ? ago(u.last_real_signup) : "none"}. Tell the assistant which are testers or friends and they get marked, so what is left is real.</div></div>`; }
   $("#costs").innerHTML = `<div class="card"><table><tr><th>Agent</th><th>Today</th><th>7 days</th><th>30 days</th><th>How</th></tr>${costs.map(c => `<tr><td>${esc(c.name)}</td><td>${usd(c.d1)}</td><td>${usd(c.d7)}</td><td>${usd(c.d30)}</td><td class="small">${esc(c.basis)}</td></tr>`).join("")}
     <tr><td><b>Total</b></td><td><b>${usd(tot("d1"))}</b></td><td><b>${usd(tot("d7"))}</b></td><td><b>${usd(tot("d30"))}</b></td><td class="small">about ${usd(tot("d7") / 7 * 30)} a month at the last 7 days' pace</td></tr></table>
     <div class="small" style="margin-top:6px">Haiku 5.5 at $0.10 / $0.50 per million input / output tokens. Measured rows come from logged token counts; estimates are a count times an average cost. Your Anthropic console is the exact bill.</div></div>`;

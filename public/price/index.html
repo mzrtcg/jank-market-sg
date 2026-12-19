@@ -101,6 +101,8 @@ a.lc-card{color:inherit;text-decoration:none;cursor:pointer;transition:transform
 const SB = "https://zxbnbssnxctzyghhwjxx.supabase.co", KEY = "sb_publishable_Iq98SQkDodsOd6spUy9zxg_V4MLTLAC";
 const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
 const sb = createClient(SB, KEY, { auth: { persistSession: false } });
+// show signed-in state in the header without touching the session (read-only look at the stored login; the main site refreshes it)
+try { const raw = localStorage.getItem("sb-" + new URL(SB).hostname.split(".")[0] + "-auth-token"), ss = raw && JSON.parse(raw); if (ss && ss.user && (ss.refresh_token || ss.access_token)) document.getElementById("who").innerHTML = '<a class="btn sm pri" href="/me/">My account</a>'; } catch (_) {}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = n => n == null ? "-" : "S$" + (Math.round(+n * 100) / 100).toLocaleString("en-SG", { minimumFractionDigits: Math.round(+n * 100) % 100 ? 2 : 0, maximumFractionDigits: 2 });
