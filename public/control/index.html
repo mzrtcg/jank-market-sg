@@ -80,7 +80,7 @@ async function load() {
     sb.rpc("agent_overview"), sb.from("decisions").select("*").order("id", { ascending: false }).limit(30),
     sb.from("agent_bus").select("*").order("id", { ascending: false }).limit(25), sb.from("fin_ledger").select("*").order("id", { ascending: false }).limit(2000),
     sb.from("fin_settings").select("*"), sb.from("agent_log").select("at,actor,action,summary").order("at", { ascending: false }).limit(15),
-    sb.from("lots").select("*").neq("status", "skipped").order("id", { ascending: false }).limit(40),
+    sb.from("lots").select("*").in("status", ["new", "valued", "proposed"]).order("id", { ascending: false }).limit(40),
     sb.from("sourcing_examples").select("lot_id,verdict"), sb.rpc("agent_costs"),
     sb.from("drafts").select("*").eq("status", "new").order("id", { ascending: false }).limit(10), sb.from("stock").select("*").order("id", { ascending: false }).limit(30),
     sb.rpc("market_overview"), sb.from("bot_log").select("id,at,biz,agent,level,title,body").order("id", { ascending: false }).limit(60)]);
