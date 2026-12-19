@@ -57,6 +57,7 @@ form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap
       <h2>Agents</h2><div id="agents"></div>
       <h2>Agent log</h2><div id="blog"></div>
       <h2>Stock</h2><div id="stock"></div>
+      <h2>Storage (your own janks)</h2><div id="storage"></div>
       <h2>Finance</h2><div id="fin"></div>
       <h2>Hand-offs between agents</h2><div id="bus"></div>
     </section>
@@ -73,18 +74,18 @@ const money = n => "S$" + (Math.round(+n * 100) / 100).toLocaleString("en-SG", {
 const ago = iso => { if (!iso) return "never"; const s = (Date.now() - new Date(iso)) / 1000; return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + "m ago" : s < 129600 ? Math.round(s / 3600) + "h ago" : Math.round(s / 86400) + "d ago"; };
 const toast = t => { const e = $("#crToast"); e.textContent = t; e.style.display = "block"; setTimeout(() => e.style.display = "none", 3500); };
 const must = async p => { const r = await p; if (r.error) { toast(r.error.message); throw r.error; } return r.data; };
-let mkt = {}, botlog = [], agents = [], decisions = [], ledger = [], settings = {}, lots = [], costs = [], drafts = [], stock = [], reviewed = { good: 0, bad: 0 };
+let sorted = [], mkt = {}, botlog = [], agents = [], decisions = [], ledger = [], settings = {}, lots = [], costs = [], drafts = [], stock = [], reviewed = { good: 0, bad: 0 };
 
 async function load() {
-  const [ov, dec, bus, led, set, log, lt, ex, co, dr, st, mo, bl] = await Promise.all([
+  const [ov, dec, bus, led, set, log, lt, ex, co, dr, st, mo, bl, sc] = await Promise.all([
     sb.rpc("agent_overview"), sb.from("decisions").select("*").order("id", { ascending: false }).limit(30),
     sb.from("agent_bus").select("*").order("id", { ascending: false }).limit(25), sb.from("fin_ledger").select("*").order("id", { ascending: false }).limit(2000),
     sb.from("fin_settings").select("*"), sb.from("agent_log").select("at,actor,action,summary").order("at", { ascending: false }).limit(15),
     sb.from("lots").select("*").in("status", ["new", "valued", "proposed"]).order("id", { ascending: false }).limit(40),
     sb.from("sourcing_examples").select("lot_id,verdict"), sb.rpc("agent_costs"),
     sb.from("drafts").select("*").eq("status", "new").order("id", { ascending: false }).limit(10), sb.from("stock").select("*").order("id", { ascending: false }).limit(30),
-    sb.rpc("market_overview"), sb.from("bot_log").select("id,at,biz,agent,level,title,body").order("id", { ascending: false }).limit(60)]);
-  mkt = mo.data || {}; botlog = bl.data || [];
+    sb.rpc("market_overview"), sb.from("bot_log").select("id,at,biz,agent,level,title,body").order("id", { ascending: false }).limit(60), sb.from("sort_counts").select("*").order("id", { ascending: false }).limit(5000)]);
+  mkt = mo.data || {}; botlog = bl.data || []; sorted = sc.data || [];
   const rev = new Map((ex.data || []).filter(x => x.lot_id && x.verdict !== "unsure").map(x => [x.lot_id, x.verdict]));
   reviewed = { good: [...rev.values()].filter(v => v === "good").length, bad: [...rev.values()].filter(v => v === "bad").length };
   lots = (lt.data || []).filter(l => !rev.has(l.id)).slice(0, 12); costs = co.data || []; drafts = dr.data || []; stock = st.data || [];
@@ -123,6 +124,14 @@ function render(bus, log) {
   $("#stock").innerHTML = `<div class="card">${held.length ? `<table><tr><th>Item</th><th>Cost</th><th>Stage</th><th></th></tr>${held.map(x => `<tr><td>${esc(x.name)}</td><td>${money(x.cost)}</td><td><select data-stage="${x.id}">${["bought", "sorting", "listed"].map(v => `<option${v === x.status ? " selected" : ""}>${v}</option>`).join("")}</select></td><td><button class="btn sm" data-act="sold" data-id="${x.id}">Sold</button></td></tr>`).join("")}</table>` : `<div class="small">No stock yet. Use "record as bought" on an approved idea and it shows up here.</div>`}
     ${sold.length ? `<div class="small" style="margin-top:6px">Sold: ${sold.slice(0, 6).map(x => `${esc(x.name)} (${money(x.sold_price)} for ${money(x.cost)}, ${x.sold_price >= x.cost ? "+" : ""}${money(x.sold_price - x.cost)})`).join(" · ")}</div>` : ""}</div>`;
   const tot = k => costs.reduce((a, c) => a + +(c[k] || 0), 0), usd = n => "US$" + (+n).toFixed(n < 0.1 ? 3 : 2);
+  { const bins = new Map(); for (const r of sorted) { const b = bins.get(r.bin) || { n: 0, rows: new Map() }; b.n += r.qty; const k = [r.set_name, r.lang, r.cat].join("|"); b.rows.set(k, (b.rows.get(k) || 0) + r.qty); bins.set(r.bin, b); }
+    const total = [...bins.values()].reduce((n, b) => n + b.n, 0), cands = sorted.filter(r => r.cat === "candidate").reduce((n, r) => n + r.qty, 0);
+    $("#storage").innerHTML = `<div class="card"><form class="f" id="sortf"><label>Bin<input name="bin" required placeholder="e.g. A1" size="6"></label><label>Set<input name="set_name" required placeholder="e.g. 30th Celebration" list="setlist"></label>
+      <label>Language<select name="lang"><option>EN</option><option>JP</option><option>CN</option><option>Other</option></select></label>
+      <label>Type<select name="cat">${["common", "uncommon", "rare", "holo", "reverse", "candidate", "other"].map(c => `<option>${c}</option>`).join("")}</select></label>
+      <label>How many (negative to take out)<input name="qty" type="number" step="1" required></label><button class="btn sm pri" type="submit">Add</button></form>
+      <datalist id="setlist">${[...new Set(sorted.map(r => r.set_name))].map(x => `<option value="${esc(x)}">`).join("")}</datalist>
+      ${bins.size ? `<div class="small" style="margin:8px 0">${total} cards in ${bins.size} bin${bins.size === 1 ? "" : "s"} · ${cands} marked as grading candidates</div><table><tr><th>Bin</th><th>Cards</th><th>What is in it</th></tr>${[...bins.entries()].sort().map(([b, o]) => `<tr><td>${esc(b)}</td><td>${o.n}</td><td class="small">${[...o.rows.entries()].filter(([, q]) => q).map(([k, q]) => { const [st, lg, ct] = k.split("|"); return `${esc(st)} ${esc(lg)} ${esc(ct)}: ${q}`; }).join(" · ")}</td></tr>`).join("")}</table>` : `<div class="small" style="margin-top:8px">Nothing counted yet. Log each batch as you sort: bin, set, language, type, how many. Mark cards you think could grade as "candidate".</div>`}</div>`; }
   $("#costs").innerHTML = `<div class="card"><table><tr><th>Agent</th><th>Today</th><th>7 days</th><th>30 days</th><th>How</th></tr>${costs.map(c => `<tr><td>${esc(c.name)}</td><td>${usd(c.d1)}</td><td>${usd(c.d7)}</td><td>${usd(c.d30)}</td><td class="small">${esc(c.basis)}</td></tr>`).join("")}
     <tr><td><b>Total</b></td><td><b>${usd(tot("d1"))}</b></td><td><b>${usd(tot("d7"))}</b></td><td><b>${usd(tot("d30"))}</b></td><td class="small">about ${usd(tot("d7") / 7 * 30)} a month at the last 7 days' pace</td></tr></table>
     <div class="small" style="margin-top:6px">Haiku 5.5 at $0.10 / $0.50 per million input / output tokens. Measured rows come from logged token counts; estimates are a count times an average cost. Your Anthropic console is the exact bill.</div></div>`;
@@ -180,6 +189,7 @@ document.addEventListener("submit", async e => {
   try {
     if (f.id === "setf") { for (const i of f.querySelectorAll("[data-set]")) { const k = i.dataset.set; if (i.value === "") await must(sb.from("fin_settings").delete().eq("key", k)); else await must(sb.from("fin_settings").upsert({ key: k, value: +i.value, updated_at: new Date().toISOString() })); } toast("Limits saved"); }
     else if (f.id === "ledf") { const n = +v.amount, k = v.kind, amt = ["buy", "supplies", "fee"].includes(k) ? -Math.abs(n) : k === "adjust" ? n : Math.abs(n); await must(sb.from("fin_ledger").insert({ kind: k, amount: amt, lot: v.lot || null })); toast("Added"); f.reset(); }
+    else if (f.id === "sortf") { const q = Math.trunc(+v.qty); if (!q) { toast("Enter a number"); return; } await must(sb.from("sort_counts").insert({ bin: String(v.bin).trim().toUpperCase().slice(0, 12), set_name: String(v.set_name).trim().slice(0, 80), lang: v.lang, cat: v.cat, qty: q })); toast("Counted"); f.reset(); }
     else if (f.id === "propf") { await must(sb.rpc("bus_send", { p_from: "you", p_to: "finance", p_topic: "proposal", p_payload: { title: v.title, cost: +v.cost, expected_value: +v.ev } })); toast("Sent to Finance - check the queue in a few seconds"); f.reset(); setTimeout(load, 6000); }
     await load();
   } catch (_) { /* toast already shown */ }
