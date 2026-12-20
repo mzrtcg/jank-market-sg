@@ -81,17 +81,21 @@ async function readCard(bytes: ArrayBuffer, mime: string, caption: string) {
 // SOLD / $OLD / claimed in the post (sellers edit it), a deleted post, or a "claim" comment the seller answered ("yours", "confirmed"...).
 const SOLD_RE = /(\$old|\bs[o0]ld(?:\s*out)?\b|\bclaimed\b|\bno longer available\b|\bunavailable\b|\bout of stock\b|\boos\b)/i;
 const CLAIM_RE = /\b(claim(?:ed|ing)?|dibs|mine|i(?:'| wi)?ll take(?: it)?|take it)\b/i;
+// "reserved" / "on hold" / "pending" / "deposit paid" in the post: someone has it, not sold yet. The listing stays up with a Reserved label (owner's ask, 20 Dec 2026).
+const RESERVED_RE = /\b(reserved?|rsvd|on hold|pending|deposit (?:paid|placed|received|taken))\b/i;
 const OK_RE = /\b(yours|confirm(?:ed)?|noted|sold|ok(?:ay|ies)?|done|deal|got it|pm(?:ed)?|dm(?:ed)?|ty|thanks?|will pm|check pm)\b/i;
 const pid = (u: string) => { const m = u.match(/t\.me\/([A-Za-z0-9_]+)\/(\d+)/); return m ? { h: m[1], id: m[2] } : null; };
 async function tgPage(url: string) { const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (JankMarketSG claim check)" }, signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(`telegram ${r.status}`); return r.text(); }
-type Claim = { state: "available" | "pending" | "sold" | "gone"; note: string };
+// reason = why it went sold (listings.sold_reason): source_deleted / marked_sold / struck_out / claim_confirmed
+type Claim = { state: "available" | "pending" | "reserved" | "sold" | "gone"; note: string; reason?: string };
 async function postState(url: string): Promise<Claim | null> {
   const p = pid(url); if (!p) return null;
   const post = await tgPage(`https://t.me/${p.h}/${p.id}?embed=1`);
-  if (/tgme_widget_message_error/.test(post) && /not found/i.test(post)) return { state: "gone", note: "Post was deleted from the channel" };
+  if (/tgme_widget_message_error/.test(post) && /not found/i.test(post)) return { state: "gone", note: "Post was deleted from the channel", reason: "source_deleted" };
   const tm = post.match(/class="tgme_widget_message_text js-message_text"[^>]*>([\s\S]*?)<\/div>/), text = tm ? unesc(tm[1]) : "";
-  if (SOLD_RE.test(text)) return { state: "sold", note: `Post now says: "${text.replace(/\s+/g, " ").slice(0, 80)}"` };
-  if (tm && /<(s|del|strike)>[\s\S]*?(\$|&#036;)/i.test(tm[1])) return { state: "sold", note: "Price was struck out in the post" };
+  if (SOLD_RE.test(text)) return { state: "sold", note: `Post now says: "${text.replace(/\s+/g, " ").slice(0, 80)}"`, reason: "marked_sold" };
+  if (tm && /<(s|del|strike)>[\s\S]*?(\$|&#036;)/i.test(tm[1])) return { state: "sold", note: "Price was struck out in the post", reason: "struck_out" };
+  if (RESERVED_RE.test(text)) return { state: "reserved", note: `Post now says: "${text.replace(/\s+/g, " ").slice(0, 80)}"` };
   // comments (the channel's linked discussion)
   let disc = ""; try { disc = await tgPage(`https://t.me/${p.h}/${p.id}?embed=1&discussion=1&comments_limit=50`); } catch { return { state: "available", note: "" }; }
   const cs = disc.split("tgme_widget_message_wrap js-widget_message_wrap").slice(1).map(seg => {
@@ -105,10 +109,10 @@ async function postState(url: string): Promise<Claim | null> {
   const claims = cs.filter(c => CLAIM_RE.test(c.text) && !ask(c.text) && c.text.length < 60);
   for (const cl of claims) {
     const ok = cs.find(c => c.to === cl.id && c.who !== cl.who && OK_RE.test(c.text) && !ask(c.text));
-    if (ok) return { state: "sold", note: `${cl.who || "Someone"} claimed it and ${ok.who || "the seller"} replied "${ok.text.slice(0, 30)}"` };
+    if (ok) return { state: "sold", note: `${cl.who || "Someone"} claimed it and ${ok.who || "the seller"} replied "${ok.text.slice(0, 30)}"`, reason: "claim_confirmed" };
   }
   const said = cs.find(c => SOLD_RE.test(c.text) && !ask(c.text) && !claims.some(cl => cl.who === c.who));
-  if (said) return { state: "sold", note: `${said.who || "Seller"} commented "${said.text.slice(0, 40)}"` };
+  if (said) return { state: "sold", note: `${said.who || "Seller"} commented "${said.text.slice(0, 40)}"`, reason: "marked_sold" };
   if (claims.length) return { state: "pending", note: `${claims[0].who || "Someone"} commented "${claims[0].text.slice(0, 30)}" - no reply from the seller yet` };
   return { state: "available", note: "" };
 }
@@ -124,10 +128,10 @@ async function checkClaims() {
     let st: Claim | null = null; try { st = await postState(j.url); } catch { return; }   // Telegram hiccup: try again next run
     if (!st) return; out.checked++;
     const done = st.state === "sold" || st.state === "gone", now = new Date().toISOString();
-    if (done) out.sold++; else if (st.state === "pending") out.pending++;
+    if (done) out.sold++; else if (st.state === "pending" || st.state === "reserved") out.pending++;
     const claim_state = st.state === "available" ? null : st.state;
     if (j.kind === "inbox") await admin.from("import_inbox").update({ claim_state, claim_note: st.note || null, checked_at: now, ...(done ? { status: "sold" } : {}) }).eq("id", j.id);
-    else await admin.from("listings").update({ claim_state, source_checked_at: now, ...(done ? { status: "sold" } : {}) }).eq("id", j.id);
+    else await admin.from("listings").update({ claim_state, source_checked_at: now, ...(done ? { status: "sold", sold_reason: st.reason || "unknown", sold_note: (st.note || "").slice(0, 200) || null, sold_at: now } : {}) }).eq("id", j.id);
   }));
   return out;
 }
