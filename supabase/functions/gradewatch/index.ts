@@ -27,7 +27,8 @@ function enCandidates(id: string): string[] {
 async function fetchCard(ext: string) {
   let lang = "en", id = ext;
   if (ext.startsWith("jp/")) { lang = "ja"; id = ext.slice(3); } else if (ext.startsWith("cn/")) { lang = "zh-cn"; id = ext.slice(3); }
-  const ids = lang === "en" ? enCandidates(id) : [id];
+  // TCGdex pads Japanese/Chinese numbers to 3 digits (M6-001); our ids may not (jp/M6-1)
+  const ids = lang === "en" ? enCandidates(id) : [...new Set([id, id.replace(/-(\d{1,2})$/, (_, n) => "-" + n.padStart(3, "0"))])];
   for (const l of lang === "zh-cn" ? ["zh-cn", "zh-tw"] : [lang]) for (const i of ids) {
     try {
       const r = await fetch(`${API_ROOT}/${l}/cards/${encodeURIComponent(i)}`, { signal: AbortSignal.timeout(8000) });
