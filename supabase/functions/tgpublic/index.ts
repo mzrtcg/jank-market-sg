@@ -14,8 +14,12 @@ const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth
 const BOT = Deno.env.get("TG_PUBLIC_BOT_TOKEN") || "";
 const hookSecret = async () => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${BOT}|jank-market-webhook`)))]
   .map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 48);
-const send = (chat: string, text: string) => fetch(`https://api.telegram.org/bot${BOT}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
-  body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }), signal: AbortSignal.timeout(10000) });
+const send = (chat: string, text: string, markup?: unknown) => fetch(`https://api.telegram.org/bot${BOT}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
+  body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true, ...(markup ? { reply_markup: markup } : {}) }), signal: AbortSignal.timeout(10000) });
+const tgApi = (m: string, body: unknown) => fetch(`https://api.telegram.org/bot${BOT}/${m}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) }).then(r => r.json()).catch(() => ({}));
+type Btn = { text: string; url?: string; callback_data?: string };
+const kb = (rows: Btn[][]) => ({ inline_keyboard: rows });
+const cut = (t: string, n: number) => t.length > n ? t.slice(0, n - 1) + "…" : t;
 
 // A poster from a Telegram group messages the bot /remove: Telegram itself tells us their username, so no one else can do this for them.
 async function tgRemove(chat: string, un: string, isPrivate: boolean) {
@@ -68,6 +72,9 @@ const hookOk = async (req: Request) => { const { data } = await db.rpc("agent_ho
 const norm = (s: string) => String(s || "").toLowerCase().replace(/[éÉ]/g, "e").replace(/[’‘]/g, "'").replace(/[^a-z0-9]+/g, " ").trim();
 const sgd = (n: unknown) => n == null || isNaN(Number(n)) ? "-" : "S$" + Number(n).toFixed(2).replace(/\.00$/, "");
 const linkOf = (l: string | null) => { const m = /^#seller-(.+)$/.exec(l || ""); return m ? `${SITE}/seller/?id=${m[1]}` : l === "#offers" ? `${SITE}/offers/` : SITE; };
+const ASK_ALERT = "What should I watch for? Reply with a card or Pokémon, and a top price if you like (e.g. charizard ex under 50).";
+const ASK_PRICE = "Which card should I price-check? Reply with its name (e.g. umbreon vmax).";
+const MAIN = kb([[{ text: "🔔 My alerts", callback_data: "m:alerts" }, { text: "➕ New alert", callback_data: "m:newalert" }], [{ text: "💰 Price check", callback_data: "m:price" }, { text: "📦 My listings", callback_data: "m:list" }], [{ text: "⚙️ Settings", callback_data: "m:set" }, { text: "🌐 Open the site", url: SITE }]]);
 const NEEDLINK = `This needs your Janks Market account linked first (one minute): log in on janksmarket.sg, open My profile > Link Telegram, then send me the code like this: /link JM123456`;
 const me = async (tgId: number) => (await db.from("tg_identities").select("user_id,muted,digest").eq("tg_id", tgId).maybeSingle()).data;
 
@@ -83,7 +90,13 @@ async function notify(id: number) {
     if ((count || 0) >= 20) return "limit";
     if ((count || 0) === 19) extra = "\n\nThat's your 20th alert ping today. I'll hold the rest until tomorrow (they stay in your bell on the site). /mute pauses pings.";
   }
-  await send(String(i.tg_id), `${n.title}${n.body ? "\n" + n.body : ""}\n${linkOf(n.link)}${extra}`);
+  const rows: Btn[][] = [[{ text: n.kind === "offer" ? "💬 Open offers" : "🔗 See the seller's listings", url: linkOf(n.link) }]];
+  if (n.kind === "alert") {
+    const lab = /Matches your alert "(.+?)"/.exec(String(n.body || ""))?.[1];
+    const { data: al } = lab ? await db.from("alerts").select("id").eq("user_id", n.user_id).eq("label", lab).limit(1) : { data: null };
+    rows.push([...(al?.[0] ? [{ text: "⏸ Pause this alert", callback_data: `ap:${al[0].id}` }] : []), { text: "🔕 Mute all pings", callback_data: "tm" }]);
+  }
+  await send(String(i.tg_id), `${n.title}${n.body ? "\n" + n.body : ""}${extra}`, kb(rows));
   await db.from("notifications").update({ tg_sent_at: new Date().toISOString() }).eq("id", id);
   return "sent";
 }
@@ -110,10 +123,16 @@ async function userCmd(chat: string, from: any, c0: string, args: string) {
   const u = await me(Number(from?.id));
   if (!u) { await send(chat, NEEDLINK); return; }
   const uid = u.user_id as string;
+  if (c0 === "/menu" || c0 === "/start") { await send(chat, "Janks Market SG. What would you like to do?", MAIN); return; }
+  if (c0 === "/settings") {
+    await send(chat, `Settings\n\nAlert and offer pings: ${u.muted ? "paused" : "on"}\nWeekly note: ${u.digest ? "on" : "off"}`, kb([[{ text: u.muted ? "▶ Turn pings on" : "🔕 Pause pings", callback_data: "tm" }], [{ text: u.digest ? "📭 Stop the weekly note" : "📬 Send me the weekly note", callback_data: "td" }]])); return;
+  }
   if (c0 === "/alerts") {
     const { data } = await db.from("alerts").select("id,label,max_price,active").eq("user_id", uid).order("created_at", { ascending: false }).limit(20);
-    await send(chat, data?.length ? `Your alerts (I message you the moment a match is listed):\n${data.map(a => `#${a.id} ${a.label}${a.max_price != null ? ` (under ${sgd(a.max_price)})` : ""}${a.active ? "" : " [paused on the site]"}`).join("\n")}\n\nAdd: /alert charizard ex under 50\nRemove: /alert delete 12\nMore options (language, condition, MRT line) are on ${SITE}/alerts/`
-      : "You have no alerts yet. Add one: /alert charizard ex under 50 (a card name or a Pokémon, with an optional top price).");
+    const more = [{ text: "➕ New alert", callback_data: "m:newalert" }, { text: "🌐 More options", url: `${SITE}/alerts/` }];
+    if (data?.length) await send(chat, `Your alerts (I message you the moment a match is listed):\n${data.map(a => `#${a.id} ${a.label}${a.max_price != null ? ` (under ${sgd(a.max_price)})` : ""}${a.active ? "" : " ⏸ paused"}`).join("\n")}\n\nTap to pause or remove.`,
+        kb([...data.slice(0, 10).map(a => [{ text: `🗑 ${cut(a.label, 22)}`, callback_data: `ad:${a.id}` }, { text: a.active ? "⏸ Pause" : "▶ Resume", callback_data: `ap:${a.id}` }]), more]))
+    else await send(chat, "You have no alerts yet. Tap below, or send /alert charizard ex under 50 (a card name or a Pokémon, with an optional top price).", kb([more]));
     return;
   }
   if (c0 === "/alert") {
@@ -121,7 +140,7 @@ async function userCmd(chat: string, from: any, c0: string, args: string) {
     if (del) { const { data } = await db.from("alerts").delete().eq("id", Number(del[1])).eq("user_id", uid).select("id"); await send(chat, data?.length ? `Removed alert #${del[1]}.` : "I couldn't find that alert on your account. Send /alerts to see the numbers."); return; }
     const pm = /\b(?:under|below|max|<=?)\s*(?:s?\$)?\s*(\d+(?:\.\d+)?)/i.exec(args), max = pm ? Number(pm[1]) : null;
     const words = norm((pm ? args.replace(pm[0], " ") : args).replace(/★/g, " star ").replace(/(\d+)\s*\/\s*\d+/g, "$1")).split(" ").filter(Boolean).slice(0, 8);
-    if (!words.length) { await send(chat, "Tell me what to watch for, e.g. /alert umbreon vmax under 120 or /alert pikachu. I'll message you the moment a matching card is listed."); return; }
+    if (!words.length) { await send(chat, ASK_ALERT, { force_reply: true, input_field_placeholder: "charizard ex under 50" }); return; }
     const { error } = await db.from("alerts").insert({ user_id: uid, label: args.trim().slice(0, 80), words, max_price: max });
     await send(chat, error ? (/limit/i.test(error.message) ? "You're at the 50-alert limit. Remove one with /alert delete <number> (see /alerts)." : "Couldn't save that alert, please try again.")
       : `Alert set: ${words.join(" ")}${max != null ? ` under ${sgd(max)}` : ""}. I'll message you the moment a matching listing goes up. /alerts shows them all.`);
@@ -134,18 +153,21 @@ async function userCmd(chat: string, from: any, c0: string, args: string) {
     await send(chat, to ? "Paused. No more alert or offer pings here (they still show in your bell on the site). Send /unmute to turn them back on." : "Pings are back on: alerts the moment a match is listed, and offers on your listings."); return;
   }
   if (c0 === "/price") {
-    if (!args.trim()) { await send(chat, "Which card? e.g. /price umbreon vmax"); return; }
+    if (!args.trim()) { await send(chat, ASK_PRICE, { force_reply: true, input_field_placeholder: "umbreon vmax" }); return; }
     const { data } = await db.rpc("price_cards", { q: args.trim(), sort: "listed", lim: 3, off: 0, lang_f: null });
     const q = encodeURIComponent(args.trim());
     if (!data?.length) { await send(chat, `Nothing found for "${args.trim().slice(0, 40)}". Try a shorter name.\n${SITE}/price/?q=${q}`); return; }
     const lines = (data as any[]).map(r => {
       const mk = Object.values((r.tcg?.prices || {}) as Record<string, any>).map(v => v?.market).find(v => v != null);
       return `${r.card_name}${r.set_name ? ` · ${r.set_name}` : ""}${r.num ? ` #${r.num}` : ""}${r.lang ? ` (${r.lang})` : ""}\n  ${r.active_n ? `${r.active_n} listed in Singapore: ${sgd(r.lo)}${r.hi != null && r.hi !== r.lo ? ` to ${sgd(r.hi)}` : ""} (median ${sgd(r.med)})` : "none listed in Singapore right now"}${r.sold_n ? ` · ${r.sold_n} sold here` : ""}${mk != null ? `\n  TCGplayer market: US$${Number(mk).toFixed(2)}` : ""}`; });
-    await send(chat, `${lines.join("\n\n")}\n\nFull details: ${SITE}/price/?q=${q}`); return;
+    const w = norm((data as any[])[0].card_name).split(" ").filter(Boolean).join("_").slice(0, 50);
+    await send(chat, lines.join("\n\n"), kb([[...(w ? [{ text: "🔔 Alert me when listed", callback_data: `am:${w}` }] : []), { text: "🔎 Full details", url: `${SITE}/price/?q=${q}` }]])); return;
   }
   if (c0 === "/mylistings") {
     const { data, count } = await db.from("listings").select("id,card_name,price,condition,created_at", { count: "exact" }).eq("seller_id", uid).eq("status", "active").order("created_at", { ascending: false }).limit(15);
-    await send(chat, data?.length ? `You have ${count} live listing${count === 1 ? "" : "s"}:\n${data.map(l => `#${l.id} ${l.card_name} · ${sgd(l.price)} · ${l.condition} · ${Math.max(0, Math.floor((Date.now() - new Date(l.created_at).getTime()) / 864e5))}d`).join("\n")}${(count || 0) > 15 ? `\n…and ${(count || 0) - 15} more` : ""}\n\nSold one? /sold <number>\nManage them all: ${SITE}/me/` : `You have no live listings. List cards free at ${SITE}/sell/`);
+    if (!data?.length) { await send(chat, `You have no live listings.`, kb([[{ text: "➕ List cards (free)", url: `${SITE}/sell/` }]])); return; }
+    await send(chat, `You have ${count} live listing${count === 1 ? "" : "s"}:\n${data.map(l => `#${l.id} ${l.card_name} · ${sgd(l.price)} · ${l.condition} · ${Math.max(0, Math.floor((Date.now() - new Date(l.created_at).getTime()) / 864e5))}d`).join("\n")}${(count || 0) > 15 ? `\n…and ${(count || 0) - 15} more` : ""}\n\nSold one? Tap it below.`,
+      kb([...data.slice(0, 8).map(l => [{ text: `✅ Sold: ${cut(l.card_name, 24)} #${l.id}`, callback_data: `s:${l.id}` }]), [{ text: "🌐 Manage on the site", url: `${SITE}/me/` }]]));
     return;
   }
   if (c0 === "/sold") {
@@ -156,6 +178,44 @@ async function userCmd(chat: string, from: any, c0: string, args: string) {
   }
 }
 
+// Button taps. Telegram tells us who tapped (from.id), so only the linked owner of an alert or listing can change it.
+async function callback(q: any) {
+  const chat = String(q?.message?.chat?.id ?? ""), from = q?.from, d = String(q?.data || ""), priv = q?.message?.chat?.type === "private";
+  const ans = (text?: string) => tgApi("answerCallbackQuery", { callback_query_id: q.id, ...(text ? { text } : {}) });
+  if (!chat || !priv) { await ans(); return; }
+  const u = await me(Number(from?.id));
+  if (!u) { await ans(); await send(chat, NEEDLINK); return; }
+  const uid = u.user_id as string, [k, v = ""] = [d.split(":")[0], d.slice(d.indexOf(":") + 1)];
+  if (k === "m") {
+    await ans();
+    if (v === "newalert") await send(chat, ASK_ALERT, { force_reply: true, input_field_placeholder: "charizard ex under 50" });
+    else if (v === "price") await send(chat, ASK_PRICE, { force_reply: true, input_field_placeholder: "umbreon vmax" });
+    else await userCmd(chat, from, v === "alerts" ? "/alerts" : v === "list" ? "/mylistings" : "/settings", "");
+  } else if (k === "ad" || k === "ap") {
+    const id = Number(v);
+    if (k === "ad") { const { data } = await db.from("alerts").delete().eq("id", id).eq("user_id", uid).select("id"); await ans(data?.length ? "Alert removed" : "Not found"); }
+    else { const { data: a } = await db.from("alerts").select("active").eq("id", id).eq("user_id", uid).maybeSingle(); if (a) await db.from("alerts").update({ active: !a.active }).eq("id", id); await ans(a ? (a.active ? "Alert paused" : "Alert back on") : "Not found"); }
+    await userCmd(chat, from, "/alerts", "");
+  } else if (k === "am") {
+    const words = v.split("_").filter(Boolean).slice(0, 8);
+    const { error } = words.length ? await db.from("alerts").insert({ user_id: uid, label: words.join(" ").slice(0, 80), words }) : { error: { message: "empty" } };
+    await ans(error ? "Couldn't save that" : "Alert set. I'll message you when one is listed.");
+  } else if (k === "tm") {
+    await db.from("tg_identities").update({ muted: !u.muted }).eq("user_id", uid); await ans(u.muted ? "Pings are on" : "Pings paused");
+    await userCmd(chat, from, "/settings", "");
+  } else if (k === "td") {
+    await db.from("tg_identities").update({ digest: !u.digest }).eq("user_id", uid); await ans(u.digest ? "Weekly note off" : "Weekly note on");
+    await userCmd(chat, from, "/settings", "");
+  } else if (k === "s") {
+    const { data: l } = await db.from("listings").select("card_name,price").eq("id", Number(v)).eq("seller_id", uid).eq("status", "active").maybeSingle();
+    await ans();
+    if (!l) await send(chat, "I couldn't find that live listing any more."); else await send(chat, `Mark ${l.card_name} (${sgd(l.price)}) as sold?`, kb([[{ text: "✅ Yes, sold", callback_data: `sy:${v}` }, { text: "Cancel", callback_data: "x" }]]));
+  } else if (k === "sy") {
+    const { data } = await db.from("listings").update({ status: "sold", sold_reason: "seller_on_site", sold_note: "Marked sold via the Telegram bot" }).eq("id", Number(v)).eq("seller_id", uid).eq("status", "active").select("card_name");
+    await ans(data?.length ? "Marked sold" : "Not found"); if (data?.length) await send(chat, `Marked sold: ${data[0].card_name}. Congrats!`);
+  } else await ans();
+}
+
 Deno.serve(async req => {
   if (!BOT) return new Response("public bot not configured", { status: 500 });
   const qp = new URL(req.url).searchParams;
@@ -163,7 +223,7 @@ Deno.serve(async req => {
     const { data: ok } = await db.rpc("check_run_token", { t: req.headers.get("x-run-token") || "" });
     if (ok !== true) return new Response("forbidden", { status: 403 });
     const r = await fetch(`https://api.telegram.org/bot${BOT}/setWebhook`, { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ url: `${URL_}/functions/v1/tgpublic`, secret_token: await hookSecret(), allowed_updates: ["message"], drop_pending_updates: true }) });
+      body: JSON.stringify({ url: `${URL_}/functions/v1/tgpublic`, secret_token: await hookSecret(), allowed_updates: ["message", "callback_query"], drop_pending_updates: true }) });
     return new Response(JSON.stringify(await r.json()), { headers: { "content-type": "application/json" } });
   }
   if (qp.get("menus")) {
@@ -171,6 +231,7 @@ Deno.serve(async req => {
     if (ok !== true) return new Response("forbidden", { status: 403 });
     const api = async (tok: string, m: string, body: unknown) => (await fetch(`https://api.telegram.org/bot${tok}/${m}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
     const seller = [
+      { command: "menu", description: "Buttons for everything" },
       { command: "alerts", description: "Your alerts (pinged the moment a match is listed)" },
       { command: "alert", description: "Add one: /alert charizard ex under 50" },
       { command: "price", description: "Quick price check: /price umbreon vmax" },
@@ -216,11 +277,16 @@ Deno.serve(async req => {
   if (qp.get("digest")) { if (!await hookOk(req)) return new Response("forbidden", { status: 403 }); return new Response(`sent ${await digest().catch(() => -1)}`); }
   if (req.headers.get("x-telegram-bot-api-secret-token") !== await hookSecret()) return new Response("forbidden", { status: 403 });
   const u = await req.json().catch(() => ({}));
+  if (u?.callback_query) { await callback(u.callback_query).catch(() => {}); return new Response("ok"); }
   const msg = u?.message, chat = String(msg?.chat?.id ?? ""), text = String(msg?.text || msg?.caption || "").trim().toLowerCase();
   if (!chat) return new Response("ok");
   const c0 = text.split(/[\s@]/)[0], priv = msg?.chat?.type === "private", un = String(msg?.from?.username || "");
   const args = String(msg?.text || "").trim().split(/\s+/).slice(1).join(" ");
-  if (priv && ["/alerts", "/alert", "/mute", "/unmute", "/price", "/mylistings", "/sold"].includes(c0)) await userCmd(chat, msg?.from, c0, args);
+  const rt = String(msg?.reply_to_message?.text || ""), isReply = priv && msg?.reply_to_message?.from?.is_bot && !text.startsWith("/");
+  if (isReply && rt === ASK_ALERT) await userCmd(chat, msg?.from, "/alert", String(msg?.text || "").trim());
+  else if (isReply && rt === ASK_PRICE) await userCmd(chat, msg?.from, "/price", String(msg?.text || "").trim());
+  else if (priv && ["/alerts", "/alert", "/mute", "/unmute", "/price", "/mylistings", "/sold", "/menu", "/settings"].includes(c0)) await userCmd(chat, msg?.from, c0, args);
+  else if (priv && c0 === "/start") { const l = await me(Number(msg?.from?.id)); if (l) await send(chat, "Janks Market SG. What would you like to do?", MAIN); else await send(chat, "Janks Market SG (janksmarket.sg) lists cards that people post for sale in Singapore. Link your account (/link) to get instant alerts for the cards you want, or tap below.", kb([[{ text: "🌐 Open the site", url: SITE }]])); }
   else if (c0 === "/remove" || c0 === "/stop") await tgRemove(chat, un, priv);
   else if (c0 === "/link") await tgLink(chat, msg?.from, priv, String(msg?.text || "").split(/\s+/)[1] || "");
   else if (["/takeover", "/claim", "/manage", "/pause", "/resume", "/status"].includes(c0)) await tgManage(chat, un, priv, c0);
