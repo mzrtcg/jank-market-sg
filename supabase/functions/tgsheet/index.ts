@@ -42,7 +42,18 @@ Deno.serve(async (req) => {
       const { data: seen } = await admin.from("import_settings").select("key").eq("key", key).maybeSingle();
       if (tid && /^[A-Za-z0-9_]{4,32}$/.test(String(x.user || ""))) {   // keep the full text so it can be listed later without anyone pasting it
         const tk = `textlist_${tid}`, { data: have } = await admin.from("import_settings").select("key").eq("key", tk).maybeSingle();
-        if (!have) await admin.from("import_settings").upsert({ key: tk, value: JSON.stringify({ user: x.user, chat: clean(x.chat_title, 60), msg_id: x.msg_id, text: String(x.text ?? "").slice(0, 40000) }) });
+        if (!have) {
+          const imgs: string[] = [];   // the post's photos (sent by the reader), so the auto-lister can read set and number for name-only cards
+          for (const [i, d] of (Array.isArray(x.images) ? x.images : []).slice(0, 4).entries()) {
+            if (typeof d !== "string" || d.length < 1000 || d.length > 3_000_000) continue;
+            try {
+              const bytes = Uint8Array.from(atob(d), c => c.charCodeAt(0)), path = `imports/textlists/${tid}-${i}.jpg`;
+              const { error } = await admin.storage.from("photos").upload(path, bytes, { contentType: "image/jpeg", upsert: true });
+              if (!error) imgs.push(admin.storage.from("photos").getPublicUrl(path).data.publicUrl);
+            } catch { /* keep going */ }
+          }
+          await admin.from("import_settings").upsert({ key: tk, value: JSON.stringify({ user: x.user, chat: clean(x.chat_title, 60), msg_id: x.msg_id, text: String(x.text ?? "").slice(0, 40000), imgs }) });
+        }
       }
       if (!tid || !/^[A-Za-z0-9_]{4,32}$/.test(String(x.user || ""))) { out.skipped++; continue; }
       // auto-list it (tgauto: Haiku reads the text, code enforces the rules, reports to the admin). At most 3 per run; later runs pick up the rest.

@@ -132,7 +132,18 @@ async def main():
                     if len(m.message) >= 500 and len(re.findall(r"\$\s?\d", m.message)) >= 3 and len(re.findall(r"(?:#|\b)\d{2,3}(?:/\d{2,3})?\b", m.message)) >= 15 and not re.search(r"\b(wtb|looking for|lf)\b", m.message[:200], re.I):
                         try: u = getattr(await m.get_sender(), "username", None)
                         except Exception: u = None
-                        if u: sheets[f"text_{gid}_{m.id}"] = {"id": f"text_{gid}_{m.id}", "kind": "text", "user": u, "chat_title": title, "msg_id": m.id, "text": m.message}
+                        if u:
+                            entry = {"id": f"text_{gid}_{m.id}", "kind": "text", "user": u, "chat_title": title, "msg_id": m.id, "text": m.message}
+                            # the post's own photos (same album), so the auto-lister can read set and number for cards the text names only
+                            alb = [x for x in msgs if x.photo and (x.id == m.id or (m.grouped_id and x.grouped_id == m.grouped_id))][:4]
+                            imgs = []
+                            for x in alb:
+                                try:
+                                    raw = await tg.download_media(x, bytes)
+                                    if raw: imgs.append(shrink(raw))
+                                except Exception: pass
+                            if imgs: entry["images"] = imgs
+                            sheets[f"text_{gid}_{m.id}"] = entry
             if DISCOVER:
                 kind = "forum" if tops else "channel" if broadcast else "group"
                 newest = msgs[0].date.strftime("%Y-%m-%d") if msgs else "none"
