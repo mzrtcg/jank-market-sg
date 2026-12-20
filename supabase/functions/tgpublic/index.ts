@@ -170,11 +170,15 @@ async function userCmd(chat: string, from: any, c0: string, args: string) {
     const lines = (data as any[]).map(r => {
       const mk = Object.values((r.tcg?.prices || {}) as Record<string, any>).map(v => v?.market).find(v => v != null);
       return `<b>${esc(r.card_name)}</b>${r.set_name ? ` · ${esc(r.set_name)}` : ""}${r.num ? ` #${esc(r.num)}` : ""}${r.lang ? ` (${esc(r.lang)})` : ""}\n🇸🇬 ${r.active_n ? `<b>${r.active_n}</b> listed: <b>${sgd(r.lo)}</b>${r.hi != null && r.hi !== r.lo ? ` to ${sgd(r.hi)}` : ""} <i>(median ${sgd(r.med)})</i>` : "none listed right now"}${r.sold_n ? ` · ${r.sold_n} sold here` : ""}${mk != null ? `\n🇺🇸 TCGplayer market: <b>US$${Number(mk).toFixed(2)}</b>` : ""}`; });
-    const w = norm((data as any[])[0].card_name).split(" ").filter(Boolean).join("_").slice(0, 50);
-    const cap = `<b>🔍 Rotom Scan</b>\n\n${lines.join("\n\n")}`, mk = kb([[...(w ? [{ text: "🎯 Catch it (alert me)", callback_data: `am:${w}` }] : []), { text: "🔎 Full details", url: `${SITE}/price/?q=${q}` }]]);
-    const img = (data as any[])[0].image_url ? String((data as any[])[0].image_url).replace(/\.webp$/, ".jpg") : "";
-    if (img && cap.length <= 1000) { const r = await tgApi("sendPhoto", { chat_id: chat, photo: img, caption: cap, parse_mode: "HTML", reply_markup: mk }); if (r?.ok) return; }
-    await send(chat, cap, mk, true); return;
+    // one message per result, so each card gets its own picture, prices and "Catch it" button
+    for (let i = 0; i < (data as any[]).length; i++) {
+      const r = (data as any[])[i], w = norm(r.card_name).split(" ").filter(Boolean).join("_").slice(0, 50);
+      const cap = `${i === 0 ? "<b>🔍 Rotom Scan</b>\n\n" : ""}${lines[i]}`, mk = kb([[...(w ? [{ text: "🎯 Catch it (alert me)", callback_data: `am:${w}` }] : []), { text: "🔎 Full details", url: `${SITE}/price/?q=${q}` }]]);
+      const img = r.image_url ? String(r.image_url).replace(/\.webp$/, ".jpg") : "";
+      if (img) { const x = await tgApi("sendPhoto", { chat_id: chat, photo: img, caption: cap, parse_mode: "HTML", reply_markup: mk }); if (x?.ok) continue; }
+      await send(chat, cap, mk, true);
+    }
+    return;
   }
   if (c0 === "/mylistings") {
     const { data, count } = await db.from("listings").select("id,card_name,price,condition,created_at", { count: "exact" }).eq("seller_id", uid).eq("status", "active").order("created_at", { ascending: false }).limit(15);
