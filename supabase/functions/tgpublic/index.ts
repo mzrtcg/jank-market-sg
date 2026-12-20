@@ -2,6 +2,7 @@
 // Everything for the owner (daily note, /log, /lot, /stats, agent pings) lives on the backend bot, in the tgbot function.
 // Secrets: TG_PUBLIC_BOT_TOKEN (this bot), TG_BOT_TOKEN is NOT used here. Webhook secret is derived from the token, nothing extra to store.
 //   ?setup=1 (run token): points this bot's webhook here.
+//   ?menus=1 (run token): sets the Telegram menu (the / list) for this bot (sellers see only seller commands) and for the backend bot (owner chat and Janks Control only).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -68,6 +69,34 @@ Deno.serve(async req => {
     const r = await fetch(`https://api.telegram.org/bot${BOT}/setWebhook`, { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ url: `${URL_}/functions/v1/tgpublic`, secret_token: await hookSecret(), allowed_updates: ["message"], drop_pending_updates: true }) });
     return new Response(JSON.stringify(await r.json()), { headers: { "content-type": "application/json" } });
+  }
+  if (qp.get("menus")) {
+    const { data: ok } = await db.rpc("check_run_token", { t: req.headers.get("x-run-token") || "" });
+    if (ok !== true) return new Response("forbidden", { status: 403 });
+    const call = async (tok: string, body: unknown) => (await fetch(`https://api.telegram.org/bot${tok}/setMyCommands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+    const seller = [
+      { command: "manage", description: "See your listings from the groups" },
+      { command: "pause", description: "Stop adding new posts of yours" },
+      { command: "resume", description: "Start adding your posts again" },
+      { command: "link", description: "Link Telegram to your site account" },
+      { command: "remove", description: "Take everything down for good" }];
+    const owner = [
+      { command: "note", description: "What needs you now" },
+      { command: "log", description: "Agent detail (/log 12, bulk, needs)" },
+      { command: "stats", description: "Today so far" },
+      { command: "yesterday", description: "Yesterday" },
+      { command: "week", description: "Last 7 days" },
+      { command: "month", description: "Last 30 days" },
+      { command: "lot", description: "Log a bulk lot you found" },
+      { command: "raikou", description: "Look up a Raikou card" },
+      { command: "donations", description: "Crypto donations received" }];
+    const out: Record<string, unknown> = { public: await call(BOT, { commands: seller }) };
+    const B = Deno.env.get("TG_BOT_TOKEN") || "";
+    if (B) {
+      out.backend_default = await call(B, { commands: [] });
+      for (const id of [Deno.env.get("TG_OWNER_CHAT"), Deno.env.get("TG_ADMIN_CHAT")].filter(Boolean)) out[`backend_${id}`] = await call(B, { commands: owner, scope: { type: "chat", chat_id: Number(id) } });
+    }
+    return new Response(JSON.stringify(out), { headers: { "content-type": "application/json" } });
   }
   if (req.headers.get("x-telegram-bot-api-secret-token") !== await hookSecret()) return new Response("forbidden", { status: 403 });
   const u = await req.json().catch(() => ({}));
