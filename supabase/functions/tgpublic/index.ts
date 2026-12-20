@@ -73,7 +73,7 @@ Deno.serve(async req => {
   if (qp.get("menus")) {
     const { data: ok } = await db.rpc("check_run_token", { t: req.headers.get("x-run-token") || "" });
     if (ok !== true) return new Response("forbidden", { status: 403 });
-    const call = async (tok: string, body: unknown) => (await fetch(`https://api.telegram.org/bot${tok}/setMyCommands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+    const api = async (tok: string, m: string, body: unknown) => (await fetch(`https://api.telegram.org/bot${tok}/${m}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
     const seller = [
       { command: "manage", description: "See your listings from the groups" },
       { command: "pause", description: "Stop adding new posts of yours" },
@@ -90,11 +90,23 @@ Deno.serve(async req => {
       { command: "lot", description: "Log a bulk lot you found" },
       { command: "raikou", description: "Look up a Raikou card" },
       { command: "donations", description: "Crypto donations received" }];
-    const out: Record<string, unknown> = { public: await call(BOT, { commands: seller }) };
+    const scopes = [{ type: "default" }, { type: "all_private_chats" }, { type: "all_group_chats" }, { type: "all_chat_administrators" }], langs = ["", "en"];
+    const out: Record<string, unknown> = {};
+    // for each bot: report what is stored per scope and language, wipe it all, then set only what we want
+    const reset = async (name: string, tok: string, wanted: Record<string, unknown[]>) => {
+      for (const sc of scopes) for (const l of langs) {
+        const b: any = { scope: sc }; if (l) b.language_code = l;
+        const had = (await api(tok, "getMyCommands", b))?.result || [];
+        if (had.length) out[`${name}_before_${sc.type}_${l || "any"}`] = had.map((c: any) => c.command).join(",");
+        await api(tok, "deleteMyCommands", b);
+      }
+      for (const [sc, cmds] of Object.entries(wanted)) out[`${name}_set_${sc}`] = (await api(tok, "setMyCommands", { commands: cmds, scope: { type: sc } })).ok;
+    };
+    await reset("public", BOT, { default: seller, all_private_chats: seller });
     const B = Deno.env.get("TG_BOT_TOKEN") || "";
     if (B) {
-      out.backend_default = await call(B, { commands: [] });
-      for (const id of [Deno.env.get("TG_OWNER_CHAT"), Deno.env.get("TG_ADMIN_CHAT")].filter(Boolean)) out[`backend_${id}`] = await call(B, { commands: owner, scope: { type: "chat", chat_id: Number(id) } });
+      await reset("backend", B, {});
+      for (const id of [Deno.env.get("TG_OWNER_CHAT"), Deno.env.get("TG_ADMIN_CHAT")].filter(Boolean)) out[`backend_chat_${id}`] = (await api(B, "setMyCommands", { commands: owner, scope: { type: "chat", chat_id: Number(id) } })).ok;
     }
     return new Response(JSON.stringify(out), { headers: { "content-type": "application/json" } });
   }
