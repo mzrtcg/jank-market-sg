@@ -2651,12 +2651,16 @@ async function viewAlerts() {
   if (needLogin("#alerts")) return;
   const el = app();
   el.innerHTML = `<div class="eyebrow ph">Stay notified</div><h1 class="ph">Alerts</h1><p class="sub">Get pinged (🔔 top right) the moment someone lists a card you want. Save a search with <b>Alert me</b> on the browse page, or paste a want list below.</p>
+    <div id="tgPing"></div>
     <div class="panel"><h2 style="margin-top:0">Add from a want list</h2><p class="small">One card per line, deck lists work too (e.g. <code>4 Buddy-Buddy Poffin</code>). Set codes and numbers are ignored so any printing matches.</p>
       <textarea id="wl" rows="4" style="min-height:96px" placeholder="Iono&#10;Boss's Orders&#10;2 Dusknoir PRE 38"></textarea>
       <div class="row mt" style="align-items:flex-end"><div class="field" style="max-width:160px"><label for="wlm">Max S$ each (optional)</label><input type="number" id="wlm" min="0" step="0.5"></div>
       <label class="tog" style="margin-bottom:12px"><input type="checkbox" id="wlp"> <span>Standard playables only</span></label>
       <button class="btn pri" id="wlgo" style="margin-bottom:10px;flex:none">Create alerts</button></div></div>
     <div id="al"><div class="empty">Loading…</div></div>`;
+  Promise.resolve(S.be.tgInfo?.()).then(i => { const b = $("#tgPing"); if (!b) return;
+    b.innerHTML = i && i.linked ? `<div class="banner" style="margin:0 0 12px">✈️ Telegram pings are on${i.username ? ` for @${esc(i.username)}` : ""}: the bot messages you the moment a match is listed. In the bot: <code>/alerts</code>, <code>/alert charizard ex under 50</code>, <code>/mute</code>.</div>`
+      : `<div class="panel" style="margin:0 0 12px"><b>✈️ Get these on Telegram, instantly</b><p class="small" style="margin:4px 0 8px">Link your Telegram once and the bot messages you the moment a card you want is listed (and when someone sends you an offer). You can also add alerts from the chat.</p><a class="btn sm pri" href="/profile/">Link Telegram</a></div>`; }).catch(() => {});
   $("#wlgo").onclick = async () => {
     const { items } = parseList($("#wl").value.split(/\n/).map(x => /^\s*\d/.test(x) ? x : "1 " + x).join("\n")), seen = new Set(), max = +$("#wlm").value || null, play = $("#wlp").checked;
     const rows = items.map(i => i.name.trim()).filter(n => n && !seen.has(norm(n)) && seen.add(norm(n))).slice(0, 40)
