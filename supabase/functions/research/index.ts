@@ -19,7 +19,7 @@ const clean = (s: unknown, n: number) => String(s ?? "").replace(/[\u0000-\u001f
 
 async function refresh(): Promise<string> {
   const key = Deno.env.get("ANTHROPIC_API_KEY"); if (!key) return "no Anthropic key, list not refreshed";
-  const prompt = "Search the web for what Pokémon TCG collectors want right now (this month), then call save_list once with what you found. " +
+  const prompt = "Search the web for what Pokémon TCG collectors want right now (this month), then call save_list once with what you found. Write no other text. " +
     "artists: illustrators whose cards sell above similar cards. species: Pokémon with strong collector demand, with National Dex number. " +
     "playable: common or uncommon cards that sell above bulk because they are played in decks. At most 8 of each, only what your search results support, why under 15 words.";
   const item = (extra: Record<string, unknown>) => ({ type: "array", maxItems: 8, items: { type: "object", properties: { name: { type: "string" }, why: { type: "string" }, ...extra }, required: ["name"] } });
@@ -27,7 +27,7 @@ async function refresh(): Promise<string> {
     properties: { artists: item({}), species: item({ dex: { type: "integer" } }), playable: item({}) }, required: ["artists", "species", "playable"] } };
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(100000),
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, max_tokens: 2000, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }, saveList], messages: [{ role: "user", content: prompt }] }) });
+    body: JSON.stringify({ model: MODEL, max_tokens: 4000, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }, saveList], messages: [{ role: "user", content: prompt }] }) });
   const out = await r.json().catch(() => null);
   if (!r.ok || !out) return `Claude call failed (${r.status})`;
   // the list arrives as the save_list tool call; fall back to JSON in the text if the model wrote it out instead
