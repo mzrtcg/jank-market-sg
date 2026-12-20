@@ -19,19 +19,24 @@ const clean = (s: unknown, n: number) => String(s ?? "").replace(/[\u0000-\u001f
 
 async function refresh(): Promise<string> {
   const key = Deno.env.get("ANTHROPIC_API_KEY"); if (!key) return "no Anthropic key, list not refreshed";
-  const prompt = "Search the web for what Pokémon TCG collectors want right now (this month). Reply with ONLY a JSON object, no prose: " +
-    '{"artists":[{"name":"","why":""}],"species":[{"dex":0,"name":"","why":""}],"playable":[{"name":"","why":""}]}. ' +
+  const prompt = "Search the web for what Pokémon TCG collectors want right now (this month), then call save_list once with what you found. " +
     "artists: illustrators whose cards sell above similar cards. species: Pokémon with strong collector demand, with National Dex number. " +
     "playable: common or uncommon cards that sell above bulk because they are played in decks. At most 8 of each, only what your search results support, why under 15 words.";
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(90000),
+  const item = (extra: Record<string, unknown>) => ({ type: "array", maxItems: 8, items: { type: "object", properties: { name: { type: "string" }, why: { type: "string" }, ...extra }, required: ["name"] } });
+  const saveList = { name: "save_list", description: "Save the list of what collectors want now.", input_schema: { type: "object",
+    properties: { artists: item({}), species: item({ dex: { type: "integer" } }), playable: item({}) }, required: ["artists", "species", "playable"] } };
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(100000),
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, max_tokens: 1200, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }], messages: [{ role: "user", content: prompt }] }) });
+    body: JSON.stringify({ model: MODEL, max_tokens: 2000, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }, saveList], messages: [{ role: "user", content: prompt }] }) });
   const out = await r.json().catch(() => null);
   if (!r.ok || !out) return `Claude call failed (${r.status})`;
-  // with web search the answer comes as several text blocks (split around citations): join them back without separators
-  const text = (out.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
-  const m = text.match(/\{[\s\S]*\}/); if (!m) return `Claude gave no list (stop: ${out.stop_reason}, ${text.length} chars)`;
-  let j: any; try { j = JSON.parse(m[0]); } catch { return "Claude's list didn't parse"; }
+  // the list arrives as the save_list tool call; fall back to JSON in the text if the model wrote it out instead
+  let j: any = (out.content || []).find((b: any) => b.type === "tool_use" && b.name === "save_list")?.input;
+  if (!j) {
+    const text = (out.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("").replace(/```(json)?/g, "");
+    const m = text.match(/\{[\s\S]*\}/); try { j = m ? JSON.parse(m[0]) : null; } catch { j = null; }
+    if (!j) return `Claude gave no list (stop: ${out.stop_reason})`;
+  }
   const rows: any[] = [], now = new Date().toISOString();
   for (const a of (j.artists || []).slice(0, 8)) { const k = clean(a.name, 40).toLowerCase(); if (/^[\p{L}0-9 .'&-]{2,40}$/u.test(k)) rows.push({ kind: "artist", key: k, weight: 2, note: clean(a.why, 140), source: "ai", updated_at: now }); }
   for (const s of (j.species || []).slice(0, 8)) { const d = Number(s.dex); if (Number.isInteger(d) && d > 0 && d < 1100) rows.push({ kind: "species", key: String(d), weight: 2, note: clean(`${s.name}: ${s.why}`, 140), source: "ai", updated_at: now }); }
