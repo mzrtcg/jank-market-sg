@@ -76,17 +76,23 @@ const gradeInfo = (d: any) => {
 };
 
 async function report(quiet: boolean) {
-  const [{ data: meta }, { data: px }, { data: ov }] = await Promise.all([
-    db.from("card_meta").select("*").not("name", "is", null).limit(5000),
-    db.from("tcg_prices").select("ext_card_id,prices").limit(5000),
-    db.from("overseas_prices").select("ext_card_id,data").limit(5000)]);
+  const [{ data: meta }, { data: px }, { data: ov }, { data: refs }] = await Promise.all([
+    db.from("card_meta").select("*").not("name", "is", null).limit(20000),
+    db.from("tcg_prices").select("ext_card_id,prices").limit(20000),
+    db.from("overseas_prices").select("ext_card_id,data").limit(5000),
+    db.from("research_ref").select("kind,key,weight")]);
+  // the Research agent's live list (research_ref) adds to the built-in artist and Pokémon lists
+  const refArtists = new Set((refs || []).filter((r: any) => r.kind === "artist").map((r: any) => r.key));
+  const refTop = new Set((refs || []).filter((r: any) => r.kind === "species" && r.weight >= 3).map((r: any) => Number(r.key)));
+  const refFav = new Set((refs || []).filter((r: any) => r.kind === "species" && r.weight < 3).map((r: any) => Number(r.key)));
   const price = new Map((px || []).map((r: any) => [r.ext_card_id, rawUsd(r.prices)]));
   const over = new Map((ov || []).map((r: any) => [r.ext_card_id, r.data]));
   const base = (m: any) => {
     let s = 0; const why: string[] = [];
     const dex: number[] = m.dex || [];
-    if (dex.some(d => TIER1.has(d))) { s += 3; why.push("top-tier Pokémon"); } else if (dex.some(d => TIER2.has(d))) { s += 2; why.push("fan-favourite Pokémon"); }
-    if (m.illustrator && ARTISTS.includes(String(m.illustrator).toLowerCase())) { s += 2; why.push(`artist ${m.illustrator}`); }
+    if (dex.some(d => TIER1.has(d) || refTop.has(d))) { s += 3; why.push("top-tier Pokémon"); } else if (dex.some(d => TIER2.has(d) || refFav.has(d))) { s += 2; why.push("fan-favourite Pokémon"); }
+    const il = String(m.illustrator || "").toLowerCase();
+    if (il && (ARTISTS.includes(il) || refArtists.has(il))) { s += 2; why.push(`artist ${m.illustrator}`); }
     const r = String(m.rarity || "").toLowerCase();
     if (/illustration|hyper|secret|ultra|rainbow|special|gold|shiny/.test(r)) { s += 2; why.push(m.rarity); } else if (/holo|rare/.test(r)) { s += 1; }
     return { s, why };
