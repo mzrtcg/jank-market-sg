@@ -603,6 +603,9 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .chip.ost-open,.chip.ost-countered{background:var(--warnbg);color:var(--warn)}
 .chip.ost-accepted{background:var(--okbg);color:var(--ok)}
 .chip.ost-declined,.chip.ost-withdrawn{opacity:.7}
+#mbody{transition:opacity .16s ease}#mbody.mfade{opacity:.45;pointer-events:none}
+@keyframes mfi{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}#mbody>*{animation:mfi .2s ease both}
+.modlink{text-decoration:none}
 .bellw{position:relative;display:inline-flex}
 .bell{all:unset;cursor:pointer;position:relative;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .bell:hover{border-color:var(--acc)}
@@ -2191,7 +2194,7 @@ async function boot() {
 function renderWho() {
   const don = donateCfg(), con = contactCfg();
   $("#who").innerHTML = S.user
-    ? `<div class="bellw"><button class="bell" id="bellBtn" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 21a2 2 0 0 0 4 0"/></svg><span id="bellN" hidden></span></button><div class="bmenu" id="bellMenu" hidden></div></div>
+    ? `${S.isAdmin ? `<a class="bell modlink" href="/admin/" title="Moderation (admin only)" aria-label="Moderation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg></a>` : ""}<div class="bellw"><button class="bell" id="bellBtn" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 21a2 2 0 0 0 4 0"/></svg><span id="bellN" hidden></span></button><div class="bmenu" id="bellMenu" hidden></div></div>
       <div class="acct"><button class="acctbtn" id="acctBtn" aria-haspopup="true" aria-expanded="false">${avatar(S.profile || { display_name: shownEmail(S.user) })}<span class="an">${esc(S.profile?.display_name || "Account")}</span><span class="caret" aria-hidden="true">▾</span></button>
       <div class="menu" id="acctMenu" hidden role="menu">
         <div class="mhead">${avatar(S.profile || { display_name: S.user.email }, true)}<div><b>${esc(S.profile?.display_name || "Set up your profile")}</b><span>${TGMAIL.test(S.user.email || "") && S.tgUser ? `@${esc(S.tgUser)} ${vBadge(13)}` : esc(shownEmail(S.user))}</span></div></div>
@@ -2446,11 +2449,13 @@ function renderGuestBox() {
   $("#gDel").onclick = async () => { if (!(await ask("Delete every guest account and everything they posted?", "Delete guests"))) return;
     try { const n = await S.be.deleteGuests(); toast(`Deleted ${n} guest account${n === 1 ? "" : "s"}`); } catch (e) { toast(e.message, 6000); } };
 }
-async function viewAdmin() {
+async function viewAdmin() { try { await viewAdminRun(); } finally { $("#mbody")?.classList.remove("mfade"); } }
+async function viewAdminRun() {
   if (!S.user) { try { sessionStorage.setItem("jm_after_login", "#admin"); } catch {} go("#login"); return; }
   if (!S.isAdmin) { app().innerHTML = `<div class="empty">Admins only.</div>`; return; }
-  const el = app();
-  el.innerHTML = `<div class="eyebrow ph">Admin</div><h1 class="ph">Moderation</h1><p class="sub">Every report goes to the AI agent first. It acts alone on clear cases (confidence ≥ 85%) and leaves the rest here. Everything it does is logged.</p>
+  const el = app(), again = !!($("#mbody", el) && $("#agentBox", el) && $(".tabs [data-t='queue']", el));
+  if (again) { $$(".tabs [data-t]", el).forEach(b => b.classList.toggle("on", b.dataset.t === AST.tab)); $("#mbody", el).classList.add("mfade"); }
+  else el.innerHTML = `<div class="eyebrow ph">Admin</div><h1 class="ph">Moderation</h1><p class="sub">Every report goes to the AI agent first. It acts alone on clear cases (confidence ≥ 85%) and leaves the rest here. Everything it does is logged.</p>
     ${S.be.demo ? `<div class="banner" style="margin:0 0 12px">Demo: a simple rule-based stand-in plays the agent here. On the live site it's Claude.</div>` : ""}
     <div class="panel" id="guestBox"></div>
     <div class="panel" id="agentBox">Loading…</div><div class="stats" id="mstats"></div>
