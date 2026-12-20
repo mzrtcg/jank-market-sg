@@ -28,8 +28,9 @@ async function refresh(): Promise<string> {
     body: JSON.stringify({ model: MODEL, max_tokens: 1200, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }], messages: [{ role: "user", content: prompt }] }) });
   const out = await r.json().catch(() => null);
   if (!r.ok || !out) return `Claude call failed (${r.status})`;
-  const text = (out.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n");
-  const m = text.match(/\{[\s\S]*\}/); if (!m) return "Claude gave no list";
+  // with web search the answer comes as several text blocks (split around citations): join them back without separators
+  const text = (out.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
+  const m = text.match(/\{[\s\S]*\}/); if (!m) return `Claude gave no list (stop: ${out.stop_reason}, ${text.length} chars)`;
   let j: any; try { j = JSON.parse(m[0]); } catch { return "Claude's list didn't parse"; }
   const rows: any[] = [], now = new Date().toISOString();
   for (const a of (j.artists || []).slice(0, 8)) { const k = clean(a.name, 40).toLowerCase(); if (/^[\p{L}0-9 .'&-]{2,40}$/u.test(k)) rows.push({ kind: "artist", key: k, weight: 2, note: clean(a.why, 140), source: "ai", updated_at: now }); }
@@ -119,7 +120,9 @@ async function run(limit: number, ai: boolean) {
   const deals = (lst || []).map((l: any) => {
     const m = lmeta.get(l.ext_card_id), p = lprice.get(l.ext_card_id); if (!m || !p) return null;
     const b = base(m, /reverse/i.test(l.variant || "") ? "r" : "n"); if (b.s < 3) return null;
-    const raw = rawFor(p, /reverse/i.test(l.variant || "") ? "r" : "n"); if (raw == null || raw < 1) return null;
+    // only modern cards with a TCGplayer price for that variant: Cardmarket's trend and vintage editions mix up prices
+    const t = p.prices || {}, rev = /reverse/i.test(l.variant || "");
+    const raw = rev ? t["reverse-holofoil"]?.market : (t.normal?.market ?? t.holofoil?.market); if (raw == null || raw < 1) return null;
     const mkt = raw * USD_SGD; if (Number(l.price) > 0.8 * mkt) return null;
     return { id: l.id, e: l.ext_card_id, name: l.card_name, price: Number(l.price), mkt, s: b.s, why: b.why };
   }).filter(Boolean).sort((a: any, b: any) => (b.mkt - b.price) - (a.mkt - a.price)).slice(0, 5) as any[];
