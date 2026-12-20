@@ -8,29 +8,57 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const BOT = Deno.env.get("TG_BOT_TOKEN") || "", ADMIN = String(Deno.env.get("TG_ADMIN_CHAT") || "");
-const API = "https://api.tcgdex.net/v2/en/cards/";
+const API_ROOT = "https://api.tcgdex.net/v2";
 const GRADE_FEE = 25; // rough US$ per card (fee + shipping), used for the "worth it" test
 const TIER1 = new Set([6, 25, 133, 150, 151, 197, 249, 384, 94, 448, 282, 658, 143, 243]); // Charizard, Pikachu, Eevee, Mewtwo, Mew, Umbreon, Lugia, Rayquaza, Gengar, Lucario, Gardevoir, Greninja, Snorlax, Raikou
 const TIER2 = new Set([1, 3, 4, 5, 7, 9, 38, 39, 54, 59, 104, 130, 131, 134, 135, 136, 149, 155, 175, 196, 244, 245, 250, 380, 381, 445, 470, 471, 487, 493, 570, 700, 745, 778, 1007, 1008]);
 const ARTISTS = ["mitsuhiro arita", "yuu nishida", "atsushi furusawa", "narumi sato", "kouki saitou", "akira komayama", "5ban graphics", "shigenori negishi", "aky cg works", "sanosuke sakuma", "ryuta fuse", "tomokazu komiya", "naoki saito", "sowsow", "saya tsuruta", "mizue", "kawayoo", "you iribi", "hideki ishikawa", "midori harada", "ken sugimori", "planeta tsuji", "teeziro", "shin nagasawa", "oswaluigi", "anesaki dynamic", "gidora", "jerky", "eske yoshinob", "toyste beach", "kirisaki", "nelnal", "nagimiso", "satoshi shirai", "kagemaru himeno", "takumi wada", "souichirou gunjima", "tika matsuno", "hasuno", "ayaka yoshida"];
 
+// Card ids come in three spellings: pokemontcg.io (me2pt5-136, sv3pt5-25, zsv10pt5-34), TCGdex (me02.5-136, sv03.5-025)
+// and Japanese/Chinese ("jp/M6-108", "cn/..."). TCGdex only knows its own, so try each spelling (same rules as tcgprices).
+function enCandidates(id: string): string[] {
+  const m = id.match(/^(.+)-([^-]+)$/); if (!m) return [id];
+  let s = m[1]; const num = m[2];
+  if (s === "zsv10pt5") s = "sv10.5b"; else if (s === "rsv10pt5") s = "sv10.5w";
+  else s = s.replace(/pt5$/, ".5").replace(/^(sv|me)(\d)(?=\D|$)/, "$10$2");
+  const pad = /^\d+$/.test(num) ? num.padStart(3, "0") : num;
+  return [...new Set([id, `${s}-${num}`, `${s}-${pad}`])];
+}
+async function fetchCard(ext: string) {
+  let lang = "en", id = ext;
+  if (ext.startsWith("jp/")) { lang = "ja"; id = ext.slice(3); } else if (ext.startsWith("cn/")) { lang = "zh-cn"; id = ext.slice(3); }
+  const ids = lang === "en" ? enCandidates(id) : [id];
+  for (const l of lang === "zh-cn" ? ["zh-cn", "zh-tw"] : [lang]) for (const i of ids) {
+    try {
+      const r = await fetch(`${API_ROOT}/${l}/cards/${encodeURIComponent(i)}`, { signal: AbortSignal.timeout(8000) });
+      if (r.status === 404) continue;
+      if (r.ok) return await r.json();
+      return undefined;   // server trouble: try again next run
+    } catch (_) { return undefined; }
+  }
+  return null;   // not in the catalogue
+}
+
+// Rows saved with no name before this fix (or more than a week ago) get another try.
+const RETRY_BEFORE = Math.max(Date.parse("2026-12-20T14:00:00Z"), Date.now() - 7 * 864e5);
 async function fill() {
-  const { data: have } = await db.from("card_meta").select("ext_card_id");
-  const seen = new Set((have || []).map((r: any) => r.ext_card_id));
-  const { data: all } = await db.from("tcg_prices").select("ext_card_id").limit(5000);
-  const todo = (all || []).map((r: any) => r.ext_card_id).filter((i: string) => !seen.has(i)).slice(0, 60);
+  const { data: have } = await db.from("card_meta").select("ext_card_id,name,fetched_at").limit(10000);
+  const seen = new Set((have || []).filter((r: any) => r.name || (r.fetched_at && Date.parse(r.fetched_at) >= RETRY_BEFORE)).map((r: any) => r.ext_card_id));
+  const { data: all } = await db.from("tcg_prices").select("ext_card_id").limit(10000);
+  const pending = (all || []).map((r: any) => r.ext_card_id).filter((i: string) => !seen.has(i) && /^[A-Za-z0-9._\/-]+$/.test(i));
+  const todo = pending.slice(0, 60);
   let done = 0;
   for (let i = 0; i < todo.length; i += 10) {
     await Promise.all(todo.slice(i, i + 10).map(async (id: string) => {
-      let row: any = { ext_card_id: id, name: null };
-      try {
-        const r = await fetch(API + encodeURIComponent(id), { signal: AbortSignal.timeout(8000) });
-        if (r.ok) { const c = await r.json(); row = { ext_card_id: id, name: c.name ?? null, set_name: c.set?.name ?? null, num: c.localId ?? null, rarity: c.rarity ?? null, illustrator: c.illustrator ?? null, dex: Array.isArray(c.dexId) ? c.dexId : [] }; done++; }
-      } catch { /* leave null row; retried by report mode never, fine */ }
+      const c: any = await fetchCard(id);
+      if (c === undefined) return;   // TCGdex trouble: leave it for the next run
+      const row = c ? { ext_card_id: id, name: c.name ?? null, set_name: c.set?.name ?? null, num: c.localId ?? null, rarity: c.rarity ?? null, illustrator: c.illustrator ?? null, dex: Array.isArray(c.dexId) ? c.dexId : [], fetched_at: new Date().toISOString() }
+                    : { ext_card_id: id, name: null, fetched_at: new Date().toISOString() };
+      if (c) done++;
       await db.from("card_meta").upsert(row);
     }));
   }
-  return { fetched: done, tried: todo.length, left: Math.max(0, (all || []).length - seen.size - todo.length) };
+  return { fetched: done, tried: todo.length, left: Math.max(0, pending.length - todo.length) };
 }
 
 const rawUsd = (p: any) => { const v: number[] = []; for (const k of Object.keys(p || {})) { const m = Number(p[k]?.market ?? p[k]?.mid); if (m > 0) v.push(m); } return v.length ? Math.min(...v) : null; };
