@@ -1,0 +1,2 @@
+-- price_cards: every word of the search must match the card name, set name or number (rarity words like "sir"/"sar" are ignored), so
+-- "raikou sir delta reign" finds Raikou ex from Delta Reign. Applied as migration price_cards_word_search; the full function lives in the database.
