@@ -603,6 +603,8 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 .chip.ost-open,.chip.ost-countered{background:var(--warnbg);color:var(--warn)}
 .chip.ost-accepted{background:var(--okbg);color:var(--ok)}
 .chip.ost-declined,.chip.ost-withdrawn{opacity:.7}
+#app{min-height:60vh}#app.pgin{animation:pgin .22s ease both}@keyframes pgin{from{opacity:.35;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#app.pgin,#mbody>*{animation:none}}
 #mbody{transition:opacity .16s ease}#mbody.mfade{opacity:.45;pointer-events:none}
 @keyframes mfi{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}#mbody>*{animation:mfi .2s ease both}
 .modlink{text-decoration:none}
@@ -2283,13 +2285,16 @@ function countView(h) {
   const path = "/" + ((h || "browse").replace(/^seller-.*/, "seller").split(/[?&]/)[0]), go = () => { try { window.goatcounter.count({ path, title: path }); } catch {} };
   if (window.goatcounter?.count) go(); else window.addEventListener("load", () => window.goatcounter?.count && go(), { once: true });
 }
+// soft fade when moving between pages, instead of a hard swap
+function pageIn() { const a = $("#app"); if (!a || matchMedia("(prefers-reduced-motion: reduce)").matches) return; a.classList.remove("pgin"); void a.offsetWidth; a.classList.add("pgin"); }
 function route() {
   const r = routeOf(), arg = r === "seller" ? new URLSearchParams(location.search).get("id") || "" : ""; countView(r);
   const pk = r === "" && /^\/pokemon\//.test(location.pathname) && PKP;
   document.title = location.pathname === DOC_PATH ? DOC_TITLE : PAGE_TITLES[r] || PAGE_TITLES[""];   // each address keeps its own title when you move around in the app
   $$("#nav a").forEach(a => a.classList.toggle("on", pk ? a.classList.contains("navpk") : a.dataset.r === (r || "browse")));
-  if (pk) { viewPoke(); window.scrollTo(0, 0); return; }
+  if (pk) { pageIn(); viewPoke(); window.scrollTo(0, 0); return; }
   const views = { "": viewBrowse, browse: viewBrowse, deck: viewDeck, sell: viewSell, me: viewMe, about: viewAbout, admin: viewAdmin, offers: viewOffers, alerts: viewAlerts, styles: viewStyles, sets: viewSets, feedback: viewFeedback, profile: viewProfile, login: viewLogin, seller: () => viewSeller(arg) };
+  pageIn();
   (views[r] || viewBrowse)();
   window.scrollTo(0, 0);
 }
