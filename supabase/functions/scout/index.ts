@@ -118,20 +118,29 @@ async function toSourcing(req: Request, url: string) {
   if (!lr.ok || lb.error) return { verdict: `lot: Sourcing error (${clean(lb.error, 60)})` };
   return { lot: lb.ok ? lb.lot : null, verdict: lb.ok ? `lot -> Sourcing #${lb.lot}` : lb.dup ? "lot: already a lead" : `lot: not a bulk lot (${clean(lb.skipped, 20)})` };
 }
-// listings we brought over that Carousell says are gone
+// a Carousell page that is still up can say Sold or Reserved. Only the page's own product data (JSON-LD) is read, so a
+// "more from this seller" item can't trip it. Best guess at the markers (20 Dec 2026): no marker = still for sale, as before.
+const ldJson = (html: string) => [...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).filter(t => /"@type"\s*:\s*"Product"/.test(t)).join("\n");
+const C_SOLD = /"availability"\s*:\s*"(?:https?:\/\/schema\.org\/)?(?:SoldOut|OutOfStock|Discontinued)"/i;
+const C_RESERVED = /"availability"\s*:\s*"(?:https?:\/\/schema\.org\/)?(?:LimitedAvailability|Reserved)"/i;
+// listings we brought over that Carousell says are gone, sold or reserved
 async function stillUp() {
-  const { data } = await admin.from("listings").select("id, card_name, source_url, source_name").eq("source", "carousell").eq("status", "active").not("source_url", "is", null)
+  const { data } = await admin.from("listings").select("id, card_name, source_url, source_name, claim_state").eq("source", "carousell").eq("status", "active").not("source_url", "is", null)
     .order("source_checked_at", { ascending: true, nullsFirst: true }).limit(12);
-  let gone = 0;
+  let gone = 0, sold = 0, reserved = 0;
   for (const l of data || []) {
     try {
-      const r = await fetch(l.source_url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15000) });
-      if (r.status === 404 || r.status === 410) { await admin.from("listings").update({ status: "sold", source_checked_at: new Date().toISOString() }).eq("id", l.id); gone++;
-        await admin.from("agent_log").insert({ actor: "scout", kind: "listing", action: "scout_gone", listing_id: l.id, summary: `${l.card_name} (${l.source_name}) is gone from Carousell - marked sold` }); }
-      else await admin.from("listings").update({ source_checked_at: new Date().toISOString() }).eq("id", l.id);
+      const r = await fetch(l.source_url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15000) }), now = new Date().toISOString();
+      if (r.status === 404 || r.status === 410) { await admin.from("listings").update({ status: "sold", source_checked_at: now, sold_reason: "source_deleted", sold_note: "Carousell page removed", sold_at: now }).eq("id", l.id); gone++;
+        await admin.from("agent_log").insert({ actor: "scout", kind: "listing", action: "scout_gone", listing_id: l.id, summary: `${l.card_name} (${l.source_name}) is gone from Carousell - marked sold` }); continue; }
+      const html = r.ok ? ldJson(await r.text()) : "";
+      if (html && C_SOLD.test(html)) { await admin.from("listings").update({ status: "sold", source_checked_at: now, claim_state: "sold", sold_reason: "marked_sold", sold_note: "Carousell shows it as sold", sold_at: now }).eq("id", l.id); sold++;
+        await admin.from("agent_log").insert({ actor: "scout", kind: "listing", action: "scout_sold", listing_id: l.id, summary: `${l.card_name} (${l.source_name}) is marked sold on Carousell` }); continue; }
+      const res = !!html && C_RESERVED.test(html); if (res) reserved++;
+      await admin.from("listings").update({ source_checked_at: now, ...(r.ok ? { claim_state: res ? "reserved" : null } : {}) }).eq("id", l.id);
     } catch { /* try next time */ }
   }
-  return { checked: (data || []).length, gone };
+  return { checked: (data || []).length, gone, sold, reserved };
 }
 
 Deno.serve(async (req) => {
@@ -186,10 +195,10 @@ Deno.serve(async (req) => {
           summary: `Found "${res.listed.name}" S$${res.listed.price} on Carousell (@${res.listed.seller}) and listed it` });
       } else skipped[verdict.replace(/\d+%/, "N%").replace(/#\d+/, "")] = (skipped[verdict.replace(/\d+%/, "N%").replace(/#\d+/, "")] || 0) + 1;
     }
-    const up = await run("stillUp", stillUp) as { checked?: number; gone?: number };
+    const up = await run("stillUp", stillUp) as { checked?: number; gone?: number; sold?: number; reserved?: number };
     const why = Object.entries(skipped).map(([k, v]) => `${v} ${k}`).join(", ");
     await admin.from("agent_log").insert({ actor: "scout", kind: "scout", action: "scout_run",
-      summary: `Searched Carousell: ${urls.length} results, ${fresh.length} new · read ${read}, listed ${listed.length}${lotsTried ? ` · ${lots.length} bulk lot${lots.length === 1 ? "" : "s"} to Sourcing` : ""}${why ? ` (skipped: ${why})` : ""}${up.checked ? ` · checked ${up.checked} listings still up${up.gone ? `, ${up.gone} gone` : ""}` : ""}`,
+      summary: `Searched Carousell: ${urls.length} results, ${fresh.length} new · read ${read}, listed ${listed.length}${lotsTried ? ` · ${lots.length} bulk lot${lots.length === 1 ? "" : "s"} to Sourcing` : ""}${why ? ` (skipped: ${why})` : ""}${up.checked ? ` · checked ${up.checked} listings still up${up.gone ? `, ${up.gone} gone` : ""}${up.sold ? `, ${up.sold} sold` : ""}${up.reserved ? `, ${up.reserved} reserved` : ""}` : ""}`,
       detail: { found: urls.length, fresh: fresh.length, read, listed, lots, skipped, stillUp: up } });
     return json({ found: urls.length, fresh: fresh.length, read, listed, lots, skipped, stillUp: up });
   } catch (e) {
