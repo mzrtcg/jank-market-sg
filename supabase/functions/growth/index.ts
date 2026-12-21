@@ -38,14 +38,16 @@ Deno.serve(async (req) => {
     urls = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map(x => x[1]);
     if (!urls.length) problems.push("Sitemap is empty or unreadable");
     if (urls.some(u => /\/control\b/.test(u))) problems.push("Sitemap lists /control/ (should never)");
-    const pool = urls.slice(0, 60);
+    // The sitemap has far more card pages than we can open each week: always the first 25 (the main pages), plus an evenly spread sample of the rest, so every kind of page and a different slice of cards gets looked at.
+    const rest = urls.slice(25), step = Math.max(1, Math.floor(rest.length / 35)), off = new Date().getUTCDate() % step;
+    const pool = [...urls.slice(0, 25), ...rest.filter((_, i) => i % step === off).slice(0, 35)];
     for (let i = 0; i < pool.length; i += 5) await Promise.all(pool.slice(i, i + 5).map(async u => {
       try {
         const r = await fetch(u, { signal: AbortSignal.timeout(15000) }); checked++;
         if (!r.ok) { problems.push(`${u} answered ${r.status}`); return; }
         const h = await r.text(), short = u.replace(SITE, "") || "/";
         if (!/<title>[^<]{3,}/i.test(h)) problems.push(`${short}: no title`);
-        if (!/<meta[^>]+name=["']description["'][^>]+content=["'][^"']{20,}/i.test(h)) problems.push(`${short}: no meta description`);
+        if (!/<meta[^>]+name=["']description["'][^>]+content=(?:"[^"]{20,}"|'[^']{20,}')/i.test(h)) problems.push(`${short}: no meta description`);
         if (!/<link[^>]+rel=["']canonical["']/i.test(h)) problems.push(`${short}: no canonical link`);
         if (/<meta[^>]+name=["']robots["'][^>]+noindex/i.test(h)) problems.push(`${short}: marked noindex but listed in sitemap`);
       } catch (e) { problems.push(`${u}: ${String((e as Error).message).slice(0, 60)}`); }
