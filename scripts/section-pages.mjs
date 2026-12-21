@@ -259,7 +259,7 @@ for (const [k, list] of byName) {
   const q = "/?q=" + encodeURIComponent(name);
   const n = list.length, cards = n === 1 ? "1 copy" : `${n} copies`;
   writeLight(`card/${k}/`, {
-    title: `${name} Pokémon Card for Sale in Singapore${lo ? ` from ${money(lo)}` : ""} | Janks Market SG`,
+    title: `${name} Pokémon Card Singapore${lo ? ` from ${money(lo)}` : ""} | Janks Market SG`,   // kept near 60 characters so Google doesn't cut it off
     // the sets (and a number or two) are what people type into Google next to the name, so say them; keep it under ~158 characters so it isn't cut off
     desc: (d => d.length <= 158 ? d : d.slice(0, 157).replace(/[ ,.;:]+\S*$/, "") + "…")(`${name}${inSets.length ? ` (${inSets.slice(0, 2).join(", ")}${inSets.length > 2 ? " and more" : ""})` : ""}: ${cards} listed by Singapore players, ${lo === hi ? money(lo) : range(list)}. ${inSets.length ? "Buy direct from local sellers." : "Buy direct from local sellers, meet up or mail."} Free to list, no fees.`),
     crumbs: [["Cards for sale", "cards/"], [name, `card/${k}/`]],

@@ -128,6 +128,60 @@ async function digest() {
   }
   return sent;
 }
+// ---- the worldwide card catalogue (TCGdex, through the same cardsearch function the website's price checker uses) ----
+// Used when nobody in Singapore has the card listed: shows the card's picture and its international prices instead of "nothing found".
+let SETS: Map<string, string> | null = null, SETS_AT = 0;
+async function setNames() {
+  if (SETS && Date.now() - SETS_AT < 864e5) return SETS;
+  try { const l = await (await fetch("https://api.tcgdex.net/v2/en/sets", { signal: AbortSignal.timeout(10000) })).json(); if (Array.isArray(l)) { SETS = new Map(l.map((x: any) => [String(x.id), String(x.name)])); SETS_AT = Date.now(); } } catch { /* keep the old list */ }
+  return SETS || new Map<string, string>();
+}
+let FXU = 1.3, FXAT = 0;
+async function usdSgd() {
+  if (Date.now() - FXAT < 864e5) return FXU;
+  FXAT = Date.now();
+  try { const j = await (await fetch("https://open.er-api.com/v6/latest/USD", { signal: AbortSignal.timeout(6000) })).json(); if (j?.rates?.SGD) FXU = Number(j.rates.SGD); } catch { /* keep the last rate */ }
+  return FXU;
+}
+const cat = (body: unknown) => db.functions.invoke("cardsearch", { body }).then((x: any) => x.data).catch(() => null);
+const RARITY_WORDS = new Set(["sir", "sar", "ar", "sr", "ur", "hr", "rr", "rare", "holo", "full", "art", "special", "illustration"]);
+const setOf = (id: string) => id.replace(/-[^-]+$/, "");
+// "raikou shining legends 32": the catalogue only searches card names, so find the name first, then keep cards whose set or number matches the rest
+async function catalogue(raw: string) {
+  const words = norm(raw).split(" ").filter(w => w && !RARITY_WORDS.has(w));
+  if (!words.length) return [];
+  const sets = await setNames();
+  for (let n = Math.min(words.length, 3); n >= 1; n--) {
+    const rest = words.slice(n), r = await cat({ q: words.slice(0, n).join(" "), lang: "en" });
+    const cards: any[] = r?.cards || [];
+    if (!cards.length) continue;
+    const ok = cards.filter(c => rest.every(w => {
+      const sn = " " + norm(sets.get(setOf(String(c.id))) || "");
+      return String(c.num).replace(/^0+/, "").toLowerCase() === w.replace(/^0+/, "") || sn.includes(" " + w) || (w.length >= 5 && sn.includes(" " + w.slice(0, 4)));
+    }));
+    if (ok.length) return ok.sort((a, b) => (b.image ? 1 : 0) - (a.image ? 1 : 0)).slice(0, 3);
+  }
+  return [];
+}
+async function catalogueReply(chat: string, raw: string): Promise<boolean> {
+  const found = await catalogue(raw);
+  if (!found.length) return false;
+  const [fx, sets, info] = await Promise.all([usdSgd(), setNames(), Promise.all(found.map(c => cat({ price: c.id, lang: "en" })))]);
+  for (let i = 0; i < found.length; i++) {
+    const c = found[i], p = info[i] && !info[i].error ? info[i] : null, setName = p?.set || sets.get(setOf(String(c.id))) || "", nm = p?.name || c.name;
+    const vars = p?.tcg ? Object.entries(p.tcg as Record<string, any>).filter(([, v]) => v?.market != null).slice(0, 3) : [];
+    const head = `<b>${esc(nm)}</b>${setName ? ` · ${esc(setName)}` : ""} #${esc(String(c.num).replace(/^0+/, "") || String(c.num))}${p?.rarity ? ` · ${esc(p.rarity)}` : ""} (EN)`;
+    const us = vars.length ? `\n🇺🇸 TCGplayer market: ${vars.map(([k, v]) => `<b>US$${Number(v.market).toFixed(2)}</b>${vars.length > 1 ? ` <i>(${esc(k.replace(/-/g, " "))})</i>` : ""}`).join(" · ")} ≈ S$${(Number(vars[0][1].market) * fx).toFixed(2)}` : "";
+    const eu = p?.cm?.trend != null ? `\n🇪🇺 Cardmarket trend: <b>€${Number(p.cm.trend).toFixed(2)}</b>` : "";
+    const cap = `${i === 0 ? "<b>🔍 Rotom Scan</b>\n<i>Nobody has listed this in Singapore yet, so here is the worldwide catalogue.</i>\n\n" : ""}${head}\n🇸🇬 <b>None listed in Singapore yet</b>${us}${eu}${!us && !eu ? "\n<i>No market price published for this card yet.</i>" : ""}`;
+    const w = norm(`${nm} ${setName}`).split(" ").filter(Boolean).join("_").slice(0, 50);
+    const mk = kb([[...(w ? [{ text: "🎯 Catch it (alert me)", callback_data: `am:${w}` }] : []), { text: "🔎 Full details", url: `${SITE}/price/?q=${encodeURIComponent(nm)}` }]]);
+    const img = String(p?.image || c.image || "").replace(/\.webp$/, ".jpg");
+    if (img) { const x = await tgApi("sendPhoto", { chat_id: chat, photo: img, caption: cap, parse_mode: "HTML", reply_markup: mk }); if (x?.ok) continue; }
+    await send(chat, cap, mk, true);
+  }
+  return true;
+}
 // Commands for a linked account. Telegram tells us who is writing (from.id), so nobody can use someone else's account.
 async function userCmd(chat: string, from: any, c0: string, args: string) {
   const u = await me(Number(from?.id));
@@ -164,8 +218,19 @@ async function userCmd(chat: string, from: any, c0: string, args: string) {
   }
   if (c0 === "/price") {
     if (!args.trim()) { await send(chat, ASK_PRICE, { force_reply: true, input_field_placeholder: "umbreon vmax" }); return; }
-    const { data } = await db.rpc("price_cards", { q: args.trim(), sort: "listed", lim: 3, off: 0, lang_f: null });
-    const q = encodeURIComponent(args.trim());
+    let { data } = await db.rpc("price_cards", { q: args.trim(), sort: "listed", lim: 3, off: 0, lang_f: null });
+    // nobody here has it listed: look it up in the worldwide catalogue (picture and international prices) before giving up
+    if (!data?.length && await catalogueReply(chat, args.trim())) return;
+    // nothing for the whole phrase (often a set that card isn't in): drop words from the end until something matches, and say so
+    let used = args.trim(), note = "";
+    if (!data?.length) {
+      const ws = args.trim().split(/\s+/);
+      for (let n = ws.length - 1; n >= 1 && !data?.length; n--) {
+        const r2 = await db.rpc("price_cards", { q: ws.slice(0, n).join(" "), sort: "listed", lim: 3, off: 0, lang_f: null });
+        if (r2.data?.length) { data = r2.data; used = ws.slice(0, n).join(" "); note = `<i>No match for "${esc(args.trim().slice(0, 40))}", so here is "${esc(used)}".</i>\n\n`; }
+      }
+    }
+    const q = encodeURIComponent(used);
     if (!data?.length) { await send(chat, `Nothing found for "${args.trim().slice(0, 40)}". Try just the card name (e.g. raikou ex), or add the set.\n${SITE}/price/?q=${q}`); return; }
     const lines = (data as any[]).map(r => {
       const mk = Object.values((r.tcg?.prices || {}) as Record<string, any>).map(v => v?.market).find(v => v != null);
@@ -173,7 +238,7 @@ async function userCmd(chat: string, from: any, c0: string, args: string) {
     // one message per result, so each card gets its own picture, prices and "Catch it" button
     for (let i = 0; i < (data as any[]).length; i++) {
       const r = (data as any[])[i], w = norm(r.card_name).split(" ").filter(Boolean).join("_").slice(0, 50);
-      const cap = `${i === 0 ? "<b>🔍 Rotom Scan</b>\n\n" : ""}${lines[i]}`, mk = kb([[...(w ? [{ text: "🎯 Catch it (alert me)", callback_data: `am:${w}` }] : []), { text: "🔎 Full details", url: `${SITE}/price/?q=${q}` }]]);
+      const cap = `${i === 0 ? `<b>🔍 Rotom Scan</b>\n\n${note}` : ""}${lines[i]}`, mk = kb([[...(w ? [{ text: "🎯 Catch it (alert me)", callback_data: `am:${w}` }] : []), { text: "🔎 Full details", url: `${SITE}/price/?q=${q}` }]]);
       const img = r.image_url ? String(r.image_url).replace(/\.webp$/, ".jpg") : "";
       if (img) { const x = await tgApi("sendPhoto", { chat_id: chat, photo: img, caption: cap, parse_mode: "HTML", reply_markup: mk }); if (x?.ok) continue; }
       await send(chat, cap, mk, true);
@@ -291,6 +356,7 @@ Deno.serve(async req => {
     return new Response(JSON.stringify(out), { headers: { "content-type": "application/json" } });
   }
   if (qp.get("notify")) { if (!await hookOk(req)) return new Response("forbidden", { status: 403 }); return new Response(await notify(Number(qp.get("notify"))).catch(e => `error ${(e as Error).message}`)); }
+  if (qp.get("find")) { if (!await hookOk(req)) return new Response("forbidden", { status: 403 }); const f = await catalogue(qp.get("find")!); const sets = await setNames(); return new Response(JSON.stringify(f.map(c => ({ id: c.id, name: c.name, num: c.num, set: sets.get(setOf(String(c.id))) || null, image: !!c.image })))); }
   if (qp.get("digest")) { if (!await hookOk(req)) return new Response("forbidden", { status: 403 }); return new Response(`sent ${await digest().catch(() => -1)}`); }
   if (req.headers.get("x-telegram-bot-api-secret-token") !== await hookSecret()) return new Response("forbidden", { status: 403 });
   const u = await req.json().catch(() => ({}));
