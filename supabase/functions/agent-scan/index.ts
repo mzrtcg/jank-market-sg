@@ -22,6 +22,7 @@ async function ownerLog(level: "info" | "needs" | "urgent", title: string, body:
 const SYSTEM = `You check content on Jank Market SG, a Singapore marketplace for Pokémon Trading Card Game cards only.
 For each item decide:
 - "ok": a Pokémon TCG card or closely related TCG product (sealed packs, boxes, sleeves, binders, graded slabs, Japanese/Chinese cards, promos, proxies clearly marked as such are "off_topic").
+  Many sellers put their card photo inside a designed frame or poster (banners such as "Collector spotlight", titles, dates, the card number, decorative borders). That is normal and "ok": judge the card and the price, not the design around it. A frame or graphic alone is never a reason for "unsure" or "scam".
 - "off_topic": not Pokémon TCG (other goods, services, other franchises, money offers, spam).
 - "obscene": sexual, hateful, violent or otherwise offensive text or images.
 - "scam": tries to cheat buyers or take them off the site unsafely: phishing or payment links, asking for deposits / OTPs / passwords / gift cards, crypto or "giveaway" bait, impersonating staff or another seller, a photo that is clearly a stock/stolen image passed off as the seller's own with an absurd price, or prices far beyond any real value used as bait. Normal prices (even high ones for genuinely rare cards), meetup details and a Telegram handle are NOT scams.
