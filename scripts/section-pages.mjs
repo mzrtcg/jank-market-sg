@@ -74,18 +74,27 @@ for (const [s, name] of Object.entries(PRIVATE)) write(s + "/", { title: `${name
   body: `<h1>${name}</h1>\n${NAV}`, noindex: true });
 
 /* ---------- card pages from live listings ---------- */
-async function liveListings() {
-  if (process.env.LISTINGS_JSON) return JSON.parse(readFileSync(process.env.LISTINGS_JSON, "utf8"));   // local test builds
+// The database hands back at most 1,000 rows per request, whatever limit is asked for, so read in pages of 1,000.
+async function readAll(table, params) {
   const url = html.match(/SUPABASE_URL:\s*"([^"]+)"/)?.[1], key = html.match(/SUPABASE_ANON_KEY:\s*"([^"]+)"/)?.[1];
   if (!url || !key) throw new Error("no database settings in index.html");
-  const q = new URLSearchParams({
+  const out = [], PAGE = 1000;
+  for (let from = 0; from < 50000; from += PAGE) {
+    const q = new URLSearchParams({ ...params, limit: String(PAGE), offset: String(from) });
+    const r = await fetch(`${url}/rest/v1/${table}?${q}`, { headers: { apikey: key }, signal: AbortSignal.timeout(30000) });
+    if (!r.ok) throw new Error(`database said ${r.status}`);
+    const rows = await r.json(); out.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return out;
+}
+async function liveListings() {
+  if (process.env.LISTINGS_JSON) return JSON.parse(readFileSync(process.env.LISTINGS_JSON, "utf8"));   // local test builds
+  return readAll("listings", {
     select: "card_name,set_name,card_number,lang,condition,variant,price,created_at,image_url,playable,supertype,ext_card_id",
     status: "eq.active", mod_hold: "eq.false", expires_at: "gt." + new Date().toISOString(),
-    order: "set_name.asc,card_name.asc", limit: "5000",
+    order: "set_name.asc,card_name.asc,id.asc",
   });
-  const r = await fetch(`${url}/rest/v1/listings?${q}`, { headers: { apikey: key }, signal: AbortSignal.timeout(30000) });
-  if (!r.ok) throw new Error(`database said ${r.status}`);
-  return r.json();
 }
 const LANG = { EN: "English", JP: "Japanese", CN: "Chinese", KR: "Korean", OTHER: "Other" };
 const money = n => +n === 0 ? "Free to claim" : "S$" + (+n).toFixed(2).replace(/\.00$/, "");   // a $0 listing is a free claim
@@ -362,12 +371,7 @@ if (pokePages.length) writePoke("pokemon/", {
 const ARTIST_MIN = 2;   // an artist gets a page once this many different cards of theirs are on sale
 async function artistRows() {
   if (process.env.CARD_META_JSON) return JSON.parse(readFileSync(process.env.CARD_META_JSON, "utf8"));   // local test builds
-  const url = html.match(/SUPABASE_URL:\s*"([^"]+)"/)?.[1], key = html.match(/SUPABASE_ANON_KEY:\s*"([^"]+)"/)?.[1];
-  if (!url || !key) throw new Error("no database settings in index.html");
-  const q = new URLSearchParams({ select: "ext_card_id,illustrator", illustrator: "not.is.null", limit: "20000" });
-  const r = await fetch(`${url}/rest/v1/card_meta?${q}`, { headers: { apikey: key }, signal: AbortSignal.timeout(30000) });
-  if (!r.ok) throw new Error(`database said ${r.status}`);
-  return r.json();
+  return readAll("card_meta", { select: "ext_card_id,illustrator", illustrator: "not.is.null", order: "ext_card_id.asc" });
 }
 let metaRows = [];
 try { metaRows = await artistRows(); } catch (e) { console.warn("artist pages skipped:", e.message); }
