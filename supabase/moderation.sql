@@ -81,7 +81,7 @@ create or replace function public.active_sanction(uid uuid) returns text languag
   order by case kind when 'ban' then 0 else 1 end limit 1
 $$;
 revoke all on function public.active_sanction(uuid) from public, anon;
-grant execute on function public.active_sanction(uuid) to authenticated, service_role;
+grant execute on function public.active_sanction(uuid) to service_role;
 
 create table if not exists public.appeals (
   id bigint generated always as identity primary key,
