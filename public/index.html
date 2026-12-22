@@ -453,6 +453,11 @@ input[type=text],input[type=email],input[type=number],input[type=search],select,
 .qacard{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.qapic{flex:none;width:64px;text-align:center;font-size:11px;color:var(--acc);cursor:pointer}
 .qapic img,.qanopic{display:block;width:64px;aspect-ratio:5/7;object-fit:cover;border-radius:6px;background:var(--line)}.qanopic{display:flex;align-items:center;justify-content:center;color:var(--ink2)}
 .qainfo{flex:1;min-width:0}.qactl{display:flex;align-items:center;gap:8px;margin-top:6px}.qactl select{min-width:0;flex:1}.qaprice{display:flex;align-items:center;gap:4px;margin:0}.qaprice input{width:78px}
+.qadd input,.qadd select{font-size:16px}
+.qrar{margin:10px 0 6px}.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px;max-height:52vh;overflow-y:auto;margin:8px 0;padding:2px}
+.qgrid button{position:relative;border:2px solid transparent;background:none;padding:0;border-radius:8px;cursor:pointer;color:var(--ink2)}.qgrid button.on{border-color:var(--acc)}
+.qgrid img,.qgrid .qanopic{display:flex;width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:6px;font-size:11px}.qgrid small{display:block;font-size:11px}
+.qgrid i{position:absolute;top:3px;right:3px;background:var(--acc);color:#fff;border-radius:99px;min-width:20px;font-style:normal;font-size:12px;font-weight:700;line-height:20px}
 #qgo{width:100%;margin-top:12px;justify-content:center}
 .quick{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:-4px 0 16px;padding-bottom:2px}
 .quick::-webkit-scrollbar{display:none}
@@ -2536,7 +2541,7 @@ async function renderShopAdmin(body) {
       <label style="display:flex;gap:8px;align-items:center;margin:0 0 12px"><input type="checkbox" id="sh_open" ${r.open ? "checked" : ""}> Buying bulk now</label>
       ${num("rate_en", "English, S$ per 1,000")}${num("rate_jp", "Japanese, S$ per 1,000")}${num("rate_holo", "Holo or reverse holo, S$ each")}${num("rate_ex", "Bulk ex, S$ each")}
       <div class="field"><label for="sh_note">Message on the shop page (optional)</label><input type="text" id="sh_note" maxlength="200" value="${esc(r.note || "")}" placeholder="e.g. Back on 2 January"></div>
-      <button class="btn pri">Save</button> <a class="btn" href="/shops/janks-tcg/">View shop</a></form>`;
+      <button class="btn pri">Save</button> <a class="btn" href="/shops/janks-tcg/">View shop</a> <a class="btn" href="/me/">Change card prices</a></form>`;
     $("#shopF", body).onsubmit = async e => {
       e.preventDefault();
       const row = { id: "janks-tcg", open: $("#sh_open", body).checked, note: $("#sh_note", body).value.trim() || null };
@@ -4252,7 +4257,7 @@ function viewSell() {
 }
 
 // Quick add: pick the set once, then type card numbers. Made for listing sorted bulk from a phone.
-const QA = Object.assign({ set: "", cond: "NM", pct: 80, min: 0.1, pics: "db", rows: [] }, store.get("jm_quickadd", 24 * 30) || {});
+const QA = Object.assign({ set: "", cond: "NM", pct: 80, min: 0.1, pics: "db", rar: "all", rev: false, rows: [] }, store.get("jm_quickadd", 24 * 30) || {});
 const qaSave = () => store.set("jm_quickadd", { ...QA, rows: QA.rows.map(({ blob, preview, url, ...r }) => r) });
 function sellQuick(el) {
   const PB = `<span class="pkb" aria-hidden="true"></span>`;
@@ -4265,13 +4270,44 @@ function sellQuick(el) {
     <div class="tabs qapics" role="group" aria-label="Pictures"><button type="button" data-pics="db">Database pictures</button><button type="button" data-pics="own">My scans or photos</button></div>
     <form id="qf" class="qaadd"><input type="text" id="qn" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Card number, e.g. 25" aria-label="Card number"><button class="btn pri">${PB}Add</button></form>
     <p class="hint" id="qmsg" aria-live="polite">Same number again adds one more copy.</p>
+    <div id="qbrowse" hidden><div class="quick qrar" role="group" aria-label="Show cards by rarity"></div>
+      <label class="small"><input type="checkbox" id="qrev" ${QA.rev ? "checked" : ""}> Tapping adds the reverse holo</label>
+      <div class="qgrid"></div>
+      <button type="button" class="btn sm" id="qall"></button></div>
     <div id="qown" hidden><label class="btn sm">${PB}Add several scans<input type="file" id="qmany" accept="image/*" multiple hidden></label> <span class="hint">They go to the rows without one, oldest row first. Tap a picture to change one. Rows left without use the database picture.</span></div>
     <div id="ql"></div>
     <button type="button" class="btn pri" id="qgo" hidden></button></div>`;
   const msg = t => { $("#qmsg", el).textContent = t; };
   const price = r => r.own != null ? r.own : Math.max(QA.min, r.usd != null ? Math.round(toSGD(r.usd) * QA.pct / 100 * 20) / 20 : 0);
+  const RANK = ["Common", "Uncommon", "Rare", "Rare Holo", "Double Rare", "Ultra Rare", "Illustration Rare", "Special Illustration Rare", "Hyper Rare"];
+  const rarOf = c => c.rarity || "Other";
+  const variantOf = c => QA.rev ? "Reverse Holo" : c.tcgplayer?.prices && !c.tcgplayer.prices.normal && c.tcgplayer.prices.holofoil ? "Holo" : "Normal";
+  const shown = () => cards.filter(c => QA.rar === "all" || rarOf(c) === QA.rar).sort((a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true }));
+  const browse = () => {
+    $("#qbrowse", el).hidden = !cards.length; if (!cards.length) return;
+    const rars = [...new Set(cards.map(rarOf))].sort((a, b) => ((RANK.indexOf(a) + 1) || 99) - ((RANK.indexOf(b) + 1) || 99) || a.localeCompare(b));
+    if (QA.rar !== "all" && !rars.includes(QA.rar)) QA.rar = "all";
+    $(".qrar", el).innerHTML = ["all", ...rars].map(r => `<button type="button" data-rar="${esc(r)}" class="${QA.rar === r ? "on" : ""}" aria-pressed="${QA.rar === r}">${r === "all" ? "All" : esc(r)} (${r === "all" ? cards.length : cards.filter(c => rarOf(c) === r).length})</button>`).join("");
+    const have = {}; for (const r of QA.rows) have[r.id] = (have[r.id] || 0) + r.q;
+    const grid = $(".qgrid", el), top = grid.scrollTop, list = shown();
+    grid.innerHTML = list.map(c => `<button type="button" data-add="${esc(c.id)}" class="${have[c.id] ? "on" : ""}" aria-label="Add ${esc(c.name)} ${esc(c.number)}">${c.images?.small ? `<img src="${esc(c.images.small)}" alt="" loading="lazy">` : `<span class="qanopic">${esc(c.name)}</span>`}<small>#${esc(c.number)}</small>${have[c.id] ? `<i>${have[c.id]}</i>` : ""}</button>`).join("");
+    grid.scrollTop = top;
+    $("#qall", el).innerHTML = `${PB}Add one of each (${list.length})`;
+  };
+  const addCard = c => {
+    const variant = variantOf(c);
+    let r = QA.rows.find(x => x.id === c.id && x.v === variant && x.cond === QA.cond);
+    if (r) r.q = Math.min(999, r.q + 1);
+    else {
+      r = { id: c.id, name: c.name, setName: c.set?.name || "", code: c.set?.ptcgoCode || sets.find(s => s.id === QA.set)?.ptcgoCode || "", num: c.number, img: c.images?.small || "",
+        v: variant, cond: QA.cond, q: 1, usd: CardDB.marketUSD(c, variant), own: null, facts: cardFacts(c), prices: c.tcgplayer?.prices || null };
+      QA.rows.push(r);
+    }
+    return r;
+  };
   const draw = () => {
     const own = QA.pics === "own";
+    browse();
     $$("[data-pics]", el).forEach(b => { b.classList.toggle("on", b.dataset.pics === QA.pics); b.setAttribute("aria-pressed", b.dataset.pics === QA.pics); });
     $("#qown", el).hidden = !own;
     $("#ql", el).innerHTML = QA.rows.map((r, i) => {
@@ -4291,10 +4327,10 @@ function sellQuick(el) {
   };
   const setPhoto = async (r, file) => { try { r.blob = await shrink(file, 1600); r.preview = URL.createObjectURL(r.blob); r.url = null; } catch { toast("Couldn't read that image"); } };
   const loadSet = async () => {
-    const s = sets.find(x => x.id === QA.set); cards = []; if (!s) return;
+    const s = sets.find(x => x.id === QA.set); cards = []; browse(); if (!s) return;
     $("#qn", el).inputMode = /gallery|vault|promo/i.test(s.name) ? "text" : "numeric";   // those sets number cards TG05, SV12 and so on
     msg("Loading the set…");
-    try { const got = await CardDB.setCards(s.id); if (QA.set !== s.id) return; cards = got; msg(`${s.name}: ${cards.length} cards. Type a number.`); }
+    try { const got = await CardDB.setCards(s.id); if (QA.set !== s.id) return; cards = got; msg(`${s.name}: ${cards.length} cards. Type a number, or tap pictures below.`); browse(); }
     catch { msg("Couldn't load that set. Pick it again in a moment."); }
   };
   CardDB.sets().then(all => {
@@ -4304,9 +4340,14 @@ function sellQuick(el) {
     loadSet();
   }).catch(() => msg("Card database unavailable. Try again, or use Paste or upload."));
   $("#qs", el).onchange = e => { QA.set = e.target.value; qaSave(); loadSet(); };
+  $(".qrar", el).onclick = e => { const b = e.target.closest("[data-rar]"); if (!b) return; QA.rar = b.dataset.rar; $(".qgrid", el).scrollTop = 0; browse(); qaSave(); };
+  $("#qrev", el).onchange = e => { QA.rev = e.target.checked; qaSave(); };
+  $(".qgrid", el).onclick = e => { const b = e.target.closest("[data-add]"), c = b && cards.find(x => x.id === b.dataset.add); if (!c) return; const r = addCard(c); msg(`Added ${c.name} #${c.number}${r.q > 1 ? ` (now ${r.q})` : ""}.`); draw(); };
+  $("#qall", el).onclick = () => { let n = 0; for (const c of shown()) if (!QA.rows.some(r => r.id === c.id && r.v === variantOf(c) && r.cond === QA.cond)) { addCard(c); n++; }
+    msg(n ? `Added ${n} cards. Change quantities below.` : "Those are all on your list already."); draw(); };
   $("#qc", el).onchange = e => { QA.cond = e.target.value; qaSave(); };
-  $("#qp", el).onchange = e => { QA.pct = Math.max(1, +e.target.value || 80); draw(); };
-  $("#qm", el).onchange = e => { QA.min = Math.max(0, +e.target.value || 0); draw(); };
+  $("#qp", el).onchange = e => { QA.pct = Math.max(1, +e.target.value || 80); e.target.value = QA.pct; draw(); };
+  $("#qm", el).onchange = e => { QA.min = Math.max(0, +e.target.value || 0); e.target.value = QA.min; draw(); };
   $$("[data-pics]", el).forEach(b => b.onclick = () => { QA.pics = b.dataset.pics; draw(); });
   const nn = x => { const m = String(x || "").trim().match(/^([A-Za-z]*)-?0*(\d+)([A-Za-z]*)$/); return m ? (m[1] + m[2] + m[3]).toLowerCase() : String(x || "").trim().toLowerCase(); };
   $("#qf", el).onsubmit = e => {
@@ -4317,14 +4358,7 @@ function sellQuick(el) {
     if (!cards.length) return msg("Still loading the set. Try again in a moment.");
     const c = cards.find(x => nn(x.number) === nn(v)); if (!c) return msg(`No card number ${v} in this set.`);
     inp.value = "";
-    const variant = c.tcgplayer?.prices && !c.tcgplayer.prices.normal && c.tcgplayer.prices.holofoil ? "Holo" : "Normal";
-    let r = QA.rows.find(x => x.id === c.id && x.v === variant && x.cond === QA.cond);
-    if (r) r.q = Math.min(999, r.q + 1);
-    else {
-      r = { id: c.id, name: c.name, setName: c.set?.name || "", code: c.set?.ptcgoCode || sets.find(s => s.id === QA.set)?.ptcgoCode || "", num: c.number, img: c.images?.small || "",
-        v: variant, cond: QA.cond, q: 1, usd: CardDB.marketUSD(c, variant), own: null, facts: cardFacts(c), prices: c.tcgplayer?.prices || null };
-      QA.rows.push(r);
-    }
+    const r = addCard(c);
     msg(`Added ${c.name} #${c.number}${r.q > 1 ? ` (now ${r.q})` : ""}.`); draw();
   };
   $("#ql", el).onclick = e => {
