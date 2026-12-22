@@ -169,6 +169,15 @@ if (!APP_CSS || BOOT.split("<script>").length < 3 || !THEME_CODE.includes("funct
 const SHELL_JS = `(() => { const $ = s => document.querySelector(s);
 ${THEME_CODE}
 setTheme(curTheme()); $("#themeBtn").onclick = themeMenu;
+// These pages don't run the app, so read the saved login to avoid showing "Log in" to someone who already is.
+// Signed out: remember this page, so logging in brings you back to it.
+const who = $("#who");
+if (who) {
+  let user = null;
+  try { const k = Object.keys(localStorage).find(k => /^sb-[a-z0-9]+-auth-token$/.test(k)); user = k && JSON.parse(localStorage.getItem(k))?.user; } catch {}
+  if (user) who.innerHTML = '<a class="btn sm" href="/me/">My account</a>';
+  else who.addEventListener("click", e => { if (e.target.closest("a")) try { sessionStorage.setItem("jm_after_login", location.pathname + location.search); } catch {} });
+}
 const f = $(".pksearch"), q = $("#pkq");
 if (f) f.onsubmit = e => { e.preventDefault(); const v = q.value.trim(); location.href = "/" + (v ? "?q=" + encodeURIComponent(v) : ""); };
 document.addEventListener("keydown", e => { if (e.key === "/" && q && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); } });

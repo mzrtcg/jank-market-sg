@@ -4071,6 +4071,7 @@ function viewLogin() {
   setTimeout(() => { const g = $("#guestGo"); if (g) g.onclick = async () => { g.disabled = true; try { await S.be.guestSignIn(); toast("You're in as a guest - add a contact in your profile to sell"); } catch (e) { g.disabled = false; toast(e.message, 7000); } }; });
   if (S.user) { let next = ""; try { next = sessionStorage.getItem("jm_after_login") || ""; sessionStorage.removeItem("jm_after_login"); } catch {}
     if (/login/.test(next)) next = "";
+    if (/^\/(shops|cards?|artist|guides|cheap-pokemon-cards)\//.test(next)) { location.replace(next); return; }   // plain pages outside the app
     go(next || (!S.profile ? "#me" : S.isAdmin ? "#admin" : "#sell"), true); return; }
   let email = ""; try { email = sessionStorage.getItem("jm_login_email") || ""; } catch {}
   const step2 = !!email && !S.be.demo;
