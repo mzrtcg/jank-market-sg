@@ -35,3 +35,27 @@ end $$;
 drop trigger if exists listings_post_url on public.listings;
 create trigger listings_post_url before insert on public.listings for each row execute function private.set_post_url();
 update public.listings set post_url = private.tg_post_url(source_name, card_name, photos) where source = 'tgphoto' and post_url is null;
+
+-- text price lists: give each card the post's own photo(s) on insert, only when the list text names the card
+create or replace function private.tg_list_photos(post text, card text) returns text[] language sql stable security definer set search_path = '' as $$
+  select array(select jsonb_array_elements_text(s.value::jsonb->'imgs'))
+    from public.import_settings s
+   where post ~ '^https://t\.me/c/[0-9]+/[0-9]+$'
+     and s.key = 'textlist_text_-100' || split_part(post, '/', 5) || '_' || split_part(post, '/', 6)
+     and s.value like '{%' and jsonb_typeof(s.value::jsonb->'imgs') = 'array' and jsonb_array_length(s.value::jsonb->'imgs') > 0
+     and position(lower(card) in lower(s.value::jsonb->>'text')) > 0
+$$;
+create or replace function private.set_post_url() returns trigger language plpgsql security definer set search_path = '' as $$
+declare pics text[];
+begin
+  if new.source = 'tgphoto' then
+    begin
+      if new.post_url is null then new.post_url := private.tg_post_url(new.source_name, new.card_name, new.photos); end if;
+      if cardinality(coalesce(new.photos, '{}')) = 0 then
+        pics := private.tg_list_photos(new.post_url, new.card_name);
+        if cardinality(pics) > 0 then new.photos := pics; new.image_url := coalesce(new.image_url, pics[1]); end if;
+      end if;
+    exception when others then null; end;
+  end if;
+  return new;
+end $$;

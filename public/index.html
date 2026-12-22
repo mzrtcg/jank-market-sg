@@ -341,7 +341,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:0 0 
 .lcard .img img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--card)}
 .lcard .img img.noimg{display:none}
 .standin{position:absolute;inset:0;pointer-events:none}.standin img{width:100%;height:100%;object-fit:contain}
-.standin small{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);white-space:nowrap;background:rgba(0,0,0,.72);color:#fff;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700}
+.standin small{position:absolute;left:8px;bottom:8px;white-space:nowrap;background:rgba(0,0,0,.72);color:#fff;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700}
 .lcard .body{padding:10px 11px 11px;display:flex;flex-direction:column;gap:3px;flex:1}
 .name{font-weight:700}
 .meta,.small{font-size:12.5px;color:var(--ink2)}
@@ -2105,6 +2105,7 @@ function themeMenu() {
   // preview every font in the menu itself (only while it's open)
   if (!document.getElementById("fontPreview")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.id = "fontPreview"; l.href = "https://fonts.googleapis.com/css2?" + FONT_NAMES.filter(([k]) => window.__FONTS[k][1]).map(([k]) => "family=" + window.__FONTS[k][1].split(":")[0] + ":wght@600").join("&") + "&display=swap"; document.head.appendChild(l); }
   $("#themeBtn").parentElement.append(m);
+  const mx = m.getBoundingClientRect().left; if (mx < 8) m.style.right = `${mx - 8}px`;   // button near the left edge (header wrapped on a phone): slide the menu back on screen
   m.onclick = e => { const b = e.target.closest("[data-th]"); if (b) { setTheme(b.dataset.th); m.remove(); }
     const f = e.target.closest("[data-fn]"); if (f) { window.__setFont(f.dataset.fn); try { localStorage.setItem("jm_font", f.dataset.fn); } catch {} m.remove(); } };
   setTimeout(() => document.addEventListener("click", function off(e) { if (!e.target.closest("#themeMenu,#themeBtn")) { $("#themeMenu")?.remove(); document.removeEventListener("click", off); } }));
@@ -3130,7 +3131,7 @@ function fillStandIns() {
     const nm = standName(el.dataset.standin), key = nm.toLowerCase();
     if (!STANDIN.has(key)) STANDIN.set(key, fetch(`https://api.tcgdex.net/v2/en/cards?name=${encodeURIComponent(nm)}`).then(r => r.json())
       .then(a => (Array.isArray(a) ? a : []).filter(x => x.image && String(x.name).replace(/\u2019/g, "'").toLowerCase() === key).pop()?.image || "").catch(() => ""));
-    STANDIN.get(key).then(u => { el.innerHTML = u ? `<img src="${esc(u)}/low.webp" alt="${esc(nm)} (sample picture)" loading="lazy"><small>Sample picture</small>` : `<small>No picture yet</small>`; });
+    STANDIN.get(key).then(u => { el.innerHTML = u ? `<img src="${esc(u)}/low.webp" alt="${esc(nm)} (sample picture)" loading="lazy"><small>Sample</small>` : `<small>No picture yet</small>`; });
   });
 }
 function galBadge(l) {
@@ -3729,7 +3730,7 @@ function viewBrowse() {
   // links like #browse?q=charizard&lang=JP (used by the /cards/ pages and shareable searches)
   { const p = new URLSearchParams(location.search);   // /?q=… and /cards/<set>/ pages open Browse already searched
     if (/^\/cards\//.test(location.pathname) && !p.has("q") && !p.has("lang")) { const d = document.querySelector(".seo-static")?.dataset || {}; if (d.q) p.set("q", d.q); if (d.lang) p.set("lang", d.lang); } if (p.has("q")) browseState.q = p.get("q"); if (LANGS.includes(p.get("lang"))) browseState.lang = p.get("lang"); }
-  app().innerHTML = `<div class="shero bhero"><div class="eyebrow">Singapore · Pokémon TCG</div><h1>Pokémon cards from <span class="acc">local players</span></h1>
+  app().innerHTML = `<div class="shero bhero"><div class="eyebrow">Singapore · Pokémon TCG</div><h1>Pokémon cards from <span class="acc">Singapore Pokémon players &amp; collectors</span></h1>
     <p style="margin:0 0 12px;font-size:15px;color:var(--ink2);max-width:640px">Playables, janks and binder pulls from collectors around Singapore.</p>
     <div class="flinks" style="margin:0"><a href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a><a href="/deck/">📋 Paste a decklist</a><a href="/sets/">✓ Master sets</a><a href="/sell/">＋ Sell here</a></div></div>
     ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick"><a class="qpk" href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a>${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="/styles/" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
