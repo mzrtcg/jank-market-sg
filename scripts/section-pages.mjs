@@ -246,9 +246,9 @@ ${RATES.map(([, n, r]) => `<div style="display:flex;justify-content:space-betwee
 <p class="small">An estimate only. The final amount follows the weight and the checks below. Nothing is sent until you press send in Telegram.</p></div>
 <div class="panel"><h2 style="margin-top:0">How it works</h2>
 <ol><li>Send a photo of the whole lot on a scale showing the weight, and a photo of any ex or holo you want counted.</li>
-<li>We agree on a price, then meet up or you post it.</li>
+<li>We agree on a price, then you post it to us. <b>No meetups.</b></li>
 <li>We count by weight (about 1.77 g a card, so 1,000 cards is about 1.8 kg). Up to 5% short is fine; past that the price drops by the missing weight.</li>
-<li>Paid by PayNow at the meetup once weighed, or within 24 hours of your parcel arriving. Unboxing is filmed in one take.</li></ol>
+<li>Paid by PayNow within 24 hours of your parcel arriving. Unboxing is filmed in one take.</li></ol>
 <p><b>Condition:</b> any playable condition is fine. Water damaged, creased, bent or written-on cards don't count. No fakes.</p></div>
 <script>(() => { const R = ${JSON.stringify(Object.fromEntries(RATES.map(([k, n, , v]) => [k, [n, v]])))}, box = document.getElementById("calc");
 box.addEventListener("input", () => { let t = 0; const got = [];

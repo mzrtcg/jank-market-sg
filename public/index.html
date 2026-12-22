@@ -730,6 +730,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
   .dkopts .field{margin-bottom:0}
 }
 .dkex{color:var(--acc);margin-left:4px}
+.shopbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px;padding:10px 14px;border:1px solid var(--acc);border-radius:12px;color:var(--ink);text-decoration:none;font-size:14px}
 /* phones: short headline, filters folded behind one button (desktop unchanged) */
 .filters .fbtn,.quick .qpk{display:none}
 @media (max-width:640px){
@@ -2205,7 +2206,7 @@ async function boot() {
   if (!/Janks Market SG/.test(document.title)) document.title = CONFIG.SITE_NAME;   // keep the SEO title from the page head
   const parts = CONFIG.SITE_NAME.split(" ");
   $("#brand").innerHTML = parts.length > 1 ? `${esc(parts.slice(0, -1).join(" "))} <span>${esc(parts.at(-1))}</span>` : esc(CONFIG.SITE_NAME);
-  $("#foot").innerHTML = `<div class="flinks"><a href="/feedback/">Report a bug / feedback</a><a href="#" id="footRm">Remove my Carousell listings</a><a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Remove my Telegram listings</a>${CONFIG.REPO_URL ? `<a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}<span id="footDon" style="display:contents"></span></div>
+  $("#foot").innerHTML = `<div class="flinks"><a href="/shops/">Shops</a><a href="/feedback/">Report a bug / feedback</a><a href="#" id="footRm">Remove my Carousell listings</a><a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Remove my Telegram listings</a>${CONFIG.REPO_URL ? `<a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}<span id="footDon" style="display:contents"></span></div>
     <p class="fdisc">Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data from pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector. Theme emblem artwork: Raikou by Dragon-Dance (DeviantArt), Zekrom line art from DragoArt.com, used with credit.</p>`;
   $("#footRm").onclick = e => { e.preventDefault(); removalDialog(); };
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
@@ -3805,7 +3806,8 @@ function viewBrowse() {
     if (/^\/cards\//.test(location.pathname) && !p.has("q") && !p.has("lang")) { const d = document.querySelector(".seo-static")?.dataset || {}; if (d.q) p.set("q", d.q); if (d.lang) p.set("lang", d.lang); } if (p.has("q")) browseState.q = p.get("q"); if (LANGS.includes(p.get("lang"))) browseState.lang = p.get("lang"); }
   app().innerHTML = `<div class="shero bhero"><div class="eyebrow">Singapore · Pokémon TCG</div><h1>Pokémon cards from <span class="acc">Singapore Pokémon players &amp; collectors</span></h1>
     <p style="margin:0 0 12px;font-size:15px;color:var(--ink2);max-width:640px">Playables, janks and binder pulls from collectors around Singapore.</p>
-    <div class="flinks" style="margin:0"><a href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a><a href="/deck/">📋 Paste a decklist</a><a href="/sets/">✓ Master sets</a><a href="/sell/">＋ Sell here</a><a href="/shops/janks-buyer-tcg/">💰 Sell us your bulk</a></div></div>
+    <div class="flinks" style="margin:0"><a href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a><a href="/deck/">📋 Paste a decklist</a><a href="/sets/">✓ Master sets</a><a href="/sell/">＋ Sell here</a></div></div>
+    <a class="shopbar" href="/shops/janks-buyer-tcg/"><span>💰 <b>Sell us your bulk</b> · Janks Buyer TCG</span><span aria-hidden="true">→</span></a>
     ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick"><a class="qpk" href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a>${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="/styles/" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
   openFromUrl("/", l => { browseState.q = l.card_name; viewBrowse(); });
