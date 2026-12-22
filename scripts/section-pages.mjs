@@ -5,6 +5,8 @@
 //   - /card/<name>/: one small, fast page per card name on sale (what people type into Google), with price data for rich results
 //   - /pokemon/<name>/: one page per Pokémon with 2+ different cards on sale (all the Pikachu cards in one place), with
 //     its artwork and facts, shown inside the site like its other sections; plus a /pokemon/ index
+//   - /artist/<name>/: one page per illustrator with 2+ different cards on sale (from card_meta), plus an /artist/ index
+//   - /cards/under-2/, /cards/under-5/, /cards/under-10/: everything on sale under a price, cheapest first
 //   - /cheap-pokemon-cards/ and a where-to-buy guide, for the most common Singapore searches
 // and writes sitemap.xml. The app itself is the same file; it opens the matching section from the address.
 // If the database can't be reached, the section pages and sitemap are still written and the deploy goes on.
@@ -41,7 +43,7 @@ function write(path, { title, desc, body, data = {}, crumbs = [], ld: extraLd = 
   if (!noindex) written.push(path);   // pages behind a login stay out of the sitemap
 }
 
-const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/pokemon/">Pokédex</a> · <a href="/sets/">Master set tracker</a> · <a href="/deck/">Deck checker</a> · <a href="/price/">Price checker</a> · <a href="/sell/">Sell for free</a> · <a href="/about/">About</a></p>`;
+const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/pokemon/">Pokédex</a> · <a href="/artist/">Artists</a> · <a href="/sets/">Master set tracker</a> · <a href="/deck/">Deck checker</a> · <a href="/price/">Price checker</a> · <a href="/sell/">Sell for free</a> · <a href="/about/">About</a></p>`;
 
 /* ---------- section pages ---------- */
 const SECTIONS = {
@@ -77,7 +79,7 @@ async function liveListings() {
   const url = html.match(/SUPABASE_URL:\s*"([^"]+)"/)?.[1], key = html.match(/SUPABASE_ANON_KEY:\s*"([^"]+)"/)?.[1];
   if (!url || !key) throw new Error("no database settings in index.html");
   const q = new URLSearchParams({
-    select: "card_name,set_name,card_number,lang,condition,variant,price,created_at,image_url,playable,supertype",
+    select: "card_name,set_name,card_number,lang,condition,variant,price,created_at,image_url,playable,supertype,ext_card_id",
     status: "eq.active", mod_hold: "eq.false", expires_at: "gt." + new Date().toISOString(),
     order: "set_name.asc,card_name.asc", limit: "5000",
   });
@@ -353,6 +355,82 @@ if (pokePages.length) writePoke("pokemon/", {
 <p class="cbtns"><a class="btn pri" href="/cards/">Every card for sale</a><a class="btn" href="/cheap-pokemon-cards/">Cheap cards under S$1</a></p></div>`,
 });
 
+/* ---------- artist pages: every card on sale drawn by one illustrator ---------- */
+// The illustrator comes from card_meta (filled by the card lookups), matched on ext_card_id. Collectors search by artist
+// ("danciao pokemon cards"), and an artist page gathers cards from many sets that no other page puts together.
+// card_meta needs the public read policy in supabase/card_meta_public.sql; without it these pages are skipped.
+const ARTIST_MIN = 2;   // an artist gets a page once this many different cards of theirs are on sale
+async function artistRows() {
+  if (process.env.CARD_META_JSON) return JSON.parse(readFileSync(process.env.CARD_META_JSON, "utf8"));   // local test builds
+  const url = html.match(/SUPABASE_URL:\s*"([^"]+)"/)?.[1], key = html.match(/SUPABASE_ANON_KEY:\s*"([^"]+)"/)?.[1];
+  if (!url || !key) throw new Error("no database settings in index.html");
+  const q = new URLSearchParams({ select: "ext_card_id,illustrator", illustrator: "not.is.null", limit: "20000" });
+  const r = await fetch(`${url}/rest/v1/card_meta?${q}`, { headers: { apikey: key }, signal: AbortSignal.timeout(30000) });
+  if (!r.ok) throw new Error(`database said ${r.status}`);
+  return r.json();
+}
+let metaRows = [];
+try { metaRows = await artistRows(); } catch (e) { console.warn("artist pages skipped:", e.message); }
+const artistOf = new Map(metaRows.filter(m => m.ext_card_id && m.illustrator && m.illustrator.trim()).map(m => [m.ext_card_id, m.illustrator.trim()]));
+const byArtist = new Map();
+for (const r of rows) {
+  const a = artistOf.get(r.ext_card_id), k = a && slug(a), ck = slug(r.card_name);
+  if (!k || !ck) continue;
+  if (!byArtist.has(k)) byArtist.set(k, { name: a, cards: new Map() });
+  const c = byArtist.get(k).cards; if (!c.has(ck)) c.set(ck, []); c.get(ck).push(r);
+}
+const artistPages = [...byArtist].filter(([, x]) => x.cards.size >= ARTIST_MIN)
+  .sort((a, b) => b[1].cards.size - a[1].cards.size || a[1].name.localeCompare(b[1].name));
+const lowest = l => Math.min(...l.map(r => +r.price));
+for (const [k, { name, cards }] of artistPages) {
+  const path = `artist/${k}/`, all = [...cards.values()].flat(), lo = lowest(all);
+  const versions = [...cards].map(([ck, l]) => ({ ck, name: l[0].card_name, l, lo: lowest(l), hi: Math.max(...l.map(r => +r.price)), img: l.find(official)?.image_url,
+    sets: [...new Set(l.map(r => r.set_name).filter(Boolean))] })).sort((a, b) => a.lo - b.lo || a.name.localeCompare(b.name));
+  const vlist = versions.map(v => `<a class="ver" href="/card/${v.ck}/">${v.img ? `<img src="${esc(v.img)}" alt="${esc(v.name)} card by ${esc(name)}" width="62" height="86" loading="lazy">` : ""}
+<span><b>${esc(v.name)}</b><span class="pr">${v.lo === v.hi ? money(v.lo) : `${money(v.lo)} to ${money(v.hi)}`}</span>${v.l.length === 1 ? "1 copy" : `${v.l.length} copies`}${v.sets.length ? ` · ${esc(v.sets.slice(0, 2).join(", "))}` : ""}</span></a>`).join("\n");
+  writeLight(path, {
+    title: `${name} Pokémon Cards Singapore${lo ? ` from ${money(lo)}` : ""} | Janks Market SG`,
+    desc: `${versions.length} different Pokémon cards illustrated by ${name} on sale from Singapore players (${versions.slice(0, 3).map(v => v.name).join(", ")}${versions.length > 3 ? " and more" : ""}), ${range(all)}. Free to list, no fees.`,
+    crumbs: [["Artists", "artist/"], [name, path]],
+    ld: [{ "@context": "https://schema.org", "@type": "CollectionPage", name: `${name} Pokémon cards for sale in Singapore`, url: BASE + path,
+      mainEntity: { "@type": "ItemList", numberOfItems: versions.length,
+        itemListElement: versions.map((v, i) => ({ "@type": "ListItem", position: i + 1, name: `${v.name} (Pokémon TCG)`, url: BASE + `card/${v.ck}/` })) } }],
+    body: `${head("Illustrator", esc(name), "cards", `${versions.length} different cards drawn by ${esc(name)} are on sale from players in Singapore right now, ${range(all)}. Tap a card to see every copy, then message the seller directly. No fees.`)}
+<div class="panel"><div class="vers">${vlist}</div>
+<p class="cbtns"><a class="btn pri" href="/artist/">More artists</a><a class="btn" href="/sell/">Sell your ${esc(name)} cards here</a></p>
+<h2>Every listing</h2>
+<div class="tw">${table([...all].sort((a, b) => a.price - b.price || a.card_name.localeCompare(b.card_name)), true)}</div>
+<p class="upd">Listings change daily. This page was updated ${today}.</p></div>`,
+  });
+}
+if (artistPages.length) writeLight("artist/", {
+  title: "Pokémon Cards by Artist: Illustrators on Sale in Singapore | Janks Market SG",
+  desc: `Find Pokémon cards by illustrator from Singapore sellers: ${artistPages.slice(0, 5).map(([, x]) => x.name).join(", ")}${artistPages.length > 5 ? ` and ${artistPages.length - 5} more` : ""}. Free to list, no fees.`,
+  crumbs: [["Artists", "artist/"]],
+  body: `${head("Cards by illustrator", "Pokémon card", "artists", `Collect by artist? These ${artistPages.length} illustrators each have more than one card on sale from players in Singapore right now.`)}
+<div class="panel"><ul>
+${artistPages.map(([k, x]) => `<li><a href="/artist/${k}/">${esc(x.name)}</a> (${x.cards.size} cards, from ${money(lowest([...x.cards.values()].flat()))})</li>`).join("\n")}
+</ul>
+<p class="cbtns"><a class="btn pri" href="/cards/">Every card for sale</a><a class="btn" href="/pokemon/">Cards by Pokémon</a></p></div>`,
+});
+
+/* ---------- price pages: everything on sale under S$2, S$5 and S$10, cheapest first ---------- */
+const PRICE_CAPS = [2, 5, 10];
+for (const cap of PRICE_CAPS) {
+  const list = rows.filter(r => +r.price > 0 && +r.price <= cap).sort((a, b) => a.price - b.price || a.card_name.localeCompare(b.card_name));
+  if (list.length < 20) continue;   // too few to be worth a page
+  const path = `cards/under-${cap}/`;
+  writeLight(path, {
+    title: `Pokémon Cards Under S$${cap} in Singapore from ${money(+list[0].price)} | Janks Market SG`,
+    desc: `${list.length} Pokémon TCG cards under S$${cap} from Singapore players: English and Japanese singles, holos and ex cards. Buy direct, meet up or mail. Free to list, no fees.`,
+    crumbs: [["Cards for sale", "cards/"], [`Under S$${cap}`, path]],
+    body: `${head(`Under S$${cap}`, "Pokémon cards", `under S$${cap}`, `${list.length} cards listed by players in Singapore for S$${cap} or less, cheapest first. Tap a card to see every copy for sale, then message the seller.`)}
+<div class="panel"><p class="cbtns">${PRICE_CAPS.filter(c => c !== cap).map(c => `<a class="btn" href="/cards/under-${c}/">Under S$${c}</a>`).join("")}<a class="btn" href="/cheap-pokemon-cards/">Playables under S$1</a></p>
+<div class="tw">${table(list.slice(0, 1000), true)}</div>
+<p class="upd">Listings change daily. This page was updated ${today}.</p></div>`,
+  });
+}
+
 // cheap playables, the searches janks are for
 const cheap = rows.filter(r => r.playable && +r.price > 0 && +r.price <= 1).sort((a, b) => a.price - b.price || a.card_name.localeCompare(b.card_name));
 writeLight("cheap-pokemon-cards/", {
@@ -411,4 +489,4 @@ writeFileSync("public/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 ${written.map(p => `  <url><loc>${BASE}${p}</loc><lastmod>${today}</lastmod></url>`).join("\n")}
 </urlset>
 `);
-console.log(`pages: ${written.length - 1} (${rows.length} live listings, ${big.length} set pages, ${byName.size} card pages)`);
+console.log(`pages: ${written.length - 1} (${rows.length} live listings, ${big.length} set pages, ${byName.size} card pages, ${artistPages.length} artist pages)`);
