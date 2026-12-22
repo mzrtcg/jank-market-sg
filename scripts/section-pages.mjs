@@ -20,9 +20,19 @@ const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").
 const slug = s => String(s).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const today = new Date().toISOString().slice(0, 10);
 const written = [""];
+// Google cuts titles near 60 characters and descriptions near 160. It shows the site's name on its own line, so the
+// " | Janks Market SG" ending is the first thing to drop when a title runs long.
+const fitTitle = t => t.length <= 60 ? t : t.replace(/ \| Janks Market SG$/, "");
+const fitDesc = d => d.length <= 158 ? d : d.slice(0, 157).replace(/[ ,.;:(]+\S*$/, "") + "…";
+// sitemap dates: the day a page's newest listing was added. A date that changes every day for every page teaches Google to
+// ignore it, so pages with no listings of their own carry none.
+const changed = {};
+const newest = list => list.reduce((m, r) => (String(r.created_at || "").slice(0, 10) > m ? String(r.created_at).slice(0, 10) : m), "");
+const stamp = (path, list) => { const d = newest(list); if (d) changed[path] = d; };
 
 function write(path, { title, desc, body, data = {}, crumbs = [], ld: extraLd = [], image, noindex = false }) {
   const url = BASE + path;
+  title = fitTitle(title); desc = fitDesc(desc);
   const attrs = Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
   const ld = [crumbs.length ? {
     "@context": "https://schema.org", "@type": "BreadcrumbList",
@@ -115,8 +125,9 @@ const langPages = [["japanese", "JP"], ["chinese", "CN"]].map(([s, code]) => [s,
 
 for (const [name, list] of big) {
   const s = `cards/${slug(name)}/`;
+  stamp(s, list);
   write(s, {
-    title: `${name} Pokémon Cards for Sale in Singapore | Janks Market SG`,
+    title: `${name}${/pok[eé]mon/i.test(name) ? "" : " Pokémon"} Cards for Sale in Singapore | Janks Market SG`,
     desc: `${list.length} ${name} cards listed by Singapore players, ${range(list)}. Free to list, no fees, buy direct from local sellers.`,
     data: { q: name },
     crumbs: [["Cards for sale", "cards/"], [name, s]],
@@ -127,6 +138,7 @@ ${table(list)}\n${NAV}`,
 }
 for (const [s, code, list] of langPages) {
   const lang = LANG[code];
+  stamp(`cards/${s}/`, list);
   write(`cards/${s}/`, {
     title: `${lang} Pokémon Cards for Sale in Singapore | Janks Market SG`,
     desc: `${list.length} ${lang} Pokémon TCG cards listed by Singapore players, ${range(list)}. Free to list, no fees, buy direct.`,
@@ -137,6 +149,7 @@ for (const [s, code, list] of langPages) {
 ${table(list)}\n${NAV}`,
   });
 }
+stamp("cards/", rows); stamp("", rows);
 write("cards/", {
   title: "Pokémon Cards for Sale in Singapore | Janks Market SG",
   desc: rows.length ? `${rows.length} Pokémon TCG cards for sale from Singapore players: English, Japanese and Chinese, janks to chase cards. Free to list, no fees.`
@@ -204,6 +217,7 @@ const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const head = (label, title, acc, sub) => `<div class="eyebrow ph">${label}</div><h1 class="ph">${title} <span class="acc">${acc}</span></h1>\n<p class="sub">${sub}</p>`;
 function writeLight(path, { title, desc, body, crumbs = [], ld = [] }) {
   const url = BASE + path;
+  title = fitTitle(title); desc = fitDesc(desc);
   const out = `<!doctype html>
 <html lang="en-SG"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -373,6 +387,7 @@ for (const [k, list] of byName) {
   const img = (list.find(r => /^https:\/\/images\.(pokemontcg\.io|scrydex\.com)\//.test(r.image_url || "")) || list.find(r => /^https:\/\//.test(r.image_url || "")))?.image_url;   // prefer the official card scan over a seller photo
   const q = "/?q=" + encodeURIComponent(name);
   const n = list.length, cards = n === 1 ? "1 copy" : `${n} copies`;
+  stamp(`card/${k}/`, list);
   writeLight(`card/${k}/`, {
     title: `${name} Pokémon Card Singapore${lo ? ` from ${money(lo)}` : ""} | Janks Market SG`,   // kept near 60 characters so Google doesn't cut it off
     // the sets (and a number or two) are what people type into Google next to the name, so say them; keep it under ~158 characters so it isn't cut off
@@ -418,6 +433,7 @@ const official = r => /^https:\/\/images\.(pokemontcg\.io|scrydex\.com)\//.test(
 
 for (const { p, cards } of pokePages) {
   const path = `pokemon/${p.slug}/`, all = [...cards.values()].flat(), n = all.length;
+  stamp(path, all);
   const versions = [...cards].map(([k, l]) => ({ k, name: l[0].card_name, l, lo: Math.min(...l.map(r => +r.price)), hi: Math.max(...l.map(r => +r.price)), img: l.find(official)?.image_url,
     sets: [...new Set(l.map(r => r.set_name).filter(Boolean))] })).sort((a, b) => b.l.length - a.l.length || a.lo - b.lo || a.name.localeCompare(b.name));
   const vNames = versions.map(v => v.name);
@@ -459,6 +475,7 @@ ${evo}</div>
 <p class="upd">Listings change daily. This page was updated ${today}. Pokémon facts from <a href="https://pokeapi.co/">PokéAPI</a>.</p></div>`,
   });
 }
+stamp("pokemon/", rows); stamp("artist/", rows);
 if (pokePages.length) writePoke("pokemon/", {
   title: "Pokédex: Pokémon Cards for Sale in Singapore by Pokémon | Janks Market SG",
   desc: `Find every card of your favourite Pokémon on sale in Singapore: ${pokePages.map(x => x.p.name).slice(0, 6).join(", ")} and ${pokePages.length - 6} more. Free to list, no fees.`,
@@ -492,6 +509,7 @@ const artistPages = [...byArtist].filter(([, x]) => x.cards.size >= ARTIST_MIN)
 const lowest = l => Math.min(...l.map(r => +r.price));
 for (const [k, { name, cards }] of artistPages) {
   const path = `artist/${k}/`, all = [...cards.values()].flat(), lo = lowest(all);
+  stamp(path, all);
   const versions = [...cards].map(([ck, l]) => ({ ck, name: l[0].card_name, l, lo: lowest(l), hi: Math.max(...l.map(r => +r.price)), img: l.find(official)?.image_url,
     sets: [...new Set(l.map(r => r.set_name).filter(Boolean))] })).sort((a, b) => a.lo - b.lo || a.name.localeCompare(b.name));
   const vlist = versions.map(v => `<a class="ver" href="/card/${v.ck}/">${v.img ? `<img src="${esc(v.img)}" alt="${esc(v.name)} card by ${esc(name)}" width="62" height="86" loading="lazy">` : ""}
@@ -528,6 +546,7 @@ for (const cap of PRICE_CAPS) {
   const list = rows.filter(r => +r.price > 0 && +r.price <= cap).sort((a, b) => a.price - b.price || a.card_name.localeCompare(b.card_name));
   if (list.length < 20) continue;   // too few to be worth a page
   const path = `cards/under-${cap}/`;
+  stamp(path, list);
   writeLight(path, {
     title: `Pokémon Cards Under S$${cap} in Singapore from ${money(+list[0].price)} | Janks Market SG`,
     desc: `${list.length} Pokémon TCG cards under S$${cap} from Singapore players: English and Japanese singles, holos and ex cards. Buy direct, meet up or mail. Free to list, no fees.`,
@@ -541,6 +560,7 @@ for (const cap of PRICE_CAPS) {
 
 // cheap playables, the searches janks are for
 const cheap = rows.filter(r => r.playable && +r.price > 0 && +r.price <= 1).sort((a, b) => a.price - b.price || a.card_name.localeCompare(b.card_name));
+stamp("cheap-pokemon-cards/", cheap);
 writeLight("cheap-pokemon-cards/", {
   title: "Cheap Pokémon Cards in Singapore: Janks Under S$1 | Janks Market SG",
   desc: `${cheap.length || "Hundreds of"} playable Pokémon TCG cards under S$1 from Singapore sellers. Cheap trainers, Pokémon and deck staples. Free to list, no fees.`,
@@ -553,7 +573,7 @@ ${cheap.length ? `<div class="tw">${table(cheap, true)}</div>` : "<p>No cards un
 
 // where-to-buy guide: evergreen, no dates that go stale
 writeLight("guides/where-to-buy-pokemon-cards-singapore/", {
-  title: "Where to Buy Pokémon Cards in Singapore (Shops, Card Shows, Online) | Janks Market SG",
+  title: "Where to Buy Pokémon Cards in Singapore: Shops, Shows, Online",
   desc: "Where to buy Pokémon TCG cards in Singapore: local card shops and play spaces, card shows, Telegram groups, Carousell and Janks Market SG, plus tips to avoid scams.",
   crumbs: [["Where to buy Pokémon cards", "guides/where-to-buy-pokemon-cards-singapore/"]],
   ld: [{ "@context": "https://schema.org", "@type": "Article", headline: "Where to buy Pokémon cards in Singapore", dateModified: today,
@@ -613,7 +633,7 @@ for (const file of htmlFiles("public")) {
 
 writeFileSync("public/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${written.map(p => `  <url><loc>${BASE}${p}</loc><lastmod>${today}</lastmod></url>`).join("\n")}
+${written.map(p => `  <url><loc>${BASE}${p}</loc>${changed[p] ? `<lastmod>${changed[p]}</lastmod>` : ""}</url>`).join("\n")}
 </urlset>
 `);
 console.log(`pages: ${written.length - 1} (${rows.length} live listings, ${big.length} set pages, ${byName.size} card pages, ${artistPages.length} artist pages)`);
