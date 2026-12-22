@@ -87,12 +87,24 @@ const OK_RE = /\b(yours|confirm(?:ed)?|noted|sold|ok(?:ay|ies)?|done|deal|got it
 const pid = (u: string) => { const m = u.match(/t\.me\/([A-Za-z0-9_]+)\/(\d+)/); return m ? { h: m[1], id: m[2] } : null; };
 async function tgPage(url: string) { const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (JankMarketSG claim check)" }, signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(`telegram ${r.status}`); return r.text(); }
 // reason = why it went sold (listings.sold_reason): source_deleted / marked_sold / struck_out / claim_confirmed
-type Claim = { state: "available" | "pending" | "reserved" | "sold" | "gone"; note: string; reason?: string };
+type Claim = { state: "available" | "pending" | "reserved" | "claimed" | "sold" | "gone"; note: string; reason?: string; qty?: number };
+// Claim-button bots (e.g. @daokardsbot) edit the post: "Available: 1/2" while copies remain, "SOLD OUT ... Claimed by" when none do.
+// An unpaid claim can be released, so a fully claimed card shows Reserved first and only counts as sold after HOLD_HOURS (owner's ask, 23 Dec 2026).
+const HOLD_HOURS = 12;
+function botState(text: string): Claim | null {
+  if (!/\bclaim\s*#\s*\d+/i.test(text)) return null;
+  const a = text.match(/\bavailable:\s*(\d+)\s*\/\s*\d+/i), left = a ? +a[1] : null;
+  if (left) return { state: "available", note: "", qty: Math.min(left, 999) };
+  if (left === 0 || (/\bsold\s*out\b/i.test(text) && /\bclaimed by\b/i.test(text))) return { state: "claimed", note: "Claimed through the seller's bot" };
+  return null;
+}
 async function postState(url: string): Promise<Claim | null> {
   const p = pid(url); if (!p) return null;
   const post = await tgPage(`https://t.me/${p.h}/${p.id}?embed=1`);
   if (/tgme_widget_message_error/.test(post) && /not found/i.test(post)) return { state: "gone", note: "Post was deleted from the channel", reason: "source_deleted" };
   const tm = post.match(/class="tgme_widget_message_text js-message_text"[^>]*>([\s\S]*?)<\/div>/), text = tm ? unesc(tm[1]) : "";
+  const struck = !!tm && /<(s|del|strike)>[\s\S]*?(\$|&#036;)/i.test(tm[1]);
+  const bot = struck ? null : botState(text); if (bot) return bot;
   if (SOLD_RE.test(text)) return { state: "sold", note: `Post now says: "${text.replace(/\s+/g, " ").slice(0, 80)}"`, reason: "marked_sold" };
   if (tm && /<(s|del|strike)>[\s\S]*?(\$|&#036;)/i.test(tm[1])) return { state: "sold", note: "Price was struck out in the post", reason: "struck_out" };
   if (RESERVED_RE.test(text)) return { state: "reserved", note: `Post now says: "${text.replace(/\s+/g, " ").slice(0, 80)}"` };
@@ -119,19 +131,24 @@ async function postState(url: string): Promise<Claim | null> {
 async function checkClaims() {
   const out = { checked: 0, sold: 0, pending: 0 };
   const [{ data: inbox }, { data: live }] = await Promise.all([
-    admin.from("import_inbox").select("id, source_url, claim_state").eq("status", "new").eq("source", "telegram").limit(120),
-    admin.from("listings").select("id, source_url, claim_state").eq("status", "active").eq("source", "telegram").limit(300)]);
-  const jobs: { kind: "inbox" | "listing"; id: number; url: string; was: string | null }[] = [
-    ...(inbox ?? []).map(x => ({ kind: "inbox" as const, id: x.id, url: x.source_url, was: x.claim_state })),
-    ...(live ?? []).map(x => ({ kind: "listing" as const, id: x.id, url: x.source_url, was: x.claim_state }))];
+    admin.from("import_inbox").select("id, source_url, claim_state, held_since").eq("status", "new").eq("source", "telegram").order("checked_at", { ascending: true, nullsFirst: true }).limit(120),
+    admin.from("listings").select("id, source_url, claim_state, held_since").eq("status", "active").eq("source", "telegram").order("source_checked_at", { ascending: true, nullsFirst: true }).limit(300)]);
+  const jobs: { kind: "inbox" | "listing"; id: number; url: string; held: string | null }[] = [
+    ...(inbox ?? []).map(x => ({ kind: "inbox" as const, id: x.id, url: x.source_url, held: x.held_since })),
+    ...(live ?? []).map(x => ({ kind: "listing" as const, id: x.id, url: x.source_url, held: x.held_since }))];
   for (let i = 0; i < jobs.length; i += 6) await Promise.all(jobs.slice(i, i + 6).map(async j => {
     let st: Claim | null = null; try { st = await postState(j.url); } catch { return; }   // Telegram hiccup: try again next run
     if (!st) return; out.checked++;
+    let held_since: string | null = null;
+    if (st.state === "claimed") {
+      held_since = j.held ?? new Date().toISOString();
+      st = Date.now() - Date.parse(held_since) >= HOLD_HOURS * 36e5 ? { state: "sold", note: `${st.note} and not released after ${HOLD_HOURS} hours`, reason: "claim_confirmed" } : { state: "reserved", note: st.note };
+    }
     const done = st.state === "sold" || st.state === "gone", now = new Date().toISOString();
     if (done) out.sold++; else if (st.state === "pending" || st.state === "reserved") out.pending++;
     const claim_state = st.state === "available" ? null : st.state;
-    if (j.kind === "inbox") await admin.from("import_inbox").update({ claim_state, claim_note: st.note || null, checked_at: now, ...(done ? { status: "sold" } : {}) }).eq("id", j.id);
-    else await admin.from("listings").update({ claim_state, source_checked_at: now, ...(done ? { status: "sold", sold_reason: st.reason || "unknown", sold_note: (st.note || "").slice(0, 200) || null, sold_at: now } : {}) }).eq("id", j.id);
+    if (j.kind === "inbox") await admin.from("import_inbox").update({ claim_state, held_since, ...(st.qty ? { qty: st.qty } : {}), claim_note: st.note || null, checked_at: now, ...(done ? { status: "sold" } : {}) }).eq("id", j.id);
+    else await admin.from("listings").update({ claim_state, held_since, ...(st.qty ? { qty: st.qty } : {}), source_checked_at: now, ...(done ? { status: "sold", sold_reason: st.reason || "unknown", sold_note: (st.note || "").slice(0, 200) || null, sold_at: now } : {}) }).eq("id", j.id);
   }));
   return out;
 }
@@ -277,7 +294,7 @@ Deno.serve(async req => {
     const urls = posts.map(p => p.url);
     const { data: have } = await admin.from("import_inbox").select("source_url").in("source_url", urls);
     const known = new Set((have ?? []).map(x => x.source_url));
-    const todo = posts.filter(p => { const ok = !known.has(p.url) && p.images.length && priceOf(p.text) !== null && !SOLD_RE.test(p.text); if (!ok) rep.skipped++; return ok; });   // only new, priced, unsold posts with a photo
+    const todo = posts.filter(p => { const ok = !known.has(p.url) && p.images.length && priceOf(p.text) !== null && (botState(p.text)?.state === "available" || !SOLD_RE.test(p.text)); if (!ok) rep.skipped++; return ok; });   // only new, priced, unsold posts with a photo
     const one = async (p: typeof posts[number]) => {
       const price = priceOf(p.text);
       const stored: string[] = []; let first: { bytes: ArrayBuffer; mime: string } | null = null;
@@ -292,7 +309,7 @@ Deno.serve(async req => {
       }
       let ai = null; try { if (first) ai = await readCard(first.bytes, first.mime, p.text); } catch (e) { ai = { error: String(e) }; }
       const { error } = await admin.from("import_inbox").insert({ source: "telegram", source_name: `@${s.handle}`, source_url: p.url, posted_at: p.date || null,
-        text: p.text.slice(0, 1000), price, qty: qtyOf(p.text), images: stored, ai });
+        text: p.text.slice(0, 1000), price, qty: botState(p.text)?.qty ?? qtyOf(p.text), images: stored, ai });
       if (!error) rep.added++;
     };
     for (let i = 0; i < todo.length; i += 5) await Promise.all(todo.slice(i, i + 5).map(one));   // 5 at a time
