@@ -107,6 +107,7 @@ async def main():
                 await tg.get_dialogs()
             except Exception as e:
                 print(f"(facebook-found groups skipped: {type(e).__name__}: {str(e)[:100]})")
+        public_names = []               # groups with a public @username: the site links listings to the original post
         sheets = {}
         posts = []                      # (date, chat_id, title, msg_id, username, caption, [messages])
         for gid in GROUPS:
@@ -114,6 +115,7 @@ async def main():
                 ent = await tg.get_entity(gid)
                 title = getattr(ent, "title", str(gid)); broadcast = bool(getattr(ent, "broadcast", False))
                 chan_user = getattr(ent, "username", None)
+                if chan_user: public_names.append({"chat_id": gid, "username": chan_user})
                 msgs = [m async for m in tg.iter_messages(ent, limit=120)]
             except Exception as e:
                 print(f"skip {gid}: {e}"); stats["errors"] += 1; continue
@@ -174,6 +176,9 @@ async def main():
                 cap = next((m.message for m in ms if m.message), "")
                 posts.append((first.date, gid, title, first.id, user, cap, ms))
         if DISCOVER: return
+        if public_names:
+            try: call_fn("tggroups", {"usernames": public_names})
+            except Exception as e: print(f"(group usernames skipped: {type(e).__name__})")
         if sheets:
             try:
                 req = urllib.request.Request(f"{SB}/functions/v1/tgsheet", data=json.dumps({"sheets": list(sheets.values())}).encode(), method="POST",

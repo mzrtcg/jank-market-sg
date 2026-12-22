@@ -234,6 +234,7 @@ h1{font-size:24px;margin:4px 0 4px} h2{font-size:18px;margin:18px 0 8px} h3{font
 .btn.ghost{border-color:transparent;background:transparent}
 .btn.on{background:var(--acc);border-color:var(--acc);color:#04130d}
 .srcb{position:absolute;right:6px;bottom:6px;z-index:3;border-radius:99px;background:#229ED9;color:#fff;font-size:10.5px;font-weight:800;padding:2px 8px;line-height:1.3;pointer-events:none}
+a.srcb{pointer-events:auto;text-decoration:none;color:#fff}
 .srcb.s-carousell{background:#D2232A}.srcb.s-tiktok{background:#111}.srcb.s-facebook{background:#1877F2}.srcb.s-instagram{background:#C13584}
 a.claimb{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .filters:has(.fcd[open]){position:relative;z-index:60}.fcd{position:relative}.fcd>summary{list-style:none;cursor:pointer;height:100%;display:flex;align-items:center;gap:6px;padding:0 30px 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:14px;white-space:nowrap;min-height:38px;position:relative}
@@ -1773,6 +1774,7 @@ function SupabaseBackend(sb) {
       const { data, error } = await x.range(offset, offset + limit - 1); if (error) throw error; return data;
     },
     async setIndex() { const { data, error } = await live(sb.from("listings").select("id,lang,set_code,set_name,ext_card_id")).limit(5000); if (error) throw error; return data; },
+    async tgChats() { const { data } = await sb.from("tg_chats").select("chat_id, username"); return data || []; },
     async byIds(ids) { if (!ids.length) return []; const { data, error } = await live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`)).in("id", ids.slice(0, 500)); if (error) throw error; return data; },
     async forKeys(keys) {
       if (!keys.length) return [];
@@ -1903,7 +1905,7 @@ function DemoBackend() {
     for (const a of db.alerts || []) { if (!a.active || a.user_id === l.seller_id) continue;
       if ((a.lang && a.lang !== l.lang) || (a.max_price != null && l.price > a.max_price) || (a.playable && !l.playable) || (a.supertype && a.supertype !== l.supertype)
         || (a.cond && (!C.includes(l.condition) || C.indexOf(l.condition) > C.indexOf(a.cond))) || (a.mrt_line && !lines.includes(a.mrt_line)) || !(a.words || []).every(w => k.includes(" " + w))) continue;
-      demoNotify(a.user_id, "alert", `🔔 ${l.card_name} listed - S$${l.price}`, "#seller-" + l.seller_id, `Matches your alert "${a.label}"`); a.last_hit_at = new Date().toISOString(); } };
+      demoNotify(a.user_id, "alert", `🔔 ${l.card_name} listed - S$${l.price}`, "#seller-" + l.seller_id + "&l=" + l.id, `Matches your alert "${a.label}"`); a.last_hit_at = new Date().toISOString(); } };
   let authCb = () => {};
   return {
     demo: true,
@@ -2179,6 +2181,7 @@ async function boot() {
     } catch (e) { $("#banner").innerHTML = `<div class="banner">Couldn't connect to the database (${esc(e.message)}). Running in demo mode.</div>`; }
   }
   if (!S.be) { S.be = DemoBackend(); window.__jmDemo = S; /* demo-only test hook */ if (!$("#banner").innerHTML) $("#banner").innerHTML = `<div class="banner">Demo mode — listings are stored only in this browser. Connect Supabase (see README) to go live.</div>`; }
+  tgReady = Promise.resolve(S.be.tgChats?.()).then(r => { TGCHAT = Object.fromEntries((r || []).map(x => [String(x.chat_id), x.username])); }).catch(() => {});
   initChrome();
   if (contactCfg()) { $("#footDon").insertAdjacentHTML("beforebegin", `<a href="#" id="footCon">Contact us</a>`); $("#footCon").onclick = e => { e.preventDefault(); viewContact(); }; }
   if (donateCfg()) { $("#footDon").innerHTML = `<a href="#" id="footDonA">Support the site ♥</a>`; $("#footDonA").onclick = e => { e.preventDefault(); viewDonate(); }; }
@@ -3092,10 +3095,18 @@ const isExt = l => !!l && !!l.source && l.source !== "site" && !!l.source_url;
 const srcLabel = l => SOURCES[l.source]?.label || (l.source ? l.source[0].toUpperCase() + l.source.slice(1) : "");
 const claimBtn = (l, cls = "btn sm pri", short = false) => `<a class="${cls} claimb" href="${esc(l.source_url)}" target="_blank" rel="noopener" title="This listing lives on ${esc(srcLabel(l))}${l.source_name ? ` (${esc(l.source_name)})` : ""} - claim or message the seller there">${short ? "Claim" : `Claim on ${esc(srcLabel(l))}`} ↗</a>`;   // listings drawn on screen, for the gallery
 // grid cards show the small copy of a stored photo (photos/thumbs/..., made by the "thumbs" function); the original if the copy is not there yet
+let TGCHAT = {}, tgReady = Promise.resolve();   // chat id -> public @username, for t.me/<username>/<message> links
+const tgPost = l => {   // the Telegram message a listing came from (post_url is filled in by the database)
+  if (!l) return "";
+  if (l.source === "telegram") return l.source_url || "";
+  if (l.source !== "tgphoto") return "";
+  const url = String(l.post_url || ""), m = /^https:\/\/t\.me\/c\/(\d+)\/(\d+)$/.exec(url), u = m && TGCHAT["-100" + m[1]];
+  return u ? `https://t.me/${u}/${m[2]}` : url;
+};
 const thumbOf = u => typeof u === "string" && /\/storage\/v1\/object\/public\/photos\/(?!thumbs\/)/.test(u) ? u.replace("/object/public/photos/", "/object/public/photos/thumbs/") : u;
 const photosOf = l => [...new Set([...(l.photos || []), l.image_url].filter(Boolean))];
 function galBadge(l) {
-  LSEEN.set(String(l.id), l); const n = photosOf(l).length, src = isExt(l) || ["sheet", "tgphoto"].includes(l.source) ? `<span class="srcb s-${esc(l.source)}" title="Listed on ${esc(srcLabel(l))}${l.source_name ? ` by ${esc(l.source_name)}` : ""}">${SOURCES[l.source]?.icon || "↗"} ${esc(srcLabel(l))}</span>${l.claim_state === "pending" ? `<span class="srcb s-claim" title="Someone commented Claim on ${esc(srcLabel(l))} - the seller hasn't confirmed yet">⏳ Claim pending</span>` : l.claim_state === "reserved" ? `<span class="srcb s-claim" title="The seller marked it reserved on ${esc(srcLabel(l))} - not sold yet">🔒 Reserved</span>` : ""}` : "";
+  LSEEN.set(String(l.id), l); const n = photosOf(l).length, post = tgPost(l), src = isExt(l) || ["sheet", "tgphoto"].includes(l.source) ? `<${post ? `a href="${esc(post)}" target="_blank" rel="noopener"` : "span"} class="srcb s-${esc(l.source)}" title="Listed on ${esc(srcLabel(l))}${l.source_name ? ` by ${esc(l.source_name)}` : ""}">${SOURCES[l.source]?.icon || "↗"} ${esc(srcLabel(l))}${post ? " ↗" : ""}</${post ? "a" : "span"}>${l.claim_state === "pending" ? `<span class="srcb s-claim" title="Someone commented Claim on ${esc(srcLabel(l))} - the seller hasn't confirmed yet">⏳ Claim pending</span>` : l.claim_state === "reserved" ? `<span class="srcb s-claim" title="The seller marked it reserved on ${esc(srcLabel(l))} - not sold yet">🔒 Reserved</span>` : ""}` : "";
   if (!n) return src;
   return src + `<button type="button" class="galb" data-gal="${esc(l.id)}" title="${n > 1 ? `See all ${n} photos` : "Zoom in"}" aria-label="${n > 1 ? `See all ${n} photos` : "Zoom in"}">${LENS}${n > 1 ? ` ${n}` : ""}</button>`;
 }
@@ -3151,6 +3162,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
       ${(l.meet_lines || []).length || l.meet_spots ? `<div class="meet small qvmeet"><b>Meetup</b> ${lineBadges(l.meet_lines)}${l.meet_spots ? ` <span>${esc(l.meet_spots)}</span>` : ""}</div>` : ""}
       ${l.carousell_url ? `<a class="btn sm qvcarou" href="${esc(l.carousell_url)}" target="_blank" rel="noopener nofollow">🛍 Also on Carousell ↗</a><p class="small qvhint">Buy there if you'd like Carousell Protection.</p>` : ""}
       ${l.source === "tgphoto" ? `<div class="qvoffer"><span class="small">Posted in a Singapore Telegram group by <b>${esc(l.source_name || "")}</b> - we mirror it here and it expires after a week. Are you the seller? <a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Message our bot /remove</a> to take it down.</span></div>` : ""}
+      ${l.source === "tgphoto" && tgPost(l) ? `<a class="btn sm qvcarou" href="${esc(tgPost(l))}" target="_blank" rel="noopener">✈ Open the Telegram post ↗</a>${tgPost(l).includes("t.me/c/") ? `<p class="small qvhint">Opens in Telegram. You need to be in that group to see the post.</p>` : ""}` : ""}
       ${isExt(l) ? `<div class="qvoffer"><span class="small">Listed on <b>${esc(srcLabel(l))}</b>${l.source_name ? ` by <b>${esc(l.source_name)}</b>` : ""}. Claim it or message the seller there.${l.source === "carousell" ? ` <a href="#" data-rm="1">Are you the seller? Request removal</a>` : ""}</span>${l.claim_state === "pending" ? `<span class="small imclaim" style="display:block">⏳ Someone already commented Claim - you may be next in line if it falls through.</span>` : l.claim_state === "reserved" ? `<span class="small imclaim" style="display:block">🔒 Reserved for someone on ${esc(srcLabel(l))} - you can still ask the seller to be next in line.</span>` : ""}</div>${claimBtn(l, "btn pri qvadd")}`
         : l.seller_id === S.user?.id ? "" : `<button class="btn pri qvadd" id="qvAdd">🧺 Add to basket</button><p class="small qvhint">Gather cards, then message each seller in one go. No payment on the site.</p>`}
       ${isExt(l) ? "" : own ? `<div class="qvoffer qvmine"><span>This is your listing - offers people make on it show up under <a href="/offers/">Offers</a></span></div>`
@@ -3691,8 +3703,14 @@ function viewBrowse() {
     <div class="flinks" style="margin:0"><a href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a><a href="/deck/">📋 Paste a decklist</a><a href="/sets/">✓ Master sets</a><a href="/sell/">＋ Sell here</a></div></div>
     ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick">${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="/styles/" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
-  { const lid = new URLSearchParams(location.search).get("l");   // /?l=<listing id> (from the price checker) opens that listing's quick view, with Add to basket
-    if (lid && /^[0-9]{1,12}$/.test(lid)) { history.replaceState(null, "", "/"); S.be.byIds([lid]).then(r => { const l = r && r[0]; if (!l) return toast("That listing is no longer available"); LSEEN.set(l.id, l); if (photosOf(l).length) gallery(l); else { browseState.q = l.card_name; viewBrowse(); } }).catch(() => {}); } }
+  openFromUrl("/", l => { browseState.q = l.card_name; viewBrowse(); });
+}
+// ?l=<listing id> (from the price checker and from alerts) opens that listing's quick view, with Add to basket
+function openFromUrl(back, noPhoto) {
+  const lid = new URLSearchParams(location.search).get("l");
+  if (!lid || !/^[0-9]{1,12}$/.test(lid)) return;
+  history.replaceState(null, "", back);
+  S.be.byIds([lid]).then(async r => { const l = r && r[0]; if (!l) return toast("That listing is no longer available"); await tgReady; LSEEN.set(String(l.id), l); if (photosOf(l).length) gallery(l); else if (noPhoto) noPhoto(l); }).catch(() => {});
 }
 async function viewSeller(id) {
   const el = app(); el.innerHTML = `<div class="empty">Loading…</div>`;
@@ -3716,6 +3734,7 @@ async function viewSeller(id) {
     $("#shareB").onclick = async () => toast(await copy(location.href) ? "Link copied" : location.href);
     $$("[data-sanc]", el).forEach(b => b.onclick = () => sanctionDialog({ id, display_name: p.display_name }, b.dataset.sanc, +b.dataset.days || 0));
     listingsView(el, st);
+    openFromUrl("/seller/?id=" + encodeURIComponent(id));
   } catch (e) { fail(el, e); }
 }
 

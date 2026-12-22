@@ -1,6 +1,7 @@
 // Telegram groups found by the Facebook scan (table tg_group_finds) -> the Telegram reader.
 //  {list:true}  -> { groups: [chat ids of groups already joined and approved], todo: [{url}] up to 2 public buy/sell or claims groups still to join }
 //  {mark:{url, status, chat_id?, title?}} -> records the outcome.
+//  {usernames:[{chat_id, username}]} -> public @usernames of the groups being read (table tg_chats), so the site can link to the original post.
 // Only public groups (t.me/<username>) are ever offered; invite links and personal profiles are ignored.
 // Auth: x-run-token (the reader's INGEST_TOKEN).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -16,6 +17,12 @@ Deno.serve(async (req) => {
   const { data: ok } = await admin.rpc("check_run_token", { t: tok });
   if (ok !== true) return json({ error: "no" }, 401);
   const b = await req.json().catch(() => ({}));
+  if (Array.isArray(b.usernames)) {
+    const rows = b.usernames.slice(0, 300).filter((x: any) => Number.isSafeInteger(x?.chat_id) && /^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(String(x?.username || "")))
+      .map((x: any) => ({ chat_id: x.chat_id, username: String(x.username), at: new Date().toISOString() }));
+    if (rows.length) await admin.from("tg_chats").upsert(rows);
+    return json({ saved: rows.length });
+  }
   if (b.mark) {
     const m = b.mark, st = ["added", "rejected", "new"].includes(m.status) ? m.status : null;
     if (!st || typeof m.url !== "string") return json({ error: "bad" }, 400);

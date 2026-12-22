@@ -149,7 +149,7 @@ begin
     insert into public.notifications(user_id, kind, title, body, link)
     values (a.user_id, 'alert', left('🔔 ' || new.card_name || ' listed - S$' || new.price, 140),
             left('Matches your alert "' || a.label || '"' || coalesce(' · ' || new.set_code, '') || coalesce(' ' || new.card_number, '') || ' · ' || new.condition, 300),
-            '#seller-' || new.seller_id::text);
+            '#seller-' || new.seller_id::text || '&l=' || new.id);
     update public.alerts set last_hit_at = now() where id = a.id;
   end loop;
   return null;
