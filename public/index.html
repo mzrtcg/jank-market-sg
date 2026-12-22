@@ -904,6 +904,10 @@ nav a.navpk{display:inline-flex;align-items:center;gap:6px}
 @media (max-width:640px){.pkpage .dex{grid-template-columns:1fr;gap:10px}.pkpage .art{width:200px;margin:0 auto}.pkpage .dex .head{text-align:center}.pkpage .tys{justify-content:center}
  .pkpage .facts{grid-template-columns:repeat(2,1fr)}.pkpage .facts div:last-child{grid-column:span 2}.pkpage .vers{grid-template-columns:1fr}.pkgrid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.vshop{flex:none;display:inline-grid;place-items:center;width:16px;height:16px;line-height:1;margin-left:4px;border-radius:50%;background:#2563eb;color:#fff;font-size:11px;font-weight:700;vertical-align:middle}
+.vbadge{display:inline-block;background:#2563eb;color:#fff;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
+.vshopbox{margin:0 0 12px}.vshopbox p{margin:8px 0 0}.vshopbox .cbtns{margin-top:10px}
+.vshopform{display:grid;gap:8px;max-width:420px;margin-bottom:12px}.vshopform input:not([type=checkbox]){display:block;width:100%;margin-top:3px}.vshopform .vck{display:flex;gap:8px;align-items:flex-start}
 </style>
 <!-- visit counter: GoatCounter (open source, no cookies, no personal data). Pages are counted by hand from the router below. -->
 <script>window.goatcounter = { no_onload: true };</script>
@@ -1792,6 +1796,9 @@ function SupabaseBackend(sb) {
     },
     async setIndex() { const { data, error } = await live(sb.from("listings").select("id,lang,set_code,set_name,ext_card_id")).limit(5000); if (error) throw error; return data; },
     async tgChats() { const { data } = await sb.from("tg_chats").select("chat_id, username"); return data || []; },
+    async shops() { const { data } = await sb.from("verified_shops").select("*"); return data || []; },
+    async saveShop(row) { const { error } = await sb.from("verified_shops").upsert(row); if (error) throw error; },
+    async removeShop(id) { const { error } = await sb.from("verified_shops").delete().eq("user_id", id); if (error) throw error; },
     async byIds(ids) { if (!ids.length) return []; const { data, error } = await live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`)).in("id", ids.slice(0, 500)); if (error) throw error; return data; },
     async forKeys(keys) {
       if (!keys.length) return [];
@@ -1937,6 +1944,9 @@ function DemoBackend() {
     async deleteGuests() { return 0; },
     async deleteAccount(uid) { db.listings = db.listings.filter(l => l.seller_id !== uid); delete db.profiles[uid]; db.session = null; save(); authCb(null); },
     async getProfile(id) { return db.profiles[id] || null; },
+    async shops() { return Object.values(db.shops || {}); },
+    async saveShop(row) { (db.shops ||= {})[row.user_id] = { verified_at: new Date().toISOString(), ...row }; store.set(KEY, db); },
+    async removeShop(id) { delete (db.shops || {})[id]; store.set(KEY, db); },
     async saveProfile(uid, p) { const old = db.profiles[uid] || {}; db.profiles[uid] = { id: uid, ...old, ...p, avatar_review: p.avatar_url && p.avatar_url !== old.avatar_url ? "pending" : (old.avatar_review || "ok") }; save(); },
     async search({ q, lang, cond, max, sort, seller, play, type, meet, offset = 0, limit = 48 }) {
       const sq = searchQuery(q, lang), pr = l => db.profiles[l.seller_id] || {};
@@ -2199,6 +2209,7 @@ async function boot() {
     } catch (e) { $("#banner").innerHTML = `<div class="banner">Couldn't connect to the database (${esc(e.message)}). Running in demo mode.</div>`; }
   }
   if (!S.be) { S.be = DemoBackend(); window.__jmDemo = S; /* demo-only test hook */ if (!$("#banner").innerHTML) $("#banner").innerHTML = `<div class="banner">Demo mode — listings are stored only in this browser. Connect Supabase (see README) to go live.</div>`; }
+  shopsReady = loadShops();
   tgReady = Promise.resolve(S.be.tgChats?.()).then(r => { TGCHAT = Object.fromEntries((r || []).map(x => [String(x.chat_id), x.username])); }).catch(() => {});
   initChrome();
   if (contactCfg()) { $("#footDon").insertAdjacentHTML("beforebegin", `<a href="#" id="footCon">Contact us</a>`); $("#footCon").onclick = e => { e.preventDefault(); viewContact(); }; }
@@ -3114,6 +3125,33 @@ const srcLabel = l => SOURCES[l.source]?.label || (l.source ? l.source[0].toUppe
 const claimBtn = (l, cls = "btn sm pri", short = false) => `<a class="${cls} claimb" href="${esc(l.source_url)}" target="_blank" rel="noopener" title="This listing lives on ${esc(srcLabel(l))}${l.source_name ? ` (${esc(l.source_name)})` : ""} - claim or message the seller there">${short ? "Claim" : `Claim on ${esc(srcLabel(l))}`} ↗</a>`;   // listings drawn on screen, for the gallery
 // grid cards show the small copy of a stored photo (photos/thumbs/..., made by the "thumbs" function); the original if the copy is not there yet
 let TGCHAT = {}, tgReady = Promise.resolve();   // chat id -> public @username, for t.me/<username>/<message> links
+let SHOPS = {}, shopsReady = Promise.resolve();   // verified shops by account id (only an admin can add one)
+const loadShops = () => Promise.resolve(S.be.shops?.()).then(r => { SHOPS = Object.fromEntries((r || []).map(x => [x.user_id, x])); }).catch(() => {});
+const sellerName = (p, id) => SHOPS[id]?.shop_name || p.display_name || "Seller";
+const shopTick = id => SHOPS[id] ? `<span class="vshop" title="Verified shop" aria-label="Verified shop">✓</span>` : "";
+function shopPanel(x) {
+  const web = x.website ? `<a class="btn sm" target="_blank" rel="noopener nofollow" href="${esc(x.website)}">Website</a>` : "", ig = x.instagram ? `<a class="btn sm" target="_blank" rel="noopener nofollow" href="https://www.instagram.com/${esc(x.instagram)}/">Instagram @${esc(x.instagram)}</a>` : "";
+  return `<div class="panel vshopbox"><div><span class="vbadge">✓ Verified shop</span></div>
+    ${x.address ? `<p>📍 ${esc(x.address)}</p>` : ""}${x.hours ? `<p>🕒 ${esc(x.hours)}</p>` : ""}${web || ig ? `<div class="cbtns">${web}${ig}</div>` : ""}
+    <p class="small">UEN ${esc(x.uen)} · Business registration and shop contact checked ${new Date(x.verified_at).toLocaleDateString("en-SG", { day: "numeric", month: "short", year: "numeric" })}. This confirms who the seller is. It is not a guarantee of any card or deal.</p></div>`;
+}
+function shopForm(box, id, x, name) {
+  const f = (k, label, ph, req) => `<label class="small">${label}<input name="${k}" value="${esc(x?.[k] || (k === "shop_name" ? name : ""))}" placeholder="${ph}"${req ? " required" : ""}></label>`;
+  box.innerHTML = `<form class="panel vshopform">${f("shop_name", "Shop name", "", 1)}${f("uen", "UEN (check it on BizFile)", "e.g. 201912345K", 1)}${f("address", "Address", "optional")}${f("hours", "Opening hours", "optional")}${f("website", "Website", "https://…")}${f("instagram", "Instagram handle", "without @")}
+    <label class="small vck"><input type="checkbox" required> I checked the UEN, and the shop contacted me from its own account</label>
+    <div class="cbtns"><button class="btn sm pri">Save verified shop</button><button type="button" class="btn sm" data-x>Cancel</button></div></form>`;
+  const form = $("form", box);
+  $("[data-x]", form).onclick = () => { box.innerHTML = ""; };
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const v = Object.fromEntries([...new FormData(form)].map(([k, val]) => [k, String(val).trim() || null]));
+    v.uen = (v.uen || "").toUpperCase(); v.instagram = v.instagram?.replace(/^@/, "") || null;
+    if (!/^[0-9A-Z]{9,10}$/.test(v.uen)) return toast("A UEN has 9 or 10 letters and numbers");
+    if (v.website && !/^https:\/\/[^\s<>"]{3,}$/.test(v.website)) return toast("The website must start with https://");
+    if (!v.shop_name || v.shop_name.length < 2) return toast("Enter the shop name");
+    try { await S.be.saveShop({ user_id: id, ...v }); await loadShops(); toast("Shop verified"); viewSeller(id); } catch (err) { toast(err.message || "Could not save"); }
+  };
+}
 const tgPost = l => {   // the Telegram message a listing came from (post_url is filled in by the database)
   if (!l) return "";
   if (l.source === "telegram") return l.source_url || "";
@@ -3201,7 +3239,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
             ${l.qty > 1 ? `<input type="number" id="qvQ" min="1" max="${esc(l.qty)}" value="1" aria-label="Quantity" title="Quantity">` : ""}<button class="btn" id="qvOgo">Send offer</button></div>
           <div class="qvsug">${[[0.95, "-5%"], [0.9, "-10%"], [0.85, "-15%"], [0.8, "-20%"]].map(([f, t]) => `<button type="button" data-of="${Math.max(0.05, Math.round(l.price * f * 20) / 20).toFixed(2)}">${t}</button>`).join("")}</div>
           <input type="text" id="qvOm" maxlength="300" placeholder="Message (optional) - e.g. can meet at Tampines"></div>`}
-      ${p.display_name && !isExt(l) ? `<a class="qvseller" href="/seller/?id=${encodeURIComponent(l.seller_id)}">${avatar(p)}<span><b>${esc(p.display_name)}</b><span class="small">See their binder →</span></span></a>` : ""}
+      ${p.display_name && !isExt(l) ? `<a class="qvseller" href="/seller/?id=${encodeURIComponent(l.seller_id)}">${avatar(p)}<span><b>${esc(sellerName(p, l.seller_id))} ${shopTick(l.seller_id)}</b><span class="small">See their binder →</span></span></a>` : ""}
       <a class="small qvfull" id="qvFull" target="_blank" rel="noopener">Open photo full size ↗</a>
     </div></div>`);
   const show = k => { i = (k + pics.length) % pics.length; $("#qvImg", body).src = pics[i]; $("#qvFull", body).href = pics[i];
@@ -3445,7 +3483,7 @@ function cardVariant(l, showSeller, style) {
   const gal = galBadge(l);
   const pick = `<label class="lpick" title="Select"><input type="checkbox" data-pick="${id}" aria-label="Select ${esc(l.card_name)}"></label>`;
   const std = l.playable ? `<span class="chip std" title="Standard-legal">STD</span>` : "";
-  const sellerA = cls => showSeller ? `<a class="${cls}" href="/seller/?id=${encodeURIComponent(l.seller_id)}">${avatar(p)}<span>${esc(p.display_name || "Seller")}</span></a>` : "";
+  const sellerA = cls => showSeller ? `<a class="${cls}" href="/seller/?id=${encodeURIComponent(l.seller_id)}">${avatar(p)}<span>${esc(sellerName(p, l.seller_id))}</span>${shopTick(l.seller_id)}</a>` : "";
   const btns = (a = "+ Add", o = "Offer") => isExt(l) ? `${claimBtn(l, "btn sm pri", true)}<button class="btn sm ghost" data-report="${id}" title="Report listing" aria-label="Report listing">⚑</button>`
     : `<button class="btn sm pri" data-add="${id}">${a}</button>${own || ["sheet", "tgphoto"].includes(l.source) ? "" : `<button class="btn sm" data-offer="${id}">${o}</button>`}<button class="btn sm ghost" data-report="${id}" title="Report listing" aria-label="Report listing">⚑</button>`;
   const head = `<article class="lcard v v-${style}" data-lid="${id}" data-own="${own ? 1 : ""}">`;
@@ -3518,7 +3556,7 @@ function listingCardClassic(l, { showSeller = true } = {}) {
       ${mkt != null ? `<div class="mk">Market ~${sgd(mkt)}</div>` : ""}
       ${l.notes ? `<div class="note" title="${esc(l.notes)}">${esc(l.notes)}</div>` : ""}
       <div class="foot">
-      ${showSeller ? `<a class="seller" href="/seller/?id=${encodeURIComponent(l.seller_id)}" title="View ${esc(p.display_name || "seller")}'s profile">${avatar(p)}<span class="sn">${esc(p.display_name || "Seller")}</span>${(p.mrt_lines || []).length ? `<span class="dots">${(p.mrt_lines || []).map(c => `<i style="--lc:${(MRT_LINES.find(x => x[0] === c) || [])[2]}" title="${c} line"></i>`).join("")}</span>` : ""}<span class="sa">${esc(p.area || "")}</span><span class="chev" aria-hidden="true">›</span></a>` : ""}
+      ${showSeller ? `<a class="seller" href="/seller/?id=${encodeURIComponent(l.seller_id)}" title="View ${esc(p.display_name || "seller")}'s profile">${avatar(p)}<span class="sn">${esc(sellerName(p, l.seller_id))}</span>${shopTick(l.seller_id)}${(p.mrt_lines || []).length ? `<span class="dots">${(p.mrt_lines || []).map(c => `<i style="--lc:${(MRT_LINES.find(x => x[0] === c) || [])[2]}" title="${c} line"></i>`).join("")}</span>` : ""}<span class="sa">${esc(p.area || "")}</span><span class="chev" aria-hidden="true">›</span></a>` : ""}
       <div class="actions">${isExt(l) ? claimBtn(l, "btn sm pri", true) : `<button class="btn sm pri" data-add="${esc(l.id)}">+ Add</button>${l.seller_id !== S.user?.id && l.source !== "sheet" ? `<button class="btn sm" data-offer="${esc(l.id)}" title="Make an offer">Offer</button>` : ""}`}<button class="btn sm" data-report="${esc(l.id)}" title="Report listing" aria-label="Report listing">⚑</button></div>
     </div></div></article>`;
 }
@@ -3752,12 +3790,15 @@ async function viewSeller(id) {
   const el = app(); el.innerHTML = `<div class="empty">Loading…</div>`;
   try {
     const p = await S.be.getProfile(id);
+    await shopsReady; const shop = SHOPS[id];
     if (!p) { el.innerHTML = `<div class="empty">Seller not found.</div>`; return; }
     const st = { q: "", seller: id, sort: "new" };
-    el.innerHTML = `<div class="shead">${avatar(p, true)}<div><h1>${esc(p.display_name)}</h1>
+    el.innerHTML = `<div class="shead">${avatar(p, true)}<div><h1>${esc(shop?.shop_name || p.display_name)} ${shopTick(id)}</h1>
       <p class="small" style="margin:2px 0 0">${p.created_at ? `Member since ${new Date(p.created_at).toLocaleDateString("en-SG", { month: "short", year: "numeric" })}` : ""}</p>
       <p class="sub" style="margin:2px 0 0">${[p.area && esc(p.area), p.delivery && esc(p.delivery)].filter(Boolean).join(" · ")}</p></div></div>
       ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}
+      ${shop ? shopPanel(shop) : ""}
+      ${S.isAdmin ? `<div class="cbtns" style="margin-bottom:10px"><button class="btn sm" id="shopEdit">✓ ${shop ? "Edit shop details" : "Verify as shop"}</button>${shop ? `<button class="btn sm" id="shopDel">Remove verification</button>` : ""}</div><div id="shopBox"></div>` : ""}
       ${isAway(p) ? `<div class="away">🏖 ${S.user?.id === id ? "You're" : "On a break"}${S.user?.id === id ? " in vacation mode" : ""} until ${fmtDay(p.away_until)} - listings are hidden from search${S.user?.id === id ? ". Turn it off under My listings → Seller profile." : "."}</div>` : ""}
       ${(p.mrt_lines || []).length || p.region || p.meet_spots ? `<div class="meet"><b>Meetups</b> ${lineBadges(p.mrt_lines, true)}${p.region ? `<span class="small">${esc(p.region)}</span>` : ""}${p.meet_spots ? `<span class="small">· ${esc(p.meet_spots)}</span>` : ""}</div>` : ""}
       ${S.isAdmin && S.user?.id !== id ? `<div class="cbtns" style="margin-bottom:10px"><button class="btn sm" data-sanc="mute" data-days="7">🛡 Mute 7 days</button><button class="btn sm" data-sanc="ban">🛡 Ban</button></div>` : ""}
@@ -3767,6 +3808,8 @@ async function viewSeller(id) {
       <button class="btn sm" id="shareB">Copy profile link</button>${S.user?.id === id ? `<a class="btn sm" href="/profile/">Edit my profile</a><a class="btn sm" href="/me/">My listings</a>` : ""}</div>
       <h2 style="margin:18px 0 8px">Cards for sale</h2>
       ${filterBar(st)}<div class="qrow"><span style="flex:1"></span>${selectButton(S.user?.id === id)}${layoutSwitch()}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
+    if ($("#shopEdit")) $("#shopEdit").onclick = () => shopForm($("#shopBox"), id, shop, p.display_name);
+    if ($("#shopDel")) $("#shopDel").onclick = async () => { if (!confirm("Remove this shop's verification?")) return; try { await S.be.removeShop(id); await loadShops(); viewSeller(id); } catch (err) { toast(err.message || "Could not remove"); } };
     $("#shareB").onclick = async () => toast(await copy(location.href) ? "Link copied" : location.href);
     $$("[data-sanc]", el).forEach(b => b.onclick = () => sanctionDialog({ id, display_name: p.display_name }, b.dataset.sanc, +b.dataset.days || 0));
     listingsView(el, st);
