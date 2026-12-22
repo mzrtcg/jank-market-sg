@@ -2288,6 +2288,9 @@ document.addEventListener("click", e => { const c = e.target.closest("[data-cont
 // The deploy makes a copy of this file at each address (scripts/section-pages.mjs); the app reads the address to pick the page,
 // and moves between its own pages without reloading. Old #addresses (#about, #seller-<id>, #browse?q=…) still work: they're
 // swapped for the real address on arrival.
+// The plain pages (shops, price checker, card pages) run this same code just for the signed-in header (see public/shell.js):
+// there, nothing is drawn into the page and every link loads normally.
+const PLAIN = !!window.__jmPlain;
 const APP_ROUTES = ["sets", "sell", "deck", "about", "feedback", "me", "offers", "alerts", "admin", "styles", "profile", "login", "seller"];
 const DOC_PATH = location.pathname;
 const DOC_TITLE = document.title;
@@ -2309,6 +2312,7 @@ const routeOf = (path = location.pathname) => { const m = path.replace(/index\.h
 const isAppPath = path => (path = path.replace(/index\.html$/, "")) === "/" || !!routeOf(path) || path === DOC_PATH;
 function go(to, replace) {
   const p = toPath(to); if (p == null) return;
+  if (PLAIN) { location.assign(p); return; }
   const u = new URL(p, location.href);
   if (u.origin !== location.origin || !isAppPath(u.pathname)) { location.assign(u.href); return; }   // another kind of page (/pokemon/, /cards/…): load it
   if (u.pathname + u.search === location.pathname + location.search && !location.hash) return;
@@ -2317,17 +2321,17 @@ function go(to, replace) {
   route();
 }
 // an old #address on arrival (a shared link, a bookmark): swap it for the real one before the first page is drawn
-{ const p = location.hash && toPath(location.hash); if (p) { const u = new URL(p, location.href); history.replaceState(null, "", (/^\/(pokemon|cards)\//.test(location.pathname) && u.pathname === "/" ? location.pathname : u.pathname) + u.search); } }
+{ const p = !PLAIN && location.hash && toPath(location.hash); if (p) { const u = new URL(p, location.href); history.replaceState(null, "", (/^\/(pokemon|cards)\//.test(location.pathname) && u.pathname === "/" ? location.pathname : u.pathname) + u.search); } }
 // links to the app's own pages open without reloading; ctrl/cmd-click, new tabs and other pages load as usual
 document.addEventListener("click", e => {
-  if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  if (PLAIN || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const a = e.target.closest("a[href]"); if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
   const h = a.getAttribute("href"), p = h.startsWith("#") ? toPath(h) : h; if (p == null) return;
   const u = new URL(p, location.href); if (u.origin !== location.origin || !isAppPath(u.pathname)) return;
   e.preventDefault(); go(u.pathname + u.search);
 });
-window.addEventListener("popstate", () => { if (location.hash && toPath(location.hash) != null) return; window.dispatchEvent(new Event("jm:leave")); route(); });
-window.addEventListener("hashchange", () => { const p = toPath(location.hash); if (p != null) go(p, true); });   // an old #link inside a message or notification
+window.addEventListener("popstate", () => { if (PLAIN || location.hash && toPath(location.hash) != null) return; window.dispatchEvent(new Event("jm:leave")); route(); });
+window.addEventListener("hashchange", () => { const p = !PLAIN && toPath(location.hash); if (p) go(p, true); });   // an old #link inside a message or notification
 // one page view per screen; seller pages are grouped so no one's profile id ends up in the stats
 function countView(h) {
   if (!CONFIG.SUPABASE_URL) return;   // demo copies don't count
@@ -2337,6 +2341,7 @@ function countView(h) {
 // soft fade when moving between pages, instead of a hard swap
 function pageIn() { const a = $("#app"); if (!a || matchMedia("(prefers-reduced-motion: reduce)").matches) return; a.classList.remove("pgin"); void a.offsetWidth; a.classList.add("pgin"); }
 function route() {
+  if (PLAIN) return;
   const r = routeOf(), arg = r === "seller" ? new URLSearchParams(location.search).get("id") || "" : ""; countView(r);
   const pk = r === "" && /^\/pokemon\//.test(location.pathname) && PKP;
   document.title = location.pathname === DOC_PATH ? DOC_TITLE : PAGE_TITLES[r] || PAGE_TITLES[""];   // each address keeps its own title when you move around in the app

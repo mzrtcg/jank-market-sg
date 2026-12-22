@@ -168,18 +168,27 @@ const FOOTER = html.match(/<footer id="foot">[\s\S]*?<\/footer>/)?.[0];
 if (!FOOTER) throw new Error("couldn't find the footer in index.html");
 const THEME_CODE = html.slice(html.indexOf("const THEMES = "), html.indexOf("const isLight = "));
 if (!APP_CSS || BOOT.split("<script>").length < 3 || !THEME_CODE.includes("function themeMenu")) throw new Error("couldn't find the site's styles, header or theme menu in index.html");
+// The app's own code as a file, so the plain pages can show exactly the same signed-in header (bell, account menu, admin).
+const APP_JS = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+writeFileSync("public/app.js", APP_JS);
+// what that header needs on a page: the pop-up box, the message bar and the basket button
+const EXTRAS = '<div id="banner"></div>\n' + html.match(/<div id="tray">[\s\S]*?<\/dialog>/)[0];
+const ver = t => createHash("sha1").update(t).digest("hex").slice(0, 10);
 const SHELL_JS = `(() => { const $ = s => document.querySelector(s);
 ${THEME_CODE}
 setTheme(curTheme()); $("#themeBtn").onclick = themeMenu;
 const don = $("#donBtn"); let signedIn = false;
-// These pages don't run the app, so read the saved login to avoid showing "Log in" to someone who already is.
-// Signed out: remember this page, so logging in brings you back to it.
+// Signed in: load the app's code, which draws its usual header here. Signed out: the page already shows "Log in", so
+// nothing extra is loaded; just remember this page, so logging in brings you back to it.
 const who = $("#who");
 if (who) {
   let user = null;
   try { const k = Object.keys(localStorage).find(k => /^sb-[a-z0-9]+-auth-token$/.test(k)); user = k && JSON.parse(localStorage.getItem(k))?.user; } catch {}
   signedIn = !!user;
-  if (user) who.innerHTML = '<a class="btn sm" href="/me/">My account</a>';
+  if (user) {
+    who.innerHTML = ""; window.__jmPlain = true;
+    import("/app.js?v=${ver(APP_JS)}").catch(() => { who.innerHTML = '<a class="btn sm" href="/me/">My account</a>'; });
+  }
   else who.addEventListener("click", e => { if (e.target.closest("a")) try { sessionStorage.setItem("jm_after_login", location.pathname + location.search); } catch {} });
 }
 if (don && !signedIn) { don.hidden = false; don.onclick = () => { location.href = "/?open=support"; }; }   // same as the app: shown when signed out
@@ -188,7 +197,6 @@ if (f) f.onsubmit = e => { e.preventDefault(); const v = q.value.trim(); locatio
 document.addEventListener("keydown", e => { if (e.key === "/" && q && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); } });
 })();
 `;
-const ver = t => createHash("sha1").update(t).digest("hex").slice(0, 10);
 writeFileSync("public/site.css", APP_CSS);
 writeFileSync("public/shell.js", SHELL_JS);
 const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
@@ -584,6 +592,7 @@ for (const file of htmlFiles("public")) {
   page = /<footer[\s\S]*?<\/footer>/.test(page) ? page.replace(/<footer[\s\S]*?<\/footer>/, () => FOOTER) : page.replace("</main>", () => "</main>\n" + FOOTER);
   page = page.includes('href="/site.css') ? page.replace(/href="\/site\.css(\?v=[^"]*)?"/, () => `href="/site.css?v=${ver(APP_CSS)}"`) : page.replace("</head>", () => `<link rel="stylesheet" href="/site.css?v=${ver(APP_CSS)}">\n</head>`);
   page = page.includes('src="/shell.js') ? page.replace(/src="\/shell\.js(\?v=[^"]*)?"/, () => `src="/shell.js?v=${ver(SHELL_JS)}"`) : page.replace("</body>", () => `<script src="/shell.js?v=${ver(SHELL_JS)}" defer></script>\n</body>`);
+  if (!page.includes('id="modal"')) page = page.replace("</body>", () => EXTRAS + "\n</body>");
   writeFileSync(file, page);
 }
 
