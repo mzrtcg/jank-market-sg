@@ -4280,15 +4280,16 @@ function sellQuick(el) {
   const RANK = ["Common", "Uncommon", "Rare", "Rare Holo", "Double Rare", "Ultra Rare", "Illustration Rare", "Special Illustration Rare", "Hyper Rare"];
   const rarOf = c => c.rarity || "Other";
   const printed = (c, k) => { const have = Object.keys(c.tcgplayer?.prices || {}); if (have.length) return have.includes(k);
-    return k === "reverseHolofoil" ? ["Common", "Uncommon", "Rare"].includes(c.rarity) : /^(rare|rare holo|holo rare)$/i.test(c.rarity || ""); };   // until the printing list arrives
-  const inView = (c, v) => v === "rev" ? printed(c, "reverseHolofoil") : v === "holo" ? printed(c, "holofoil") : v === "all" || rarOf(c) === v;
+    return k === "reverseHolofoil"; };   // until the printing list arrives
+  const low = c => c.rarity === "Common" || c.rarity === "Uncommon";   // Holos / Reverse holos are about these; higher cards only come one way
+  const inView = (c, v) => v === "rev" ? low(c) && printed(c, "reverseHolofoil") : v === "holo" ? low(c) && printed(c, "holofoil") : v === "all" || rarOf(c) === v;
   const variantOf = c => QA.rar === "rev" ? "Reverse Holo" : QA.rar === "holo" ? "Holo" : c.tcgplayer?.prices && !c.tcgplayer.prices.normal && c.tcgplayer.prices.holofoil ? "Holo" : "Normal";
   const shown = () => cards.filter(c => inView(c, QA.rar)).sort((a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true }));
   const browse = () => {
     $("#qbrowse", el).hidden = !cards.length; if (!cards.length) return;
     const rars = [...new Set(cards.map(rarOf))].sort((a, b) => ((RANK.indexOf(a) + 1) || 99) - ((RANK.indexOf(b) + 1) || 99) || a.localeCompare(b));
     if (!["all", "holo", "rev"].includes(QA.rar) && !rars.includes(QA.rar)) QA.rar = "all";
-    $("#qrar", el).innerHTML = [["all", "All cards"], ...rars.map(r => [r, r]), ["holo", "Holos"], ["rev", "Reverse holos"]].map(([v, t]) => `<option value="${esc(v)}" ${QA.rar === v ? "selected" : ""}>${esc(t)} (${cards.filter(c => inView(c, v)).length})</option>`).join("");
+    $("#qrar", el).innerHTML = [["all", "All cards"], ...rars.map(r => [r, r]), ["holo", "Common & uncommon holos"], ["rev", "Common & uncommon reverse holos"]].filter(([v]) => !["holo", "rev"].includes(v) || QA.rar === v || cards.some(c => inView(c, v))).map(([v, t]) => `<option value="${esc(v)}" ${QA.rar === v ? "selected" : ""}>${esc(t)} (${cards.filter(c => inView(c, v)).length})</option>`).join("");
     const only = QA.rar === "rev" ? "Reverse Holo" : QA.rar === "holo" ? "Holo" : null;
     const have = {}; for (const r of QA.rows) if (!only || (r.req || r.v) === only) have[r.id] = (have[r.id] || 0) + r.q;
     const grid = $(".qgrid", el), top = grid.scrollTop, list = shown();
