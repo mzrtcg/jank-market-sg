@@ -1,5 +1,5 @@
 // Procurement agent (no AI, no cost). When you approve a bulk-lot idea, this drafts the message you could send the seller
-// (offer at their price, plus the Janks buying rules in janks/buying-rules.md: scale photo, photo of the good cards, any playable
+// (our rates: S$15 per 1,000 EN commons/uncommons, S$7 per 1,000 JP, S$0.05 per holo, S$0.20 per bulk ex; plus the Janks buying rules in janks/buying-rules.md: scale photo, photo of the good cards, any playable
 // condition, count by weight with 5% leeway, pay on weighing or within 24h of arrival). It NEVER sends anything or contacts anyone: the draft
 // appears in the control room under "Drafts" and as a Telegram ping, and you copy it yourself.
 // Auth: x-hook-secret or x-run-token.
@@ -40,7 +40,8 @@ Deno.serve(async (req) => {
     const what = String(l.contents || l.post_text || "your lot").replace(/\s+/g, " ").slice(0, 90);
     const n = l.est_low ? ` (about ${l.est_low.toLocaleString()} cards)` : "";
     const body = [`Hi${l.seller ? " @" + l.seller : ""}, saw your post: "${what}"${n}.`,
-      `I'm keen${l.price ? " at S$" + l.price : ""}. This is how I buy bulk, so neither of us has to argue about a count later:`,
+      `I'm keen${l.price ? ` (you're asking S$${l.price})` : ""}. My rates are S$15 per 1,000 English commons and uncommons, S$7 per 1,000 Japanese, S$0.05 per holo or reverse holo and S$0.20 per bulk ex.`,
+      "This is how I buy bulk, so neither of us has to argue about a count later:",
       ["1. Before handover, please send a photo of the whole lot on a scale showing the weight, and one photo of any ex, holo or IR you're counting in the price.",
        "2. Any playable condition is fine. Only water damage, creases, bends or writing don't count.",
        "3. I count by weight, about 1.77 g a card. Up to 5% short is fine; past that the price goes down by the missing weight.",
