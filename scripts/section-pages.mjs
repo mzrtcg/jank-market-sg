@@ -254,7 +254,7 @@ ${FOOTER}
     desc: `Janks TCG buys Pokémon bulk in Singapore: ${per1000(set.rate_en)} English commons and uncommons, ${per1000(set.rate_jp)} Japanese. Paid by PayNow.`,
     crumbs: [["Shops", "shops/"], ["Janks TCG", SHOP]],
     body: `${head("Shop · Buy and sell", "Janks", "TCG", "We buy your Pokémon bulk. This shop is run by the owner of Janks Market SG.")}
-<div id="manage" hidden><p style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn pri" href="/sell/">＋ List cards</a><a class="btn" href="/me/">My listings</a><a class="btn" href="/admin/?tab=shop">⚙ Manage shop</a></p></div>
+<div id="manage" hidden><p style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn pri" href="/sell/"><span class="pkb" aria-hidden="true"></span>List cards</a><a class="btn" href="/me/"><span class="pkb" aria-hidden="true"></span>My listings</a><a class="btn" href="/admin/?tab=shop"><span class="pkb" aria-hidden="true"></span>Manage shop</a></p></div>
 <div class="panel"><h2 style="margin-top:0">For sale</h2>
 <div id="stock" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px"></div>
 <p class="small" id="nostock">Nothing listed yet. Check back soon.</p>

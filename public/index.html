@@ -730,8 +730,8 @@ footer{border-top:1px solid var(--line);padding-top:18px}
   .dkopts .field{margin-bottom:0}
 }
 .dkex{color:var(--acc);margin-left:4px}
-.quick .qshop{display:inline-flex;align-items:center;gap:5px;flex:none;border:1px solid var(--acc);background:var(--acc2);color:var(--acc);border-radius:99px;padding:4px 10px;font-size:12.5px;font-weight:700;text-decoration:none}
-.quick .qshop svg{width:14px;height:14px}
+.quick .qshop{display:inline-flex;align-items:center;flex:none;border:1px solid var(--acc);background:var(--acc2);color:var(--acc);border-radius:99px;padding:4px 10px;font-size:12.5px;font-weight:700;text-decoration:none}
+.quick .qshop .pkb,.quick .qpk .pkb,#alertBtn .pkb,#sAlert .pkb{width:14px;height:14px;margin:0;vertical-align:-2px}
 /* phones: short headline, filters folded behind one button (desktop unchanged) */
 .filters .fbtn,.quick .qpk{display:none}
 @media (max-width:640px){
@@ -3475,7 +3475,7 @@ async function loadChecklist() {
         <div class="eyebrow mt">Cheapest way to finish · locally</div>
         <div class="scond" role="group" aria-label="Card conditions to include"><button type="button" data-sc="" class="${cs ? "" : "on"}">Any</button>${CONDS.map(c => `<button type="button" data-sc="${c}" title="${COND_NAME[c]}" class="${cs?.includes(c) ? "on" : ""}">${c}</button>`).join("")}</div><div class="smid">${sgd(localSum)} <span class="small">for ${missLocal.length} available locally</span></div>
         <div class="sopt ${missLocal.length ? "" : "off"}"><div><b>Available from local sellers</b><span>${missLocal.length} card${missLocal.length === 1 ? "" : "s"} · ${sgd(localSum)}</span></div>${missLocal.length ? `<button class="btn sm pri" id="sAdd">🧺 Add to basket</button>` : ""}</div>
-        <div class="sopt ${missFar.length ? "" : "off"}"><div><b>Not listed yet</b><span>${missFar.length} card${missFar.length === 1 ? "" : "s"}</span></div>${missFar.length ? `<button class="btn sm" id="sAlert">🔔 Alert me</button>` : ""}</div>
+        <div class="sopt ${missFar.length ? "" : "off"}"><div><b>Not listed yet</b><span>${missFar.length} card${missFar.length === 1 ? "" : "s"}</span></div>${missFar.length ? `<button class="btn sm" id="sAlert"><span class="pkb" aria-hidden="true"></span>Alert me</button>` : ""}</div>
         <div class="cbtns">${miss.length ? `<button class="btn sm ghost" id="sCopy">⧉ Copy missing list</button>` : ""}<button class="btn sm ghost" id="sAllOwn">${miss.length ? "Mark all owned" : "Clear all ticks"}</button></div>
         <p class="small">Totals use what Singapore sellers are asking.</p>`;
       body.innerHTML = `<div class="shead"><h2>${esc(title)}</h2><div class="quick">${[["all", "All"], ["missing", "Missing"], ["local", "Missing + local"], ["owned", "Owned"], ...(kinds.length > 1 ? kinds.map(k => ["miss:" + k.k, `Missing ${k.k.toLowerCase()}s (${k.all - k.have})`]) : [])].map(([k, t]) => `<button type="button" data-sh="${esc(k)}" class="${SST.show === k ? "on" : ""}">${t}</button>`).join("")}</div></div>
@@ -3762,7 +3762,7 @@ document.addEventListener("click", e => { const b = e.target.closest("button[dat
   if (["", "seller"].includes(routeOf())) route();
   $$("[data-lay]").forEach(x => { x.classList.toggle("on", x.dataset.lay === LAY); x.setAttribute("aria-pressed", x.dataset.lay === LAY); }); });
 // quick filter chips: [label, state patch]
-const QUICK = [["⚔ Playables", { play: "1" }, "Standard-legal (regulation H, I, J + basic Energy)"], ["Trainers", { type: "Trainer" }], ["Pokémon", { type: "Pokémon" }], ["Energy", { type: "Energy" }],
+const QUICK = [["Playables", { play: "1" }, "Standard-legal (regulation H, I, J + basic Energy)"], ["Trainers", { type: "Trainer" }], ["Pokémon", { type: "Pokémon" }], ["Energy", { type: "Energy" }],
   ["Under S$1", { max: "1" }], ["Japanese", { lang: "JP" }], ["NM", { cond: "NM" }]];
 document.addEventListener("keydown", e => { if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement.tagName)) { const q = $("#fq") || $("#pkq"); if (q) { e.preventDefault(); q.focus(); } } });
 function filterBar(st) {
@@ -3841,8 +3841,8 @@ function viewBrowse() {
     if (/^\/cards\//.test(location.pathname) && !p.has("q") && !p.has("lang")) { const d = document.querySelector(".seo-static")?.dataset || {}; if (d.q) p.set("q", d.q); if (d.lang) p.set("lang", d.lang); } if (p.has("q")) browseState.q = p.get("q"); if (LANGS.includes(p.get("lang"))) browseState.lang = p.get("lang"); }
   app().innerHTML = `<div class="shero bhero"><div class="eyebrow">Singapore · Pokémon TCG</div><h1>Pokémon cards from <span class="acc">Singapore Pokémon players &amp; collectors</span></h1>
     <p style="margin:0 0 12px;font-size:15px;color:var(--ink2);max-width:640px">Playables, janks and binder pulls from collectors around Singapore.</p>
-    <div class="flinks" style="margin:0"><a href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a><a href="/deck/">📋 Paste a decklist</a><a href="/sets/">✓ Master sets</a><a href="/sell/">＋ Sell here</a></div></div>
-    ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick"><a class="qshop" href="/shops/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9M4 9h16M4 9a2.7 2.7 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0 2.7 2.700 0 0 0 5.300 0M5.500 12v8h13v-8M10 20v-5h4v5"/></svg>Shops</a><a class="qpk" href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a>${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="/styles/" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
+    <div class="flinks" style="margin:0"><a href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a><a href="/deck/"><span class="pkb" aria-hidden="true"></span>Paste a decklist</a><a href="/sets/"><span class="pkb" aria-hidden="true"></span>Master sets</a><a href="/sell/"><span class="pkb" aria-hidden="true"></span>Sell here</a></div></div>
+    ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick"><a class="qshop" href="/shops/"><span class="pkb" aria-hidden="true"></span>Shops</a><a class="qpk" href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a>${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search"><span class="pkb" aria-hidden="true"></span>Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="/styles/" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
   openFromUrl("/", l => { browseState.q = l.card_name; viewBrowse(); });
 }
