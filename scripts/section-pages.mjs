@@ -267,8 +267,12 @@ ${FOOTER}
     title: "Sell Your Pokémon Bulk in Singapore | Janks TCG",
     desc: `Janks TCG buys Pokémon bulk in Singapore: ${per1000(set.rate_en)} English commons and uncommons, ${per1000(set.rate_jp)} Japanese. Paid by PayNow.`,
     crumbs: [["Shops", "shops/"], ["Janks TCG", SHOP]],
-    body: `${head("Shop · Buying bulk", "Janks", "TCG", "We buy your Pokémon bulk. This shop is run by the owner of Janks Market SG. Buying only for now; cards for sale come later.")}
-<p id="manage" hidden><a class="btn pri" href="/admin/?tab=shop">⚙ Manage shop</a></p>
+    body: `${head("Shop · Buy and sell", "Janks", "TCG", "We buy your Pokémon bulk. This shop is run by the owner of Janks Market SG.")}
+<div id="manage" hidden><p style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn pri" href="/sell/"><span class="pkb" aria-hidden="true"></span>List cards</a><a class="btn" href="/me/"><span class="pkb" aria-hidden="true"></span>My listings</a><a class="btn" href="/admin/?tab=shop"><span class="pkb" aria-hidden="true"></span>Manage shop</a></p></div>
+<div class="panel"><h2 style="margin-top:0">For sale</h2>
+<div id="stock" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px"></div>
+<p class="small" id="nostock">Nothing listed yet. Check back soon.</p>
+<p id="allstock" hidden><a class="btn" href="/seller/?id=${OWNER}">See all cards</a></p></div>
 <div class="panel" id="closed" ${set.open ? "hidden" : ""}><b>Not buying right now.</b> Check back soon.</div>
 <div class="panel" id="shopnote" ${set.note ? "" : "hidden"}>${esc(set.note || "")}</div>
 <div class="panel"><h2 style="margin-top:0">What we pay</h2>
@@ -292,6 +296,17 @@ box.addEventListener("input", () => { let t = 0; const got = [];
   document.getElementById("offer").href = "https://t.me/mzrmzr" + (got.length ? "?text=" + encodeURIComponent("Hi, I have bulk to sell:\\n" + got.join("\\n") + "\\nEstimate: S$" + t.toFixed(2)) : "");
 });
 try { const k = Object.keys(localStorage).find(k => /^sb-[a-z0-9]+-auth-token$/.test(k)); if (JSON.parse(localStorage.getItem(k))?.user?.id === "${OWNER}") document.getElementById("manage").hidden = false; } catch {}
+const cell = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
+fetch("${DB}/rest/v1/listings?seller_id=eq.${OWNER}&status=eq.active&expires_at=gt." + new Date().toISOString() + "&select=id,card_name,set_code,set_name,card_number,condition,price,qty,image_url,photos&order=created_at.desc&limit=25", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(list => {
+  if (!list.length) return; document.getElementById("nostock").hidden = true; document.getElementById("allstock").hidden = list.length <= 24;
+  for (const l of list.slice(0, 24)) {
+    const a = cell("a"); a.href = "/?l=" + encodeURIComponent(l.id); a.style.cssText = "display:block;color:inherit;text-decoration:none";
+    const src = (l.photos || [])[0] || l.image_url;
+    if (src) { const i = cell("img"); i.src = src; i.alt = l.card_name; i.loading = "lazy"; i.style.cssText = "width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:8px"; a.append(i); }
+    a.append(cell("b", "", l.card_name), cell("div", "small", [l.set_code || l.set_name, l.card_number, l.condition].filter(Boolean).join(" · ")), cell("div", "", "S$" + (+l.price).toFixed(2) + (l.qty > 1 ? " × " + l.qty : "")));
+    document.getElementById("stock").append(a);
+  }
+}).catch(() => {});
 fetch("${DB}/rest/v1/shop_settings?id=eq.janks-tcg&select=*", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(([s]) => { if (!s) return;
   const n = v => (+v).toFixed(2), per = v => "S$" + n(v).replace(/\\.00$/, "") + " per 1,000", show = { en: per(s.rate_en), jp: per(s.rate_jp), holo: "S$" + n(s.rate_holo) + " each", ex: "S$" + n(s.rate_ex) + " each" };
   Object.entries(show).forEach(([k, v]) => { document.querySelector('[data-r="' + k + '"]').textContent = v; });
