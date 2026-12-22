@@ -16,6 +16,7 @@ public/card/
 public/cheap-pokemon-cards/
 public/guides/
 public/pokemon/
+public/artist/
 public/site.css
 public/shell.js
 supabase/functions/tgbot/raikou_data.ts
