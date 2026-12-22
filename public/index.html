@@ -727,6 +727,20 @@ footer{border-top:1px solid var(--line);padding-top:18px}
   .dkopts .field{margin-bottom:0}
 }
 .dkex{color:var(--acc);margin-left:4px}
+/* phones: short headline, filters folded behind one button (desktop unchanged) */
+.filters .fbtn,.quick .qpk{display:none}
+@media (max-width:640px){
+  .bhero{margin:2px 0 10px}.shero.bhero h1{font-size:clamp(18px,5.6vw,24px);margin:0}
+  .bhero .eyebrow,.bhero p,.bhero .flinks{display:none}
+  .filters.fold{display:flex!important;flex-wrap:wrap;margin-bottom:12px}
+  .filters.fold>*{flex:1 1 calc(50% - 3px);min-width:0}
+  .filters.fold>.searchbox{flex:1 1 calc(100% - 100px)}
+  .filters.fold>.fbtn{display:block;flex:0 0 auto;font-size:13.5px}
+  .filters.fold:not(.open)>:not(.searchbox):not(.fbtn){display:none}
+  .filters.fold.open>.fbtn{border-color:var(--acc);color:var(--acc)}
+  .filters.fold>#fs{flex-basis:100%}
+  .quick .qpk{display:inline-flex;align-items:center;flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:99px;padding:4px 10px;font-size:12.5px;font-weight:600;text-decoration:none}
+}
 
 /* ===== set completer ===== */
 .shero{margin:4px 0 14px}.shero h1{font-size:clamp(28px,5vw,40px);margin:2px 0 4px;letter-spacing:-.02em}.shero h1 .acc{color:var(--acc)}
@@ -3628,8 +3642,9 @@ const QUICK = [["⚔ Playables", { play: "1" }, "Standard-legal (regulation H, I
   ["Under S$1", { max: "1" }], ["Japanese", { lang: "JP" }], ["NM", { cond: "NM" }]];
 document.addEventListener("keydown", e => { if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement.tagName)) { const q = $("#fq") || $("#pkq"); if (q) { e.preventDefault(); q.focus(); } } });
 function filterBar(st) {
-  return `<div class="filters">
+  return `<div class="filters fold">
     <label class="searchbox" style="margin:0">${ICON_SEARCH}<input type="search" id="fq" placeholder="Search cards, sets or numbers (e.g. iono pal, raikou 114)" value="${esc(st.q || "")}" aria-label="Search" enterkeyhint="search"><kbd>/</kbd></label>
+    <button type="button" class="btn fbtn" id="fbtn" aria-expanded="false">Filters</button>
     <select id="fl" aria-label="Language"><option value="">Any language</option>${LANGS.map(x => `<option ${st.lang === x ? "selected" : ""}>${x}</option>`).join("")}</select>
     <details class="fcd" id="fcd"><summary>${condSet(st.cond) ? "Cond: " + condSet(st.cond).join(", ") : "Any condition"}</summary><div class="fcdm">
       ${ALL_CONDS.map(x => `<label><input type="checkbox" value="${x}" ${condSet(st.cond)?.includes(x) ? "checked" : ""}> ${x === "UNK" ? "Not stated" : x} <small>${COND_NAME[x]}</small></label>`).join("")}</div></details>
@@ -3669,7 +3684,9 @@ async function listingsView(el, st) {
   const fcd = $("#fcd", el), condUI = () => { const v = condSet($("#fc", el).value); $$("input", fcd).forEach(c => c.checked = !!v?.includes(c.value)); $("summary", fcd).textContent = v ? "Cond: " + v.join(", ") : "Any condition"; };
   $$("input", fcd).forEach(c => c.onchange = () => { $("#fc", el).value = $$("input:checked", fcd).map(x => x.value).join(","); condUI(); syncChips(); upd(); });
   document.addEventListener("click", e => { if (fcd.open && !fcd.contains(e.target)) fcd.open = false; });
-  const syncChips = () => $$("#quick [data-qi]", el).forEach(b => { const [, f] = QUICK[+b.dataset.qi]; b.classList.toggle("on", Object.entries(f).every(([k, v]) => $(ids[k], el).value === v)); });
+  const syncChips = () => { $$("#quick [data-qi]", el).forEach(b => { const [, f] = QUICK[+b.dataset.qi]; b.classList.toggle("on", Object.entries(f).every(([k, v]) => $(ids[k], el).value === v)); });
+    const n = ["#fl", "#fc", "#fm", "#fp", "#ft", "#fmt"].filter(s => $(s, el).value).length; $("#fbtn", el).textContent = n ? `Filters · ${n}` : "Filters"; };
+  const fbtn = $("#fbtn", el); fbtn.onclick = () => fbtn.setAttribute("aria-expanded", fbtn.parentElement.classList.toggle("open"));
   $$("#quick [data-qi]", el).forEach(b => b.onclick = () => { const [, f] = QUICK[+b.dataset.qi], on = b.classList.contains("on");
     Object.entries(f).forEach(([k, v]) => { $(ids[k], el).value = on ? "" : v; }); condUI(); syncChips(); upd(); });
   $$(".filters select, .filters input", el).forEach(i => i.addEventListener("change", syncChips)); syncChips();
@@ -3698,10 +3715,10 @@ function viewBrowse() {
   // links like #browse?q=charizard&lang=JP (used by the /cards/ pages and shareable searches)
   { const p = new URLSearchParams(location.search);   // /?q=… and /cards/<set>/ pages open Browse already searched
     if (/^\/cards\//.test(location.pathname) && !p.has("q") && !p.has("lang")) { const d = document.querySelector(".seo-static")?.dataset || {}; if (d.q) p.set("q", d.q); if (d.lang) p.set("lang", d.lang); } if (p.has("q")) browseState.q = p.get("q"); if (LANGS.includes(p.get("lang"))) browseState.lang = p.get("lang"); }
-  app().innerHTML = `<div class="shero"><div class="eyebrow">Singapore · Pokémon TCG</div><h1>Pokémon cards from <span class="acc">local players</span></h1>
+  app().innerHTML = `<div class="shero bhero"><div class="eyebrow">Singapore · Pokémon TCG</div><h1>Pokémon cards from <span class="acc">local players</span></h1>
     <p style="margin:0 0 12px;font-size:15px;color:var(--ink2);max-width:640px">Playables, janks and binder pulls from collectors around Singapore.</p>
     <div class="flinks" style="margin:0"><a href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a><a href="/deck/">📋 Paste a decklist</a><a href="/sets/">✓ Master sets</a><a href="/sell/">＋ Sell here</a></div></div>
-    ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick">${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="/styles/" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
+    ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick"><a class="qpk" href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a>${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="/styles/" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
   openFromUrl("/", l => { browseState.q = l.card_name; viewBrowse(); });
 }
