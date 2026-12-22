@@ -567,7 +567,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
   :root[data-lay=list] .lcard .img{flex-basis:64px}
 }
 
-/* ===== selection, STD badge ===== */
+/* ===== selection, Standard badge ===== */
 .chip.std{background:var(--acc);color:#04130d;border-color:transparent;letter-spacing:.04em}
 .lcard .ov .chip.std{background:var(--acc);color:#04130d;border-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 :root[data-theme=light] .lcard .ov .chip.std{color:#fff}
@@ -3291,7 +3291,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
     </div>
     <div class="qvinfo" data-tl="${esc(l.id)}">
       <div><div class="qvname">${esc(l.card_name)}</div>${set ? `<div class="small">${esc(set)}</div>` : ""}</div>
-      <div class="qvchips"><span class="chip">${esc(l.lang || "EN")}</span>${l.condition === "UNK" ? "" : `<span class="chip">${esc(l.condition || "NM")}</span>`}${l.variant && l.variant !== "Normal" ? `<span class="chip">${esc(l.variant)}</span>` : ""}${l.playable ? `<span class="chip std">STD</span>` : ""}</div>
+      <div class="qvchips"><span class="chip">${esc(l.lang || "EN")}</span>${l.condition === "UNK" ? "" : `<span class="chip">${esc(l.condition || "NM")}</span>`}${l.variant && l.variant !== "Normal" ? `<span class="chip">${esc(l.variant)}</span>` : ""}${l.playable ? `<span class="chip std">Standard</span>` : ""}</div>
       <div class="qvpricebox"><span class="small">Listed at</span><div class="qvprice">${lprice(l)}</div>${l.qty > 1 ? `<span class="small">${l.qty} available</span>` : ""}</div>
       ${l.notes ? `<p class="small qvnotes">${esc(l.notes)}</p>` : ""}
       ${(l.meet_lines || []).length || l.meet_spots ? `<div class="meet small qvmeet"><b>Meetup</b> ${lineBadges(l.meet_lines)}${l.meet_spots ? ` <span>${esc(l.meet_spots)}</span>` : ""}</div>` : ""}
@@ -3549,7 +3549,7 @@ function cardVariant(l, showSeller, style) {
   const img = l.image_url ? `<img loading="lazy" decoding="async" src="${esc(thumbOf(l.image_url))}"${thumbOf(l.image_url) !== l.image_url ? ` data-full="${esc(l.image_url)}" onerror="this.onerror=null;this.src=this.dataset.full"` : ""} alt="${esc(l.card_name)}">` : `<span class="noimg">${esc(l.card_name)}</span>`;
   const gal = galBadge(l);
   const pick = `<label class="lpick" title="Select"><input type="checkbox" data-pick="${id}" aria-label="Select ${esc(l.card_name)}"></label>`;
-  const std = l.playable ? `<span class="chip std" title="Standard-legal">STD</span>` : "";
+  const std = l.playable ? `<span class="chip std" title="Standard-legal">Standard</span>` : "";
   const sellerA = cls => showSeller ? `<a class="${cls}" href="/seller/?id=${encodeURIComponent(l.seller_id)}">${avatar(p)}<span>${esc(sellerName(p, l.seller_id))}</span>${shopTick(l.seller_id)}</a>` : "";
   const btns = (a = "+ Add", o = "Offer") => isExt(l) ? `${claimBtn(l, "btn sm pri", true)}<button class="btn sm ghost" data-report="${id}" title="Report listing" aria-label="Report listing">⚑</button>`
     : `<button class="btn sm pri" data-add="${id}">${a}</button>${own || ["sheet", "tgphoto"].includes(l.source) ? "" : `<button class="btn sm" data-offer="${id}">${o}</button>`}<button class="btn sm ghost" data-report="${id}" title="Report listing" aria-label="Report listing">⚑</button>`;
@@ -3613,12 +3613,12 @@ function listingCardClassic(l, { showSeller = true } = {}) {
   return `<article class="lcard" data-lid="${esc(l.id)}" data-own="${l.seller_id === S.user?.id ? 1 : ""}">
     <div class="img">${esc(l.card_name)}${l.image_url ? `<img loading="lazy" decoding="async" src="${esc(thumbOf(l.image_url))}"${thumbOf(l.image_url) !== l.image_url ? ` data-full="${esc(l.image_url)}" onerror="this.onerror=null;this.src=this.dataset.full"` : ""} alt="${esc(l.card_name)}">` : ""}${galBadge(l)}
       <label class="lpick" title="Select"><input type="checkbox" data-pick="${esc(l.id)}" aria-label="Select ${esc(l.card_name)}"></label>
-      <div class="ov"><div class="chips"><span class="chip">${esc(l.lang)}</span>${l.condition === "UNK" ? "" : `<span class="chip ${condCls}">${esc(condLbl(l.condition))}</span>`}${l.playable ? `<span class="chip std" title="Standard-legal">STD</span>` : ""}</div>${off >= 10 ? `<span class="deal" title="Below the reference market price">${off}% under</span>` : ""}</div>
+      <div class="ov"><div class="chips"><span class="chip">${esc(l.lang)}</span>${l.condition === "UNK" ? "" : `<span class="chip ${condCls}">${esc(condLbl(l.condition))}</span>`}${l.playable ? `<span class="chip std" title="Standard-legal">Standard</span>` : ""}</div>${off >= 10 ? `<span class="deal" title="Below the reference market price">${off}% under</span>` : ""}</div>
       <span class="pp">${lprice(l)}</span>${isExt(l) ? `<a class="qa" href="${esc(l.source_url)}" target="_blank" rel="noopener" title="Claim on ${esc(srcLabel(l))}">↗</a>` : `<button class="qa" data-add="${esc(l.id)}" title="Add to basket" aria-label="Add ${esc(l.card_name)} to basket">+</button>`}
       </div>
     <div class="body">
       <div class="name">${esc(l.card_name)}</div>
-      <div class="meta"><span class="lc">${l.playable ? `<b class="stdt">STD</b> · ` : ""}${esc(l.lang)}${l.condition === "UNK" ? "" : ` · ${esc(l.condition)}`} · </span>${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""}</div>
+      <div class="meta"><span class="lc">${l.playable ? `<b class="stdt">Standard</b> · ` : ""}${esc(l.lang)}${l.condition === "UNK" ? "" : ` · ${esc(l.condition)}`} · </span>${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""}</div>
       <div class="price">${lprice(l)} <small>× ${esc(l.qty)}</small></div>
       ${mkt != null ? `<div class="mk">Market ~${sgd(mkt)}</div>` : ""}
       ${l.notes ? `<div class="note" title="${esc(l.notes)}">${esc(l.notes)}</div>` : ""}
