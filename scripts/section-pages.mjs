@@ -247,7 +247,7 @@ ${RATES.map(([, n, r]) => `<div style="display:flex;justify-content:space-betwee
 <p class="small">An estimate only. The final amount follows the weight and the checks below. Nothing is sent until you press send in Telegram.</p></div>
 <div class="panel"><h2 style="margin-top:0">How it works</h2>
 <ol><li>Send a photo of the whole lot on a scale showing the weight, and a photo of any ex or holo you want counted.</li>
-<li>We agree on a price, then you post it to us by tracked mail. <b>You pay the postage. No meetups.</b></li>
+<li>We agree on a price, then you post it to us by tracked mail. <b>You pay the postage both ways</b> (sending it in, and the return if the cards go back). <b>No meetups.</b></li>
 <li>We count by weight (about 1.77 g a card, so 1,000 cards is about 1.8 kg). Up to 5% short is fine; past that the price drops by the missing weight.</li>
 <li>Paid by PayNow within 24 hours of your parcel arriving. Unboxing is filmed in one take.</li></ol>
 <p><b>Condition:</b> any playable condition is fine. Water damaged, creased, bent or written-on cards don't count. No fakes.</p></div>
@@ -268,11 +268,22 @@ ${NAV}`,
 <script>location.replace("/${SHOP}" + location.search + location.hash)</script>
 </head><body><p><a href="/${SHOP}">Janks TCG has moved here</a></p></body></html>
 `);
+  // shops the admin has verified show up here as soon as they are switched on, without waiting for a rebuild
+  const DB = html.match(/SUPABASE_URL:\s*"([^"]+)"/)?.[1], KEY = html.match(/SUPABASE_ANON_KEY:\s*"([^"]+)"/)?.[1];
+  const VERIFIED = `<script>fetch(${JSON.stringify(DB + "/rest/v1/verified_shops?select=user_id,shop_name,address,hours&order=verified_at")}, { headers: { apikey: ${JSON.stringify(KEY)} } }).then(r => r.ok ? r.json() : []).then(list => { for (const s of list) {
+const el = (t, text, parent) => { const n = document.createElement(t); if (text) n.textContent = text; parent.appendChild(n); return n; };
+const box = el("div", "", document.getElementById("more")); box.className = "panel";
+const a = el("a", s.shop_name + " \u2713 Verified", el("h2", "", box)); a.href = "/seller/?id=" + encodeURIComponent(s.user_id);
+el("p", [s.address, s.hours].filter(Boolean).join(" \u00b7 "), box); } }).catch(() => {});</script>`;
   writeLight("shops/", {
     title: "Pokémon Card Shops | Janks Market SG", desc: "Shops on Janks Market SG, the Pokémon card marketplace for Singapore.",
     crumbs: [["Shops", "shops/"]],
     body: `${head("Shops", "Shops on", "Janks Market", "Card shops and buyers on the site.")}
-<div class="panel"><h2 style="margin-top:0"><a href="/${SHOP}">Janks TCG</a></h2><p>Buys Pokémon bulk, English and Japanese. Run by the site owner.</p><a class="btn pri" href="/${SHOP}">Sell us your bulk</a></div>\n${NAV}`,
+<div class="panel"><h2 style="margin-top:0"><a href="/${SHOP}">Janks TCG</a></h2><p>Buys Pokémon bulk, English and Japanese. Run by the site owner.</p><a class="btn pri" href="/${SHOP}">Sell us your bulk</a></div>
+<div id="more"></div>
+<p class="small">Run a card shop? <a href="/feedback/">Tell us</a> to get it listed here.</p>
+${VERIFIED}
+${NAV}`,
   });
 }
 

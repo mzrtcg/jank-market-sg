@@ -42,11 +42,12 @@ Deno.serve(async (req) => {
     const body = [`Hi${l.seller ? " @" + l.seller : ""}, saw your post: "${what}"${n}.`,
       `I'm keen${l.price ? ` (you're asking S$${l.price})` : ""}. My rates are S$15 per 1,000 English commons and uncommons, S$7 per 1,000 Japanese, S$0.05 per holo or reverse holo and S$0.20 per bulk ex.`,
       "This is how I buy bulk, so neither of us has to argue about a count later:",
-      ["1. Before handover, please send a photo of the whole lot on a scale showing the weight, and one photo of any ex, holo or IR you're counting in the price.",
+      ["1. Before posting, please send a photo of the whole lot on a scale showing the weight, and one photo of any ex, holo or IR you're counting in the price.",
        "2. Any playable condition is fine. Only water damage, creases, bends or writing don't count.",
        "3. I count by weight, about 1.77 g a card. Up to 5% short is fine; past that the price goes down by the missing weight.",
-       "4. I pay by PayNow at the meetup once it's weighed, or within 24 hours of the parcel arriving. I film the unboxing in one take."].join("\n"),
-      "Where and when can I collect? Thanks!"].join("\n\n");
+       "4. I pay by PayNow within 24 hours of the parcel arriving. I film the unboxing in one take.",
+       "5. No meetups. Postage is on you both ways: sending it to me, and the return if the cards go back."].join("\n"),
+      "If you're keen, I'll send my address for posting. Thanks!"].join("\n\n");
     await admin.from("drafts").insert({ agent: "procurement", kind: "offer", title: `Offer for lot #${l.id}${l.price ? " (S$" + l.price + ")" : ""}`, body, link: l.link });
     await admin.from("agent_bus").update({ status: "done", result: { drafted: true }, done_at: new Date().toISOString() }).eq("id", m.id);
     await tell(`✍️ Offer draft ready for lot #${l.id}. It is NOT sent. Copy it from the control room: https://janksmarket.sg/control/`, "needs");
