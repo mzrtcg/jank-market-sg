@@ -33,7 +33,7 @@ async function authed(req: Request) {
 const tell = async (text: string, level: "info" | "needs" | "urgent" = "info", title?: string) => { await ownerLog(level, title || text.split("\n")[0], text); };
 const mark = (key: string, patch: Record<string, unknown>) => admin.from("agents").update({ ...patch, updated_at: new Date().toISOString() }).eq("key", key);
 
-const SITE = Deno.env.get("SITE_URL") || "https://janksmarket.sg";
+const SITE = "https://janksmarket.sg";   // the canonical address, the same one the sitemap is written with (scripts/section-pages.mjs)
 const INDEXNOW_KEY = "7c1f0b5e2a9d4c6e8b3f1a2d9e4c7b60";   // public by design: the same text sits in public/<key>.txt
 Deno.serve(async (req) => {
   if (!(await authed(req))) return json({ error: "no" }, 401);

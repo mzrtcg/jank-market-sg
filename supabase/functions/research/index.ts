@@ -108,15 +108,18 @@ async function market(focusAt?: number) {
     title: { type: "string", description: "what you found, under 80 characters" }, detail: { type: "string", description: "one plain sentence of evidence" },
     action: { type: "string", description: "what to do about it, one plain sentence" }, business: { type: "string", enum: ["marketplace", "bulk"] }, url: { type: "string", description: "the page that supports it" } },
     required: ["title", "detail", "action", "business"] } } }, required: ["findings"] } };
-  const tools = [{ type: "web_search_20250305", name: "web_search", max_uses: 4, user_location: { type: "approximate", country: "SG", timezone: "Asia/Singapore" } },
+  const search = { type: "web_search_20250305", name: "web_search", max_uses: 4 };
+  let tools: any[] = [search,
     { type: "web_fetch_20250910", name: "web_fetch", max_uses: 2, max_content_tokens: 4000 }, saveTool];
   const messages: any[] = [{ role: "user", content: prompt }];
   let inTok = 0, outTok = 0, searches = 0, out: any = null; const seenUrls = new Set<string>(); let found: any[] | null = null;
+  let plain = false;   // if the API turns the request down, try once more with only the basic search tool
   for (let turn = 0; turn < 3 && !found; turn++) {
     const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(130000),
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 6000, ...(MODEL.includes("haiku-5") ? { output_config: { effort: "low" } } : {}), tools, messages }) });
+      body: JSON.stringify({ model: MODEL, max_tokens: 6000, ...(!plain && MODEL.includes("haiku-5") ? { output_config: { effort: "low" } } : {}), tools, messages }) });
     out = await r.json().catch(() => null);
+    if (r.status === 400 && !plain && turn === 0) { plain = true; tools = [search, saveTool]; turn--; continue; }
     if (!r.ok || !out) throw new Error(`Claude call failed (${r.status}) ${String(out?.error?.message || "").slice(0, 160)}`);
     const u = out.usage || {};
     inTok += (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); outTok += u.output_tokens || 0; searches += u.server_tool_use?.web_search_requests || 0;
