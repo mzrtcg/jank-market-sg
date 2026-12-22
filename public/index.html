@@ -2553,6 +2553,7 @@ async function viewAdminRun() {
   const el = app(), again = !!($("#mbody", el) && $("#agentBox", el) && $(".tabs [data-t='queue']", el));
   if (again) { $$(".tabs [data-t]", el).forEach(b => b.classList.toggle("on", b.dataset.t === AST.tab)); $("#mbody", el).classList.add("mfade"); }
   else el.innerHTML = `<div class="eyebrow ph">Admin</div><h1 class="ph">Moderation</h1><p class="sub">Every report goes to the AI agent first. It acts alone on clear cases (confidence ≥ 85%) and leaves the rest here. Everything it does is logged.</p>
+    <p><a class="btn pri" href="/control/"><span class="pkb" aria-hidden="true"></span>Control room</a></p>
     ${S.be.demo ? `<div class="banner" style="margin:0 0 12px">Demo: a simple rule-based stand-in plays the agent here. On the live site it's Claude.</div>` : ""}
     <div class="panel" id="guestBox"></div>
     <div class="panel" id="agentBox">Loading…</div><div class="stats" id="mstats"></div>
