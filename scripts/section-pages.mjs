@@ -10,7 +10,7 @@
 //   - /cheap-pokemon-cards/ and a where-to-buy guide, for the most common Singapore searches
 // and writes sitemap.xml. The app itself is the same file; it opens the matching section from the address.
 // If the database can't be reached, the section pages and sitemap are still written and the deploy goes on.
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 const BASE = "https://janksmarket.sg/";
@@ -159,25 +159,30 @@ const crumbLd = crumbs => ({ "@context": "https://schema.org", "@type": "Breadcr
 // first page, so each card page stays a few KB and needs no app or database to show.
 const APP_CSS = html.match(/<style>([\s\S]*?)<\/style>/)[1];
 const BOOT = [...html.matchAll(/<script>((?:\(function\(\)\{var F=window\.__FONTS|try\{var t=localStorage\.getItem\("jm_theme"\))[\s\S]*?)<\/script>/g)].map(m => `<script>${m[1]}</script>`).join("\n");
+// One header and one footer for the whole site: both are taken from index.html, so change them there.
 const HEADER = html.match(/<header>[\s\S]*?<\/header>/)[0]
   .replace(/href="#/g, 'href="/#')
-  .replace('<div class="who" id="who"></div>', '<div class="who" id="who"><a class="btn sm pri" href="/login/">Log in</a></div>')
-  .replace(/<button class="btn sm ghost" id="donBtn"[\s\S]*?<\/button>\s*/, "")
+  .replace('<div class="who" id="who"></div>', '<div class="who" id="who"><a class="btn sm pri loginpill" href="/login/"><span class="pkb" aria-hidden="true"></span>Log in</a></div>')
   .replace(/<span id="brand"([^>]*)>[\s\S]*?<\/span> SG<\/span>/, '<span id="brand"$1>Janks Market <span>SG</span></span>');
+const FOOTER = html.match(/<footer id="foot">[\s\S]*?<\/footer>/)?.[0];
+if (!FOOTER) throw new Error("couldn't find the footer in index.html");
 const THEME_CODE = html.slice(html.indexOf("const THEMES = "), html.indexOf("const isLight = "));
 if (!APP_CSS || BOOT.split("<script>").length < 3 || !THEME_CODE.includes("function themeMenu")) throw new Error("couldn't find the site's styles, header or theme menu in index.html");
 const SHELL_JS = `(() => { const $ = s => document.querySelector(s);
 ${THEME_CODE}
 setTheme(curTheme()); $("#themeBtn").onclick = themeMenu;
+const don = $("#donBtn"); let signedIn = false;
 // These pages don't run the app, so read the saved login to avoid showing "Log in" to someone who already is.
 // Signed out: remember this page, so logging in brings you back to it.
 const who = $("#who");
 if (who) {
   let user = null;
   try { const k = Object.keys(localStorage).find(k => /^sb-[a-z0-9]+-auth-token$/.test(k)); user = k && JSON.parse(localStorage.getItem(k))?.user; } catch {}
+  signedIn = !!user;
   if (user) who.innerHTML = '<a class="btn sm" href="/me/">My account</a>';
   else who.addEventListener("click", e => { if (e.target.closest("a")) try { sessionStorage.setItem("jm_after_login", location.pathname + location.search); } catch {} });
 }
+if (don && !signedIn) { don.hidden = false; don.onclick = () => { location.href = "/?open=support"; }; }   // same as the app: shown when signed out
 const f = $(".pksearch"), q = $("#pkq");
 if (f) f.onsubmit = e => { e.preventDefault(); const v = q.value.trim(); location.href = "/" + (v ? "?q=" + encodeURIComponent(v) : ""); };
 document.addEventListener("keydown", e => { if (e.key === "/" && q && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); } });
@@ -186,16 +191,6 @@ document.addEventListener("keydown", e => { if (e.key === "/" && q && !/input|te
 const ver = t => createHash("sha1").update(t).digest("hex").slice(0, 10);
 writeFileSync("public/site.css", APP_CSS);
 writeFileSync("public/shell.js", SHELL_JS);
-// The hand-built Price checker page gets the same header and phone tab bar as every other page (its own file keeps a
-// simple header so it still works when opened locally), with Price checker marked as the current tab.
-{
-  const pp = "public/price/index.html";
-  let ph = readFileSync(pp, "utf8");
-  ph = ph.replace(/<header>[\s\S]*?<\/header>/, () => HEADER.replace('<a href="/price/">', '<a href="/price/" class="on" aria-current="page">'))
-    .replace(/href="\/site\.css(\?v=[^"]*)?"/, () => `href="/site.css?v=${ver(APP_CSS)}"`)
-    .replace(/src="\/shell\.js(\?v=[^"]*)?"/, () => `src="/shell.js?v=${ver(SHELL_JS)}"`);
-  writeFileSync(pp, ph);
-}
 const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
 // Same heading as the site's main pages (Deck import, Sell your cards): a small coloured label, a two-tone title, an intro line.
 const head = (label, title, acc, sub) => `<div class="eyebrow ph">${label}</div><h1 class="ph">${title} <span class="acc">${acc}</span></h1>\n<p class="sub">${sub}</p>`;
@@ -224,8 +219,7 @@ ${HEADER}
 ${body}
 </div></div>
 </main>
-<footer id="foot"><div class="flinks"><a href="/feedback/">Report a bug / feedback</a><a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Remove my Telegram listings</a></div>
-<p class="fdisc">Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data from pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector. Theme emblem artwork: Raikou by Dragon-Dance (DeviantArt), Zekrom line art from DragoArt.com, used with credit.</p></footer>
+${FOOTER}
 <script src="/shell.js?v=${ver(SHELL_JS)}" defer></script>
 </body></html>
 `;
@@ -239,17 +233,26 @@ ${body}
 {
   const SHOP = "shops/janks-tcg/";
   const OLD_SHOP = "shops/janks-buyer-tcg/";   // the shop's first address, kept so old links still work
-  const RATES = [["en", "English commons and uncommons", "S$15 per 1,000", 0.015], ["jp", "Japanese commons and uncommons", "S$7 per 1,000", 0.007],
-    ["holo", "Holos and reverse holos", "S$0.05 each", 0.05], ["ex", "Bulk ex", "S$0.20 each", 0.2]];
+  // Prices and the open/closed switch are set by the admin (Moderation -> Shop). Built in here for search engines, then read live.
+  let set = { open: true, rate_en: 15, rate_jp: 7, rate_holo: 0.05, rate_ex: 0.2, note: null };
+  try { set = (await readAll("shop_settings", { select: "*", id: "eq.janks-tcg" }))[0] || set; } catch (e) { console.warn("shop settings skipped:", e.message); }
+  const per1000 = v => "S$" + (+v).toFixed(2).replace(/\.00$/, "") + " per 1,000", each = v => "S$" + (+v).toFixed(2) + " each";
+  const RATES = [["en", "English commons and uncommons", per1000(set.rate_en), set.rate_en / 1000], ["jp", "Japanese commons and uncommons", per1000(set.rate_jp), set.rate_jp / 1000],
+    ["holo", "Holos and reverse holos", each(set.rate_holo), +set.rate_holo], ["ex", "Bulk ex", each(set.rate_ex), +set.rate_ex]];
+  const DB = html.match(/SUPABASE_URL:\s*"([^"]+)"/)?.[1], KEY = html.match(/SUPABASE_ANON_KEY:\s*"([^"]+)"/)?.[1];
+  const OWNER = "25f17ff7-89f1-4fec-a502-3290b5c841ec";   // only decides who sees the button; the database checks who can change anything
   writeLight(SHOP, {
     title: "Sell Your Pokémon Bulk in Singapore | Janks TCG",
-    desc: "Janks TCG buys Pokémon bulk in Singapore: S$15 per 1,000 English commons and uncommons, S$7 per 1,000 Japanese. Paid by PayNow.",
+    desc: `Janks TCG buys Pokémon bulk in Singapore: ${per1000(set.rate_en)} English commons and uncommons, ${per1000(set.rate_jp)} Japanese. Paid by PayNow.`,
     crumbs: [["Shops", "shops/"], ["Janks TCG", SHOP]],
     body: `${head("Shop · Buying bulk", "Janks", "TCG", "We buy your Pokémon bulk. This shop is run by the owner of Janks Market SG. Buying only for now; cards for sale come later.")}
+<p id="manage" hidden><a class="btn pri" href="/admin/?tab=shop">⚙ Manage shop</a></p>
+<div class="panel" id="closed" ${set.open ? "hidden" : ""}><b>Not buying right now.</b> Check back soon.</div>
+<div class="panel" id="shopnote" ${set.note ? "" : "hidden"}>${esc(set.note || "")}</div>
 <div class="panel"><h2 style="margin-top:0">What we pay</h2>
-${RATES.map(([, n, r]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.25)"><span>${n}</span><b style="white-space:nowrap">${r}</b></div>`).join("")}
+${RATES.map(([k, n, r]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.25)"><span>${n}</span><b style="white-space:nowrap" data-r="${k}">${r}</b></div>`).join("")}
 <p class="small">Anything else (Chinese cards, plain rares, higher hits): ask first.</p></div>
-<div class="panel"><h2 style="margin-top:0">Estimate your bulk</h2>
+<div class="panel" id="est" ${set.open ? "" : "hidden"}><h2 style="margin-top:0">Estimate your bulk</h2>
 <div id="calc">${RATES.map(([k, n]) => `<label style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0"><span>${n}</span><input type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-k="${k}" style="width:110px"></label>`).join("")}</div>
 <p style="font-size:22px;margin:12px 0">About <b id="total">S$0.00</b></p>
 <a class="btn pri" id="offer" href="https://t.me/mzrmzr" target="_blank" rel="noopener">Message us on Telegram</a>
@@ -265,7 +268,15 @@ box.addEventListener("input", () => { let t = 0; const got = [];
   box.querySelectorAll("input").forEach(i => { const q = Math.max(0, Math.floor(+i.value || 0)); if (!q) return; t += q * R[i.dataset.k][1]; got.push(q + " x " + R[i.dataset.k][0]); });
   document.getElementById("total").textContent = "S$" + t.toFixed(2);
   document.getElementById("offer").href = "https://t.me/mzrmzr" + (got.length ? "?text=" + encodeURIComponent("Hi, I have bulk to sell:\\n" + got.join("\\n") + "\\nEstimate: S$" + t.toFixed(2)) : "");
-}); })();</script>
+});
+try { const k = Object.keys(localStorage).find(k => /^sb-[a-z0-9]+-auth-token$/.test(k)); if (JSON.parse(localStorage.getItem(k))?.user?.id === "${OWNER}") document.getElementById("manage").hidden = false; } catch {}
+fetch("${DB}/rest/v1/shop_settings?id=eq.janks-tcg&select=*", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(([s]) => { if (!s) return;
+  const n = v => (+v).toFixed(2), per = v => "S$" + n(v).replace(/\\.00$/, "") + " per 1,000", show = { en: per(s.rate_en), jp: per(s.rate_jp), holo: "S$" + n(s.rate_holo) + " each", ex: "S$" + n(s.rate_ex) + " each" };
+  Object.entries(show).forEach(([k, v]) => { document.querySelector('[data-r="' + k + '"]').textContent = v; });
+  R.en[1] = s.rate_en / 1000; R.jp[1] = s.rate_jp / 1000; R.holo[1] = +s.rate_holo; R.ex[1] = +s.rate_ex; box.dispatchEvent(new Event("input"));
+  document.getElementById("closed").hidden = s.open; document.getElementById("est").hidden = !s.open;
+  const note = document.getElementById("shopnote"); note.textContent = s.note || ""; note.hidden = !s.note;
+}).catch(() => {}); })();</script>
 ${NAV}`,
   });
   // GitHub Pages can't redirect on the server, so the old address is a small page that sends visitors on (left out of the sitemap).
@@ -278,7 +289,6 @@ ${NAV}`,
 </head><body><p><a href="/${SHOP}">Janks TCG has moved here</a></p></body></html>
 `);
   // shops the admin has verified show up here as soon as they are switched on, without waiting for a rebuild
-  const DB = html.match(/SUPABASE_URL:\s*"([^"]+)"/)?.[1], KEY = html.match(/SUPABASE_ANON_KEY:\s*"([^"]+)"/)?.[1];
   const VERIFIED = `<script>fetch(${JSON.stringify(DB + "/rest/v1/verified_shops?select=user_id,shop_name,address,hours&order=verified_at")}, { headers: { apikey: ${JSON.stringify(KEY)} } }).then(r => r.ok ? r.json() : []).then(list => { for (const s of list) {
 const el = (t, text, parent) => { const n = document.createElement(t); if (text) n.textContent = text; parent.appendChild(n); return n; };
 const box = el("div", "", document.getElementById("more")); box.className = "panel";
@@ -559,6 +569,24 @@ try {
 } catch (e) { console.warn("sets snapshot skipped:", e.message); }
 
 written.push("price/");   // hand-built page (public/price/index.html), kept out of the generator
+/* ---------- same header and footer everywhere ---------- */
+// Every other page under public/, hand-built ones included, gets the shared header, footer and styles here, so a new page
+// needs nothing more than a <main>. Left alone: copies of the app (they already have them), the owner's control room, and
+// redirect stubs (no <main>).
+const htmlFiles = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? htmlFiles(`${dir}/${e.name}`) : e.name.endsWith(".html") ? [`${dir}/${e.name}`] : []);
+for (const file of htmlFiles("public")) {
+  if (file === "public/index.html" || file.startsWith("public/control/")) continue;
+  let page = readFileSync(file, "utf8");
+  if (!page.includes("<main") || page.includes('id="modal"')) continue;
+  const at = "/" + file.slice("public/".length).replace(/index\.html$/, "");
+  const head = HEADER.replace(`<a href="${at}">`, `<a href="${at}" class="on" aria-current="page">`);
+  page = /<header>[\s\S]*?<\/header>/.test(page) ? page.replace(/<header>[\s\S]*?<\/header>/, () => head) : page.replace(/<body[^>]*>/, m => m + "\n" + head);
+  page = /<footer[\s\S]*?<\/footer>/.test(page) ? page.replace(/<footer[\s\S]*?<\/footer>/, () => FOOTER) : page.replace("</main>", () => "</main>\n" + FOOTER);
+  page = page.includes('href="/site.css') ? page.replace(/href="\/site\.css(\?v=[^"]*)?"/, () => `href="/site.css?v=${ver(APP_CSS)}"`) : page.replace("</head>", () => `<link rel="stylesheet" href="/site.css?v=${ver(APP_CSS)}">\n</head>`);
+  page = page.includes('src="/shell.js') ? page.replace(/src="\/shell\.js(\?v=[^"]*)?"/, () => `src="/shell.js?v=${ver(SHELL_JS)}"`) : page.replace("</body>", () => `<script src="/shell.js?v=${ver(SHELL_JS)}" defer></script>\n</body>`);
+  writeFileSync(file, page);
+}
+
 writeFileSync("public/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${written.map(p => `  <url><loc>${BASE}${p}</loc><lastmod>${today}</lastmod></url>`).join("\n")}

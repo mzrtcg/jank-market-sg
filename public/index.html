@@ -909,6 +909,8 @@ nav a.navpk{display:inline-flex;align-items:center;gap:6px}
 .vbadge{display:inline-block;background:#2563eb;color:#fff;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
 .vshopbox{margin:0 0 12px}.vshopbox p{margin:8px 0 0}.vshopbox .cbtns{margin-top:10px}
 .vshopform{display:grid;gap:8px;max-width:420px;margin-bottom:12px}.vshopform input:not([type=checkbox]){display:block;width:100%;margin-top:3px}.vshopform .vck{display:flex;gap:8px;align-items:flex-start}
+/* small phones: keep the whole header on one row, the admin's shield included */
+@media (max-width:420px){header .bar .brand{font-size:16px;gap:7px}header .bar .brand svg{width:24px;height:24px}header .bar #who{gap:4px}header .bar .acctbtn .caret{display:none}}
 </style>
 <!-- visit counter: GoatCounter (open source, no cookies, no personal data). Pages are counted by hand from the router below. -->
 <script>window.goatcounter = { no_onload: true };</script>
@@ -948,7 +950,8 @@ nav a.navpk{display:inline-flex;align-items:center;gap:6px}
 </ul>
 <p><a href="/about/">About, safety tips and privacy</a> · <a href="/feedback/">Feedback and suggestions</a></p>
 </div></main>
-<footer id="foot"></footer>
+<footer id="foot"><div class="flinks"><a href="/shops/">Shops</a><a href="/feedback/">Report a bug / feedback</a><a href="/?open=remove" id="footRm">Remove my Carousell listings</a><a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Remove my Telegram listings</a><a href="/?open=support" id="footDonA">Support the site ♥</a></div>
+<p class="fdisc">Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data from pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector. Theme emblem artwork: Raikou by Dragon-Dance (DeviantArt), Zekrom line art from DragoArt.com, used with credit.</p></footer>
 <div id="tray"><button class="btn pri" id="trayBtn"></button></div>
 <div id="toast" role="status"></div>
 <dialog id="modal"><div class="dh"><b id="mTitle"></b><button class="btn ghost" id="mClose" aria-label="Close">✕</button></div><div class="db" id="mBody"></div></dialog>
@@ -1800,6 +1803,8 @@ function SupabaseBackend(sb) {
     tap(kind, listing, seller) { sb.rpc("log_tap", { p_kind: kind, p_listing: listing, p_seller: seller }).then(() => {}, () => {}); },
     async tapStats(days) { const { data, error } = await sb.rpc("tap_stats", { p_days: days }); if (error) throw error; return data; },
     async shops() { const { data } = await sb.from("verified_shops").select("*"); return data || []; },
+    async getShop(id) { const { data, error } = await sb.from("shop_settings").select("*").eq("id", id).maybeSingle(); if (error) throw error; return data; },
+    async saveShop(row) { const { error } = await sb.from("shop_settings").upsert({ ...row, updated_at: new Date().toISOString() }); if (error) throw error; },
     async saveShop(row) { const { error } = await sb.from("verified_shops").upsert(row); if (error) throw error; },
     async removeShop(id) { const { error } = await sb.from("verified_shops").delete().eq("user_id", id); if (error) throw error; },
     async byIds(ids) { if (!ids.length) return []; const { data, error } = await live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`)).in("id", ids.slice(0, 500)); if (error) throw error; return data; },
@@ -1952,6 +1957,8 @@ function DemoBackend() {
       const cards = Object.entries(by).map(([id, n]) => { const l = db.listings.find(y => String(y.id) === id) || {}; return { id, n, card_name: l.card_name, set_code: l.set_code, card_number: l.card_number, price: l.price, seller: db.profiles[l.seller_id]?.display_name }; }).sort((a, b) => b.n - a.n);
       return { total: t.length, people: t.length ? 1 : 0, kinds, cards, sellers: [] }; },
     async shops() { return Object.values(db.shops || {}); },
+    async getShop() { return db.shopSet || { id: "janks-tcg", open: true, rate_en: 15, rate_jp: 7, rate_holo: 0.05, rate_ex: 0.2, note: "" }; },
+    async saveShop(row) { db.shopSet = row; save(); },
     async saveShop(row) { (db.shops ||= {})[row.user_id] = { verified_at: new Date().toISOString(), ...row }; store.set(KEY, db); },
     async removeShop(id) { delete (db.shops || {})[id]; store.set(KEY, db); },
     async saveProfile(uid, p) { const old = db.profiles[uid] || {}; db.profiles[uid] = { id: uid, ...old, ...p, avatar_review: p.avatar_url && p.avatar_url !== old.avatar_url ? "pending" : (old.avatar_review || "ok") }; save(); },
@@ -2206,8 +2213,7 @@ async function boot() {
   if (!/Janks Market SG/.test(document.title)) document.title = CONFIG.SITE_NAME;   // keep the SEO title from the page head
   const parts = CONFIG.SITE_NAME.split(" ");
   $("#brand").innerHTML = parts.length > 1 ? `${esc(parts.slice(0, -1).join(" "))} <span>${esc(parts.at(-1))}</span>` : esc(CONFIG.SITE_NAME);
-  $("#foot").innerHTML = `<div class="flinks"><a href="/shops/">Shops</a><a href="/feedback/">Report a bug / feedback</a><a href="#" id="footRm">Remove my Carousell listings</a><a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Remove my Telegram listings</a>${CONFIG.REPO_URL ? `<a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>` : ""}<span id="footDon" style="display:contents"></span></div>
-    <p class="fdisc">Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data from pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector. Theme emblem artwork: Raikou by Dragon-Dance (DeviantArt), Zekrom line art from DragoArt.com, used with credit.</p>`;
+  if (CONFIG.REPO_URL) $("#footDonA").insertAdjacentHTML("beforebegin", `<a href="${esc(CONFIG.REPO_URL)}" target="_blank" rel="noopener">Open source on GitHub</a>`);
   $("#footRm").onclick = e => { e.preventDefault(); removalDialog(); };
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
     try {
@@ -2219,8 +2225,8 @@ async function boot() {
   shopsReady = loadShops();
   tgReady = Promise.resolve(S.be.tgChats?.()).then(r => { TGCHAT = Object.fromEntries((r || []).map(x => [String(x.chat_id), x.username])); }).catch(() => {});
   initChrome();
-  if (contactCfg()) { $("#footDon").insertAdjacentHTML("beforebegin", `<a href="#" id="footCon">Contact us</a>`); $("#footCon").onclick = e => { e.preventDefault(); viewContact(); }; }
-  if (donateCfg()) { $("#footDon").innerHTML = `<a href="#" id="footDonA">Support the site ♥</a>`; $("#footDonA").onclick = e => { e.preventDefault(); viewDonate(); }; }
+  if (contactCfg()) { $("#footDonA").insertAdjacentHTML("beforebegin", `<a href="#" id="footCon">Contact us</a>`); $("#footCon").onclick = e => { e.preventDefault(); viewContact(); }; }
+  if (donateCfg()) $("#footDonA").onclick = e => { e.preventDefault(); viewDonate(); }; else $("#footDonA").remove();
   S.be.onAuth(async u => { S.user = u; S.profile = u ? await S.be.getProfile(u.id).catch(() => null) : null; await loadTgUser(); S.isAdmin = u ? await S.be.isAdmin().catch(() => false) : false; S.sanction = undefined; renderWho(); route(); });
   S.settings = {};   // site settings only drive the guest box on the login page: fetch them without holding the first page back
   S.be.settings().catch(() => ({})).then(v => { S.settings = { ...v, ...S.settings }; renderGuestBox(); });
@@ -2232,6 +2238,9 @@ async function boot() {
   const linkErr = /error_code=|error_description=/.test(location.hash + location.search);
   if (linkErr) { history.replaceState(null, "", "/login/"); setTimeout(() => toast("That email link didn't work (it expires, and only works in the browser you asked from). Enter the code from the email instead.", 7000), 300); }
   renderWho(); route();
+  // footer and header links on the plain pages come here to open the same boxes
+  const open = new URLSearchParams(location.search).get("open");
+  if (open) { history.replaceState(null, "", location.pathname); if (open === "remove") removalDialog(); else if (open === "support" && donateCfg()) viewDonate(); }
 }
 function renderWho() {
   const don = donateCfg(), con = contactCfg();
@@ -2506,23 +2515,43 @@ function renderGuestBox() {
   $("#gDel").onclick = async () => { if (!(await ask("Delete every guest account and everything they posted?", "Delete guests"))) return;
     try { const n = await S.be.deleteGuests(); toast(`Deleted ${n} guest account${n === 1 ? "" : "s"}`); } catch (e) { toast(e.message, 6000); } };
 }
+async function renderShopAdmin(body) {
+  body.innerHTML = `<div class="empty">Loading…</div>`;
+  try {
+    const r = await S.be.getShop("janks-tcg"); if (!r) throw new Error("No shop settings yet");
+    const num = (k, label) => `<div class="field"><label for="sh_${k}">${label}</label><input type="number" id="sh_${k}" min="0" step="0.01" inputmode="decimal" value="${esc(r[k])}"></div>`;
+    body.innerHTML = `<form class="panel" id="shopF" style="max-width:440px"><h2 style="margin-top:0">Janks TCG</h2>
+      <label style="display:flex;gap:8px;align-items:center;margin:0 0 12px"><input type="checkbox" id="sh_open" ${r.open ? "checked" : ""}> Buying bulk now</label>
+      ${num("rate_en", "English, S$ per 1,000")}${num("rate_jp", "Japanese, S$ per 1,000")}${num("rate_holo", "Holo or reverse holo, S$ each")}${num("rate_ex", "Bulk ex, S$ each")}
+      <div class="field"><label for="sh_note">Message on the shop page (optional)</label><input type="text" id="sh_note" maxlength="200" value="${esc(r.note || "")}" placeholder="e.g. Back on 2 January"></div>
+      <button class="btn pri">Save</button> <a class="btn" href="/shops/janks-tcg/">View shop</a></form>`;
+    $("#shopF", body).onsubmit = async e => {
+      e.preventDefault();
+      const row = { id: "janks-tcg", open: $("#sh_open", body).checked, note: $("#sh_note", body).value.trim() || null };
+      for (const k of ["rate_en", "rate_jp", "rate_holo", "rate_ex"]) { const v = $("#sh_" + k, body).value; if (v === "" || !(+v >= 0)) return toast("Fill in every price"); row[k] = +v; }
+      try { await S.be.saveShop(row); toast("Shop saved"); } catch (err) { toast(err.message, 6000); }
+    };
+  } catch (e) { body.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
 async function viewAdmin() { try { await viewAdminRun(); } finally { $("#mbody")?.classList.remove("mfade"); } }
 async function viewAdminRun() {
   if (!S.user) { try { sessionStorage.setItem("jm_after_login", "#admin"); } catch {} go("#login"); return; }
   if (!S.isAdmin) { app().innerHTML = `<div class="empty">Admins only.</div>`; return; }
+  if (new URLSearchParams(location.search).get("tab") === "shop") { AST.tab = "shop"; history.replaceState(null, "", location.pathname); }
   const el = app(), again = !!($("#mbody", el) && $("#agentBox", el) && $(".tabs [data-t='queue']", el));
   if (again) { $$(".tabs [data-t]", el).forEach(b => b.classList.toggle("on", b.dataset.t === AST.tab)); $("#mbody", el).classList.add("mfade"); }
   else el.innerHTML = `<div class="eyebrow ph">Admin</div><h1 class="ph">Moderation</h1><p class="sub">Every report goes to the AI agent first. It acts alone on clear cases (confidence ≥ 85%) and leaves the rest here. Everything it does is logged.</p>
     ${S.be.demo ? `<div class="banner" style="margin:0 0 12px">Demo: a simple rule-based stand-in plays the agent here. On the live site it's Claude.</div>` : ""}
     <div class="panel" id="guestBox"></div>
     <div class="panel" id="agentBox">Loading…</div><div class="stats" id="mstats"></div>
-    <div class="tabs">${[["queue", "Needs you"], ["check", "To check"], ["activity", "Activity"], ["users", "Users"], ["appeals", "Appeals"], ["all", "All reports"], ["held", "Paused listings"], ["log", "Agent log"], ["imports", "Imports"], ["taps", "Taps"], ["feedback", "Feedback"]].map(([k, t]) => `<button data-t="${k}" class="${AST.tab === k ? "on" : ""}">${t}</button>`).join("")}</div>
+    <div class="tabs">${[["queue", "Needs you"], ["check", "To check"], ["activity", "Activity"], ["users", "Users"], ["appeals", "Appeals"], ["all", "All reports"], ["held", "Paused listings"], ["log", "Agent log"], ["imports", "Imports"], ["taps", "Taps"], ["shop", "Shop"], ["feedback", "Feedback"]].map(([k, t]) => `<button data-t="${k}" class="${AST.tab === k ? "on" : ""}">${t}</button>`).join("")}</div>
     <div id="mbody"><div class="empty">Loading…</div></div>`;
   $$(".tabs [data-t]", el).forEach(b => b.onclick = () => { AST.tab = b.dataset.t; viewAdmin(); });
   renderGuestBox();
   if (AST.tab === "feedback") { renderFeedbackAdmin($("#mbody")); return; }
   if (AST.tab === "imports") { renderImports($("#mbody")); return; }
   if (AST.tab === "taps") { renderTaps($("#mbody")); return; }
+  if (AST.tab === "shop") { renderShopAdmin($("#mbody")); return; }
   try {
     const [cfg, reps, held, log, chk, apps] = await Promise.all([S.be.agentSettings(), S.be.reportsQueue(), S.be.held(), S.be.agentLog(150), S.be.toCheck(), S.be.appealsQueue()]);
     const openApps = apps.filter(a => a.status === "open"), unv = chk.listings.filter(l => l.review_state === "unverified");

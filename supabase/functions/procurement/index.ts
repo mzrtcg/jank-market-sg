@@ -33,6 +33,10 @@ Deno.serve(async (req) => {
   if (!(await authed(req))) return json({ error: "no" }, 401);
   const { data: msgs } = await admin.from("agent_bus").select("*").eq("to_agent", "procurement").eq("status", "new").order("id").limit(10);
   let made = 0;
+  // the same prices the shop page shows (set under Moderation -> Shop)
+  const { data: shop } = await admin.from("shop_settings").select("*").eq("id", "janks-tcg").maybeSingle();
+  const r = shop || { rate_en: 15, rate_jp: 7, rate_holo: 0.05, rate_ex: 0.2 };
+  const sd = (v: number) => "S$" + Number(v).toFixed(2).replace(/\.00$/, "");
   for (const m of msgs || []) {
     const lotId = m.payload?.lot;
     const { data: l } = lotId ? await admin.from("lots").select("*").eq("id", lotId).maybeSingle() : { data: null };
@@ -40,7 +44,7 @@ Deno.serve(async (req) => {
     const what = String(l.contents || l.post_text || "your lot").replace(/\s+/g, " ").slice(0, 90);
     const n = l.est_low ? ` (about ${l.est_low.toLocaleString()} cards)` : "";
     const body = [`Hi${l.seller ? " @" + l.seller : ""}, saw your post: "${what}"${n}.`,
-      `I'm keen${l.price ? ` (you're asking S$${l.price})` : ""}. My rates are S$15 per 1,000 English commons and uncommons, S$7 per 1,000 Japanese, S$0.05 per holo or reverse holo and S$0.20 per bulk ex.`,
+      `I'm keen${l.price ? ` (you're asking S$${l.price})` : ""}. My rates are ${sd(r.rate_en)} per 1,000 English commons and uncommons, ${sd(r.rate_jp)} per 1,000 Japanese, ${sd(r.rate_holo)} per holo or reverse holo and ${sd(r.rate_ex)} per bulk ex.`,
       "This is how I buy bulk, so neither of us has to argue about a count later:",
       ["1. Before posting, please send a photo of the whole lot on a scale showing the weight, and one photo of any ex, holo or IR you're counting in the price.",
        "2. Any playable condition is fine. Only water damage, creases, bends or writing don't count.",
