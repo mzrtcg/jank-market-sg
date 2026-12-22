@@ -562,6 +562,7 @@ footer{border-top:1px solid var(--line);padding-top:18px}
 :root[data-theme=light] .lcard .ov .chip.std{color:#fff}
 :root[data-theme=light] .chip.std{color:#fff}
 .stdt{color:var(--acc)}
+#selBtn.on{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff!important}
 .lpick{display:none;position:absolute;top:8px;right:8px;z-index:3;width:26px;height:26px;border-radius:8px;background:rgba(0,0,0,.55);place-items:center}
 .lpick input{width:18px;height:18px;accent-color:var(--acc);margin:0}
 #grid.selecting .lpick{display:grid}
@@ -3443,7 +3444,6 @@ function cardVariant(l, showSeller, style) {
   const img = l.image_url ? `<img loading="lazy" decoding="async" src="${esc(thumbOf(l.image_url))}"${thumbOf(l.image_url) !== l.image_url ? ` data-full="${esc(l.image_url)}" onerror="this.onerror=null;this.src=this.dataset.full"` : ""} alt="${esc(l.card_name)}">` : `<span class="noimg">${esc(l.card_name)}</span>`;
   const gal = galBadge(l);
   const pick = `<label class="lpick" title="Select"><input type="checkbox" data-pick="${id}" aria-label="Select ${esc(l.card_name)}"></label>`;
-  const adm = S.isAdmin ? `<div class="admo"><button data-adm="hold" data-id="${id}" title="Pause listing (admin)" aria-label="Pause listing">⏸</button><button data-adm="remove" data-id="${id}" title="Delete listing (admin)" aria-label="Delete listing">✕</button></div>` : "";
   const std = l.playable ? `<span class="chip std" title="Standard-legal">STD</span>` : "";
   const sellerA = cls => showSeller ? `<a class="${cls}" href="/seller/?id=${encodeURIComponent(l.seller_id)}">${avatar(p)}<span>${esc(p.display_name || "Seller")}</span></a>` : "";
   const btns = (a = "+ Add", o = "Offer") => isExt(l) ? `${claimBtn(l, "btn sm pri", true)}<button class="btn sm ghost" data-report="${id}" title="Report listing" aria-label="Report listing">⚑</button>`
@@ -3451,12 +3451,12 @@ function cardVariant(l, showSeller, style) {
   const head = `<article class="lcard v v-${style}" data-lid="${id}" data-own="${own ? 1 : ""}">`;
   if (style === "market") return `${head}
     ${showSeller ? `<div class="vtop">${sellerA("vseller")}<span class="vago">${ago(l.created_at)}</span></div>` : ""}
-    <div class="vimg">${img}${gal}${pick}${adm}${off >= 10 ? `<span class="deal">${off}% under</span>` : ""}</div>
+    <div class="vimg">${img}${gal}${pick}${off >= 10 ? `<span class="deal">${off}% under</span>` : ""}</div>
     <div class="vb"><div class="vprice">${lprice(l)}${l.qty > 1 ? `<small> · ${esc(l.qty)} left</small>` : ""}</div><div class="vname">${esc(l.card_name)}</div>
       <div class="vmeta">${set}</div><div class="vtags">${l.condition === "UNK" ? "" : `<span>${esc(condLbl(l.condition))}</span>`}<span>${esc(l.lang)}</span>${l.variant && l.variant !== "Normal" ? `<span>${esc(l.variant)}</span>` : ""}${std}</div>
       <div class="vact">${btns("+ Add", "Offer")}</div></div></article>`;
   if (style === "overlay") return `${head}
-    <div class="vimg">${img}${gal}${pick}${adm}<div class="vchips"><span class="chip">${esc(l.lang)}</span>${l.condition === "UNK" ? "" : `<span class="chip">${esc(condLbl(l.condition))}</span>`}${std}</div>
+    <div class="vimg">${img}${gal}${pick}<div class="vchips"><span class="chip">${esc(l.lang)}</span>${l.condition === "UNK" ? "" : `<span class="chip">${esc(condLbl(l.condition))}</span>`}${std}</div>
       ${showSeller ? `<a class="vav" href="/seller/?id=${encodeURIComponent(l.seller_id)}" title="${esc(p.display_name || "Seller")}">${avatar(p)}</a>` : ""}
       <div class="vfade"><div class="vname">${esc(l.card_name)}</div><div class="vmeta">${set}</div>
         <div class="vrow"><span class="vprice">${lprice(l)}</span>${off >= 10 ? `<span class="deal">${off}% under</span>` : ""}<span class="vgap"></span>
@@ -3464,18 +3464,18 @@ function cardVariant(l, showSeller, style) {
   if (style === "slab") return `${head}
     <div class="vlabel"><div class="vl1"><span class="vname">${esc(l.card_name)}</span>${l.condition === "UNK" ? "" : `<span class="vgrade">${esc(condLbl(l.condition))}</span>`}</div>
       <div class="vl2">${set}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""} · ${esc(l.lang)} ${std}</div></div>
-    <div class="vimg">${img}${gal}${pick}${adm}</div>
+    <div class="vimg">${img}${gal}${pick}</div>
     <div class="vb"><div class="vrow"><span class="vprice">${lprice(l)}</span>${mkt != null ? `<span class="vmk">mkt ${sgd(mkt)}</span>` : ""}</div>
       ${sellerA("vseller")}<div class="vact">${btns()}</div></div></article>`;
   if (style === "tag") { const pct = mkt ? Math.max(4, Math.min(100, Math.round(l.price / mkt * 100))) : null;
     return `${head}
-    <div class="vimg">${img}${gal}${pick}${adm}<span class="vtag">${lprice(l)}</span>${std ? `<span class="vstd">${std}</span>` : ""}</div>
+    <div class="vimg">${img}${gal}${pick}<span class="vtag">${lprice(l)}</span>${std ? `<span class="vstd">${std}</span>` : ""}</div>
     <div class="vb"><div class="vname">${esc(l.card_name)}</div><div class="vmeta">${set}${l.condition === "UNK" ? "" : ` · ${esc(l.condition)}`} · ${esc(l.lang)}</div>
       ${pct != null ? `<div class="vbar" title="Price vs market"><i style="width:${pct}%" class="${pct <= 90 ? "good" : pct > 110 ? "high" : ""}"></i></div><div class="vbl"><span>${off >= 0 ? `${off}% under` : `${-off}% over`} market</span><span>mkt ${sgd(mkt)}</span></div>` : ""}
       ${sellerA("vseller")}<div class="vact">${btns()}</div></div></article>`; }
   // minimal
   return `${head}
-    <div class="vimg">${img}${gal}${pick}${adm}</div>
+    <div class="vimg">${img}${gal}${pick}</div>
     <div class="vb"><div class="vrow"><span class="vname">${esc(l.card_name)}</span><span class="vprice">${lprice(l)}</span></div>
       <div class="vhide">${showSeller ? `<div class="vmeta">${set}${l.condition === "UNK" ? "" : ` · ${esc(l.condition)}`} · ${sellerA("vseller")}</div>` : `<div class="vmeta">${set}${l.condition === "UNK" ? "" : ` · ${esc(l.condition)}`}</div>`}<div class="vact">${btns()}</div></div></div></article>`;
 }
@@ -3510,7 +3510,7 @@ function listingCardClassic(l, { showSeller = true } = {}) {
       <label class="lpick" title="Select"><input type="checkbox" data-pick="${esc(l.id)}" aria-label="Select ${esc(l.card_name)}"></label>
       <div class="ov"><div class="chips"><span class="chip">${esc(l.lang)}</span>${l.condition === "UNK" ? "" : `<span class="chip ${condCls}">${esc(condLbl(l.condition))}</span>`}${l.playable ? `<span class="chip std" title="Standard-legal">STD</span>` : ""}</div>${off >= 10 ? `<span class="deal" title="Below the reference market price">${off}% under</span>` : ""}</div>
       <span class="pp">${lprice(l)}</span>${isExt(l) ? `<a class="qa" href="${esc(l.source_url)}" target="_blank" rel="noopener" title="Claim on ${esc(srcLabel(l))}">↗</a>` : `<button class="qa" data-add="${esc(l.id)}" title="Add to basket" aria-label="Add ${esc(l.card_name)} to basket">+</button>`}
-      ${S.isAdmin ? `<div class="admo"><button data-adm="hold" data-id="${esc(l.id)}" title="Pause listing (admin)" aria-label="Pause listing">⏸</button><button data-adm="remove" data-id="${esc(l.id)}" title="Delete listing (admin)" aria-label="Delete listing">✕</button></div>` : ""}</div>
+      </div>
     <div class="body">
       <div class="name">${esc(l.card_name)}</div>
       <div class="meta"><span class="lc">${l.playable ? `<b class="stdt">STD</b> · ` : ""}${esc(l.lang)}${l.condition === "UNK" ? "" : ` · ${esc(l.condition)}`} · </span>${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""}</div>
@@ -3611,23 +3611,27 @@ const LAYOUTS = [["cards", "Cards", "▦"], ["list", "List", "☰"]];
 let LAY = "cards"; try { LAY = localStorage.getItem("jm_layout") || "cards"; } catch {}
 if (!LAYOUTS.some(x => x[0] === LAY)) LAY = "cards";
 document.documentElement.dataset.lay = LAY;
-function selectButton(ownOnly) { return S.user && (S.isAdmin || ownOnly) ? `<button type="button" class="btn sm" id="selBtn">☑ Select</button>` : ""; }
+function selectButton(ownOnly) { return S.user && (S.isAdmin || ownOnly) ? `<button type="button" class="btn sm" id="selBtn">☑ ${S.isAdmin ? "Manage" : "Select"}</button>` : ""; }
 function wireSelect(el, reload) {
   const btn = $("#selBtn", el), grid = $("#grid", el); if (!btn || !grid) return;
   let bar = null;
   const picked = () => $$("[data-pick]:checked", grid).map(c => isNaN(+c.dataset.pick) ? c.dataset.pick : +c.dataset.pick);
   const allowed = card => S.isAdmin || card.dataset.own === "1";
-  const update = () => { if (bar) { const n = picked().length; $("#selN", bar).textContent = n ? `${n} selected` : "Tap cards to select"; $("#selDel", bar).disabled = !n; } };
+  const update = () => { if (bar) { const n = picked().length; $("#selN", bar).textContent = n ? `${n} selected` : "Tap cards to select"; $("#selDel", bar).disabled = !n; const h = $("#selHold", bar); if (h) h.disabled = !n; } };
   const stop = () => { grid.classList.remove("selecting"); $$("[data-pick]", grid).forEach(c => c.checked = false); bar?.remove(); bar = null; btn.classList.remove("on"); };
   btn.onclick = () => {
     if (bar) return stop();
     grid.classList.add("selecting"); btn.classList.add("on");
     $$(".lcard", grid).forEach(c => c.classList.toggle("nopick", !allowed(c)));
     bar = document.createElement("div"); bar.className = "selbar";
-    bar.innerHTML = `<span id="selN">Tap cards to select</span><button class="btn sm" id="selAll">Select all shown</button><button class="btn sm bad" id="selDel" disabled>Delete</button><button class="btn sm ghost" id="selX">Done</button>`;
+    bar.innerHTML = `<span id="selN">Tap cards to select</span><button class="btn sm" id="selAll">Select all shown</button>${S.isAdmin ? `<button class="btn sm" id="selHold" disabled>Pause</button>` : ""}<button class="btn sm bad" id="selDel" disabled>Delete</button><button class="btn sm ghost" id="selX">Done</button>`;
     document.body.appendChild(bar);
     $("#selAll", bar).onclick = () => { $$(".lcard:not(.nopick) [data-pick]", grid).forEach(c => c.checked = true); update(); };
     $("#selX", bar).onclick = stop;
+    if (S.isAdmin) $("#selHold", bar).onclick = async () => { const ids = picked(); if (!ids.length) return;
+      if (!(await ask(`Pause ${ids.length} listing${ids.length > 1 ? "s" : ""}? Buyers won't see them until you approve them in Moderation.`, "Pause"))) return;
+      let ok = 0; for (const id of ids) { try { await S.be.reviewListing(id, "hold"); ok++; } catch {} }
+      toast(ok === ids.length ? `Paused ${ok} - logged` : `Paused ${ok} of ${ids.length}`, 4000); stop(); reload(); };
     $("#selDel", bar).onclick = async () => { const ids = picked(); if (!ids.length) return;
       if (!(await ask(`Delete ${ids.length} listing${ids.length > 1 ? "s" : ""} for good?${S.isAdmin ? " This is logged." : ""}`, "Delete"))) return;
       try { await S.be.removeMany(ids); if (S.isAdmin) await S.be.logAdmin?.("delete_many", `Deleted ${ids.length} listings`); toast(`Deleted ${ids.length}`); stop(); reload(); } catch (e) { toast(e.message, 5000); } };
