@@ -43,7 +43,7 @@ function write(path, { title, desc, body, data = {}, crumbs = [], ld: extraLd = 
   if (!noindex) written.push(path);   // pages behind a login stay out of the sitemap
 }
 
-const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/pokemon/">Pokédex</a> · <a href="/artist/">Artists</a> · <a href="/sets/">Master set tracker</a> · <a href="/deck/">Deck checker</a> · <a href="/price/">Price checker</a> · <a href="/sell/">Sell for free</a> · <a href="/about/">About</a></p>`;
+const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/pokemon/">Pokédex</a> · <a href="/artist/">Artists</a> · <a href="/sets/">Master set tracker</a> · <a href="/shops/">Shops</a> · <a href="/deck/">Deck checker</a> · <a href="/price/">Price checker</a> · <a href="/sell/">Sell for free</a> · <a href="/about/">About</a></p>`;
 
 /* ---------- section pages ---------- */
 const SECTIONS = {
@@ -223,6 +223,47 @@ ${body}
   mkdirSync(`public/${path}`, { recursive: true });
   writeFileSync(`public/${path}index.html`, out);
   written.push(path);
+}
+
+/* ---------- shops ---------- */
+// The first shop is the owner's own bulk buying. Rates and rules match the Procurement agent's offer drafts: change both together.
+{
+  const SHOP = "shops/janks-buyer-tcg/";
+  const RATES = [["en", "English commons and uncommons", "S$15 per 1,000", 0.015], ["jp", "Japanese commons and uncommons", "S$7 per 1,000", 0.007],
+    ["holo", "Holos and reverse holos", "S$0.05 each", 0.05], ["ex", "Bulk ex", "S$0.20 each", 0.2]];
+  writeLight(SHOP, {
+    title: "Sell Your Pokémon Bulk in Singapore | Janks Buyer TCG",
+    desc: "Janks Buyer TCG buys Pokémon bulk in Singapore: S$15 per 1,000 English commons and uncommons, S$7 per 1,000 Japanese. Paid by PayNow.",
+    crumbs: [["Shops", "shops/"], ["Janks Buyer TCG", SHOP]],
+    body: `${head("Shop · Buying bulk", "Janks Buyer", "TCG", "We buy your Pokémon bulk. This shop is run by the owner of Janks Market SG. Buying only for now; cards for sale come later.")}
+<div class="panel"><h2 style="margin-top:0">What we pay</h2>
+${RATES.map(([, n, r]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.25)"><span>${n}</span><b style="white-space:nowrap">${r}</b></div>`).join("")}
+<p class="small">Anything else (Chinese cards, plain rares, higher hits): ask first.</p></div>
+<div class="panel"><h2 style="margin-top:0">Estimate your bulk</h2>
+<div id="calc">${RATES.map(([k, n]) => `<label style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0"><span>${n}</span><input type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-k="${k}" style="width:110px"></label>`).join("")}</div>
+<p style="font-size:22px;margin:12px 0">About <b id="total">S$0.00</b></p>
+<a class="btn pri" id="offer" href="https://t.me/mzrmzr" target="_blank" rel="noopener">Message us on Telegram</a>
+<p class="small">An estimate only. The final amount follows the weight and the checks below. Nothing is sent until you press send in Telegram.</p></div>
+<div class="panel"><h2 style="margin-top:0">How it works</h2>
+<ol><li>Send a photo of the whole lot on a scale showing the weight, and a photo of any ex or holo you want counted.</li>
+<li>We agree on a price, then meet up or you post it.</li>
+<li>We count by weight (about 1.77 g a card, so 1,000 cards is about 1.8 kg). Up to 5% short is fine; past that the price drops by the missing weight.</li>
+<li>Paid by PayNow at the meetup once weighed, or within 24 hours of your parcel arriving. Unboxing is filmed in one take.</li></ol>
+<p><b>Condition:</b> any playable condition is fine. Water damaged, creased, bent or written-on cards don't count. No fakes.</p></div>
+<script>(() => { const R = ${JSON.stringify(Object.fromEntries(RATES.map(([k, n, , v]) => [k, [n, v]])))}, box = document.getElementById("calc");
+box.addEventListener("input", () => { let t = 0; const got = [];
+  box.querySelectorAll("input").forEach(i => { const q = Math.max(0, Math.floor(+i.value || 0)); if (!q) return; t += q * R[i.dataset.k][1]; got.push(q + " x " + R[i.dataset.k][0]); });
+  document.getElementById("total").textContent = "S$" + t.toFixed(2);
+  document.getElementById("offer").href = "https://t.me/mzrmzr" + (got.length ? "?text=" + encodeURIComponent("Hi, I have bulk to sell:\\n" + got.join("\\n") + "\\nEstimate: S$" + t.toFixed(2)) : "");
+}); })();</script>
+${NAV}`,
+  });
+  writeLight("shops/", {
+    title: "Pokémon Card Shops | Janks Market SG", desc: "Shops on Janks Market SG, the Pokémon card marketplace for Singapore.",
+    crumbs: [["Shops", "shops/"]],
+    body: `${head("Shops", "Shops on", "Janks Market", "Card shops and buyers on the site.")}
+<div class="panel"><h2 style="margin-top:0"><a href="/${SHOP}">Janks Buyer TCG</a></h2><p>Buys Pokémon bulk, English and Japanese. Run by the site owner.</p><a class="btn pri" href="/${SHOP}">Sell us your bulk</a></div>\n${NAV}`,
+  });
 }
 
 // one page per card name on sale
