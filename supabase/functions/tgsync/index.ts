@@ -90,7 +90,7 @@ async function tgPage(url: string) { const r = await fetch(url, { headers: { "Us
 type Claim = { state: "available" | "pending" | "reserved" | "claimed" | "sold" | "gone"; note: string; reason?: string; qty?: number };
 // Claim-button bots (e.g. @daokardsbot) edit the post: "Available: 1/2" while copies remain, "SOLD OUT ... Claimed by" when none do.
 // An unpaid claim can be released, so a fully claimed card shows Reserved first and only counts as sold after HOLD_HOURS (owner's ask, 23 Dec 2026).
-const HOLD_HOURS = 12;
+const HOLD_HOURS = 7;   // checks run every 4 hours, so this means sold at the second check after the claim is first seen (8 hours later)
 function botState(text: string): Claim | null {
   if (!/\bclaim\s*#\s*\d+/i.test(text)) return null;
   const a = text.match(/\bavailable:\s*(\d+)\s*\/\s*\d+/i), left = a ? +a[1] : null;

@@ -26,6 +26,6 @@ select cron.schedule('tg-claim-check', '*/20 * * * *', $$
     timeout_milliseconds := 140000);
 $$);
 
--- When a claim-button bot shows a card as fully claimed; after 12 hours without a release it counts as sold (tgsync).
+-- When a claim-button bot shows a card as fully claimed; about 8 hours later, if not released, it counts as sold (tgsync).
 alter table public.import_inbox add column if not exists held_since timestamptz;
 alter table public.listings add column if not exists held_since timestamptz;
