@@ -1,5 +1,6 @@
 // Procurement agent (no AI, no cost). When you approve a bulk-lot idea, this drafts the message you could send the seller
-// (offer at their price, ask for photos of a sample and the pickup spot). It NEVER sends anything or contacts anyone: the draft
+// (offer at their price, plus the Janks buying rules in janks/buying-rules.md: scale photo, photo of the good cards, any playable
+// condition, count by weight with 5% leeway, pay on weighing or within 24h of arrival). It NEVER sends anything or contacts anyone: the draft
 // appears in the control room under "Drafts" and as a Telegram ping, and you copy it yourself.
 // Auth: x-hook-secret or x-run-token.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -39,8 +40,12 @@ Deno.serve(async (req) => {
     const what = String(l.contents || l.post_text || "your lot").replace(/\s+/g, " ").slice(0, 90);
     const n = l.est_low ? ` (about ${l.est_low.toLocaleString()} cards)` : "";
     const body = [`Hi${l.seller ? " @" + l.seller : ""}, saw your post: "${what}"${n}.`,
-      `I'm keen${l.price ? " at S$" + l.price : ""}. Before I commit, could you send a photo of the pile and a few cards from the middle, and tell me where and when I can collect?`,
-      "I can pay on pickup. Thanks!"].join("\n\n");
+      `I'm keen${l.price ? " at S$" + l.price : ""}. This is how I buy bulk, so neither of us has to argue about a count later:`,
+      ["1. Before handover, please send a photo of the whole lot on a scale showing the weight, and one photo of any ex, holo or IR you're counting in the price.",
+       "2. Any playable condition is fine. Only water damage, creases, bends or writing don't count.",
+       "3. I count by weight, about 1.77 g a card. Up to 5% short is fine; past that the price goes down by the missing weight.",
+       "4. I pay by PayNow at the meetup once it's weighed, or within 24 hours of the parcel arriving. I film the unboxing in one take."].join("\n"),
+      "Where and when can I collect? Thanks!"].join("\n\n");
     await admin.from("drafts").insert({ agent: "procurement", kind: "offer", title: `Offer for lot #${l.id}${l.price ? " (S$" + l.price + ")" : ""}`, body, link: l.link });
     await admin.from("agent_bus").update({ status: "done", result: { drafted: true }, done_at: new Date().toISOString() }).eq("id", m.id);
     await tell(`✍️ Offer draft ready for lot #${l.id}. It is NOT sent. Copy it from the control room: https://janksmarket.sg/control/`, "needs");
