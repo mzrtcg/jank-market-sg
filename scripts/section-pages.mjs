@@ -228,14 +228,15 @@ ${body}
 /* ---------- shops ---------- */
 // The first shop is the owner's own bulk buying. Rates and rules match the Procurement agent's offer drafts: change both together.
 {
-  const SHOP = "shops/janks-buyer-tcg/";
+  const SHOP = "shops/janks-tcg/";
+  const OLD_SHOP = "shops/janks-buyer-tcg/";   // the shop's first address, kept so old links still work
   const RATES = [["en", "English commons and uncommons", "S$15 per 1,000", 0.015], ["jp", "Japanese commons and uncommons", "S$7 per 1,000", 0.007],
     ["holo", "Holos and reverse holos", "S$0.05 each", 0.05], ["ex", "Bulk ex", "S$0.20 each", 0.2]];
   writeLight(SHOP, {
-    title: "Sell Your Pokémon Bulk in Singapore | Janks Buyer TCG",
-    desc: "Janks Buyer TCG buys Pokémon bulk in Singapore: S$15 per 1,000 English commons and uncommons, S$7 per 1,000 Japanese. Paid by PayNow.",
-    crumbs: [["Shops", "shops/"], ["Janks Buyer TCG", SHOP]],
-    body: `${head("Shop · Buying bulk", "Janks Buyer", "TCG", "We buy your Pokémon bulk. This shop is run by the owner of Janks Market SG. Buying only for now; cards for sale come later.")}
+    title: "Sell Your Pokémon Bulk in Singapore | Janks TCG",
+    desc: "Janks TCG buys Pokémon bulk in Singapore: S$15 per 1,000 English commons and uncommons, S$7 per 1,000 Japanese. Paid by PayNow.",
+    crumbs: [["Shops", "shops/"], ["Janks TCG", SHOP]],
+    body: `${head("Shop · Buying bulk", "Janks", "TCG", "We buy your Pokémon bulk. This shop is run by the owner of Janks Market SG. Buying only for now; cards for sale come later.")}
 <div class="panel"><h2 style="margin-top:0">What we pay</h2>
 ${RATES.map(([, n, r]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.25)"><span>${n}</span><b style="white-space:nowrap">${r}</b></div>`).join("")}
 <p class="small">Anything else (Chinese cards, plain rares, higher hits): ask first.</p></div>
@@ -246,7 +247,7 @@ ${RATES.map(([, n, r]) => `<div style="display:flex;justify-content:space-betwee
 <p class="small">An estimate only. The final amount follows the weight and the checks below. Nothing is sent until you press send in Telegram.</p></div>
 <div class="panel"><h2 style="margin-top:0">How it works</h2>
 <ol><li>Send a photo of the whole lot on a scale showing the weight, and a photo of any ex or holo you want counted.</li>
-<li>We agree on a price, then you post it to us. <b>No meetups.</b></li>
+<li>We agree on a price, then you post it to us by tracked mail. <b>You pay the postage. No meetups.</b></li>
 <li>We count by weight (about 1.77 g a card, so 1,000 cards is about 1.8 kg). Up to 5% short is fine; past that the price drops by the missing weight.</li>
 <li>Paid by PayNow within 24 hours of your parcel arriving. Unboxing is filmed in one take.</li></ol>
 <p><b>Condition:</b> any playable condition is fine. Water damaged, creased, bent or written-on cards don't count. No fakes.</p></div>
@@ -258,11 +259,20 @@ box.addEventListener("input", () => { let t = 0; const got = [];
 }); })();</script>
 ${NAV}`,
   });
+  // GitHub Pages can't redirect on the server, so the old address is a small page that sends visitors on (left out of the sitemap).
+  mkdirSync(`public/${OLD_SHOP}`, { recursive: true });
+  writeFileSync(`public/${OLD_SHOP}index.html`, `<!doctype html>
+<html lang="en-SG"><head><meta charset="utf-8"><title>Janks TCG</title>
+<link rel="canonical" href="${BASE}${SHOP}">
+<meta http-equiv="refresh" content="0; url=/${SHOP}">
+<script>location.replace("/${SHOP}" + location.search + location.hash)</script>
+</head><body><p><a href="/${SHOP}">Janks TCG has moved here</a></p></body></html>
+`);
   writeLight("shops/", {
     title: "Pokémon Card Shops | Janks Market SG", desc: "Shops on Janks Market SG, the Pokémon card marketplace for Singapore.",
     crumbs: [["Shops", "shops/"]],
     body: `${head("Shops", "Shops on", "Janks Market", "Card shops and buyers on the site.")}
-<div class="panel"><h2 style="margin-top:0"><a href="/${SHOP}">Janks Buyer TCG</a></h2><p>Buys Pokémon bulk, English and Japanese. Run by the site owner.</p><a class="btn pri" href="/${SHOP}">Sell us your bulk</a></div>\n${NAV}`,
+<div class="panel"><h2 style="margin-top:0"><a href="/${SHOP}">Janks TCG</a></h2><p>Buys Pokémon bulk, English and Japanese. Run by the site owner.</p><a class="btn pri" href="/${SHOP}">Sell us your bulk</a></div>\n${NAV}`,
   });
 }
 

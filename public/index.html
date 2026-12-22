@@ -3807,7 +3807,7 @@ function viewBrowse() {
   app().innerHTML = `<div class="shero bhero"><div class="eyebrow">Singapore · Pokémon TCG</div><h1>Pokémon cards from <span class="acc">Singapore Pokémon players &amp; collectors</span></h1>
     <p style="margin:0 0 12px;font-size:15px;color:var(--ink2);max-width:640px">Playables, janks and binder pulls from collectors around Singapore.</p>
     <div class="flinks" style="margin:0"><a href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a><a href="/deck/">📋 Paste a decklist</a><a href="/sets/">✓ Master sets</a><a href="/sell/">＋ Sell here</a></div></div>
-    <a class="shopbar" href="/shops/janks-buyer-tcg/"><span>💰 <b>Sell us your bulk</b> · Janks Buyer TCG</span><span aria-hidden="true">→</span></a>
+    <a class="shopbar" href="/shops/janks-tcg/"><span>💰 <b>Sell us your bulk</b> · Janks TCG</span><span aria-hidden="true">→</span></a>
     ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick"><a class="qpk" href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a>${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search">🔔 Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="/styles/" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
   openFromUrl("/", l => { browseState.q = l.card_name; viewBrowse(); });
