@@ -1796,6 +1796,8 @@ function SupabaseBackend(sb) {
     },
     async setIndex() { const { data, error } = await live(sb.from("listings").select("id,lang,set_code,set_name,ext_card_id")).limit(5000); if (error) throw error; return data; },
     async tgChats() { const { data } = await sb.from("tg_chats").select("chat_id, username"); return data || []; },
+    tap(kind, listing, seller) { sb.rpc("log_tap", { p_kind: kind, p_listing: listing, p_seller: seller }).then(() => {}, () => {}); },
+    async tapStats(days) { const { data, error } = await sb.rpc("tap_stats", { p_days: days }); if (error) throw error; return data; },
     async shops() { const { data } = await sb.from("verified_shops").select("*"); return data || []; },
     async saveShop(row) { const { error } = await sb.from("verified_shops").upsert(row); if (error) throw error; },
     async removeShop(id) { const { error } = await sb.from("verified_shops").delete().eq("user_id", id); if (error) throw error; },
@@ -1944,6 +1946,10 @@ function DemoBackend() {
     async deleteGuests() { return 0; },
     async deleteAccount(uid) { db.listings = db.listings.filter(l => l.seller_id !== uid); delete db.profiles[uid]; db.session = null; save(); authCb(null); },
     async getProfile(id) { return db.profiles[id] || null; },
+    tap(kind, listing, seller) { (db.taps ||= []).push({ kind, listing, seller }); store.set(KEY, db); },
+    async tapStats() { const t = db.taps || [], kinds = {}; t.forEach(x => kinds[x.kind] = (kinds[x.kind] || 0) + 1); const by = {}; t.forEach(x => x.listing && (by[x.listing] = (by[x.listing] || 0) + 1));
+      const cards = Object.entries(by).map(([id, n]) => { const l = db.listings.find(y => String(y.id) === id) || {}; return { id, n, card_name: l.card_name, set_code: l.set_code, card_number: l.card_number, price: l.price, seller: db.profiles[l.seller_id]?.display_name }; }).sort((a, b) => b.n - a.n);
+      return { total: t.length, people: t.length ? 1 : 0, kinds, cards, sellers: [] }; },
     async shops() { return Object.values(db.shops || {}); },
     async saveShop(row) { (db.shops ||= {})[row.user_id] = { verified_at: new Date().toISOString(), ...row }; store.set(KEY, db); },
     async removeShop(id) { delete (db.shops || {})[id]; store.set(KEY, db); },
@@ -2338,6 +2344,18 @@ const fail = (el, e) => { el.innerHTML = `<div class="panel" style="color:var(--
    Admin: moderation queue + agent log
    ========================================================================== */
 const AST = { tab: "queue" };
+async function renderTaps(body, days = 7) {
+  body.innerHTML = `<div class="empty">Loading…</div>`;
+  try {
+    const t = await S.be.tapStats(days), k = t.kinds || {};
+    body.innerHTML = `<div class="cbtns" style="margin-bottom:10px">${[[1, "Today"], [7, "7 days"], [30, "30 days"]].map(([d, n]) => `<button class="btn sm ${d === days ? "pri" : ""}" data-days="${d}">${n}</button>`).join("")}</div>
+      <div class="stats">${[[t.total, "taps"], [t.people, "visitors who tapped"], [k.claim || 0, "Claim"], [k.post || 0, "opened the post"], [k.contact || 0, "contacted a seller"], [k.basket || 0, "added to basket"]].map(([n, l]) => `<div class="stat"><b>${+n}</b><span>${l}</span></div>`).join("")}</div>
+      ${t.cards?.length ? `<div class="panel tbl"><table><tr><th>Card</th><th>Seller</th><th>Taps</th></tr>${t.cards.map(c => `<tr><td><a href="/?l=${encodeURIComponent(c.id)}">${esc(c.card_name)}</a> <span class="small">${esc(c.set_code || "")} ${esc(c.card_number || "")} · ${sgd(c.price)}</span></td><td>${esc(c.seller || "")}</td><td class="n">${+c.n}</td></tr>`).join("")}</table></div>` : `<div class="empty">No taps yet.</div>`}
+      ${t.sellers?.length ? `<div class="panel tbl"><table><tr><th>Seller</th><th>Taps</th></tr>${t.sellers.map(x => `<tr><td>${esc(x.seller || "?")}</td><td class="n">${+x.n}</td></tr>`).join("")}</table></div>` : ""}
+      <p class="small">A tap means interest, not a sale. One visitor counts once per card per day. Your own taps aren't counted.</p>`;
+    $$("[data-days]", body).forEach(b => b.onclick = () => renderTaps(body, +b.dataset.days));
+  } catch (e) { fail(body, e); }
+}
 /* ---------- imports: pull listings from Telegram channels etc., tag the card, publish ---------- */
 async function renderImports(body) {
   body.innerHTML = `<div class="empty">Loading…</div>`;
@@ -2497,12 +2515,13 @@ async function viewAdminRun() {
     ${S.be.demo ? `<div class="banner" style="margin:0 0 12px">Demo: a simple rule-based stand-in plays the agent here. On the live site it's Claude.</div>` : ""}
     <div class="panel" id="guestBox"></div>
     <div class="panel" id="agentBox">Loading…</div><div class="stats" id="mstats"></div>
-    <div class="tabs">${[["queue", "Needs you"], ["check", "To check"], ["activity", "Activity"], ["users", "Users"], ["appeals", "Appeals"], ["all", "All reports"], ["held", "Paused listings"], ["log", "Agent log"], ["imports", "Imports"], ["feedback", "Feedback"]].map(([k, t]) => `<button data-t="${k}" class="${AST.tab === k ? "on" : ""}">${t}</button>`).join("")}</div>
+    <div class="tabs">${[["queue", "Needs you"], ["check", "To check"], ["activity", "Activity"], ["users", "Users"], ["appeals", "Appeals"], ["all", "All reports"], ["held", "Paused listings"], ["log", "Agent log"], ["imports", "Imports"], ["taps", "Taps"], ["feedback", "Feedback"]].map(([k, t]) => `<button data-t="${k}" class="${AST.tab === k ? "on" : ""}">${t}</button>`).join("")}</div>
     <div id="mbody"><div class="empty">Loading…</div></div>`;
   $$(".tabs [data-t]", el).forEach(b => b.onclick = () => { AST.tab = b.dataset.t; viewAdmin(); });
   renderGuestBox();
   if (AST.tab === "feedback") { renderFeedbackAdmin($("#mbody")); return; }
   if (AST.tab === "imports") { renderImports($("#mbody")); return; }
+  if (AST.tab === "taps") { renderTaps($("#mbody")); return; }
   try {
     const [cfg, reps, held, log, chk, apps] = await Promise.all([S.be.agentSettings(), S.be.reportsQueue(), S.be.held(), S.be.agentLog(150), S.be.toCheck(), S.be.appealsQueue()]);
     const openApps = apps.filter(a => a.status === "open"), unv = chk.listings.filter(l => l.review_state === "unverified");
@@ -3122,7 +3141,7 @@ const LENS = `<img class="lens" alt="" aria-hidden="true" src="data:image/png;ba
 const SOURCES = { telegram: { label: "Telegram", icon: "✈" }, sheet: { label: "Telegram", icon: "✈" }, tgphoto: { label: "Telegram", icon: "✈" }, carousell: { label: "Carousell", icon: "🛍" }, tiktok: { label: "TikTok Shop", icon: "♪" }, facebook: { label: "Facebook", icon: "f" }, instagram: { label: "Instagram", icon: "◎" } };
 const isExt = l => !!l && !!l.source && l.source !== "site" && !!l.source_url;
 const srcLabel = l => SOURCES[l.source]?.label || (l.source ? l.source[0].toUpperCase() + l.source.slice(1) : "");
-const claimBtn = (l, cls = "btn sm pri", short = false) => `<a class="${cls} claimb" href="${esc(l.source_url)}" target="_blank" rel="noopener" title="This listing lives on ${esc(srcLabel(l))}${l.source_name ? ` (${esc(l.source_name)})` : ""} - claim or message the seller there">${short ? "Claim" : `Claim on ${esc(srcLabel(l))}`} ↗</a>`;   // listings drawn on screen, for the gallery
+const claimBtn = (l, cls = "btn sm pri", short = false) => `<a class="${cls} claimb" data-tl="${esc(l.id)}" href="${esc(l.source_url)}" target="_blank" rel="noopener" title="This listing lives on ${esc(srcLabel(l))}${l.source_name ? ` (${esc(l.source_name)})` : ""} - claim or message the seller there">${short ? "Claim" : `Claim on ${esc(srcLabel(l))}`} ↗</a>`;   // listings drawn on screen, for the gallery
 // grid cards show the small copy of a stored photo (photos/thumbs/..., made by the "thumbs" function); the original if the copy is not there yet
 let TGCHAT = {}, tgReady = Promise.resolve();   // chat id -> public @username, for t.me/<username>/<message> links
 let SHOPS = {}, shopsReady = Promise.resolve();   // verified shops by account id (only an admin can add one)
@@ -3174,7 +3193,7 @@ function fillStandIns() {
   });
 }
 function galBadge(l) {
-  LSEEN.set(String(l.id), l); const n = photosOf(l).length, post = tgPost(l), src = isExt(l) || ["sheet", "tgphoto"].includes(l.source) ? `<${post ? `a href="${esc(post)}" target="_blank" rel="noopener"` : "span"} class="srcb s-${esc(l.source)}" title="Listed on ${esc(srcLabel(l))}${l.source_name ? ` by ${esc(l.source_name)}` : ""}">${SOURCES[l.source]?.icon || "↗"} ${esc(srcLabel(l))}${post ? " ↗" : ""}</${post ? "a" : "span"}>${l.claim_state === "pending" ? `<span class="srcb s-claim" title="Someone commented Claim on ${esc(srcLabel(l))} - the seller hasn't confirmed yet">⏳ Claim pending</span>` : l.claim_state === "reserved" ? `<span class="srcb s-claim" title="Reserved or claimed on ${esc(srcLabel(l))} - not confirmed sold yet">🔒 Reserved</span>` : ""}` : "";
+  LSEEN.set(String(l.id), l); const n = photosOf(l).length, post = tgPost(l), src = isExt(l) || ["sheet", "tgphoto"].includes(l.source) ? `<${post ? `a data-tl="${esc(l.id)}" href="${esc(post)}" target="_blank" rel="noopener"` : "span"} class="srcb s-${esc(l.source)}" title="Listed on ${esc(srcLabel(l))}${l.source_name ? ` by ${esc(l.source_name)}` : ""}">${SOURCES[l.source]?.icon || "↗"} ${esc(srcLabel(l))}${post ? " ↗" : ""}</${post ? "a" : "span"}>${l.claim_state === "pending" ? `<span class="srcb s-claim" title="Someone commented Claim on ${esc(srcLabel(l))} - the seller hasn't confirmed yet">⏳ Claim pending</span>` : l.claim_state === "reserved" ? `<span class="srcb s-claim" title="Reserved or claimed on ${esc(srcLabel(l))} - not confirmed sold yet">🔒 Reserved</span>` : ""}` : "";
   if (!n) { setTimeout(fillStandIns, 0); return src + `<span class="standin" data-standin="${esc(l.card_name)}"></span>`; }
   return src + `<button type="button" class="galb" data-gal="${esc(l.id)}" title="${n > 1 ? `See all ${n} photos` : "Zoom in"}" aria-label="${n > 1 ? `See all ${n} photos` : "Zoom in"}">${LENS}${n > 1 ? ` ${n}` : ""}</button>`;
 }
@@ -3222,7 +3241,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
       <div class="qvframe"><img id="qvImg" alt="">${many ? `<button class="qvnav prev" id="qvP" aria-label="Previous photo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="qvnav next" id="qvN" aria-label="Next photo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="qvcount" id="qvC"></span>` : ""}</div>
       ${many ? `<div class="qvthumbs">${pics.map((u, k) => `<button type="button" data-gi="${k}" aria-label="Photo ${k + 1}"><img src="${esc(u)}" alt=""></button>`).join("")}</div>` : ""}
     </div>
-    <div class="qvinfo">
+    <div class="qvinfo" data-tl="${esc(l.id)}">
       <div><div class="qvname">${esc(l.card_name)}</div>${set ? `<div class="small">${esc(set)}</div>` : ""}</div>
       <div class="qvchips"><span class="chip">${esc(l.lang || "EN")}</span>${l.condition === "UNK" ? "" : `<span class="chip">${esc(l.condition || "NM")}</span>`}${l.variant && l.variant !== "Normal" ? `<span class="chip">${esc(l.variant)}</span>` : ""}${l.playable ? `<span class="chip std">STD</span>` : ""}</div>
       <div class="qvpricebox"><span class="small">Listed at</span><div class="qvprice">${lprice(l)}</div>${l.qty > 1 ? `<span class="small">${l.qty} available</span>` : ""}</div>
@@ -3566,6 +3585,18 @@ function wireCards(root, list) {
   $$("[data-report]", root).forEach(b => b.onclick = () => reportDialog(byId.get(b.dataset.report)));
   $$("[data-offer]", root).forEach(b => b.onclick = () => offerDialog(byId.get(b.dataset.offer)));
 }
+// Tap counter: which cards and sellers people actually go after. Counts only; the database drops the owner's own taps and repeats.
+function countTap(e) {
+  if (e.type === "auxclick" && e.button !== 1) return;
+  const el = e.target.closest?.("a[href], [data-add], #qvAdd, [data-c=copy]"); if (!el || S.isAdmin || el.closest("[data-own='1']")) return;
+  const href = el.getAttribute("href") || "", who = el.closest("[data-ts], .sgroup[data-sid]"), at = el.closest("[data-tl], [data-lid]");
+  const kind = el.matches(".claimb") ? "claim" : el.matches("[data-add], #qvAdd") ? "basket"
+    : el.matches(".srcb, .qvcarou") && href.startsWith("https://") ? "post"
+    : who && (el.matches("[data-c=copy]") || /^https:\/\/(t\.me|wa\.me|www\.carousell\.sg)\//.test(href)) ? "contact" : "";
+  const listing = at ? Number(at.dataset.tl || at.dataset.lid) || at.dataset.tl || at.dataset.lid : null, seller = listing ? null : who?.dataset.ts || who?.dataset.sid || null;
+  if (kind && (listing || seller)) S.be.tap?.(kind, listing, seller);
+}
+document.addEventListener("click", countTap, true); document.addEventListener("auxclick", countTap, true);
 function addToTray(l, qty) {
   if (isExt(l)) { toast(`${l.card_name} is listed on ${srcLabel(l)} - claim it there ↗`, 4000); return; }   // can't message on their behalf
   let g = S.tray.get(l.seller_id);
@@ -3802,7 +3833,7 @@ async function viewSeller(id) {
       ${isAway(p) ? `<div class="away">🏖 ${S.user?.id === id ? "You're" : "On a break"}${S.user?.id === id ? " in vacation mode" : ""} until ${fmtDay(p.away_until)} - listings are hidden from search${S.user?.id === id ? ". Turn it off under My listings → Seller profile." : "."}</div>` : ""}
       ${(p.mrt_lines || []).length || p.region || p.meet_spots ? `<div class="meet"><b>Meetups</b> ${lineBadges(p.mrt_lines, true)}${p.region ? `<span class="small">${esc(p.region)}</span>` : ""}${p.meet_spots ? `<span class="small">· ${esc(p.meet_spots)}</span>` : ""}</div>` : ""}
       ${S.isAdmin && S.user?.id !== id ? `<div class="cbtns" style="margin-bottom:10px"><button class="btn sm" data-sanc="mute" data-days="7">🛡 Mute 7 days</button><button class="btn sm" data-sanc="ban">🛡 Ban</button></div>` : ""}
-      <div class="cbtns" style="margin-bottom:14px">${p.telegram ? `<a class="btn sm" target="_blank" rel="noopener" href="https://t.me/${esc(p.telegram)}">Telegram @${esc(p.telegram)}</a>` : ""}
+      <div class="cbtns" data-ts="${esc(id)}" style="margin-bottom:14px">${p.telegram ? `<a class="btn sm" target="_blank" rel="noopener" href="https://t.me/${esc(p.telegram)}">Telegram @${esc(p.telegram)}</a>` : ""}
       ${p.whatsapp ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${esc(p.whatsapp)}">WhatsApp</a>` : ""}
       ${p.carousell ? `<a class="btn sm" target="_blank" rel="noopener" href="https://www.carousell.sg/u/${esc(p.carousell)}/">Carousell</a>` : ""}
       <button class="btn sm" id="shareB">Copy profile link</button>${S.user?.id === id ? `<a class="btn sm" href="/profile/">Edit my profile</a><a class="btn sm" href="/me/">My listings</a>` : ""}</div>
