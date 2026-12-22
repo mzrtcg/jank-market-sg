@@ -448,7 +448,7 @@ input[type=text],input[type=email],input[type=number],input[type=search],select,
 .searchbox input[type=search]{padding:8px 12px 8px 36px;font-size:15px;border-radius:10px}
 .searchbox kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:600 11px/1 ui-monospace,monospace;color:var(--mut);border:1px solid var(--line);border-radius:5px;padding:3px 6px}
 .filters select,.filters input[type=number]{border-radius:10px;padding:7px 10px;font-size:14px}
-.qadd .qarow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.qadd .qarow input,.qadd .qarow select{width:100%}
+.qadd .qarow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.qadd .qarow input,.qadd .qarow select{width:100%}
 .qapics{margin:4px 0 10px}.qaadd{display:flex;gap:8px}.qaadd input{flex:1;min-width:0;font-size:18px}
 .qacard{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.qapic{flex:none;width:64px;text-align:center;font-size:11px;color:var(--acc);cursor:pointer}
 .qapic img,.qanopic{display:block;width:64px;aspect-ratio:5/7;object-fit:cover;border-radius:6px;background:var(--line)}.qanopic{display:flex;align-items:center;justify-content:center;color:var(--ink2)}
@@ -4257,7 +4257,7 @@ function viewSell() {
 }
 
 // Quick add: pick the set once, then type card numbers. Made for listing sorted bulk from a phone.
-const QA = Object.assign({ set: "", cond: "NM", pct: 80, min: 0.1, pics: "db", rar: "all", rev: false, rows: [] }, store.get("jm_quickadd", 24 * 30) || {});
+const QA = Object.assign({ set: "", cond: "NM", min: 0.1, pics: "db", rar: "all", rev: false, rows: [] }, store.get("jm_quickadd", 24 * 30) || {});
 const qaSave = () => store.set("jm_quickadd", { ...QA, rows: QA.rows.map(({ blob, preview, url, ...r }) => r) });
 function sellQuick(el) {
   const PB = `<span class="pkb" aria-hidden="true"></span>`;
@@ -4265,7 +4265,6 @@ function sellQuick(el) {
   el.innerHTML = `<div class="panel qadd">
     <div class="field"><label for="qs">Set (English)</label><select id="qs"><option value="">Loading sets…</option></select></div>
     <div class="qarow"><div class="field"><label for="qc">Condition</label><select id="qc">${CONDS.map(x => `<option ${QA.cond === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
-      <div class="field"><label for="qp">% of market</label><input type="number" id="qp" min="1" step="5" inputmode="numeric" value="${esc(QA.pct)}"></div>
       <div class="field"><label for="qm">Lowest S$</label><input type="number" id="qm" min="0" step="0.05" inputmode="decimal" value="${esc(QA.min)}"></div></div>
     <div class="tabs qapics" role="group" aria-label="Pictures"><button type="button" data-pics="db">Database pictures</button><button type="button" data-pics="own">My scans or photos</button></div>
     <form id="qf" class="qaadd"><input type="text" id="qn" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Card number, e.g. 25" aria-label="Card number"><button class="btn pri">${PB}Add</button></form>
@@ -4278,7 +4277,7 @@ function sellQuick(el) {
     <div id="ql"></div>
     <button type="button" class="btn pri" id="qgo" hidden></button></div>`;
   const msg = t => { $("#qmsg", el).textContent = t; };
-  const price = r => r.own != null ? r.own : Math.max(QA.min, r.usd != null ? Math.round(toSGD(r.usd) * QA.pct / 100 * 20) / 20 : 0);
+  const price = r => r.own != null ? r.own : Math.max(QA.min, r.usd != null ? Math.round(toSGD(r.usd) * 20) / 20 : 0);
   const RANK = ["Common", "Uncommon", "Rare", "Rare Holo", "Double Rare", "Ultra Rare", "Illustration Rare", "Special Illustration Rare", "Hyper Rare"];
   const rarOf = c => c.rarity || "Other";
   const variantOf = c => QA.rev ? "Reverse Holo" : c.tcgplayer?.prices && !c.tcgplayer.prices.normal && c.tcgplayer.prices.holofoil ? "Holo" : "Normal";
@@ -4296,12 +4295,12 @@ function sellQuick(el) {
   };
   const addCard = c => {
     const variant = variantOf(c);
-    let r = QA.rows.find(x => x.id === c.id && x.v === variant && x.cond === QA.cond);
+    let r = QA.rows.find(x => x.id === c.id && (x.req || x.v) === variant && x.cond === QA.cond);
     if (r) r.q = Math.min(999, r.q + 1);
     else {
       r = { id: c.id, name: c.name, setName: c.set?.name || "", code: c.set?.ptcgoCode || sets.find(s => s.id === QA.set)?.ptcgoCode || "", num: c.number, img: c.images?.small || "",
-        v: variant, cond: QA.cond, q: 1, usd: CardDB.marketUSD(c, variant), own: null, facts: cardFacts(c), prices: c.tcgplayer?.prices || null };
-      QA.rows.push(r);
+        v: variant, req: variant, cond: QA.cond, q: 1, usd: CardDB.marketUSD(c, variant), own: null, facts: cardFacts(c), prices: c.tcgplayer?.prices || null };
+      QA.rows.push(r); lookUp(r);
     }
     return r;
   };
@@ -4315,7 +4314,7 @@ function sellQuick(el) {
       const img = pic ? `<img src="${esc(pic)}" alt="${esc(r.name)}" loading="lazy">` : `<span class="qanopic">No picture</span>`;
       return `<div class="qacard" data-i="${i}">
         ${own ? `<label class="qapic">${img}<span>${r.preview ? "Change" : "Add photo"}</span><input type="file" accept="image/*" hidden data-photo></label>` : `<span class="qapic">${img}</span>`}
-        <div class="qainfo"><b>${esc(r.name)}</b><div class="small">${esc(r.code || r.setName)} · ${esc(r.num)}${r.usd != null ? ` · market ${sgd(toSGD(r.usd))}` : " · no market price"}</div>
+        <div class="qainfo"><b>${esc(r.name)}</b><div class="small">${esc(r.code || r.setName)} · ${esc(r.num)}${r.usd != null ? ` · market ${sgd(toSGD(r.usd))}` : waiting.has(r) ? " · checking price…" : r.own != null ? "" : " · no market price, set yours"}</div>
           <div class="qactl"><select data-v aria-label="Version">${VARIANTS.map(v => `<option ${r.v === v ? "selected" : ""}>${v}</option>`).join("")}</select>
             <label class="qaprice">S$<input type="number" data-p min="0" step="0.05" inputmode="decimal" value="${price(r).toFixed(2)}" aria-label="Price each"></label></div>
           <div class="qactl"><button type="button" class="btn sm" data-q="-1" aria-label="One less">−</button><b>${r.q}</b><button type="button" class="btn sm" data-q="1" aria-label="One more">+</button><button type="button" class="btn sm ghost" data-x>Remove</button></div></div></div>`;
@@ -4326,12 +4325,53 @@ function sellQuick(el) {
     qaSave();
   };
   const setPhoto = async (r, file) => { try { r.blob = await shrink(file, 1600); r.preview = URL.createObjectURL(r.blob); r.url = null; } catch { toast("Couldn't read that image"); } };
-  const loadSet = async () => {
-    const s = sets.find(x => x.id === QA.set); cards = []; browse(); if (!s) return;
+  // TCGdex answers quickly and has rarity and TCGplayer prices; pokemontcg.io (slow, often down) is the backup
+  const DEX_RARITIES = ["Common", "Uncommon", "Rare", "Rare Holo", "Holo Rare", "Holo Rare V", "Holo Rare VMAX", "Holo Rare VSTAR", "Double rare", "ACE SPEC Rare", "Radiant Rare", "Amazing Rare", "Ultra Rare", "Illustration rare", "Special illustration rare", "Hyper rare", "Secret Rare", "Shiny rare", "Shiny Ultra Rare", "Black White Rare", "Mega Attack Rare", "Mega Hyper Rare", "Promo"];
+  const bare = n => String(n).replace(/^0+(?=\d)/, "");
+  const fromDex = async s => {
+    const dex = dexEnSetId(s.id), d = await DexDB.json(`en/sets/${encodeURIComponent(dex)}`);
+    if (!(d.cards || []).length) throw new Error("no cards");
+    return d.cards.map(c => ({ id: `${s.id}-${bare(c.localId)}`, dexId: c.id, name: c.name, number: bare(c.localId), images: { small: c.image ? `${c.image}/low.webp` : "" }, set: { id: s.id, name: s.name, ptcgoCode: s.ptcgoCode } }));
+  };
+  const addRarities = async (s, list) => {
+    const by = new Map(list.map(c => [c.dexId, c])), dex = dexEnSetId(s.id);
+    await pool(DEX_RARITIES, 6, async r => { try { (await DexDB.json(`en/cards?set.id=eq:${encodeURIComponent(dex)}&rarity=eq:${encodeURIComponent(r)}`)).forEach(x => { const c = by.get(x.id); if (c) c.rarity = r; }); } catch {} });
+    if (QA.set === s.id && cards === list) browse();
+  };
+  let loading = null, loadingId = "";
+  const loadSet = () => {
+    const s = sets.find(x => x.id === QA.set); if (!s) return Promise.resolve();
+    if (loading && loadingId === s.id) return loading;
     $("#qn", el).inputMode = /gallery|vault|promo/i.test(s.name) ? "text" : "numeric";   // those sets number cards TG05, SV12 and so on
-    msg("Loading the set…");
-    try { const got = await CardDB.setCards(s.id); if (QA.set !== s.id) return; cards = got; msg(`${s.name}: ${cards.length} cards. Type a number, or tap pictures below.`); browse(); }
-    catch { msg("Couldn't load that set. Pick it again in a moment."); }
+    cards = []; browse(); msg("Loading the set…"); loadingId = s.id;
+    return (loading = (async () => {
+      try {
+        let got, dex = true;
+        try { got = await fromDex(s); } catch { got = await CardDB.setCards(s.id); dex = false; }
+        if (QA.set !== s.id) return;
+        cards = got; msg(`${s.name}: ${cards.length} cards. Type a number, or tap pictures below.`); browse();
+        if (dex) { addRarities(s, got); QA.rows.forEach(lookUp); }
+      } catch { if (QA.set === s.id) msg("Couldn't load that set. Check your connection and tap Add to try again."); }
+      finally { if (loadingId === s.id) loading = null; }
+    })());
+  };
+  // a card's market price and version, looked up as it is added
+  const waiting = new Map();
+  const lookUp = r => {
+    const c = cards.find(x => x.id === r.id); if (!c?.dexId || r.usd != null) return;
+    const job = (async () => {
+      try {
+        const d = await DexDB.json(`en/cards/${encodeURIComponent(c.dexId)}`);
+        const t = d.pricing?.tcgplayer || (d.variants_detailed || []).map(v => v.pricing?.tcgplayer).find(Boolean) || {};
+        const prices = {}; for (const [from, to] of [["normal", "normal"], ["holofoil", "holofoil"], ["reverse-holofoil", "reverseHolofoil"]]) if (t[from]?.marketPrice) prices[to] = { market: t[from].marketPrice };
+        r.prices = prices;
+        if (r.v === "Normal" && d.variants?.normal === false && d.variants?.holo) r.v = "Holo";
+        r.usd = CardDB.marketUSD({ tcgplayer: { prices } }, r.v);
+        r.facts = cardFacts({ supertype: d.category === "Pokemon" ? "Pokémon" : d.category, regulationMark: d.regulationMark, subtypes: d.energyType === "Normal" ? ["Basic"] : [] });
+      } catch {}
+      waiting.delete(r); if (el.isConnected) draw();
+    })();
+    waiting.set(r, job);
   };
   CardDB.sets().then(all => {
     sets = [...all].sort((a, b) => (b.releaseDate || "").localeCompare(a.releaseDate || ""));
@@ -4343,19 +4383,18 @@ function sellQuick(el) {
   $(".qrar", el).onclick = e => { const b = e.target.closest("[data-rar]"); if (!b) return; QA.rar = b.dataset.rar; $(".qgrid", el).scrollTop = 0; browse(); qaSave(); };
   $("#qrev", el).onchange = e => { QA.rev = e.target.checked; qaSave(); };
   $(".qgrid", el).onclick = e => { const b = e.target.closest("[data-add]"), c = b && cards.find(x => x.id === b.dataset.add); if (!c) return; const r = addCard(c); msg(`Added ${c.name} #${c.number}${r.q > 1 ? ` (now ${r.q})` : ""}.`); draw(); };
-  $("#qall", el).onclick = () => { let n = 0; for (const c of shown()) if (!QA.rows.some(r => r.id === c.id && r.v === variantOf(c) && r.cond === QA.cond)) { addCard(c); n++; }
+  $("#qall", el).onclick = () => { let n = 0; for (const c of shown()) if (!QA.rows.some(r => r.id === c.id && (r.req || r.v) === variantOf(c) && r.cond === QA.cond)) { addCard(c); n++; }
     msg(n ? `Added ${n} cards. Change quantities below.` : "Those are all on your list already."); draw(); };
   $("#qc", el).onchange = e => { QA.cond = e.target.value; qaSave(); };
-  $("#qp", el).onchange = e => { QA.pct = Math.max(1, +e.target.value || 80); e.target.value = QA.pct; draw(); };
   $("#qm", el).onchange = e => { QA.min = Math.max(0, +e.target.value || 0); e.target.value = QA.min; draw(); };
   $$("[data-pics]", el).forEach(b => b.onclick = () => { QA.pics = b.dataset.pics; draw(); });
   const nn = x => { const m = String(x || "").trim().match(/^([A-Za-z]*)-?0*(\d+)([A-Za-z]*)$/); return m ? (m[1] + m[2] + m[3]).toLowerCase() : String(x || "").trim().toLowerCase(); };
-  $("#qf", el).onsubmit = e => {
+  $("#qf", el).onsubmit = async e => {
     e.preventDefault();
     const inp = $("#qn", el), v = inp.value.split("/")[0]; inp.focus();
     if (!QA.set) return msg("Pick a set first.");
     if (!v.trim()) return;
-    if (!cards.length) return msg("Still loading the set. Try again in a moment.");
+    if (!cards.length) { await loadSet(); if (!cards.length) return; }   // still loading (or it failed): wait, then add what was typed
     const c = cards.find(x => nn(x.number) === nn(v)); if (!c) return msg(`No card number ${v} in this set.`);
     inp.value = "";
     const r = addCard(c);
@@ -4383,6 +4422,9 @@ function sellQuick(el) {
   $("#qgo", el).onclick = async () => {
     const btn = $("#qgo", el); btn.disabled = true;
     try {
+      if (waiting.size) { btn.textContent = "Checking prices…"; await Promise.all([...waiting.values()]); btn.disabled = true; }
+      const unpriced = QA.rows.filter(r => r.usd == null && r.own == null).length;
+      if (unpriced && !(await ask(`${unpriced} card${unpriced === 1 ? " has" : "s have"} no market price and will be listed at ${sgd(QA.min)}. List anyway?`, "List"))) { draw(); btn.disabled = false; return; }
       const rows = [];
       for (const [i, r] of QA.rows.entries()) {
         btn.textContent = `Listing… ${i + 1}/${QA.rows.length}`;
