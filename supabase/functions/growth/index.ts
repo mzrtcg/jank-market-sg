@@ -1,7 +1,9 @@
-// Growth and SEO agent (no AI, no cost). Weekly: opens every URL in the sitemap and checks it answers 200, has a title, a meta
-// description and a canonical link, isn't accidentally noindex, and that no private page (/control/) is listed. Reports problems
-// to the admin on Telegram and the activity log. Reads public pages only.
-// Refinement (weekly, after the audit): ranks the cards most worth ranking for (listings + 5 x alerts, i.e. what we have and what people hunt),
+// Growth and SEO agent (no AI, no cost). Daily: reads the sitemap, notes which pages are new or gone, opens every new page and
+// the ones checked longest ago (so the whole site is covered every few days) and checks each answers 200, has a title and
+// meta description of a sensible length, points its canonical link at itself and isn't noindex. Reports only what changed, to
+// bot_log. It can see whether pages are fit to be indexed, not whether Google has indexed them (only Search Console shows that).
+// If the IndexNow key file is on the site, new pages are also sent to IndexNow (Bing and others; Google doesn't take part).
+// Refinement (after the audit: ranks the cards most worth ranking for (listings + 5 x alerts, i.e. what we have and what people hunt),
 // opens each one's page and records what it is missing (the card name, "Singapore", a set, a description of the right length) in seo_targets,
 // so the weekly note lists the top keyword targets and their gaps. Still no AI and no cost.
 // Auth: x-hook-secret or x-run-token.
@@ -32,30 +34,106 @@ const tell = async (text: string, level: "info" | "needs" | "urgent" = "info", t
 const mark = (key: string, patch: Record<string, unknown>) => admin.from("agents").update({ ...patch, updated_at: new Date().toISOString() }).eq("key", key);
 
 const SITE = Deno.env.get("SITE_URL") || "https://janksmarket.sg";
+const INDEXNOW_KEY = "7c1f0b5e2a9d4c6e8b3f1a2d9e4c7b60";   // public by design: the same text sits in public/<key>.txt
 Deno.serve(async (req) => {
   if (!(await authed(req))) return json({ error: "no" }, 401);
   await mark("growth", { status: "working", current_task: "Checking pages" });
-  const problems: string[] = []; let checked = 0, urls: string[] = [];
+  const problems: string[] = [], lines: string[] = []; let checked = 0, fresh = 0;
   try {
     const sm = await (await fetch(`${SITE}/sitemap.xml`, { signal: AbortSignal.timeout(15000) })).text();
-    urls = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map(x => x[1]);
-    if (!urls.length) problems.push("Sitemap is empty or unreadable");
+    const urls = [...new Set([...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map(x => x[1].replace(/&amp;/g, "&")))].filter(u => u.startsWith(SITE + "/"));
+    if (!urls.length) throw new Error("sitemap is empty or unreadable");
     if (urls.some(u => /\/control\b/.test(u))) problems.push("Sitemap lists /control/ (should never)");
-    // The sitemap has far more card pages than we can open each week: always the first 25 (the main pages), plus an evenly spread sample of the rest, so every kind of page and a different slice of cards gets looked at.
-    const rest = urls.slice(25), step = Math.max(1, Math.floor(rest.length / 35)), off = new Date().getUTCDate() % step;
-    const pool = [...urls.slice(0, 25), ...rest.filter((_, i) => i % step === off).slice(0, 35)];
-    for (let i = 0; i < pool.length; i += 5) await Promise.all(pool.slice(i, i + 5).map(async u => {
+    const robots = await (await fetch(`${SITE}/robots.txt`, { signal: AbortSignal.timeout(10000) })).text().catch(() => "");
+    if (/^disallow:\s*\/\s*$/im.test(robots)) problems.push("robots.txt blocks the whole site");
+    if (!/^sitemap:/im.test(robots)) problems.push("robots.txt doesn't name the sitemap");
+
+    const have = new Map<string, any>();
+    for (let from = 0; from < 50000; from += 1000) {
+      const { data: pg, error } = await admin.from("seo_pages").select("url,checked_at,issues,gone_at").order("url").range(from, from + 999);
+      if (error) throw new Error(error.message);
+      for (const r of pg || []) have.set(r.url, r);
+      if ((pg?.length || 0) < 1000) break;
+    }
+    const baseline = have.size === 0, now = new Date().toISOString();
+    const added = urls.filter(u => !have.has(u) || have.get(u).gone_at), inMap = new Set(urls);
+    const gone = [...have.values()].filter(r => !r.gone_at && !inMap.has(r.url)).map(r => r.url);
+    fresh = baseline ? 0 : added.length;
+    for (let i = 0; i < added.length; i += 500) {
+      const { error } = await admin.from("seo_pages").upsert(added.slice(i, i + 500).map(u => ({ url: u, gone_at: null, checked_at: null, ...(baseline ? {} : { first_seen: now }) })));
+      if (error) throw new Error(error.message);
+    }
+    for (let i = 0; i < gone.length; i += 100) await admin.from("seo_pages").update({ gone_at: now }).in("url", gone.slice(i, i + 100));
+
+    // new pages first (up to 150), then never-checked, then the ones checked longest ago
+    const age = (u: string) => have.get(u)?.checked_at || "";
+    const older = urls.filter(u => !added.includes(u)).sort((a, b) => age(a).localeCompare(age(b)));
+    const newFirst = baseline ? [] : added.slice(0, 150);
+    const main = urls.slice(0, 6).filter(u => !newFirst.includes(u));
+    const pool = [...new Set([...newFirst, ...main, ...(baseline ? added : []), ...older])].slice(0, 260);
+
+    const headOf = async (r: Response) => {   // only the <head> is needed, and the app pages are large
+      const rd = r.body!.pipeThrough(new TextDecoderStream()).getReader(); let h = "";
+      for (;;) { const { value, done } = await rd.read(); if (done) break; h += value; const e = h.indexOf("</head>", Math.max(0, h.length - value.length - 8)); if (e >= 0 || h.length > 600000) break; }
+      rd.cancel().catch(() => {});
+      const e = h.indexOf("</head>"); return e >= 0 ? h.slice(0, e) : h;
+    };
+    const un = (t: string) => t.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
+    const results: any[] = [];
+    const started = Date.now();
+    for (let i = 0; i < pool.length && Date.now() - started < 90000; i += 8) await Promise.all(pool.slice(i, i + 8).map(async u => {
+      const issues: string[] = []; let status = 0, title = "", desc = "";
       try {
-        const r = await fetch(u, { signal: AbortSignal.timeout(15000) }); checked++;
-        if (!r.ok) { problems.push(`${u} answered ${r.status}`); return; }
-        const h = await r.text(), short = u.replace(SITE, "") || "/";
-        if (!/<title>[^<]{3,}/i.test(h)) problems.push(`${short}: no title`);
-        if (!/<meta[^>]+name=["']description["'][^>]+content=(?:"[^"]{20,}"|'[^']{20,}')/i.test(h)) problems.push(`${short}: no meta description`);
-        if (!/<link[^>]+rel=["']canonical["']/i.test(h)) problems.push(`${short}: no canonical link`);
-        if (/<meta[^>]+name=["']robots["'][^>]+noindex/i.test(h)) problems.push(`${short}: marked noindex but listed in sitemap`);
-      } catch (e) { problems.push(`${u}: ${String((e as Error).message).slice(0, 60)}`); }
+        const r = await fetch(u, { signal: AbortSignal.timeout(15000) }); status = r.status; checked++;
+        if (!r.ok) { issues.push(`answered ${r.status}`); r.body?.cancel().catch(() => {}); }
+        else {
+          const h = await headOf(r);
+          title = un(/<title>([^<]*)/i.exec(h)?.[1] || "");
+          desc = un(/<meta[^>]+name="description"[^>]+content="([^"]*)"/i.exec(h)?.[1] || "");
+          const canon = /<link[^>]+rel="canonical"[^>]+href="([^"]*)"/i.exec(h)?.[1] || "";
+          if (title.length < 3) issues.push("no title");
+          if (desc.length < 20) issues.push("no description"); else if (desc.length > 165) issues.push("long description");
+          if (title.length > 65) issues.push("long title");
+          if (!canon) issues.push("no canonical"); else if (un(canon) !== u) issues.push("canonical points elsewhere");
+          if (/<meta[^>]+name="robots"[^>]+noindex/i.test(h)) issues.push("noindex");
+        }
+      } catch { issues.push("didn't load"); }
+      results.push({ url: u, status, title: title || null, description: desc || null, issues, checked_at: new Date().toISOString() });
     }));
-  } catch (e) { problems.push("Could not read the sitemap: " + String((e as Error).message).slice(0, 80)); }
+    for (let i = 0; i < results.length; i += 200) { const { error } = await admin.from("seo_pages").upsert(results.slice(i, i + 200)); if (error) throw new Error(error.message); }
+
+    // what changed since the last check of the same page. Lengths are tune-ups, everything else is a problem.
+    const tune = (x: string) => x.startsWith("long ");
+    const path = (u: string) => u.slice(SITE.length) || "/";
+    let fixed = 0;
+    for (const r of results) {
+      const before: string[] = have.get(r.url)?.issues || [];
+      for (const x of r.issues.filter((x: string) => !tune(x) && !before.includes(x))) problems.push(`${path(r.url)}: ${x}`);
+      fixed += before.filter(x => !r.issues.includes(x)).length;
+    }
+    // site-wide picture from the latest check of every page still listed
+    const all: any[] = [];
+    for (let from = 0; from < 50000; from += 1000) {
+      const { data: pg } = await admin.from("seo_pages").select("url,title,issues,checked_at").is("gone_at", null).order("url").range(from, from + 999);
+      all.push(...(pg || [])); if ((pg?.length || 0) < 1000) break;
+    }
+    const done = all.filter(r => r.checked_at), count = (x: string) => done.filter(r => r.issues?.includes(x)).length;
+    const titles = new Map<string, number>(); for (const r of done) if (r.title) titles.set(r.title, (titles.get(r.title) || 0) + 1);
+    const dupes = [...titles.values()].filter(n => n > 1).reduce((a, n) => a + n, 0);
+    const open = done.filter(r => (r.issues || []).some((x: string) => !tune(x))).length;
+    lines.push(`Sitemap: ${urls.length} pages${baseline ? " (first daily check)" : `, ${added.length} new and ${gone.length} gone since the last check`}.`,
+      `Checked ${checked} today, ${done.length} of ${urls.length} so far. Pages with a problem: ${open}${fixed ? `; ${fixed} issue(s) fixed since last time` : ""}.`,
+      `To tune: ${count("long title")} long titles, ${count("long description")} long descriptions, ${dupes} pages sharing a title.`);
+    // IndexNow: only once the key file is live on the site
+    if (!baseline && added.length) {
+      const k = await fetch(`${SITE}/${INDEXNOW_KEY}.txt`, { signal: AbortSignal.timeout(10000) }).then(async r => r.ok && (await r.text()).trim() === INDEXNOW_KEY).catch(() => false);
+      if (k) {
+        const r = await fetch("https://api.indexnow.org/indexnow", { method: "POST", headers: { "content-type": "application/json; charset=utf-8" }, signal: AbortSignal.timeout(15000),
+          body: JSON.stringify({ host: new URL(SITE).host, key: INDEXNOW_KEY, keyLocation: `${SITE}/${INDEXNOW_KEY}.txt`, urlList: added.slice(0, 1000) }) }).catch(() => null);
+        lines.push(r?.ok ? `Told IndexNow (Bing) about ${Math.min(added.length, 1000)} new pages.` : `IndexNow didn't accept the new pages (${r?.status ?? "no answer"}).`);
+      }
+    }
+  } catch (e) { problems.push("Page check failed: " + String((e as Error).message).slice(0, 120)); }
   // ---- refinement: which cards matter most, and is their page doing its job? ----
   let refined = "";
   try {
@@ -90,10 +168,13 @@ Deno.serve(async (req) => {
       await admin.from("seo_targets").upsert({ slug: t.k, card_name: t.name, listed: t.listed, alerts: t.alerts, score: t.score, sets: [...t.sets].slice(0, 12), gaps, page_title: title || null, page_desc: desc || null, checked_at: new Date().toISOString() });
       report.push(`• ${t.name} (${t.listed} listed${t.alerts ? `, ${t.alerts} alert${t.alerts === 1 ? "" : "s"}` : ""}): ${gaps.length ? gaps.join("; ") : "page looks good"}`);
     }
-    refined = `\n\nTop keyword targets (listings + 5 x alerts):\n${report.join("\n")}`;
+    // the full list only on Mondays; other days it would repeat itself
+    if (new Date(Date.now() + 8 * 36e5).getUTCDay() === 1) refined = `\n\nTop keyword targets (listings + 5 x alerts):\n${report.join("\n")}`;
   } catch (e) { refined = `\n\n(keyword refinement failed: ${String((e as Error).message).slice(0, 80)})`; }
-  const summary = problems.length ? `${problems.length} SEO problem(s) across ${checked} pages` : `All ${checked} sitemap pages look fine`;
-  await tell(`🔎 Growth/SEO weekly: ${summary}${problems.length ? "\n" + problems.slice(0, 12).map(p => "• " + p).join("\n") : ""}${refined}`);
+  const summary = problems.length ? `${problems.length} new SEO problem(s), ${checked} pages checked` : `${checked} pages checked, no new problems${fresh ? `, ${fresh} new pages` : ""}`;
+  const todo = problems.length ? `\n\nNew problems:\n${problems.slice(0, 10).map(p => "• " + p).join("\n")}${problems.length > 10 ? `\n…and ${problems.length - 10} more` : ""}` : "";
+  await tell(`Growth/SEO: ${summary}\n${lines.join("\n")}${todo}${refined}\n\nThis checks pages are fit to index. Whether Google has indexed them shows only in Search Console.`,
+    problems.length ? "needs" : "info", `🔎 SEO: ${summary}`);
   await admin.from("agent_log").insert({ actor: "growth", kind: "seo", action: "seo_audit", summary, detail: { problems: problems.slice(0, 40) } });
   await mark("growth", { status: "idle", current_task: null, last_run: new Date().toISOString(), last_summary: summary, last_error: null });
   return json({ ok: true, checked, problems });
