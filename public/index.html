@@ -448,6 +448,12 @@ input[type=text],input[type=email],input[type=number],input[type=search],select,
 .searchbox input[type=search]{padding:8px 12px 8px 36px;font-size:15px;border-radius:10px}
 .searchbox kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:600 11px/1 ui-monospace,monospace;color:var(--mut);border:1px solid var(--line);border-radius:5px;padding:3px 6px}
 .filters select,.filters input[type=number]{border-radius:10px;padding:7px 10px;font-size:14px}
+.qadd .qarow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.qadd .qarow input,.qadd .qarow select{width:100%}
+.qapics{margin:4px 0 10px}.qaadd{display:flex;gap:8px}.qaadd input{flex:1;min-width:0;font-size:18px}
+.qacard{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.qapic{flex:none;width:64px;text-align:center;font-size:11px;color:var(--acc);cursor:pointer}
+.qapic img,.qanopic{display:block;width:64px;aspect-ratio:5/7;object-fit:cover;border-radius:6px;background:var(--line)}.qanopic{display:flex;align-items:center;justify-content:center;color:var(--ink2)}
+.qainfo{flex:1;min-width:0}.qactl{display:flex;align-items:center;gap:8px;margin-top:6px}.qactl select{min-width:0;flex:1}.qaprice{display:flex;align-items:center;gap:4px;margin:0}.qaprice input{width:78px}
+#qgo{width:100%;margin-top:12px;justify-content:center}
 .quick{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:-4px 0 16px;padding-bottom:2px}
 .quick::-webkit-scrollbar{display:none}
 .quick button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:99px;padding:4px 10px;font-size:12.5px;font-weight:600;cursor:pointer;transition:all .15s}
@@ -4227,7 +4233,7 @@ function wireProfile(root, after) {
 /* ==========================================================================
    Sell: one card, or bulk paste
    ========================================================================== */
-let sellTab = "one";
+let sellTab = "quick";
 function viewSell() {
   if (!S.user) { app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1><p class="sub">Listing is free. Add single cards with photos, or import a whole list or spreadsheet at once. Buyers message you directly.</p><div class="panel"><b>Log in to start listing</b><p class="small">We email you a code to log in.</p><a class="btn pri" id="sellLogin" href="/login/">Log in</a></div>`;
     $("#sellLogin").onclick = () => { try { sessionStorage.setItem("jm_after_login", "/sell/"); } catch {} }; return; }
@@ -4239,9 +4245,123 @@ function viewSell() {
   if (S.sanction && !S._sancChecked) { sanctionBanner().then(b => { if (!b) { S._sancChecked = true; viewSell(); S._sancChecked = false; return; }
     app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1>${b}`; wireAppeal(app(), () => { S.sanction = undefined; viewSell(); }); }); return; }
   app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1><p class="sub">Listings stay up for ${CONFIG.LISTING_DAYS} days; renew them from <a href="/me/">My listings</a>.</p>
-    <div class="tabs"><button data-t="one" class="${sellTab === "one" ? "on" : ""}">One card</button><button data-t="bulk" class="${sellTab === "bulk" ? "on" : ""}">Bulk import (any list or file)</button></div><div id="sv"></div>`;
+    <div class="tabs">${[["quick", "Quick add"], ["one", "One card"], ["bulk", "Paste or upload"]].map(([k, t]) => `<button data-t="${k}" class="${sellTab === k ? "on" : ""}">${t}</button>`).join("")}</div><div id="sv"></div>`;
   $$("[data-t]").forEach(b => b.onclick = () => { sellTab = b.dataset.t; viewSell(); });
-  sellTab === "one" ? sellOne($("#sv")) : sellBulk($("#sv"));
+  ({ quick: sellQuick, one: sellOne, bulk: sellBulk })[sellTab]($("#sv"));
+}
+
+// Quick add: pick the set once, then type card numbers. Made for listing sorted bulk from a phone.
+const QA = Object.assign({ set: "", cond: "NM", pct: 80, min: 0.1, pics: "db", rows: [] }, store.get("jm_quickadd", 24 * 30) || {});
+const qaSave = () => store.set("jm_quickadd", { ...QA, rows: QA.rows.map(({ blob, preview, url, ...r }) => r) });
+function sellQuick(el) {
+  const PB = `<span class="pkb" aria-hidden="true"></span>`;
+  let cards = [], sets = [];
+  el.innerHTML = `<div class="panel qadd">
+    <div class="field"><label for="qs">Set (English)</label><select id="qs"><option value="">Loading sets…</option></select></div>
+    <div class="qarow"><div class="field"><label for="qc">Condition</label><select id="qc">${CONDS.map(x => `<option ${QA.cond === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+      <div class="field"><label for="qp">% of market</label><input type="number" id="qp" min="1" step="5" inputmode="numeric" value="${esc(QA.pct)}"></div>
+      <div class="field"><label for="qm">Lowest S$</label><input type="number" id="qm" min="0" step="0.05" inputmode="decimal" value="${esc(QA.min)}"></div></div>
+    <div class="tabs qapics" role="group" aria-label="Pictures"><button type="button" data-pics="db">Database pictures</button><button type="button" data-pics="own">My scans or photos</button></div>
+    <form id="qf" class="qaadd"><input type="text" id="qn" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Card number, e.g. 25" aria-label="Card number"><button class="btn pri">${PB}Add</button></form>
+    <p class="hint" id="qmsg" aria-live="polite">Same number again adds one more copy.</p>
+    <div id="qown" hidden><label class="btn sm">${PB}Add several scans<input type="file" id="qmany" accept="image/*" multiple hidden></label> <span class="hint">They go to the rows without one, oldest row first. Tap a picture to change one. Rows left without use the database picture.</span></div>
+    <div id="ql"></div>
+    <button type="button" class="btn pri" id="qgo" hidden></button></div>`;
+  const msg = t => { $("#qmsg", el).textContent = t; };
+  const price = r => r.own != null ? r.own : Math.max(QA.min, r.usd != null ? Math.round(toSGD(r.usd) * QA.pct / 100 * 20) / 20 : 0);
+  const draw = () => {
+    const own = QA.pics === "own";
+    $$("[data-pics]", el).forEach(b => { b.classList.toggle("on", b.dataset.pics === QA.pics); b.setAttribute("aria-pressed", b.dataset.pics === QA.pics); });
+    $("#qown", el).hidden = !own;
+    $("#ql", el).innerHTML = QA.rows.map((r, i) => {
+      const pic = own && r.preview ? r.preview : r.img;
+      const img = pic ? `<img src="${esc(pic)}" alt="${esc(r.name)}" loading="lazy">` : `<span class="qanopic">No picture</span>`;
+      return `<div class="qacard" data-i="${i}">
+        ${own ? `<label class="qapic">${img}<span>${r.preview ? "Change" : "Add photo"}</span><input type="file" accept="image/*" hidden data-photo></label>` : `<span class="qapic">${img}</span>`}
+        <div class="qainfo"><b>${esc(r.name)}</b><div class="small">${esc(r.code || r.setName)} · ${esc(r.num)}${r.usd != null ? ` · market ${sgd(toSGD(r.usd))}` : " · no market price"}</div>
+          <div class="qactl"><select data-v aria-label="Version">${VARIANTS.map(v => `<option ${r.v === v ? "selected" : ""}>${v}</option>`).join("")}</select>
+            <label class="qaprice">S$<input type="number" data-p min="0" step="0.05" inputmode="decimal" value="${price(r).toFixed(2)}" aria-label="Price each"></label></div>
+          <div class="qactl"><button type="button" class="btn sm" data-q="-1" aria-label="One less">−</button><b>${r.q}</b><button type="button" class="btn sm" data-q="1" aria-label="One more">+</button><button type="button" class="btn sm ghost" data-x>Remove</button></div></div></div>`;
+    }).reverse().join("");
+    const copies = QA.rows.reduce((t, r) => t + r.q, 0), go_ = $("#qgo", el);
+    go_.hidden = !QA.rows.length;
+    go_.innerHTML = `${PB}List ${copies} card${copies === 1 ? "" : "s"} · ${sgd(QA.rows.reduce((t, r) => t + price(r) * r.q, 0))}`;
+    qaSave();
+  };
+  const setPhoto = async (r, file) => { try { r.blob = await shrink(file, 1600); r.preview = URL.createObjectURL(r.blob); r.url = null; } catch { toast("Couldn't read that image"); } };
+  const loadSet = async () => {
+    const s = sets.find(x => x.id === QA.set); cards = []; if (!s) return;
+    $("#qn", el).inputMode = /gallery|vault|promo/i.test(s.name) ? "text" : "numeric";   // those sets number cards TG05, SV12 and so on
+    msg("Loading the set…");
+    try { const got = await CardDB.setCards(s.id); if (QA.set !== s.id) return; cards = got; msg(`${s.name}: ${cards.length} cards. Type a number.`); }
+    catch { msg("Couldn't load that set. Pick it again in a moment."); }
+  };
+  CardDB.sets().then(all => {
+    sets = [...all].sort((a, b) => (b.releaseDate || "").localeCompare(a.releaseDate || ""));
+    const series = [...new Set(sets.map(s => s.series))];
+    $("#qs", el).innerHTML = `<option value="">Pick a set…</option>` + series.map(g => `<optgroup label="${esc(g)}">${sets.filter(s => s.series === g).map(s => `<option value="${esc(s.id)}" ${QA.set === s.id ? "selected" : ""}>${esc(s.name)}${s.ptcgoCode ? ` (${esc(s.ptcgoCode)})` : ""}</option>`).join("")}</optgroup>`).join("");
+    loadSet();
+  }).catch(() => msg("Card database unavailable. Try again, or use Paste or upload."));
+  $("#qs", el).onchange = e => { QA.set = e.target.value; qaSave(); loadSet(); };
+  $("#qc", el).onchange = e => { QA.cond = e.target.value; qaSave(); };
+  $("#qp", el).onchange = e => { QA.pct = Math.max(1, +e.target.value || 80); draw(); };
+  $("#qm", el).onchange = e => { QA.min = Math.max(0, +e.target.value || 0); draw(); };
+  $$("[data-pics]", el).forEach(b => b.onclick = () => { QA.pics = b.dataset.pics; draw(); });
+  const nn = x => { const m = String(x || "").trim().match(/^([A-Za-z]*)-?0*(\d+)([A-Za-z]*)$/); return m ? (m[1] + m[2] + m[3]).toLowerCase() : String(x || "").trim().toLowerCase(); };
+  $("#qf", el).onsubmit = e => {
+    e.preventDefault();
+    const inp = $("#qn", el), v = inp.value.split("/")[0]; inp.focus();
+    if (!QA.set) return msg("Pick a set first.");
+    if (!v.trim()) return;
+    if (!cards.length) return msg("Still loading the set. Try again in a moment.");
+    const c = cards.find(x => nn(x.number) === nn(v)); if (!c) return msg(`No card number ${v} in this set.`);
+    inp.value = "";
+    const variant = c.tcgplayer?.prices && !c.tcgplayer.prices.normal && c.tcgplayer.prices.holofoil ? "Holo" : "Normal";
+    let r = QA.rows.find(x => x.id === c.id && x.v === variant && x.cond === QA.cond);
+    if (r) r.q = Math.min(999, r.q + 1);
+    else {
+      r = { id: c.id, name: c.name, setName: c.set?.name || "", code: c.set?.ptcgoCode || sets.find(s => s.id === QA.set)?.ptcgoCode || "", num: c.number, img: c.images?.small || "",
+        v: variant, cond: QA.cond, q: 1, usd: CardDB.marketUSD(c, variant), own: null, facts: cardFacts(c), prices: c.tcgplayer?.prices || null };
+      QA.rows.push(r);
+    }
+    msg(`Added ${c.name} #${c.number}${r.q > 1 ? ` (now ${r.q})` : ""}.`); draw();
+  };
+  $("#ql", el).onclick = e => {
+    const row = e.target.closest("[data-i]"); if (!row) return; const i = +row.dataset.i, r = QA.rows[i];
+    const step = e.target.closest("[data-q]");
+    if (step) { r.q = Math.max(1, Math.min(999, r.q + +step.dataset.q)); draw(); }
+    else if (e.target.closest("[data-x]")) { QA.rows.splice(i, 1); draw(); }
+  };
+  $("#ql", el).onchange = async e => {
+    const row = e.target.closest("[data-i]"); if (!row) return; const r = QA.rows[+row.dataset.i];
+    if (e.target.matches("[data-v]")) { r.v = e.target.value; r.usd = CardDB.marketUSD({ tcgplayer: { prices: r.prices || {} } }, r.v); r.own = null; }
+    else if (e.target.matches("[data-p]")) r.own = e.target.value === "" ? null : Math.max(0, Math.round(+e.target.value * 100) / 100);
+    else if (e.target.matches("[data-photo]") && e.target.files[0]) await setPhoto(r, e.target.files[0]);
+    draw();
+  };
+  $("#qmany", el).onchange = async e => {
+    const files = [...e.target.files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), bare = QA.rows.filter(r => !r.preview);
+    for (let i = 0; i < files.length && i < bare.length; i++) await setPhoto(bare[i], files[i]);
+    if (files.length > bare.length) toast(`${files.length - bare.length} photo(s) had no row left and were not used`, 4000);
+    e.target.value = ""; draw();
+  };
+  $("#qgo", el).onclick = async () => {
+    const btn = $("#qgo", el); btn.disabled = true;
+    try {
+      const rows = [];
+      for (const [i, r] of QA.rows.entries()) {
+        btn.textContent = `Listing… ${i + 1}/${QA.rows.length}`;
+        if (QA.pics === "own" && r.blob && !r.url) r.url = await S.be.upload(S.user.id, r.blob);
+        rows.push({ card_name: r.name.slice(0, 120), set_name: r.setName.slice(0, 80) || undefined, set_code: /^[A-Za-z0-9.-]{1,12}$/.test(r.code) ? r.code : undefined,
+          card_number: String(r.num).slice(0, 16), lang: "EN", condition: r.cond, variant: r.v, qty: r.q, price: price(r), image_url: r.img || undefined,
+          photos: QA.pics === "own" && r.url ? [r.url] : undefined, ext_card_id: r.id, market_usd: r.usd != null ? Math.round(r.usd * 100) / 100 : undefined, ...r.facts });
+      }
+      await markReprints(rows);
+      await S.be.create(S.user.id, rows);
+      toast(`Listed ${rows.length} cards 🎉`, 4000); QA.rows = []; qaSave(); go("#me");
+    } catch (e) { toast(e.message, 5000); btn.disabled = false; draw(); }
+  };
+  draw();
 }
 
 function sellOne(el) {
@@ -4398,7 +4518,7 @@ function sellBulk(el) {
         <div class="mt"><button class="btn sm" type="button" data-tpl>Get the standard template</button></div></div>
     </div>
     ${FORMATS_HELP}
-    <h3 class="mt">When the list doesn't say…</h3>
+    <details class="mt"><summary><b>Settings</b> <span class="small">language, condition and price when the list doesn't say</span></summary>
     <div class="row">
       <div class="field"><label for="bg">Language</label><select id="bg">${LANGS.map(x => `<option ${st.lang === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
       <div class="field"><label for="bc">Condition</label><select id="bc">${CONDS.map(x => `<option ${st.cond === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
@@ -4407,7 +4527,7 @@ function sellBulk(el) {
       <div class="field" style="flex:0 1 110px"><label for="bmin">Minimum S$</label><input type="number" id="bmin" value="${esc(st.pmin)}" min="0" step="0.05"></div>
     </div>
     <label><input type="checkbox" id="be" ${st.skipEnergy ? "checked" : ""}> Skip basic energy</label>
-    <label><input type="checkbox" id="bmg" ${st.merge ? "checked" : ""}> Combine identical rows</label>
+    <label><input type="checkbox" id="bmg" ${st.merge ? "checked" : ""}> Combine identical rows</label></details>
     <div class="mt"><button class="btn pri" id="rd">Read list</button></div></div>
     <div id="bcols"></div><div id="bp"></div>`;
   $$("[data-tpl]", el).forEach(b => b.onclick = e => { e.preventDefault(); showTemplate(); });
