@@ -24,6 +24,19 @@ function enCandidates(id: string): string[] {
   return [...new Set([`${s}-${num}`, `${s}-${pad}`, id])];
 }
 
+// Set names, so a search like "raikou shining legends" works and each result can say which set it is from.
+const SETS = new Map<string, { at: number; m: Map<string, string> }>();
+async function setNames(lang: string) {
+  const c = SETS.get(lang); if (c && Date.now() - c.at < 864e5) return c.m;
+  const l = await get(`/${lang}/sets`).catch(() => null);
+  if (!Array.isArray(l)) return c?.m || new Map<string, string>();
+  const m = new Map<string, string>(l.map((x: any) => [String(x.id), String(x.name)])); SETS.set(lang, { at: Date.now(), m }); return m;
+}
+const setOf = (id: string) => id.replace(/-[^-]+$/, "");
+const EXTRA = new Set(["holo", "rare", "reverse", "card", "sir", "sar", "ar", "sr", "ur"]);   // rarity words are never part of a set name
+// TCGdex has no picture for some older English sets; pokemontcg.io usually does (Sun & Moon sets drop the dot: sm3.5 -> sm35).
+const fallbackImage = (lang: string, id: string, num: string) => lang === "en" && /^sm\d+(\.5)?$/.test(setOf(id)) && /^\d+$/.test(num) ? `https://images.pokemontcg.io/${setOf(id).replace(".", "")}/${Number(num)}.png` : null;
+
 // TCGdex card -> the small shape the page uses.
 function shape(c: any) {
   const t = c.pricing?.tcgplayer, cm = c.pricing?.cardmarket, tcg: Record<string, unknown> = {};
@@ -68,12 +81,24 @@ Deno.serve(async (req) => {
       const words = q.toLowerCase().split(/\s+/).filter(Boolean); let ser: RegExp | null = null; const nameWords: string[] = [];
       for (const w of words) { const hit = SERIES.find(([k]) => w === k || (w.length >= 3 && k.startsWith(w) && k !== "sv")); if (hit && words.length > 1) ser = ser || hit[1]; else nameWords.push(w); }
       if (!nameWords.length) nameWords.push(...words);
-      const key = [...nameWords].sort((x, y) => y.length - x.length)[0];
-      const list = await get(`/${lang}/cards?name=${encodeURIComponent(key)}`).catch(() => []);
       const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9\u3040-\u30ff\u4e00-\u9fff]+/g, " ");
       const POCKET = /^(?:[AB]\d+[a-z]?|P-[AB])-/i;   // Pokémon TCG Pocket (phone game) cards cannot be bought, so leave them out
-      const all = (Array.isArray(list) ? list : []).filter((c: any) => !POCKET.test(String(c.id)) && !String(c.image || "").includes("/tcgp/")).filter((c: any) => { const n = norm(String(c.name)); return nameWords.every(w => n.includes(norm(w).trim())); })
-        .map((c: any) => ({ id: c.id, name: c.name, num: c.localId, image: c.image ? c.image + "/high.webp" : null, ser: ser ? ser.test(String(c.id)) : false }));
+      const sets = await setNames(lang);
+      const fetchName = async (k: string) => { const l = await get(`/${lang}/cards?name=${encodeURIComponent(k)}`).catch(() => []); return (Array.isArray(l) ? l : []).filter((c: any) => !POCKET.test(String(c.id)) && !String(c.image || "").includes("/tcgp/")); };
+      const inName = (c: any, w: string) => norm(String(c.name)).includes(norm(w).trim());
+      // first the whole query as a card name; only if that finds nothing, let the other words name the set or the number
+      const byLength = [...nameWords].sort((x, y) => y.length - x.length);
+      let found = (await fetchName(byLength[0])).filter((c: any) => nameWords.every(w => inName(c, w)));
+      if (!found.length && nameWords.length > 1) {
+        const rest = nameWords.filter(w => !EXTRA.has(w));
+        const fits = (c: any, w: string) => { const sn = " " + norm(sets.get(setOf(String(c.id))) || ""); return inName(c, w) || String(c.num ?? c.localId).replace(/^0+/, "").toLowerCase() === w.replace(/^0+/, "") || (w.length >= 3 && sn.includes(" " + w)) || (w.length >= 5 && sn.includes(" " + w.slice(0, 4))); };   // first four letters: "shinning" still finds Shining
+        for (const k of byLength.filter(w => !/^\d+$/.test(w) && !EXTRA.has(w)).slice(0, 4)) {
+          found = (await fetchName(k)).map((c: any) => ({ ...c, num: c.localId })).filter((c: any) => rest.every(w => fits(c, w)));
+          if (found.length) break;
+        }
+      }
+      const all = found.map((c: any) => ({ id: c.id, name: c.name, num: c.localId, set: sets.get(setOf(String(c.id))) || null,
+        image: c.image ? c.image + "/high.webp" : fallbackImage(lang, String(c.id), String(c.localId)), ser: ser ? ser.test(String(c.id)) : false }));
       // series matches first, then cards with a picture, then the rest; the page fills in a missing picture when a card is opened
       const rank = (c: any) => (c.ser ? 0 : 2) + (c.image ? 0 : 1);
       all.sort((x: any, y: any) => rank(x) - rank(y));

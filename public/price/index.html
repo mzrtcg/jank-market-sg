@@ -180,7 +180,7 @@ const SERW = ["mega", "evolution", "scarlet", "violet", "sword", "shield", "sun"
 function siteQ(q) { const w = q.toLowerCase().split(/\s+/).filter(Boolean); const k = w.filter(x => !SERW.some(y => x === y || (x.length >= 3 && y.startsWith(x)))); return (k.length ? k : w).join(" "); }
 let sseq = 0, selIdx = 0;
 const HINT = `<div class="hint2"><b>Type a card name</b> to see what it really sells for in Singapore, against the market price. The best match opens here, and you can flip between printings without leaving the page.</div>`;
-const drawStrip = () => { $("#strip").innerHTML = state.items.map((c, i) => `<button class="tile" data-i="${i}"><div class="im">${c.image_url ? `<img loading="lazy" src="${esc(c.image_url)}" alt="">` : "No photo"}</div><div class="nm">${esc(c.card_name)}</div><div class="small">${c.num ? "#" + esc(c.num) + " " : ""}<span class="tag">${esc(c.lang)}</span></div>${c.active_n ? `<div class="small pz"><b>${money(c.med)}</b></div>` : ""}</button>`).join("");
+const drawStrip = () => { $("#strip").innerHTML = state.items.map((c, i) => `<button class="tile" data-i="${i}"><div class="im">${c.image_url ? `<img loading="lazy" src="${esc(c.image_url)}" alt="" onerror="this.parentNode.textContent='No photo'">` : "No photo"}</div><div class="nm">${esc(c.card_name)}</div><div class="small">${c.num ? "#" + esc(c.num) + " " : ""}<span class="tag">${esc(c.lang)}</span></div>${c.set_name ? `<div class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.set_name)}</div>` : ""}${c.active_n ? `<div class="small pz"><b>${money(c.med)}</b></div>` : ""}</button>`).join("");
   document.querySelectorAll("#strip .tile").forEach((t, k) => t.classList.toggle("on", k === selIdx)); };
 async function search() {
   const my = ++sseq, q = state.q;
@@ -194,7 +194,7 @@ async function search() {
   const merge = (list, cat) => {
     const have = new Set(list.map(c => nkey(c.card_name) + "|" + String(c.num || "").replace(/^0+/, "") + "|" + c.lang));
     const others = cat.filter(c => !have.has(nkey(c.name) + "|" + String(c.num || "").replace(/^0+/, "") + "|" + lang3))
-      .map(k => ({ card_key: nkey(k.name), card_name: k.name, set_name: null, num: String(k.num).replace(/^0+/, ""), lang: lang3, image_url: k.image, catId: k.id, catLang: cmLang[state.lang] || "en", unlisted: true, active_n: 0 }));
+      .map(k => ({ card_key: nkey(k.name), card_name: k.name, set_name: k.set || null, num: String(k.num).replace(/^0+/, ""), lang: lang3, image_url: k.image, catId: k.id, catLang: cmLang[state.lang] || "en", unlisted: true, active_n: 0 }));
     return [...list, ...others];
   };
   // show Singapore results the moment they arrive; the catalogue (slower) fills in more printings afterwards
