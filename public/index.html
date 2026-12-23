@@ -308,8 +308,8 @@ dialog#zoomdlg::backdrop{background:transparent}
 #zoomdlg .zst.zin{cursor:grab}#zoomdlg .zst.drag{cursor:grabbing}
 #zoomdlg img{max-width:96vw;max-height:92vh;object-fit:contain;transform-origin:center;user-select:none;-webkit-user-drag:none;will-change:transform;border-radius:6px}
 #zoomdlg .zx,#zoomdlg .zbar button{all:unset;cursor:pointer;color:#fff;background:rgba(255,255,255,.16);border-radius:99px;font:700 15px system-ui;text-align:center}
-#zoomdlg .zx{position:absolute;top:14px;right:14px;width:40px;height:40px;line-height:40px;font-size:20px;z-index:2}
-#zoomdlg .zbar{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:2;align-items:center;font:600 12px system-ui;opacity:.95}
+#zoomdlg .zx{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;width:40px;height:40px;line-height:40px;font-size:20px;z-index:2}
+#zoomdlg .zbar{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));white-space:nowrap;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:2;align-items:center;font:600 12px system-ui;opacity:.95}
 #zoomdlg .zbar button{width:40px;height:40px;line-height:40px;font-size:20px}
 #zoomdlg .zbar span{background:rgba(0,0,0,.4);padding:6px 10px;border-radius:99px}
 #zoomdlg .zx:hover,#zoomdlg .zbar button:hover,#zoomdlg .zx:focus-visible,#zoomdlg .zbar button:focus-visible{background:rgba(255,255,255,.3)}
@@ -459,6 +459,8 @@ input[type=text],input[type=email],input[type=number],input[type=search],select,
 .qgrid img,.qgrid .qanopic{display:flex;width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:6px;font-size:11px}.qgrid small{display:block;font-size:11px}
 .qgrid i{position:absolute;top:3px;right:3px;background:var(--acc);color:#fff;border-radius:99px;min-width:20px;font-style:normal;font-size:12px;font-weight:700;line-height:20px}
 #qgo{width:100%;margin-top:12px;justify-content:center}
+html{touch-action:manipulation}
+@media (pointer:coarse){input,select,textarea{font-size:16px!important}}
 .quick{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:-4px 0 16px;padding-bottom:2px}
 .quick::-webkit-scrollbar{display:none}
 .quick button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:99px;padding:4px 10px;font-size:12.5px;font-weight:600;cursor:pointer;transition:all .15s}
@@ -3250,22 +3252,22 @@ function zoomPic(url) {
   if (!url) return;
   let d = $("#zoomdlg"); if (d) d.remove();
   d = document.createElement("dialog"); d.id = "zoomdlg"; d.setAttribute("aria-label", "Photo zoom");
-  d.innerHTML = `<div class="zst"><img alt=""></div><button class="zx" aria-label="Close">✕</button><div class="zbar"><button data-z="-" aria-label="Zoom out">−</button><span>Scroll or pinch to zoom · drag to move</span><button data-z="+" aria-label="Zoom in">+</button></div>`;
+  d.innerHTML = `<div class="zst"><img alt=""></div><button class="zx" aria-label="Close">✕</button><div class="zbar"><button data-z="-" aria-label="Zoom out">−</button><span>${matchMedia("(pointer: coarse)").matches ? "Tap to close · pinch to zoom" : "Scroll to zoom · drag to move"}</span><button data-z="+" aria-label="Zoom in">+</button></div>`;
   document.body.appendChild(d);
   const st = d.querySelector(".zst"), im = d.querySelector("img"); im.src = url;
-  let z = 1, x = 0, y = 0; const pts = new Map(); let pd = 0, moved = false, sx = 0, sy = 0;
+  let z = 1, x = 0, y = 0; const pts = new Map(); let pd = 0, moved = false, pinched = false, sx = 0, sy = 0;
   const apply = () => { if (z <= 1) { x = 0; y = 0; } im.style.transform = `translate(${x}px,${y}px) scale(${z})`; st.classList.toggle("zin", z > 1); };
   const setZ = (nz, cx = 0, cy = 0) => { nz = Math.max(1, Math.min(8, nz)); const k = nz / z; x = cx - (cx - x) * k; y = cy - (cy - y) * k; z = nz; apply(); };
   const rel = e => { const r = st.getBoundingClientRect(); return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2]; };
   st.addEventListener("wheel", e => { e.preventDefault(); const [cx, cy] = rel(e); setZ(z * (e.deltaY < 0 ? 1.2 : 1 / 1.2), cx, cy); }, { passive: false });
-  st.addEventListener("pointerdown", e => { st.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); moved = false; sx = e.clientX; sy = e.clientY;
+  st.addEventListener("pointerdown", e => { st.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) pinched = false; else pinched = true; moved = false; sx = e.clientX; sy = e.clientY;
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } if (z > 1) st.classList.add("drag"); });
   st.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return; const o = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (Math.hypot(e.clientX - sx, e.clientY - sy) > 5) moved = true;
     if (pts.size === 2) { const [a, b] = [...pts.values()], nd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) setZ(z * nd / pd, (a[0] + b[0]) / 2 - st.getBoundingClientRect().left - st.clientWidth / 2, (a[1] + b[1]) / 2 - st.getBoundingClientRect().top - st.clientHeight / 2); pd = nd; }
     else if (z > 1) { x += e.clientX - o[0]; y += e.clientY - o[1]; apply(); } });
   const up = e => { pts.delete(e.pointerId); pd = 0; st.classList.remove("drag");
-    if (!pts.size && !moved && e.type === "pointerup") { if (e.target === im) { if (z > 1) setZ(1); else { const [cx, cy] = rel(e); setZ(2.5, cx, cy); } } else d.close(); } };
+    if (!pts.size && !moved && !pinched && e.type === "pointerup") { if (z > 1) setZ(1); else if (e.target === im && e.pointerType === "mouse") { const [cx, cy] = rel(e); setZ(2.5, cx, cy); } else d.close(); } };
   st.addEventListener("pointerup", up); st.addEventListener("pointercancel", up);
   d.querySelector(".zx").onclick = () => d.close();
   d.querySelectorAll("[data-z]").forEach(b => b.onclick = () => setZ(z * (b.dataset.z === "+" ? 1.5 : 1 / 1.5)));
