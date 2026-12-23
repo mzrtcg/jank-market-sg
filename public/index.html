@@ -999,6 +999,25 @@ main .sstep{border:0;background:var(--soft)}
 .qvs button,.qt~.qvs button{border-radius:999px;border-color:transparent;background:var(--soft)}
 .qvs button.on{background:var(--acc)}
 
+/* ---- theme colours in place of grey and black ---- */
+:root{--soft:color-mix(in srgb,var(--acc) 11%,transparent);--onacc:#fff}
+:root:not([data-ball]):not([data-theme=light]){--onacc:#0d1322}
+body{background-image:linear-gradient(180deg,color-mix(in srgb,var(--acc) 14%,var(--bg)),var(--bg) 420px);background-repeat:no-repeat}
+main{--line:color-mix(in srgb,var(--acc) 24%,var(--card))}
+main .btn:not(.pri):not(.on):not(.bad):not(.ghost),.qvs button{background:var(--soft);color:color-mix(in srgb,var(--acc) 62%,var(--ink))}
+main .btn:not(.pri):not(.on):not(.ghost):not(:disabled):hover,.qvs button:hover{background:color-mix(in srgb,var(--acc) 22%,transparent)}
+main .tabs button{color:color-mix(in srgb,var(--acc) 55%,var(--ink))}
+main .tabs button.on,.qvs button.on,.qvs button.on:hover{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+main .tabs button.on{box-shadow:0 3px 10px color-mix(in srgb,var(--acc) 35%,transparent)}
+.qvs sup{background:var(--card);color:var(--acc);border:1px solid var(--acc)}
+.qadd .qbar .field.qmin label,.sellhead .listas .small{color:var(--acc);font-weight:800}
+.qsidet{color:var(--acc)}.qsidet::before{content:"";display:inline-block;width:20px;height:20px;margin-right:8px;vertical-align:-3px;border-radius:50%;border:2px solid #111;background:linear-gradient(var(--acc) 0 42%,#111 42% 58%,#fff 58%)}
+.qt small{display:inline-block;margin:6px 0 2px;padding:0 10px;border-radius:99px;background:var(--soft);color:color-mix(in srgb,var(--acc) 70%,var(--ink));font-weight:800}
+.qt img{transition:transform .14s,box-shadow .14s}.qt:hover img{transform:translateY(-4px);box-shadow:0 10px 22px color-mix(in srgb,var(--acc) 38%,transparent)}
+.qacard{border-left:4px solid var(--acc)}
+main .filters>select,main .filters>input,main .filters>.fcd>summary{border-color:var(--line)}
+#toast{background:var(--acc);color:var(--onacc)}
+
 </style>
 <!-- visit counter: GoatCounter (open source, no cookies, no personal data). Pages are counted by hand from the router below. -->
 <script>window.goatcounter = { no_onload: true };</script>
@@ -4437,7 +4456,12 @@ function sellQuick(el) {
   const low = c => c.rarity === "Common" || c.rarity === "Uncommon" || c.rarity === "Main set";   // only these come in more than one version; higher cards come one way
   const KEYS = [["Normal", "Normal"], ["Holo", "Holo"], ["Reverse Holo", "R.Holo"]];
   // always the same three for commons and uncommons: price lists miss some holos the seller has in hand
-  const versions = c => low(c) ? KEYS : [];
+  const JP_MIRROR = new Set(["SV2A", "SV4A", "SV8A", "SV11B", "SV11W", "M2A", "S4A", "S8A", "S8B", "S12A"]);   // special sets with reverse (mirror) commons
+  const versions = c => {
+    if (!low(c)) return [];
+    if (!String(c.id).startsWith("ja/")) return KEYS;
+    return JP_MIRROR.has(c.id.slice(3).replace(/-[^-]+$/, "").toUpperCase()) ? KEYS.filter(k => k[0] !== "Holo") : [];
+  };
   const variantOf = c => c.tcgplayer?.prices && !c.tcgplayer.prices.normal && c.tcgplayer.prices.holofoil ? "Holo" : "Normal";
   const inView = (c, v) => v === "all" || rarOf(c) === v;
   const shown = () => cards.filter(c => inView(c, QA.rar)).sort((a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true }));
@@ -4471,6 +4495,7 @@ function sellQuick(el) {
     $$("[data-pics]", el).forEach(b => { b.classList.toggle("on", b.dataset.pics === QA.pics); b.setAttribute("aria-pressed", b.dataset.pics === QA.pics); });
     $("#qown", el).hidden = !own;
     $("#ql", el).innerHTML = QA.rows.map((r, i) => {
+      if (r.lang === "JP") r.img = jpPic.get(`${r.code}-${+r.num}`) || r.img;
       const pic = own && r.preview ? r.preview : r.img;
       const img = pic ? `<img src="${esc(pic)}" alt="${esc(r.name)}" loading="lazy">` : `<span class="qanopic">No picture</span>`;
       return `<div class="qacard" data-i="${i}">
