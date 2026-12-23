@@ -11,3 +11,9 @@ update public.agents set cron_jobs = array['research-deep-gather','research-deep
   est_cost = 'about US$3/month',
   note = 'Mondays and Thursdays: competitors, openings, post drafts and keywords. Daily: free competitor price check. Sundays: popular artists and Pokémon, your collection and cheap listings',
   updated_at = now() where key = 'research';
+
+-- Demand and price suggestions, a few minutes after the report.
+select cron.schedule('research-deep-prices', '12 12 * * 1,4', $$select net.http_post(url:='https://zxbnbssnxctzyghhwjxx.supabase.co/functions/v1/research-prices', headers:=jsonb_build_object('x-hook-secret',(select hook_secret from private.agent_config where id=1),'content-type','application/json'), body:='{}'::jsonb, timeout_milliseconds:=150000)$$);
+update public.agents set cron_jobs = array['research-deep-gather','research-deep-competitors','research-deep-report','research-deep-prices','research-watch','research-weekly'],
+  note = 'Mondays and Thursdays: competitors, openings, post drafts, keywords, demand and price suggestions. Daily: free competitor price check. Sundays: popular artists and Pokémon, your collection and cheap listings'
+  where key = 'research';
