@@ -1121,6 +1121,9 @@ main:has(#fbM){max-width:908px}
 @media (min-width:1500px){.pcols>.panel{columns:3 340px}}
 #guestBox .sthead{justify-content:flex-start!important}
 
+/* layout fixes: header at tablet widths, deck options, theme emblem clear of the page search bar */
+@media (min-width:641px) and (max-width:1099px){.bar nav{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.bar nav a{white-space:nowrap}.bar #who{margin-left:auto}}
+@media (min-width:641px){.dkopts>.dkchk{flex-basis:100%!important}:root:not([data-ball]) .pksearch{margin-top:18px}}
 </style>
 <!-- visit counter: GoatCounter (open source, no cookies, no personal data). Pages are counted by hand from the router below. -->
 <script>window.goatcounter = { no_onload: true };</script>
