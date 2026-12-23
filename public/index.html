@@ -1018,6 +1018,23 @@ main .filters>select,main .filters>input,main .filters>.fcd>summary{border-color
 
 /* master sets: the progress panel must not stretch the gap between the picker and the cards */
 @media (min-width:901px){.sgrid2{grid-template-rows:auto 1fr;row-gap:18px}main .sside{top:84px}}
+/* shop editor: even columns with lined-up edges */
+.shopbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 20px}
+.shopedit{display:grid;grid-template-columns:minmax(0,1fr);gap:32px 48px;align-items:start}
+#shopF{display:grid;grid-template-columns:minmax(0,1fr);gap:0 48px;align-items:start}
+.shopedit .field{max-width:none;margin:0 0 14px}
+.shopedit .field>input[type=text],.shopedit textarea{width:100%;max-width:none;box-sizing:border-box}
+.shopedit textarea{min-height:76px;font-family:inherit;font-size:14px}
+.raterow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);margin:0;font-weight:600}
+.raterow input[type=number]{width:96px;margin:0 4px}
+.raterow>span:last-child{display:flex;align-items:center;gap:4px;font-weight:400;white-space:nowrap}
+.raterow>span:last-child input+*{margin:0}
+#bulkRates .raterow>span:last-child{min-width:215px}
+.sp-chip,.bulkbox h4{display:inline-flex;align-items:center;gap:6px}.sp-chip{background:var(--soft);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700}
+.sp-chip[hidden]{display:none}
+.bulkbox{max-width:420px;background:var(--soft);border-radius:16px;padding:12px 14px;margin:10px 0}.bulkbox h4{margin:0;color:var(--acc)}
+@media (min-width:900px){#shopF{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1300px){.shopedit{grid-template-columns:minmax(0,1100px) minmax(0,440px)}}
 /* ---- moderation ---- */
 .modhead{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}.modhead h1{margin:0;font-size:32px}
 .modwrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start}
@@ -1032,9 +1049,7 @@ main .filters>select,main .filters>input,main .filters>.fcd>summary{border-color
 @media (max-width:900px){.modwrap{grid-template-columns:minmax(0,1fr);gap:12px}.modnav{position:static;flex-direction:row;overflow-x:auto;gap:4px}.modnav>div{display:flex;gap:4px}.modg{display:none}.modnav button{white-space:nowrap;width:auto;background:var(--soft)}}
 /* ---- shop editor and verified shop page ---- */
 .ptabs a{text-decoration:none;padding:7px 14px;border-radius:999px;font-weight:600;color:inherit}.tabs.ptabs a.on{background:var(--acc);color:var(--onacc)}
-.shopedit{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:32px;align-items:start}
 .shopedit section{margin-bottom:22px}.shopedit h2{margin:0 0 10px;font-size:17px;color:var(--acc)}
-.shopedit input[type=text],.shopedit textarea{width:100%;max-width:620px}.shopedit input[type=number]{width:120px}
 .shoprow{display:flex;flex-wrap:wrap;gap:12px 32px}
 .shopedit .swatches{display:flex;flex-wrap:wrap;gap:8px}.shopedit .swatches button{width:34px;height:34px;border-radius:50%;border:2px solid var(--card);cursor:pointer}.shopedit .swatches button.on{box-shadow:0 0 0 3px var(--ink)}
 .shopprev{position:sticky;top:84px;background:var(--card);border-radius:18px;padding:14px;box-shadow:0 8px 28px rgba(0,0,0,.08);overflow-wrap:anywhere}
@@ -1049,9 +1064,6 @@ main .filters>select,main .filters>input,main .filters>.fcd>summary{border-color
 #vshow .showcase{max-width:960px}#vshow .showcase>div{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
 .sp-note{background:var(--soft);border-radius:12px;padding:8px 12px;margin:8px 0;width:max-content;max-width:100%}.sp-pre{white-space:pre-line}
 .shopno{max-width:640px}
-.shopsave{position:sticky;bottom:12px;display:flex;gap:8px;flex-wrap:wrap;padding:10px;z-index:5;background:var(--bg);border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.1);width:max-content;max-width:100%;box-sizing:border-box}
-@media (max-width:899px){.shopsave{bottom:72px}}
-.shopedit .field{max-width:620px}.shopedit textarea{min-height:76px;font-family:inherit;font-size:14px;max-width:620px}
 @media (max-width:999px){.shopedit{grid-template-columns:minmax(0,1fr)}.shopprev{position:static}}
 /* ---- other pages use the width ---- */
 .dkopts{justify-content:flex-start!important;align-items:flex-end!important;gap:14px 24px!important}.dkopts>*{flex:0 0 auto!important;margin:0!important}
@@ -1069,7 +1081,6 @@ main .searchbox{max-width:620px}
 #uq{max-width:320px}
 main textarea{max-width:460px}
 main .field>input[type=text],main .field>input[type=url]{max-width:340px}
-.shopedit textarea,.shopedit .field{max-width:420px}
 #bl{max-width:100%;width:100%}.field.wide:has(>#bl){flex:0 1 640px;min-width:0}
 main:has(#fbM){max-width:908px}
 /* ---- and nothing left blank: forms flow into columns ---- */
@@ -1082,15 +1093,13 @@ main:has(#fbM){max-width:908px}
   .dkcols .field.wide{flex:1 1 100%}.dkcols textarea{width:100%;max-width:100%}
   .dkcols #out:empty{display:flex;align-items:center;justify-content:center;min-height:340px;border:2px dashed var(--line);border-radius:18px;color:var(--mut)}
   .dkcols #out:empty::before{content:"The sellers who have your cards show up here."}
-  .shopedit{grid-template-columns:minmax(0,1fr) 400px}
-  #shopF{columns:2 320px;column-gap:40px}#shopF section,#shopF>p{break-inside:avoid}#shopF .shopsave{column-span:all}
   .pcols{display:block}.pcols>.panel{columns:2 340px;column-gap:48px}.pcols>.panel>*{break-inside:avoid}
   main .panel:has(#fbM){max-width:none!important;display:grid;grid-template-columns:460px 340px;column-gap:40px;align-items:start}
   main .panel:has(#fbM)>*{grid-column:2;justify-self:start}main .panel:has(#fbM)>.field:nth-child(-n+2){grid-column:1}main .panel:has(#fbM)>.field:nth-child(1){grid-row:1}main .panel:has(#fbM)>.field:nth-child(2){grid-row:2/span 4}
   .modmain:has(#agentBox) #mbody{display:grid;grid-template-columns:repeat(2,minmax(0,520px));gap:40px;align-items:start}
 }
 @media (min-width:1500px){.sellgrid{grid-template-columns:minmax(0,1fr) 340px}}
-@media (min-width:1500px){#shopF{columns:3 320px}.pcols>.panel{columns:3 340px}}
+@media (min-width:1500px){.pcols>.panel{columns:3 340px}}
 #guestBox .sthead{justify-content:flex-start!important}
 
 </style>
@@ -2742,21 +2751,26 @@ async function renderShopEditor(body) {
     let colour = r.colour || null;
     const picker = (k, label) => `<div class="field"><label>${label}</label><div class="cbtns"><label class="btn sm"><span class="pkb" aria-hidden="true"></span>Choose picture<input type="file" accept="image/*" data-pic="${k}" hidden></label><button type="button" class="btn sm ghost" data-clear="${k}">Use default</button></div></div>`;
     const sec = (title, inner) => `<section><h2>${title}</h2>${inner}</section>`;
-    body.innerHTML = `<div class="shopedit"><form id="shopF">
+    const on = mine ? !!r.bulk : !!r.open;
+    const rate = (k, label, unit) => `<label class="raterow" for="sh_${k}"><span>${label}</span><span>S$ <input type="number" id="sh_${k}" min="0" step="0.01" inputmode="decimal" value="${esc(r[k] ?? "")}"> ${unit}</span></label>`;
+    body.innerHTML = `<div class="shopbar"><button class="btn pri" form="shopF">Save shop</button><a class="btn" href="${url}">View shop</a><a class="btn" href="/me/">Change card prices</a></div>
+    <div class="shopedit"><form id="shopF"><div>
       ${sec("Look", `<div class="shoprow">${picker("avatar_url", "Profile picture")}${picker("banner_url", "Banner picture")}</div>
         <div class="field"><label>Banner colour (when there is no picture)</label><div class="swatches">${[["", "Theme"], ["#c0285a", "Red"], ["#2563eb", "Blue"], ["#15803d", "Green"], ["#b45309", "Amber"], ["#6d28d9", "Purple"], ["#111827", "Black"]].map(([v, n]) => `<button type="button" data-colour="${v}" title="${n}" aria-label="${n}" style="background:${v || "var(--acc)"}"></button>`).join("")}</div></div>`)}
       ${sec("Words", `${text("tagline", "One line under the shop name", 90, "What your shop is about, in one line")}${area("about", "About the shop", 600, "What you sell, how fast you post…")}
-        ${text("note", "Announcement (leave empty for none)", 200, "e.g. Back on 2 January")}`)}
+        ${text("note", "Announcement (leave empty for none)", 200, "e.g. Back on 2 January")}`)}</div><div>
       ${sec("Orders", `${mine ? "" : text("telegram", "Telegram username for the shop", 33, "without the @")}${area("postage", "Postage (buyers see this)", 200, "e.g. your normal mail and tracked mail fees")}${area("payment", "Payment (buyers see this)", 200, "e.g. PayNow after we confirm the cards")}`)}
-      ${mine ? `<p class="small">Shop name, UEN, opening hours and links were checked when you were verified. Message us to change them.</p>` : sec("Buying bulk", `<label class="tog"><input type="checkbox" id="sh_open" ${r.open ? "checked" : ""}> <span>Buying bulk now</span></label>
-        <div class="shoprow">${num("rate_en", "English, S$ per 1,000")}${num("rate_jp", "Japanese, S$ per 1,000")}${num("rate_holo", "Holo or reverse holo, S$ each")}${num("rate_ex", "Bulk ex, S$ each")}</div>`)}
-      <div class="shopsave"><button class="btn pri">Save shop</button><a class="btn" href="${url}">View shop</a><a class="btn" href="/me/">Change card prices</a></div></form>
+      ${sec("Bulk buying", `<label class="tog"><input type="checkbox" id="sh_open" ${on ? "checked" : ""}> <span>Buy bulk from people</span></label>
+        <p class="small" id="bulkOff">Off: your shop shows nothing about bulk.</p>
+        <div id="bulkRates">${rate("rate_en", "English", "per 1,000")}${rate("rate_jp", "Japanese", "per 1,000")}${rate("rate_holo", "Holo or reverse holo", "each")}${rate("rate_ex", "Bulk ex", "each")}</div>`)}
+      ${mine ? `<p class="small">Shop name, UEN, opening hours and links were checked when you were verified. Message us to change them.</p>` : ""}</div></form>
       <aside class="shopprev" aria-label="Preview"><div class="small">What buyers see</div><div class="sp-ban"></div><img class="sp-ava" alt=""><h3>${esc(name)} <span class="vshop">✓</span></h3>
-        <p data-pv="tagline"></p><div class="sp-note" data-pv="note"></div><div id="pvshow"></div><p data-pv="about"></p><h4 data-ph="postage">Postage</h4><p data-pv="postage"></p><h4 data-ph="payment">Payment</h4><p data-pv="payment"></p></aside></div>`;
+        <p data-pv="tagline"></p><span class="sp-chip" id="pvbulk"><span class="pkb" aria-hidden="true"></span>Buys bulk</span><div class="sp-note" data-pv="note"></div><div id="pvshow"></div><p data-pv="about"></p><h4 data-ph="postage">Postage</h4><p data-pv="postage"></p><h4 data-ph="payment">Payment</h4><p data-pv="payment"></p></aside></div>`;
     const paint = () => {
       $(".sp-ban", body).style.background = pic.banner_url ? `center/cover url("${encodeURI(pic.banner_url)}")` : colour || "var(--acc)";
       $(".sp-ava", body).src = pic.avatar_url || (mine ? (S.profile?.avatar_url || "/shop-avatar.png") : "/shop-avatar.png");
       $$("[data-pv]", body).forEach(n => { const v = $("#sh_" + n.dataset.pv, body).value.trim(); n.textContent = v; n.hidden = !v; const h = $(`[data-ph="${n.dataset.pv}"]`, body); if (h) h.hidden = !v; });
+      const bulk = $("#sh_open", body).checked; $("#bulkRates", body).hidden = !bulk; $("#bulkOff", body).hidden = bulk; $("#pvbulk", body).hidden = !bulk;
       $$("[data-colour]", body).forEach(b => { const on = b.dataset.colour === (colour || ""); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     };
     paint();
@@ -2768,7 +2782,7 @@ async function renderShopEditor(body) {
     $$("[data-colour]", body).forEach(b => b.onclick = () => { colour = b.dataset.colour || null; paint(); });
     $$("[data-clear]", body).forEach(b => b.onclick = () => { pic[b.dataset.clear] = null; paint(); });
     $$("[data-pic]", body).forEach(i => i.onchange = async () => {
-      if (!i.files[0]) return; const save = $(".shopsave .pri", body); save.disabled = true;
+      if (!i.files[0]) return; const save = $(".shopbar .pri", body); save.disabled = true;
       try { toast("Uploading picture…"); pic[i.dataset.pic] = await S.be.upload(S.user.id, await shrink(i.files[0], i.dataset.pic === "avatar_url" ? 400 : 1600)); paint(); toast("Picture ready. Press Save shop."); }
       catch (e) { toast(e.message || "Couldn't upload that picture", 5000); }
       i.value = ""; save.disabled = false;
@@ -2777,12 +2791,13 @@ async function renderShopEditor(body) {
       e.preventDefault();
       const row = { colour, ...pic };
       for (const k of ["tagline", "about", "note", "postage", "payment"]) row[k] = $("#sh_" + k, body).value.trim() || null;
-      if (!mine) {
-        Object.assign(row, { id: "janks-tcg", open: $("#sh_open", body).checked });
+      const bulk = $("#sh_open", body).checked;
+      if (mine) Object.assign(row, { bulk }); else {
+        Object.assign(row, { id: "janks-tcg", open: bulk });
         row.telegram = $("#sh_telegram", body).value.trim().replace(/^@|^https?:\/\/t\.me\//, "") || null;
         if (row.telegram && !/^[A-Za-z0-9_]{4,32}$/.test(row.telegram)) return toast("That Telegram username doesn't look right");
-        for (const k of ["rate_en", "rate_jp", "rate_holo", "rate_ex"]) { const v = $("#sh_" + k, body).value; if (v === "" || !(+v >= 0)) return toast("Fill in every price"); row[k] = +v; }
       }
+      for (const k of ["rate_en", "rate_jp", "rate_holo", "rate_ex"]) { const v = $("#sh_" + k, body).value; if (bulk && (v === "" || !(+v >= 0))) return toast("Fill in every bulk price"); if (v !== "" && +v >= 0) row[k] = +v; }
       try { await (mine ? S.be.saveShopPage({ user_id: S.user.id, ...row }) : S.be.saveShop(row)); if (!mine) shopMe = null; toast("Shop saved"); } catch (err) { toast(err.message, 6000); }
     };
   } catch (e) { fail(body, e); }
@@ -4150,6 +4165,7 @@ async function viewSeller(id) {
       <p class="sub" style="margin:2px 0 0">${[p.area && esc(p.area), p.delivery && esc(p.delivery)].filter(Boolean).join(" · ")}</p></div></div>
       ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}
       ${sp ? `${sp.tagline ? `<p class="bio"><b>${esc(sp.tagline)}</b></p>` : ""}${sp.note ? `<div class="sp-note">${esc(sp.note)}</div>` : ""}${["about", "postage", "payment"].filter(k => sp[k]).map(k => `${k === "about" ? "" : `<h4 style="margin:10px 0 0">${k[0].toUpperCase() + k.slice(1)}</h4>`}<p class="bio sp-pre">${esc(sp[k])}</p>`).join("")}` : ""}
+      ${sp?.bulk ? `<div class="bulkbox"><h4><span class="pkb" aria-hidden="true"></span>Buys bulk</h4>${[["English", sp.rate_en, "per 1,000"], ["Japanese", sp.rate_jp, "per 1,000"], ["Holo or reverse holo", sp.rate_holo, "each"], ["Bulk ex", sp.rate_ex, "each"]].filter(x => x[1] != null).map(([n, v, u]) => `<div class="raterow"><span>${n}</span><span><b>S$${(+v).toFixed(2)}</b> ${u}</span></div>`).join("")}<p class="small">Message the shop before sending anything.</p></div>` : ""}
       ${shop ? shopPanel(shop) : ""}
       <div id="vshow"></div>
       ${S.isAdmin ? `<div class="cbtns" style="margin-bottom:10px"><button class="btn sm" id="shopEdit">✓ ${shop ? "Edit shop details" : "Verify as shop"}</button>${shop ? `<button class="btn sm" id="shopDel">Remove verification</button>` : ""}</div><div id="shopBox"></div>` : ""}

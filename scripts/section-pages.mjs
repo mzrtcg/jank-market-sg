@@ -263,7 +263,7 @@ ${FOOTER}
     ["holo", "Holos and reverse holos", each(set.rate_holo), +set.rate_holo], ["ex", "Bulk ex", each(set.rate_ex), +set.rate_ex]];
   const DB = html.match(/SUPABASE_URL:\s*"([^"]+)"/)?.[1], KEY = html.match(/SUPABASE_ANON_KEY:\s*"([^"]+)"/)?.[1];
   const OWNER = "25f17ff7-89f1-4fec-a502-3290b5c841ec";   // only decides who sees the buttons; the database checks who can change anything
-  const TAGLINE = "Singles from our stock, and we buy your Pokémon bulk.", ABOUT = "This shop is run by the owner of Janks Market SG.";
+  const tagline = open => open ? "Singles from our stock, and we buy your Pokémon bulk." : "Singles from our stock.", ABOUT = "This shop is run by the owner of Janks Market SG.";
   const tg = set.telegram || "mzrmzr";
   const SHOP_CSS = `<style>
 .shp-banner{height:clamp(96px,22vw,180px);border-radius:16px;background:var(--shpc,var(--acc));background-size:cover;background-position:center}
@@ -284,22 +284,26 @@ ${FOOTER}
 .shp-show>div{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(130px,190px);gap:14px;overflow-x:auto}
 .shp-show a{color:inherit;text-decoration:none;min-width:0}.shp-show img{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:10px;display:block;box-shadow:0 6px 16px rgba(0,0,0,.18)}
 .shp-show b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shp-bulk{display:grid;gap:28px 48px;align-items:start}.shp-bulk h2{margin:0 0 6px;font-size:18px}
+.shp-total{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 6px;font-size:20px}
+.shp-read details{margin-bottom:12px}.shp-read summary{cursor:pointer;font-weight:700;padding:6px 0}.shp-read li{margin-bottom:8px}
+@media (min-width:900px){.shp-bulk{grid-template-columns:420px minmax(0,620px)}}
 @media (min-width:1000px){.shp-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:20px 16px}}
 </style>`;
   const info = (id, title, text) => `<div id="${id}w" ${text ? "" : "hidden"}><h3>${title}</h3><p class="shp-pre" id="${id}">${esc(text || "")}</p></div>`;
   writeLight(SHOP, {
     title: "Janks TCG | Pokémon Card Shop in Singapore",
-    desc: `Janks TCG in Singapore: Pokémon singles for sale, and we buy bulk at ${per1000(set.rate_en)} English, ${per1000(set.rate_jp)} Japanese. Posted, no meetups.`,
+    desc: set.open ? `Janks TCG in Singapore: Pokémon singles for sale, and we buy bulk at ${per1000(set.rate_en)} English, ${per1000(set.rate_jp)} Japanese. Posted, no meetups.` : "Janks TCG in Singapore: Pokémon singles for sale, posted to you.",
     crumbs: [["Shops", "shops/"], ["Janks TCG", SHOP]],
     body: `${SHOP_CSS}<div id="shp" ${set.colour ? `style="--shpc:${esc(set.colour)}"` : ""}>
 <div class="shp-banner" id="banner_" ${set.banner_url ? `style="background-image:url('${esc(set.banner_url)}')"` : ""}></div>
 <div class="shp-id"><img id="ava" src="${esc(set.avatar_url || "/shop-avatar.png")}" alt="Janks TCG" width="80" height="80"><h1>Janks <span class="acc">TCG</span></h1></div>
-<p class="sub" id="tagline">${esc(set.tagline || TAGLINE)}</p>
+<p class="sub" id="tagline">${esc(set.tagline || tagline(set.open))}</p>
 <div class="shp-acts"><a class="btn pri" id="msg" href="https://t.me/${esc(tg)}" target="_blank" rel="noopener"><span class="pkb" aria-hidden="true"></span>Message the shop</a><button class="btn" type="button" id="share">Share shop</button></div>
 <div id="manage" class="shp-acts" hidden><a class="btn sm" href="/profile/?tab=shop"><span class="pkb" aria-hidden="true"></span>Customise shop</a><a class="btn sm" href="/sell/"><span class="pkb" aria-hidden="true"></span>List cards</a><a class="btn sm" href="/me/"><span class="pkb" aria-hidden="true"></span>My listings</a></div>
 <div class="panel shp-pre" id="shopnote" ${set.note ? "" : "hidden"}>${esc(set.note || "")}</div>
 <div id="show" class="shp-show" hidden><h2><span class="pkb" aria-hidden="true"></span>Showcase</h2><div></div></div>
-<div class="shp-tabs" role="tablist"><button type="button" class="btn pri" data-tab="buy">Buy cards</button><button type="button" class="btn" data-tab="sell">Sell us bulk</button><button type="button" class="btn" data-tab="info">Info</button></div>
+<div class="shp-tabs" role="tablist"><button type="button" class="btn pri" data-tab="buy">Buy cards</button><button type="button" class="btn" data-tab="sell" ${set.open ? "" : "hidden"}>Sell us bulk</button><button type="button" class="btn" data-tab="info">Info</button></div>
 
 <section data-pane="buy"><div class="shp-tools"><input type="search" id="find" placeholder="Search this shop" aria-label="Search this shop"><select id="sort" aria-label="Sort"><option value="new">Newest</option><option value="low">Price: low first</option><option value="high">Price: high first</option></select></div>
 <div id="stock" class="shp-grid"></div>
@@ -307,25 +311,19 @@ ${FOOTER}
 <p><button type="button" class="btn" id="more_" hidden>Show more</button></p></section>
 
 <section data-pane="sell" hidden>
-<div class="panel" id="closed" ${set.open ? "hidden" : ""}><b>Not buying right now.</b> Check back soon.</div>
-<div class="panel" id="est"><h2 style="margin-top:0">What we pay</h2>
-<p class="small">Type how many you have to see an estimate.</p>
-<div id="calc">${RATES.map(([k, n, r]) => `<label class="shp-row"><span>${n}<br><b data-r="${k}">${r}</b></span><input type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-k="${k}"></label>`).join("")}</div>
-<p style="font-size:22px;margin:12px 0">About <b id="total">S$0.00</b></p>
-<a class="btn pri" id="offer" href="https://t.me/${esc(tg)}" target="_blank" rel="noopener" ${set.open ? "" : "hidden"}>Send this to us on Telegram</a>
-<p class="small">Anything else (Chinese cards, plain rares, higher hits): ask first. The final amount follows the weight and the checks below. Nothing is sent until you press send in Telegram.</p></div>
-<div class="panel"><h2 style="margin-top:0">Quick check first</h2>
-<ul><li><b>English or Japanese?</b> We buy both. Anything else, ask first.</li>
+<div class="shp-bulk"><div id="est"><h2>What we pay</h2>
+<div id="calc">${RATES.map(([k, n, r]) => `<label class="shp-row"><span>${n}<br><small data-r="${k}">${r}</small></span><input type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-k="${k}"></label>`).join("")}</div>
+<div class="shp-total"><span>About <b id="total">S$0.00</b></span><a class="btn pri" id="offer" href="https://t.me/${esc(tg)}" target="_blank" rel="noopener"><span class="pkb" aria-hidden="true"></span>Send on Telegram</a></div>
+<p class="small">Posted only, no meetups. You pay postage both ways. Please wait for our OK before posting.</p></div>
+<div class="shp-read"><details open><summary>Before you send</summary><ul><li><b>English or Japanese?</b> We buy both. Anything else, ask first.</li>
 <li><b>Playable condition?</b> Take out water damaged, creased, bent or written-on cards. No fakes.</li>
-<li><b>Code cards and basic energy taken out?</b> We don't buy them.</li></ul></div>
-<div class="panel"><h2 style="margin-top:0">How selling works</h2>
-<ol><li><b>Check the rates.</b> Type your counts above to see an estimate.</li>
+<li><b>Code cards and basic energy taken out?</b> We don't buy them.</li></ul><p class="small">Anything else (Chinese cards, plain rares, higher hits): ask first. The final amount follows the weight and the checks. Nothing is sent until you press send in Telegram.</p></details>
+<details><summary>How selling works</summary><ol><li><b>Check the rates.</b> Type your counts above to see an estimate.</li>
 <li><b>Tell us what you have on Telegram.</b> Give the language and how many of each type, a photo of the whole lot on a scale showing the weight, and a photo of any ex or holo you want counted.</li>
 <li><b>Wait for our OK.</b> We agree on a price in chat. Please don't post anything before that.</li>
 <li><b>Pack and post it by tracked mail.</b> Bag each type separately, with English and Japanese apart. <b>You pay the postage both ways</b> (sending it in, and the return if the cards go back), and the parcel is your risk until it reaches us. <b>No meetups.</b></li>
 <li><b>We check it.</b> Unboxing is filmed in one take, then we check condition and weigh the cards (about 1.77 g each, so 1,000 cards is about 1.8 kg). Up to 5% short is fine; past that the price drops by the missing weight.</li>
-<li><b>Get paid.</b> PayNow within 24 hours of your parcel arriving. If something's off, we offer a new price first: take it, or have the cards sent back at your cost.</li></ol>
-</div></section>
+<li><b>Get paid.</b> PayNow within 24 hours of your parcel arriving. If something's off, we offer a new price first: take it, or have the cards sent back at your cost.</li></ol></details></div></div></section>
 
 <section data-pane="info" hidden><div class="panel">
 <h2 style="margin-top:0">About the shop</h2><p class="shp-pre" id="about">${esc(set.about || ABOUT)}</p>
@@ -342,7 +340,7 @@ const msgLink = () => { let t = 0; const got = [];
   $("msg").href = "https://t.me/" + tg; };
 box.addEventListener("input", msgLink);
 const tabs = [...document.querySelectorAll("[data-tab]")];
-const show = t => { if (!tabs.some(b => b.dataset.tab === t)) t = "buy";
+const show = t => { if (!tabs.some(b => b.dataset.tab === t && !b.hidden)) t = "buy";
   tabs.forEach(b => { b.classList.toggle("pri", b.dataset.tab === t); b.setAttribute("aria-selected", b.dataset.tab === t); b.setAttribute("role", "tab"); });
   document.querySelectorAll("[data-pane]").forEach(p => { p.hidden = p.dataset.pane !== t; }); };
 tabs.forEach(b => b.onclick = () => { history.replaceState(null, "", "#" + b.dataset.tab); show(b.dataset.tab); });
@@ -375,11 +373,11 @@ fetch("${DB}/rest/v1/shop_settings?id=eq.janks-tcg&select=*", { headers: { apike
   Object.entries({ en: per(s.rate_en), jp: per(s.rate_jp), holo: "S$" + n(s.rate_holo) + " each", ex: "S$" + n(s.rate_ex) + " each" }).forEach(([k, v]) => { document.querySelector('[data-r="' + k + '"]').textContent = v; });
   R.en[1] = s.rate_en / 1000; R.jp[1] = s.rate_jp / 1000; R.holo[1] = +s.rate_holo; R.ex[1] = +s.rate_ex;
   if (s.telegram) tg = s.telegram; msgLink();
-  $("closed").hidden = s.open; $("offer").hidden = !s.open;
+  tabs.find(b => b.dataset.tab === "sell").hidden = !s.open; show(location.hash.slice(1));
   if (s.colour) $("shp").style.setProperty("--shpc", s.colour);
   $("banner_").style.backgroundImage = s.banner_url ? "url('" + encodeURI(s.banner_url) + "')" : "";
   $("ava").src = s.avatar_url || "/shop-avatar.png";
-  $("tagline").textContent = s.tagline || ${JSON.stringify(TAGLINE)}; $("about").textContent = s.about || ${JSON.stringify(ABOUT)};
+  $("tagline").textContent = s.tagline || (s.open ? ${JSON.stringify(tagline(true))} : ${JSON.stringify(tagline(false))}); $("about").textContent = s.about || ${JSON.stringify(ABOUT)};
   for (const k of ["postage", "payment"]) { $(k).textContent = s[k] || ""; $(k + "w").hidden = !s[k]; }
   $("shopnote").textContent = s.note || ""; $("shopnote").hidden = !s.note;
 }).catch(() => {}); })();</script>
@@ -404,7 +402,7 @@ el("p", [s.address, s.hours].filter(Boolean).join(" \u00b7 "), box); } }).catch(
     title: "Pokémon Card Shops | Janks Market SG", desc: "Shops on Janks Market SG, the Pokémon card marketplace for Singapore.",
     crumbs: [["Shops", "shops/"]],
     body: `${head("Shops", "Shops on", "Janks Market", "Card shops and buyers on the site.")}
-<div class="panel"><h2 style="margin-top:0"><a href="/${SHOP}">Janks TCG</a></h2><p>Sells singles, and buys Pokémon bulk in English and Japanese. Run by the site owner.</p><a class="btn pri" href="/${SHOP}">Visit shop</a> <a class="btn" href="/${SHOP}#sell">Sell us your bulk</a></div>
+<div class="panel"><h2 style="margin-top:0"><a href="/${SHOP}">Janks TCG</a></h2><p>${set.open ? "Sells singles, and buys Pokémon bulk in English and Japanese." : "Sells singles."} Run by the site owner.</p><a class="btn pri" href="/${SHOP}">Visit shop</a> ${set.open ? `<a class="btn" href="/${SHOP}#sell">Sell us your bulk</a>` : ""}</div>
 <div id="more"></div>
 <p class="small">Run a card shop? <a href="/feedback/">Tell us</a> to get it listed here.</p>
 ${VERIFIED}

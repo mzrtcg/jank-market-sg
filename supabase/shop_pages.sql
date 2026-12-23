@@ -27,3 +27,11 @@ create policy "admins manage shop pages" on public.shop_pages for all to authent
 revoke all on public.shop_pages from anon, authenticated;
 grant select on public.shop_pages to anon, authenticated;
 grant insert, update, delete on public.shop_pages to authenticated;
+
+-- Bulk buying is optional per shop (off unless the shop switches it on).
+alter table public.shop_pages
+  add column bulk boolean not null default false,
+  add column rate_en numeric(8,2) check (rate_en >= 0),
+  add column rate_jp numeric(8,2) check (rate_jp >= 0),
+  add column rate_holo numeric(8,2) check (rate_holo >= 0),
+  add column rate_ex numeric(8,2) check (rate_ex >= 0);
