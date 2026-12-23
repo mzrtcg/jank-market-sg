@@ -27,3 +27,19 @@ alter table public.shop_settings
   add column if not exists telegram text check (telegram ~ '^[A-Za-z0-9_]{4,32}$'),
   add column if not exists postage text check (char_length(postage) <= 200),
   add column if not exists payment text check (char_length(payment) <= 200);
+
+-- 24 Dec 2026: a listing can belong to the shop instead of the person who manages it (migration listings_shop_id).
+alter table public.listings add column if not exists shop_id text check (shop_id in ('janks-tcg'));
+create index if not exists listings_shop_idx on public.listings (shop_id) where shop_id is not null;
+-- only the admin can list as the shop
+create or replace function private.listings_shop_guard() returns trigger
+language plpgsql set search_path to '' as $$
+begin
+  if new.shop_id is not null and auth.role() = 'authenticated' and not public.is_admin() then
+    new.shop_id := null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists listings_shop_guard on public.listings;
+create trigger listings_shop_guard before insert or update of shop_id on public.listings
+  for each row execute function private.listings_shop_guard();

@@ -456,6 +456,7 @@ input[type=text],input[type=email],input[type=number],input[type=search],select,
 .qapic img,.qanopic{display:block;width:64px;aspect-ratio:5/7;object-fit:cover;border-radius:6px;background:var(--line)}.qanopic{display:flex;align-items:center;justify-content:center;color:var(--ink2)}
 .qainfo{flex:1;min-width:0}.qactl{display:flex;align-items:center;gap:8px;margin-top:6px}.qactl select{min-width:148px}.qactl{flex-wrap:wrap}.qaprice{display:flex;align-items:center;gap:4px;margin:0}.qaprice input{width:78px}
 .qadd input,.qadd select{font-size:16px}
+.listas{align-items:center;gap:8px}
 .shopform{max-width:520px}.shopform input[type=text],.shopform textarea{width:320px;max-width:100%;font-size:16px}.shopform input[type=number]{width:120px}
 #sh_prev div{height:96px;border-radius:12px}#sh_prev img{width:64px;height:64px;border-radius:50%;object-fit:cover;margin:-32px 0 8px 12px;position:relative;border:3px solid var(--bg,#fff);background:var(--bg,#fff)}
 .swatches{display:flex;gap:8px;flex-wrap:wrap}.swatches button{width:36px;height:36px;border-radius:50%;border:2px solid rgba(128,128,128,.4);cursor:pointer}.swatches button.on{outline:3px solid var(--ink);outline-offset:2px}
@@ -1817,11 +1818,11 @@ function SupabaseBackend(sb) {
       if (condSet(cond)) x = x.in("condition", condSet(cond));
       if (max) x = x.lte("price", max);
       if (free) x = x.eq("price", 0);   // "Free to claim" chip: give-aways are listed at S$0
-      if (seller) x = x.eq("seller_id", seller);
+      if (seller) x = x.eq("seller_id", seller).is("shop_id", null);   // a profile shows its own cards, not the shop's
       if (play) x = x.eq("playable", true);
       if (type) x = x.eq("supertype", type);
       x = sort === "price_asc" ? x.order("price", { ascending: true }) : sort === "price_desc" ? x.order("price", { ascending: false }) : x.order("created_at", { ascending: false });
-      const { data, error } = await x.range(offset, offset + limit - 1); if (error) throw error; return data;
+      const { data, error } = await x.range(offset, offset + limit - 1); if (error) throw error; return asShop(data);
     },
     async setIndex() { const { data, error } = await live(sb.from("listings").select("id,lang,set_code,set_name,ext_card_id")).limit(5000); if (error) throw error; return data; },
     async tgChats() { const { data } = await sb.from("tg_chats").select("chat_id, username"); return data || []; },
@@ -1832,16 +1833,16 @@ function SupabaseBackend(sb) {
     async saveShop(row) { const { error } = await sb.from("shop_settings").upsert({ ...row, updated_at: new Date().toISOString() }); if (error) throw error; },
     async saveShop(row) { const { error } = await sb.from("verified_shops").upsert(row); if (error) throw error; },
     async removeShop(id) { const { error } = await sb.from("verified_shops").delete().eq("user_id", id); if (error) throw error; },
-    async byIds(ids) { if (!ids.length) return []; const { data, error } = await live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`)).in("id", ids.slice(0, 500)); if (error) throw error; return data; },
+    async byIds(ids) { if (!ids.length) return []; const { data, error } = await live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`)).in("id", ids.slice(0, 500)); if (error) throw error; return asShop(data); },
     async forKeys(keys) {
       if (!keys.length) return [];
       const { data, error } = await live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`)).in("card_key", keys).limit(3000);
-      if (error) throw error; return data;
+      if (error) throw error; return asShop(data);
     },
     async mine(uid) { const { data, error } = await sb.from("listings").select("*").eq("seller_id", uid).order("created_at", { ascending: false }).limit(3000); if (error) throw error; return data; },
     async create(uid, rows) {
       for (let i = 0; i < rows.length; i += 500) {
-        const { error } = await sb.from("listings").insert(rows.slice(i, i + 500).map(r => ({ ...clean(r), seller_id: uid, expires_at: expiry() })));
+        const { error } = await sb.from("listings").insert(rows.slice(i, i + 500).map(r => ({ ...clean(r), seller_id: uid, shop_id: listAs(), expires_at: expiry() })));
         if (error) throw error;
       }
     },
@@ -1870,11 +1871,14 @@ function SupabaseBackend(sb) {
     // --- offers
     async makeOffer(uid, l, o) { const { error } = await sb.from("offers").insert({ listing_id: l.id, buyer_id: uid, seller_id: l.seller_id, price: o.price, qty: o.qty, message: o.message || null }); if (error) throw error; },
     async offers(uid) {
-      const { data, error } = await sb.from("offers").select("*, listings(id, card_name, set_code, set_name, card_number, image_url, price, qty, condition, lang, status)").or(`buyer_id.eq.${uid},seller_id.eq.${uid}`).order("updated_at", { ascending: false }).limit(200);
+      const { data, error } = await sb.from("offers").select("*, listings(id, card_name, set_code, set_name, card_number, image_url, price, qty, condition, lang, status, shop_id)").or(`buyer_id.eq.${uid},seller_id.eq.${uid}`).order("updated_at", { ascending: false }).limit(200);
       if (error) throw error;
       const ids = [...new Set(data.flatMap(o => [o.buyer_id, o.seller_id]))];
       const { data: ps } = ids.length ? await sb.from("profiles").select(`id,${PROFILE_COLS}`).in("id", ids) : { data: [] };
-      const pm = new Map((ps || []).map(x => [x.id, x])); return data.map(o => ({ ...o, buyer: pm.get(o.buyer_id), seller: pm.get(o.seller_id) }));
+      const pm = new Map((ps || []).map(x => [x.id, x]));
+      const shopRows = data.filter(o => o.listings?.shop_id).map(o => ({ shop_id: o.listings.shop_id, profiles: pm.get(o.seller_id), o })); await asShop(shopRows);
+      const as = new Map(shopRows.map(r => [r.o, r.profiles]));
+      return data.map(o => ({ ...o, buyer: pm.get(o.buyer_id), seller: as.get(o) || pm.get(o.seller_id) }));
     },
     async setOffer(id, patch) { const { error } = await sb.from("offers").update(patch).eq("id", id); if (error) throw error; },
     // --- alerts + notifications
@@ -1990,17 +1994,17 @@ function DemoBackend() {
     async search({ q, lang, cond, max, sort, seller, play, type, meet, free, offset = 0, limit = 48 }) {
       const sq = searchQuery(q, lang), pr = l => db.profiles[l.seller_id] || {};
       let r = db.listings.filter(isLive).filter(l => { const k = searchKey(l); return sq.words.every(w => k.includes(" " + w)); }).filter(l => (!sq.lang || l.lang === sq.lang)
-        && (!condSet(cond) || condSet(cond).includes(l.condition)) && (!max || l.price <= max) && (!free || Number(l.price) === 0) && (!seller || l.seller_id === seller)
+        && (!condSet(cond) || condSet(cond).includes(l.condition)) && (!max || l.price <= max) && (!free || Number(l.price) === 0) && (!seller || (l.seller_id === seller && !l.shop_id))
         && (!play || l.playable) && (!type || l.supertype === type) && !isAway(pr(l))
         && (!meet || (meet.startsWith("L:") ? (meetOf(l).lines || []).includes(meet.slice(2)) : meetOf(l).region === meet.slice(2))));
       r.sort(sort === "price_asc" ? (a, b) => a.price - b.price : sort === "price_desc" ? (a, b) => b.price - a.price : (a, b) => b.id - a.id);
-      return r.slice(offset, offset + limit).map(withProfile);
+      return asShop(r.slice(offset, offset + limit).map(withProfile));
     },
     async setIndex() { return db.listings.filter(isLive).map(l => ({ id: l.id, lang: l.lang, set_code: l.set_code, set_name: l.set_name, ext_card_id: l.ext_card_id })); },
-    async byIds(ids) { const s = new Set(ids.map(String)); return db.listings.filter(l => isLive(l) && s.has(String(l.id))).map(withProfile); },
-    async forKeys(keys) { const s = new Set(keys); return db.listings.filter(l => isLive(l) && s.has(norm(l.card_name))).map(withProfile); },
+    async byIds(ids) { const s = new Set(ids.map(String)); return asShop(db.listings.filter(l => isLive(l) && s.has(String(l.id))).map(withProfile)); },
+    async forKeys(keys) { const s = new Set(keys); return asShop(db.listings.filter(l => isLive(l) && s.has(norm(l.card_name))).map(withProfile)); },
     async mine(uid) { return db.listings.filter(l => l.seller_id === uid).sort((a, b) => b.id - a.id); },
-    async create(uid, rows) { for (const r of rows) { const l = { ...clean(r), id: ++db.seq, seller_id: uid, status: "active", created_at: new Date().toISOString(), expires_at: expiry() }; db.listings.push(l); demoAlerts(l); } save(); },
+    async create(uid, rows) { for (const r of rows) { const l = { ...clean(r), id: ++db.seq, seller_id: uid, shop_id: listAs(), status: "active", created_at: new Date().toISOString(), expires_at: expiry() }; db.listings.push(l); demoAlerts(l); } save(); },
     async update(id, patch) { const l = db.listings.find(x => x.id === id); if (l) Object.assign(l, patch); save(); },
     async owned(uid) { return new Set((db.owned || {})[uid] || []); },
     async clearOwned(uid) { db.owned = db.owned || {}; db.owned[uid] = []; save(); },
@@ -3240,7 +3244,24 @@ const claimBtn = (l, cls = "btn sm pri", short = false) => `<a class="${cls} cla
 let TGCHAT = {}, tgReady = Promise.resolve();   // chat id -> public @username, for t.me/<username>/<message> links
 let SHOPS = {}, shopsReady = Promise.resolve();   // verified shops by account id (only an admin can add one)
 const loadShops = () => Promise.resolve(S.be.shops?.()).then(r => { SHOPS = Object.fromEntries((r || []).map(x => [x.user_id, x])); }).catch(() => {});
-const sellerName = (p, id) => SHOPS[id]?.shop_name || p.display_name || "Seller";
+// The shop is its own identity, like a business page: its cards carry the shop's name, picture and contact, never the
+// account that manages them.
+const SHOP_ID = "janks-tcg", SHOP_URL = "/shops/janks-tcg/";
+let shopMe = null;   // the shop's own settings, read once when a shop card first shows up
+async function asShop(rows) {
+  if (!rows.some(l => l.shop_id)) return rows;
+  shopMe ||= S.be.getShop(SHOP_ID).catch(() => { shopMe = null; return null; });
+  const s = await shopMe;
+  for (const l of rows) if (l.shop_id) { const p = l.profiles || {};
+    l.profiles = { display_name: "Janks TCG", avatar_url: s?.avatar_url || "/shop-avatar.png", avatar_review: "ok", telegram: s?.telegram || p.telegram, delivery: s?.postage || null, shop: true }; }
+  return rows;
+}
+const sellerKey = l => l.shop_id || l.seller_id;
+const sellerHref = l => l.shop_id ? SHOP_URL : `/seller/?id=${encodeURIComponent(l.seller_id)}`;
+const groupHref = seller => seller.shop ? SHOP_URL : `/seller/?id=${encodeURIComponent(seller.id)}`;
+// who the owner is listing as; only the admin can list as the shop (the database checks too)
+const listAs = () => S.isAdmin && store.get("jm_listas") !== "me" ? SHOP_ID : undefined;
+const sellerName = (p, id) => (!p.shop && SHOPS[id]?.shop_name) || p.display_name || "Seller";
 const shopTick = id => SHOPS[id] ? `<span class="vshop" title="Verified shop" aria-label="Verified shop">✓</span>` : "";
 function shopPanel(x) {
   const web = x.website ? `<a class="btn sm" target="_blank" rel="noopener nofollow" href="${esc(x.website)}">Website</a>` : "", ig = x.instagram ? `<a class="btn sm" target="_blank" rel="noopener nofollow" href="https://www.instagram.com/${esc(x.instagram)}/">Instagram @${esc(x.instagram)}</a>` : "";
@@ -3352,7 +3373,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
             ${l.qty > 1 ? `<input type="number" id="qvQ" min="1" max="${esc(l.qty)}" value="1" aria-label="Quantity" title="Quantity">` : ""}<button class="btn" id="qvOgo">Send offer</button></div>
           <div class="qvsug">${[[0.95, "-5%"], [0.9, "-10%"], [0.85, "-15%"], [0.8, "-20%"]].map(([f, t]) => `<button type="button" data-of="${Math.max(0.05, Math.round(l.price * f * 20) / 20).toFixed(2)}">${t}</button>`).join("")}</div>
           <input type="text" id="qvOm" maxlength="300" placeholder="Message (optional) - e.g. can meet at Tampines"></div>`}
-      ${p.display_name && !isExt(l) ? `<a class="qvseller" href="/seller/?id=${encodeURIComponent(l.seller_id)}">${avatar(p)}<span><b>${esc(sellerName(p, l.seller_id))} ${shopTick(l.seller_id)}</b><span class="small">See their binder →</span></span></a>` : ""}
+      ${p.display_name && !isExt(l) ? `<a class="qvseller" href="${sellerHref(l)}">${avatar(p)}<span><b>${esc(sellerName(p, l.seller_id))} ${shopTick(l.seller_id)}</b><span class="small">${p.shop ? "Visit the shop →" : "See their binder →"}</span></span></a>` : ""}
       <a class="small qvfull" id="qvFull" target="_blank" rel="noopener">Open photo full size ↗</a>
     </div></div>`);
   const show = k => { i = (k + pics.length) % pics.length; $("#qvImg", body).src = pics[i]; $("#qvFull", body).href = pics[i];
@@ -3596,7 +3617,7 @@ function cardVariant(l, showSeller, style) {
   const gal = galBadge(l);
   const pick = `<label class="lpick" title="Select"><input type="checkbox" data-pick="${id}" aria-label="Select ${esc(l.card_name)}"></label>`;
   const std = l.playable ? `<span class="chip std" title="Standard-legal">Standard</span>` : "";
-  const sellerA = cls => showSeller ? `<a class="${cls}" href="/seller/?id=${encodeURIComponent(l.seller_id)}">${avatar(p)}<span>${esc(sellerName(p, l.seller_id))}</span>${shopTick(l.seller_id)}</a>` : "";
+  const sellerA = cls => showSeller ? `<a class="${cls}" href="${sellerHref(l)}">${avatar(p)}<span>${esc(sellerName(p, l.seller_id))}</span>${shopTick(l.seller_id)}</a>` : "";
   const btns = (a = "+ Add", o = "Offer") => isExt(l) ? `${claimBtn(l, "btn sm pri", true)}<button class="btn sm ghost" data-report="${id}" title="Report listing" aria-label="Report listing">⚑</button>`
     : `<button class="btn sm pri" data-add="${id}">${a}</button>${own || ["sheet", "tgphoto"].includes(l.source) ? "" : `<button class="btn sm" data-offer="${id}">${o}</button>`}<button class="btn sm ghost" data-report="${id}" title="Report listing" aria-label="Report listing">⚑</button>`;
   const head = `<article class="lcard v v-${style}" data-lid="${id}" data-own="${own ? 1 : ""}">`;
@@ -3608,7 +3629,7 @@ function cardVariant(l, showSeller, style) {
       <div class="vact">${btns("+ Add", "Offer")}</div></div></article>`;
   if (style === "overlay") return `${head}
     <div class="vimg">${img}${gal}${pick}<div class="vchips"><span class="chip">${esc(l.lang)}</span>${l.condition === "UNK" ? "" : `<span class="chip">${esc(condLbl(l.condition))}</span>`}${std}</div>
-      ${showSeller ? `<a class="vav" href="/seller/?id=${encodeURIComponent(l.seller_id)}" title="${esc(p.display_name || "Seller")}">${avatar(p)}</a>` : ""}
+      ${showSeller ? `<a class="vav" href="${sellerHref(l)}" title="${esc(p.display_name || "Seller")}">${avatar(p)}</a>` : ""}
       <div class="vfade"><div class="vname">${esc(l.card_name)}</div><div class="vmeta">${set}</div>
         <div class="vrow"><span class="vprice">${lprice(l)}</span>${off >= 10 ? `<span class="deal">${off}% under</span>` : ""}<span class="vgap"></span>
         ${isExt(l) ? claimBtn(l, "vic vo") : `<button class="vic pri" data-add="${id}" title="Add to basket" aria-label="Add to basket">+</button>${own || ["sheet", "tgphoto"].includes(l.source) ? "" : `<button class="vic vo" data-offer="${id}" title="Make an offer">Offer</button>`}`}</div></div></div></article>`;
@@ -3669,7 +3690,7 @@ function listingCardClassic(l, { showSeller = true } = {}) {
       ${mkt != null ? `<div class="mk">Market ~${sgd(mkt)}</div>` : ""}
       ${l.notes ? `<div class="note" title="${esc(l.notes)}">${esc(l.notes)}</div>` : ""}
       <div class="foot">
-      ${showSeller ? `<a class="seller" href="/seller/?id=${encodeURIComponent(l.seller_id)}" title="View ${esc(p.display_name || "seller")}'s profile">${avatar(p)}<span class="sn">${esc(sellerName(p, l.seller_id))}</span>${shopTick(l.seller_id)}${(p.mrt_lines || []).length ? `<span class="dots">${(p.mrt_lines || []).map(c => `<i style="--lc:${(MRT_LINES.find(x => x[0] === c) || [])[2]}" title="${c} line"></i>`).join("")}</span>` : ""}<span class="sa">${esc(p.area || "")}</span><span class="chev" aria-hidden="true">›</span></a>` : ""}
+      ${showSeller ? `<a class="seller" href="${sellerHref(l)}" title="View ${esc(p.display_name || "seller")}'s profile">${avatar(p)}<span class="sn">${esc(sellerName(p, l.seller_id))}</span>${shopTick(l.seller_id)}${(p.mrt_lines || []).length ? `<span class="dots">${(p.mrt_lines || []).map(c => `<i style="--lc:${(MRT_LINES.find(x => x[0] === c) || [])[2]}" title="${c} line"></i>`).join("")}</span>` : ""}<span class="sa">${esc(p.area || "")}</span><span class="chev" aria-hidden="true">›</span></a>` : ""}
       <div class="actions">${isExt(l) ? claimBtn(l, "btn sm pri", true) : `<button class="btn sm pri" data-add="${esc(l.id)}">+ Add</button>${l.seller_id !== S.user?.id && l.source !== "sheet" ? `<button class="btn sm" data-offer="${esc(l.id)}" title="Make an offer">Offer</button>` : ""}`}<button class="btn sm" data-report="${esc(l.id)}" title="Report listing" aria-label="Report listing">⚑</button></div>
     </div></div></article>`;
 }
@@ -3693,8 +3714,8 @@ function countTap(e) {
 document.addEventListener("click", countTap, true); document.addEventListener("auxclick", countTap, true);
 function addToTray(l, qty) {
   if (isExt(l)) { toast(`${l.card_name} is listed on ${srcLabel(l)} - claim it there ↗`, 4000); return; }   // can't message on their behalf
-  let g = S.tray.get(l.seller_id);
-  if (!g) { g = { seller: { id: l.seller_id, ...(l.profiles || {}) }, items: new Map() }; S.tray.set(l.seller_id, g); }
+  let g = S.tray.get(sellerKey(l));
+  if (!g) { g = { seller: { id: l.seller_id, key: sellerKey(l), ...(l.profiles || {}) }, items: new Map() }; S.tray.set(sellerKey(l), g); }
   const cur = g.items.get(l.id);
   const n = Math.min(l.qty, (cur?.qty || 0) + qty);
   g.items.set(l.id, { l, qty: n });
@@ -3731,7 +3752,7 @@ function openTray() {
   const html = [...S.tray.values()].map(g => {
     const items = [...g.items.values()];
     const total = items.reduce((t, i) => t + i.l.price * i.qty, 0);
-    return `<div class="sgroup" data-sid="${esc(g.seller.id)}"><h3><a href="/seller/?id=${encodeURIComponent(g.seller.id)}" onclick="document.getElementById('tray')?.classList.remove('open')">${avatar(g.seller)}${esc(g.seller.display_name || "Seller")}</a>${g.seller.area ? ` <span class="small">· ${esc(g.seller.area)}</span>` : ""}</h3>
+    return `<div class="sgroup" data-sid="${esc(g.seller.key || g.seller.id)}"><h3><a href="${groupHref(g.seller)}" onclick="document.getElementById('tray')?.classList.remove('open')">${avatar(g.seller)}${esc(g.seller.display_name || "Seller")}</a>${g.seller.area ? ` <span class="small">· ${esc(g.seller.area)}</span>` : ""}</h3>
       ${g.seller.delivery ? `<div class="small">${esc(g.seller.delivery)}</div>` : ""}
       <table>${items.map(i => `<tr><td>${esc(i.l.card_name)} <span class="small">${esc(i.l.set_code || "")} ${esc(i.l.card_number || "")}${i.l.condition === "UNK" ? "" : ` · ${esc(i.l.condition)}`}</span></td>
         <td class="n"><input class="qtyin" type="number" min="0" max="${esc(i.l.qty)}" value="${esc(i.qty)}" data-q="${esc(i.l.id)}"></td><td class="n">${sgd(i.l.price)}</td></tr>`).join("")}
@@ -4064,7 +4085,7 @@ function renderDeck() {
   const plans = { cheapest: planDeck(wanted, cands, "cheapest"), fewest: planDeck(wanted, cands, "fewest") };
   const { alloc, left } = plans[d.plan];
   const sellers = new Map();
-  for (const a of alloc) { const g = sellers.get(a.l.seller_id) || { seller: { id: a.l.seller_id, ...(a.l.profiles || {}) }, items: [] }; g.items.push({ l: a.l, qty: a.qty }); sellers.set(a.l.seller_id, g); }
+  for (const a of alloc) { const g = sellers.get(sellerKey(a.l)) || { seller: { id: a.l.seller_id, key: sellerKey(a.l), ...(a.l.profiles || {}) }, items: [] }; g.items.push({ l: a.l, qty: a.qty }); sellers.set(sellerKey(a.l), g); }
   const needCopies = wanted.reduce((t, n) => t + n.qty, 0), found = alloc.reduce((t, a) => t + a.qty, 0), cost = alloc.reduce((t, a) => t + a.qty * a.l.price, 0);
   const missing = wanted.filter(n => left.get(n) > 0);
   const summ = p => { const c = p.alloc.reduce((t, a) => t + a.qty * a.l.price, 0), s = new Set(p.alloc.map(a => a.l.seller_id)).size; return `${sgd(c)} · ${s} seller${s === 1 ? "" : "s"}`; };
@@ -4080,7 +4101,7 @@ function renderDeck() {
       <button data-plan="fewest" class="${d.plan === "fewest" ? "on" : ""}">Fewest sellers — ${summ(plans.fewest)}</button></div>
     ${sellers.size ? `<h2>Who to message</h2>` : ""}
     <div id="sg">${[...sellers.values()].map(g => { const sub = g.items.reduce((t, i) => t + i.qty * i.l.price, 0);
-      return `<div class="sgroup" data-sid="${esc(g.seller.id)}"><h3><a href="/seller/?id=${encodeURIComponent(g.seller.id)}">${esc(g.seller.display_name || "Seller")}</a>
+      return `<div class="sgroup" data-sid="${esc(g.seller.key || g.seller.id)}"><h3><a href="${groupHref(g.seller)}">${esc(g.seller.display_name || "Seller")}</a>
         <span class="small">${g.seller.area ? "· " + esc(g.seller.area) : ""} · ${g.items.reduce((t, i) => t + i.qty, 0)} cards · ${sgd(sub)}</span></h3>
         ${g.seller.delivery ? `<div class="small">${esc(g.seller.delivery)}</div>` : ""}
         <ul>${g.items.map(i => `<li>${i.qty}× ${esc(i.l.card_name)} <span class="small">${esc(i.l.set_code || "")} ${esc(i.l.card_number || "")}${i.l.condition === "UNK" ? "" : ` · ${esc(i.l.condition)}`} · ${sgd(i.l.price)} ea</span></li>`).join("")}</ul>
@@ -4302,7 +4323,8 @@ function viewSell() {
   if (S.sanction && !S._sancChecked) { sanctionBanner().then(b => { if (!b) { S._sancChecked = true; viewSell(); S._sancChecked = false; return; }
     app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1>${b}`; wireAppeal(app(), () => { S.sanction = undefined; viewSell(); }); }); return; }
   app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1><p class="sub">Listings stay up for ${CONFIG.LISTING_DAYS} days; renew them from <a href="/me/">My listings</a>.</p>
-    <div class="tabs">${[["quick", "Quick add"], ["one", "One card"], ["bulk", "Paste or upload"]].map(([k, t]) => `<button data-t="${k}" class="${sellTab === k ? "on" : ""}">${t}</button>`).join("")}</div><div id="sv"></div>`;
+    <div class="tabs">${[["quick", "Quick add"], ["one", "One card"], ["bulk", "Paste or upload"]].map(([k, t]) => `<button data-t="${k}" class="${sellTab === k ? "on" : ""}">${t}</button>`).join("")}</div>${S.isAdmin ? `<div class="tabs listas" role="group" aria-label="List as"><span class="small">List as</span>${[["shop", "Janks TCG"], ["me", S.profile.display_name]].map(([k, t]) => `<button type="button" data-as="${k}" class="${(listAs() ? "shop" : "me") === k ? "on" : ""}" aria-pressed="${(listAs() ? "shop" : "me") === k}">${esc(t)}</button>`).join("")}</div>` : ""}<div id="sv"></div>`;
+  $$("[data-as]").forEach(b => b.onclick = () => { store.set("jm_listas", b.dataset.as); $$("[data-as]").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); });
   $$("[data-t]").forEach(b => b.onclick = () => { sellTab = b.dataset.t; viewSell(); });
   ({ quick: sellQuick, one: sellOne, bulk: sellBulk })[sellTab]($("#sv"));
 }

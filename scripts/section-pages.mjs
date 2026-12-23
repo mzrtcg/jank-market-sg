@@ -351,7 +351,7 @@ const draw = () => { const q = $("find").value.trim().toLowerCase(), by = $("sor
   $("more_").hidden = list.length <= shown; $("nostock").hidden = !!list.length; $("nostock").textContent = all.length ? "No card matches that search." : "Nothing listed yet. Check back soon.";
 };
 $("find").oninput = () => { shown = 24; draw(); }; $("sort").onchange = draw; $("more_").onclick = () => { shown += 24; draw(); };
-fetch("${DB}/rest/v1/listings?seller_id=eq.${OWNER}&status=eq.active&expires_at=gt." + new Date().toISOString() + "&select=id,card_name,set_code,set_name,card_number,variant,price,qty,image_url,photos&order=created_at.desc&limit=1000", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(list => { all = list; draw(); }).catch(() => {});
+fetch("${DB}/rest/v1/listings?shop_id=eq.janks-tcg&status=eq.active&expires_at=gt." + new Date().toISOString() + "&select=id,card_name,set_code,set_name,card_number,variant,price,qty,image_url,photos&order=created_at.desc&limit=1000", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(list => { all = list; draw(); }).catch(() => {});
 fetch("${DB}/rest/v1/shop_settings?id=eq.janks-tcg&select=*", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(([s]) => { if (!s) return;
   const n = v => (+v).toFixed(2), per = v => "S$" + n(v).replace(/\\.00$/, "") + " per 1,000";
   Object.entries({ en: per(s.rate_en), jp: per(s.rate_jp), holo: "S$" + n(s.rate_holo) + " each", ex: "S$" + n(s.rate_ex) + " each" }).forEach(([k, v]) => { document.querySelector('[data-r="' + k + '"]').textContent = v; });
