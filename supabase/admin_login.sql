@@ -7,4 +7,9 @@ begin
   return new;
 end $$;
 -- Step 2: Amzar creates the account in the Supabase dashboard (Authentication > Users > Add user, auto-confirm).
--- Step 3 (not applied yet): admins row + that account's id added to is_owner().
+-- Step 3 (applied as migration admin_login_owner_access, Amzar: "Yes, both"): that account (created 23 Dec 19:04 UTC) gets owner access.
+insert into public.admins (user_id) values ('d1170f7f-cceb-47e7-b9fb-cb2ec98e1d7c') on conflict do nothing;
+create or replace function public.is_owner() returns boolean language sql stable security definer set search_path = '' as $function$
+  select exists (select 1 from public.admins where user_id = (select auth.uid())
+    and user_id in ('25f17ff7-89f1-4fec-a502-3290b5c841ec'::uuid, 'd1170f7f-cceb-47e7-b9fb-cb2ec98e1d7c'::uuid))
+$function$;
