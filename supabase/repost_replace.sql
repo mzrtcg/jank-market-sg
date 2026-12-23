@@ -3,6 +3,7 @@
 -- listing goes live, the older live listing of that card is hidden, so the newest
 -- price is the only one on the site. Runs on every importer (tgsync, tgphoto,
 -- tgauto/tgsheet, Carousell) because it sits on the listings table.
+-- 24 Dec: blank set/condition and loosely read finishes no longer keep a repost listed twice.
 -- Conservative: needs a card number on both, same name, set code, language,
 -- variant and condition, and the new post at least 6 hours after the old one
 -- (two copies listed in one post or batch are left alone).
@@ -31,10 +32,13 @@ begin
      and o.created_at <= new.created_at - interval '6 hours'
      and lower(regexp_replace(btrim(o.card_name),'\s+',' ','g')) = lower(regexp_replace(btrim(new.card_name),'\s+',' ','g'))
      and private.repost_key_num(o.card_number) = private.repost_key_num(new.card_number)
-     and lower(coalesce(o.set_code,'')) = lower(coalesce(new.set_code,''))
+     -- set and condition are often left blank by the readers, so a blank matches anything
+     and (coalesce(o.set_code,'') = '' or coalesce(new.set_code,'') = '' or lower(o.set_code) = lower(new.set_code))
      and coalesce(o.lang,'') = coalesce(new.lang,'')
-     and coalesce(o.variant,'') = coalesce(new.variant,'')
-     and coalesce(o.condition,'') = coalesce(new.condition,'');
+     -- photo readers name the finish loosely (Gold, Holo, Normal for one card): only reverse and ball patterns are separate copies
+     and (case when new.source in ('tgphoto','telegram') then coalesce(substring(lower(o.variant) from 'reverse|ball'),'') = coalesce(substring(lower(new.variant) from 'reverse|ball'),'')
+               else coalesce(o.variant,'') = coalesce(new.variant,'') end)
+     and (coalesce(o.condition,'') in ('','UNK') or coalesce(new.condition,'') in ('','UNK') or o.condition = new.condition);
   perform set_config('request.jwt.claims', coalesce(nullif(prev,''),'{}'), true);
   return null;
 end $$;

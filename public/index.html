@@ -454,10 +454,16 @@ input[type=text],input[type=email],input[type=number],input[type=search],select,
 .qapic img,.qanopic{display:block;width:64px;aspect-ratio:5/7;object-fit:cover;border-radius:6px;background:var(--line)}.qanopic{display:flex;align-items:center;justify-content:center;color:var(--ink2)}
 .qainfo{flex:1;min-width:0}.qactl{display:flex;align-items:center;gap:8px;margin-top:6px}.qactl select{min-width:0;flex:1}.qaprice{display:flex;align-items:center;gap:4px;margin:0}.qaprice input{width:78px}
 .qadd input,.qadd select{font-size:16px}
-#qbrowse{margin-top:8px}.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px;max-height:52vh;overflow-y:auto;margin:8px 0;padding:2px}
-.qgrid button{position:relative;border:2px solid transparent;background:none;padding:0;border-radius:8px;cursor:pointer;color:var(--ink2)}.qgrid button.on{border-color:var(--acc)}
-.qgrid img,.qgrid .qanopic{display:flex;width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:6px;font-size:11px}.qgrid small{display:block;font-size:11px}
+.shopform{max-width:520px}.shopform input[type=text],.shopform textarea{width:100%;font-size:16px}
+#sh_prev div{height:96px;border-radius:12px}#sh_prev img{width:64px;height:64px;border-radius:50%;object-fit:cover;margin:-32px 0 8px 12px;position:relative;border:3px solid var(--bg,#fff);background:var(--bg,#fff)}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}.swatches button{width:36px;height:36px;border-radius:50%;border:2px solid rgba(128,128,128,.4);cursor:pointer}.swatches button.on{outline:3px solid var(--ink);outline-offset:2px}
+.shopsave{position:sticky;bottom:72px;display:flex;gap:8px;flex-wrap:wrap;padding:8px;z-index:5;background:var(--bg);border-radius:12px}
+#qbrowse{margin-top:8px}.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:56vh;overflow-y:auto;margin:8px 0;padding:2px}
+.qtile{display:flex;flex-direction:column;gap:3px;min-width:0}.qgrid .qt{position:relative;border:2px solid transparent;background:none;padding:0;border-radius:8px;cursor:pointer;color:var(--ink2)}.qtile.on .qt{border-color:var(--acc)}
+.qgrid img,.qgrid .qanopic{display:flex;width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:6px;font-size:11px;align-items:center;justify-content:center;text-align:center;overflow:hidden}.qgrid small{display:block;font-size:11px}
 .qgrid i{position:absolute;top:3px;right:3px;background:var(--acc);color:#fff;border-radius:99px;min-width:20px;font-style:normal;font-size:12px;font-weight:700;line-height:20px}
+.qvs{display:flex;gap:3px}.qvs button{flex:1;min-width:0;min-height:30px;padding:0 1px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid rgba(128,128,128,.45);background:none;color:var(--ink2);cursor:pointer}.qvs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.qall{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.qainfo input[data-n]{width:100%;font-size:16px}
 #qgo{width:100%;margin-top:12px;justify-content:center}
 html{touch-action:manipulation}
 @media (pointer:coarse){input,select,textarea{font-size:16px!important}}
@@ -2542,14 +2548,45 @@ async function renderShopAdmin(body) {
   try {
     const r = await S.be.getShop("janks-tcg"); if (!r) throw new Error("No shop settings yet");
     const num = (k, label) => `<div class="field"><label for="sh_${k}">${label}</label><input type="number" id="sh_${k}" min="0" step="0.01" inputmode="decimal" value="${esc(r[k])}"></div>`;
-    body.innerHTML = `<form class="panel" id="shopF" style="max-width:440px"><h2 style="margin-top:0">Janks TCG</h2>
-      <label style="display:flex;gap:8px;align-items:center;margin:0 0 12px"><input type="checkbox" id="sh_open" ${r.open ? "checked" : ""}> Buying bulk now</label>
-      ${num("rate_en", "English, S$ per 1,000")}${num("rate_jp", "Japanese, S$ per 1,000")}${num("rate_holo", "Holo or reverse holo, S$ each")}${num("rate_ex", "Bulk ex, S$ each")}
-      <div class="field"><label for="sh_note">Message on the shop page (optional)</label><input type="text" id="sh_note" maxlength="200" value="${esc(r.note || "")}" placeholder="e.g. Back on 2 January"></div>
-      <button class="btn pri">Save</button> <a class="btn" href="/shops/janks-tcg/">View shop</a> <a class="btn" href="/me/">Change card prices</a></form>`;
+    const text = (k, label, max, ph) => `<div class="field"><label for="sh_${k}">${label}</label><input type="text" id="sh_${k}" maxlength="${max}" value="${esc(r[k] || "")}" placeholder="${esc(ph)}"></div>`;
+    const area = (k, label, max, ph) => `<div class="field"><label for="sh_${k}">${label}</label><textarea id="sh_${k}" rows="3" maxlength="${max}" placeholder="${esc(ph)}">${esc(r[k] || "")}</textarea></div>`;
+    const pic = { banner_url: r.banner_url || null, avatar_url: r.avatar_url || null };
+    let colour = r.colour || null;
+    const picker = (k, label) => `<div class="field"><label>${label}</label><div class="cbtns"><label class="btn sm"><span class="pkb" aria-hidden="true"></span>Choose picture<input type="file" accept="image/*" data-pic="${k}" hidden></label><button type="button" class="btn sm ghost" data-clear="${k}">Use default</button></div></div>`;
+    body.innerHTML = `<form class="shopform" id="shopF">
+      <div class="panel"><h2 style="margin-top:0">How your shop looks</h2>
+        <div id="sh_prev"><div></div><img alt=""></div>
+        ${picker("avatar_url", "Profile picture")}${picker("banner_url", "Banner picture")}
+        <div class="field"><label>Banner colour (when there is no picture)</label><div class="swatches">${[["", "Theme"], ["#c0285a", "Red"], ["#2563eb", "Blue"], ["#15803d", "Green"], ["#b45309", "Amber"], ["#6d28d9", "Purple"], ["#111827", "Black"]].map(([v, t]) => `<button type="button" data-colour="${v}" style="background:${v || "var(--acc)"}" aria-label="${t}" title="${t}"></button>`).join("")}</div></div>
+        ${text("tagline", "One line under the shop name", 90, "Singles from our stock, and we buy your Pokémon bulk.")}${area("about", "About the shop", 600, "What you sell, how fast you post…")}
+        ${text("note", "Announcement (leave empty for none)", 200, "e.g. Back on 2 January")}</div>
+      <div class="panel"><h2 style="margin-top:0">Contact and orders</h2>
+        ${text("telegram", "Telegram username for the shop", 33, "without the @")}${area("postage", "Postage (buyers see this)", 200, "e.g. your normal mail and tracked mail fees")}${area("payment", "Payment (buyers see this)", 200, "e.g. PayNow after we confirm stock")}</div>
+      <div class="panel"><h2 style="margin-top:0">Buying bulk</h2>
+        <label style="display:flex;gap:8px;align-items:center;margin:0 0 12px"><input type="checkbox" id="sh_open" ${r.open ? "checked" : ""}> Buying bulk now</label>
+        ${num("rate_en", "English, S$ per 1,000")}${num("rate_jp", "Japanese, S$ per 1,000")}${num("rate_holo", "Holo or reverse holo, S$ each")}${num("rate_ex", "Bulk ex, S$ each")}</div>
+      <div class="shopsave"><button class="btn pri">Save shop</button> <a class="btn" href="/shops/janks-tcg/">View shop</a> <a class="btn" href="/me/">Change card prices</a></div></form>`;
+    const paint = () => {
+      const [ban, img] = [$("#sh_prev div", body), $("#sh_prev img", body)];
+      ban.style.background = pic.banner_url ? `center/cover url("${encodeURI(pic.banner_url)}")` : colour || "var(--acc)";
+      img.src = pic.avatar_url || "/shop-avatar.png";
+      $$("[data-colour]", body).forEach(b => { const on = b.dataset.colour === (colour || ""); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    };
+    paint();
+    $$("[data-colour]", body).forEach(b => b.onclick = () => { colour = b.dataset.colour || null; paint(); });
+    $$("[data-clear]", body).forEach(b => b.onclick = () => { pic[b.dataset.clear] = null; paint(); });
+    $$("[data-pic]", body).forEach(i => i.onchange = async () => {
+      if (!i.files[0]) return; const save = $(".shopsave .pri", body); save.disabled = true;
+      try { toast("Uploading picture…"); pic[i.dataset.pic] = await S.be.upload(S.user.id, await shrink(i.files[0], i.dataset.pic === "avatar_url" ? 400 : 1600)); paint(); toast("Picture ready. Press Save shop."); }
+      catch (e) { toast(e.message || "Couldn't upload that picture", 5000); }
+      i.value = ""; save.disabled = false;
+    });
     $("#shopF", body).onsubmit = async e => {
       e.preventDefault();
-      const row = { id: "janks-tcg", open: $("#sh_open", body).checked, note: $("#sh_note", body).value.trim() || null };
+      const row = { id: "janks-tcg", open: $("#sh_open", body).checked, colour, ...pic };
+      for (const k of ["tagline", "about", "note", "postage", "payment"]) row[k] = $("#sh_" + k, body).value.trim() || null;
+      row.telegram = $("#sh_telegram", body).value.trim().replace(/^@|^https?:\/\/t\.me\//, "") || null;
+      if (row.telegram && !/^[A-Za-z0-9_]{4,32}$/.test(row.telegram)) return toast("That Telegram username doesn't look right");
       for (const k of ["rate_en", "rate_jp", "rate_holo", "rate_ex"]) { const v = $("#sh_" + k, body).value; if (v === "" || !(+v >= 0)) return toast("Fill in every price"); row[k] = +v; }
       try { await S.be.saveShop(row); toast("Shop saved"); } catch (err) { toast(err.message, 6000); }
     };
@@ -4271,16 +4308,19 @@ const QA = Object.assign({ set: "", cond: "NM", min: 0.1, pics: "db", rar: "all"
 const qaSave = () => store.set("jm_quickadd", { ...QA, rows: QA.rows.map(({ blob, preview, url, ...r }) => r) });
 function sellQuick(el) {
   const PB = `<span class="pkb" aria-hidden="true"></span>`;
-  let cards = [], sets = [];
+  let cards = [], sets = [], jaReverse = false;
+  if (QA.lang !== "ja") QA.lang = "en";
+  if (QA.rar === "rev" || QA.rar === "holo") QA.rar = "all";
   el.innerHTML = `<div class="panel qadd">
-    <div class="field"><label for="qs">Set (English)</label><select id="qs"><option value="">Loading sets…</option></select></div>
+    <div class="tabs qapics" role="group" aria-label="Card language"><button type="button" data-qlang="en">English</button><button type="button" data-qlang="ja">Japanese</button></div>
+    <div class="field"><label for="qs">Set</label><select id="qs"><option value="">Loading sets…</option></select></div>
     <div class="qarow"><div class="field"><label for="qc">Condition</label><select id="qc">${CONDS.map(x => `<option ${QA.cond === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
       <div class="field"><label for="qm">Lowest S$</label><input type="number" id="qm" min="0" step="0.05" inputmode="decimal" value="${esc(QA.min)}"></div></div>
     <div class="tabs qapics" role="group" aria-label="Pictures"><button type="button" data-pics="db">Database pictures</button><button type="button" data-pics="own">My scans or photos</button></div>
-    <form id="qf" class="qaadd"><input type="text" id="qn" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Card number, e.g. 25" aria-label="Card number"><button class="btn pri">${PB}Add</button></form>
-    <p class="hint" id="qmsg" aria-live="polite">Same number again adds one more copy.</p>
+    <form id="qf" class="qaadd"><input type="text" id="qn" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Card number, e.g. 25 or 25r" aria-label="Card number"><button class="btn pri">${PB}Add</button></form>
+    <p class="hint" id="qmsg" aria-live="polite">Same number again adds one more copy. Add r for reverse holo (25r), h for holo.</p>
     <div id="qbrowse" hidden><div class="field"><label for="qrar">Show cards</label><select id="qrar"></select></div>
-      <button type="button" class="btn sm" id="qall"></button>
+      <div id="qall" class="qall"></div>
       <div class="qgrid"></div></div>
     <div id="qown" hidden><label class="btn sm">${PB}Add several scans<input type="file" id="qmany" accept="image/*" multiple hidden></label> <span class="hint">They go to the rows without one, oldest row first. Tap a picture to change one. Rows left without use the database picture.</span></div>
     <div id="ql"></div>
@@ -4289,31 +4329,35 @@ function sellQuick(el) {
   const price = r => r.own != null ? r.own : Math.max(QA.min, r.usd != null ? Math.round(toSGD(r.usd) * 20) / 20 : 0);
   const RANK = ["Common", "Uncommon", "Rare", "Rare Holo", "Double Rare", "Ultra Rare", "Illustration Rare", "Special Illustration Rare", "Hyper Rare"];
   const rarOf = c => c.rarity || "Other";
-  const printed = (c, k) => { const have = Object.keys(c.tcgplayer?.prices || {}); if (have.length) return have.includes(k);
-    return k === "reverseHolofoil"; };   // until the printing list arrives
-  const low = c => c.rarity === "Common" || c.rarity === "Uncommon";   // Holos / Reverse holos are about these; higher cards only come one way
-  const inView = (c, v) => v === "rev" ? low(c) && printed(c, "reverseHolofoil") : v === "holo" ? low(c) && printed(c, "holofoil") : v === "all" || rarOf(c) === v;
-  const variantOf = c => QA.rar === "rev" ? "Reverse Holo" : QA.rar === "holo" ? "Holo" : c.tcgplayer?.prices && !c.tcgplayer.prices.normal && c.tcgplayer.prices.holofoil ? "Holo" : "Normal";
+  const low = c => c.rarity === "Common" || c.rarity === "Uncommon";   // only these come in more than one version; higher cards come one way
+  const KEYS = [["Normal", "normal", "N"], ["Holo", "holofoil", "Holo"], ["Reverse Holo", "reverseHolofoil", "Rev"]];
+  // the versions a common or uncommon can be listed as; before the printing list arrives, assume normal and reverse
+  const versions = c => { if (!low(c)) return []; const have = Object.keys(c.tcgplayer?.prices || {});
+    const keys = have.length ? have : QA.lang === "ja" ? (jaReverse ? ["normal", "reverseHolofoil"] : []) : ["normal", "reverseHolofoil"];
+    const list = KEYS.filter(k => keys.includes(k[1])); return list.length > 1 ? list : []; };
+  const variantOf = c => c.tcgplayer?.prices && !c.tcgplayer.prices.normal && c.tcgplayer.prices.holofoil ? "Holo" : "Normal";
+  const inView = (c, v) => v === "all" || rarOf(c) === v;
   const shown = () => cards.filter(c => inView(c, QA.rar)).sort((a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true }));
   const browse = () => {
     $("#qbrowse", el).hidden = !cards.length; if (!cards.length) return;
     const rars = [...new Set(cards.map(rarOf))].sort((a, b) => ((RANK.indexOf(a) + 1) || 99) - ((RANK.indexOf(b) + 1) || 99) || a.localeCompare(b));
-    if (!["all", "holo", "rev"].includes(QA.rar) && !rars.includes(QA.rar)) QA.rar = "all";
-    $("#qrar", el).innerHTML = [["all", "All cards"], ...rars.map(r => [r, r]), ["holo", "Common & uncommon holos"], ["rev", "Common & uncommon reverse holos"]].filter(([v]) => !["holo", "rev"].includes(v) || QA.rar === v || cards.some(c => inView(c, v))).map(([v, t]) => `<option value="${esc(v)}" ${QA.rar === v ? "selected" : ""}>${esc(t)} (${cards.filter(c => inView(c, v)).length})</option>`).join("");
-    const only = QA.rar === "rev" ? "Reverse Holo" : QA.rar === "holo" ? "Holo" : null;
-    const have = {}; for (const r of QA.rows) if (!only || (r.req || r.v) === only) have[r.id] = (have[r.id] || 0) + r.q;
+    if (QA.rar !== "all" && !rars.includes(QA.rar)) QA.rar = "all";
+    $("#qrar", el).innerHTML = [["all", "All cards"], ...rars.map(r => [r, r])].map(([v, t]) => `<option value="${esc(v)}" ${QA.rar === v ? "selected" : ""}>${esc(t)} (${cards.filter(c => inView(c, v)).length})</option>`).join("");
+    const have = {}, byV = {}; for (const r of QA.rows) { have[r.id] = (have[r.id] || 0) + r.q; byV[`${r.id}|${r.req || r.v}`] = (byV[`${r.id}|${r.req || r.v}`] || 0) + r.q; }
     const grid = $(".qgrid", el), top = grid.scrollTop, list = shown();
-    grid.innerHTML = list.map(c => `<button type="button" data-add="${esc(c.id)}" class="${have[c.id] ? "on" : ""}" aria-label="Add ${esc(c.name)} ${esc(c.number)}">${c.images?.small ? `<img src="${esc(c.images.small)}" alt="" loading="lazy">` : `<span class="qanopic">${esc(c.name)}</span>`}<small>#${esc(c.number)}</small>${have[c.id] ? `<i>${have[c.id]}</i>` : ""}</button>`).join("");
+    grid.innerHTML = list.map(c => `<div class="qtile${have[c.id] ? " on" : ""}"><button type="button" class="qt" data-add="${esc(c.id)}" aria-label="Add ${esc(c.name)} ${esc(c.number)}">${c.images?.small ? `<img src="${esc(c.images.small)}" data-alt="${esc((c.imgAlt || []).join("|"))}" alt="" loading="lazy">` : `<span class="qanopic">${esc(c.name)}</span>`}<small>${esc(c.number)}</small>${have[c.id] ? `<i>${have[c.id]}</i>` : ""}</button>
+      <span class="qvs">${versions(c).map(([v, , t]) => `<button type="button" data-add="${esc(c.id)}" data-ver="${v}" class="${byV[`${c.id}|${v}`] ? "on" : ""}" aria-label="Add ${esc(c.name)} ${esc(c.number)}, ${v}">${t}${byV[`${c.id}|${v}`] ? ` ${byV[`${c.id}|${v}`]}` : ""}</button>`).join("")}</span></div>`).join("");
+    $$("img", grid).forEach(i => i.onerror = () => { const alt = (i.dataset.alt || "").split("|").filter(Boolean), next = alt.shift(); i.dataset.alt = alt.join("|"); if (next) i.src = next; else { i.onerror = null; i.replaceWith(Object.assign(document.createElement("span"), { className: "qanopic", textContent: "No picture" })); } });
     grid.scrollTop = top;
-    $("#qall", el).innerHTML = `${PB}Add one of each (${list.length})`;
+    const extra = ["Reverse Holo", "Holo"].map(v => [v, list.filter(c => versions(c).some(k => k[0] === v) && variantOf(c) !== v).length]).filter(x => x[1]);
+    $("#qall", el).innerHTML = `<button type="button" class="btn sm" data-all="">${PB}Add one of each (${list.length})</button>` + extra.map(([v, n]) => `<button type="button" class="btn sm" data-all="${v}">${PB}All ${v.toLowerCase()} (${n})</button>`).join("");
   };
-  const addCard = c => {
-    const variant = variantOf(c);
+  const addCard = (c, variant = variantOf(c)) => {
     let r = QA.rows.find(x => x.id === c.id && (x.req || x.v) === variant && x.cond === QA.cond);
     if (r) r.q = Math.min(999, r.q + 1);
     else {
-      r = { id: c.id, name: c.name, setName: c.set?.name || "", code: c.set?.ptcgoCode || sets.find(s => s.id === QA.set)?.ptcgoCode || "", num: c.number, img: c.images?.small || "",
-        v: variant, req: variant, cond: QA.cond, q: 1, usd: CardDB.marketUSD(c, variant), own: null, facts: cardFacts(c), prices: c.tcgplayer?.prices || null };
+      r = { id: c.id, lang: QA.lang === "ja" ? "JP" : "EN", name: c.name, setName: c.set?.name || "", code: c.set?.ptcgoCode || sets.find(s => s.id === QA.set)?.ptcgoCode || "", num: c.number, img: c.images?.small || "",
+        v: variant, req: variant, cond: QA.cond, q: 1, usd: QA.lang === "ja" ? null : CardDB.marketUSD(c, variant), own: null, facts: cardFacts(c), prices: c.tcgplayer?.prices || null };
       QA.rows.push(r); lookUp(r);
     }
     return r;
@@ -4328,11 +4372,14 @@ function sellQuick(el) {
       const img = pic ? `<img src="${esc(pic)}" alt="${esc(r.name)}" loading="lazy">` : `<span class="qanopic">No picture</span>`;
       return `<div class="qacard" data-i="${i}">
         ${own ? `<label class="qapic">${img}<span>${r.preview ? "Change" : "Add photo"}</span><input type="file" accept="image/*" hidden data-photo></label>` : `<span class="qapic">${img}</span>`}
-        <div class="qainfo"><b>${esc(r.name)}</b><div class="small">${esc(r.code || r.setName)} · ${esc(r.num)}${r.usd != null ? ` · market ${sgd(toSGD(r.usd))}` : waiting.has(r) ? " · checking price…" : r.own != null ? "" : " · no market price, set yours"}</div>
+        <div class="qainfo">${r.lang === "JP" ? `<input type="text" data-n value="${esc(r.name)}" maxlength="120" aria-label="Card name in English">${/[^\x00-\x7F’é♀♂★δ]/.test(r.name) && !waiting.has(r) ? `<div class="small">Type the English name so buyers can find it.</div>` : ""}` : `<b>${esc(r.name)}</b>`}<div class="small">${esc(r.code || r.setName)} · ${esc(r.num)}${r.usd != null ? ` · market ${sgd(toSGD(r.usd))}` : waiting.has(r) ? " · checking price…" : r.own != null ? "" : " · no market price, set yours"}</div>
           <div class="qactl"><select data-v aria-label="Version">${VARIANTS.map(v => `<option ${r.v === v ? "selected" : ""}>${v}</option>`).join("")}</select>
             <label class="qaprice">S$<input type="number" data-p min="0" step="0.05" inputmode="decimal" value="${price(r).toFixed(2)}" aria-label="Price each"></label></div>
           <div class="qactl"><button type="button" class="btn sm" data-q="-1" aria-label="One less">−</button><b>${r.q}</b><button type="button" class="btn sm" data-q="1" aria-label="One more">+</button><button type="button" class="btn sm ghost" data-x>Remove</button></div></div></div>`;
     }).reverse().join("");
+    // a missing scan: try the other picture source, else list without one rather than with a broken link
+    $$("#ql .qapic img", el).forEach(i => i.onerror = () => { const r = QA.rows[+i.closest("[data-i]").dataset.i]; if (!r || i.src !== r.img) return;
+      r.img = cards.find(c => c.id === r.id)?.imgAlt?.find(u => u !== r.img) || ""; draw(); });
     const copies = QA.rows.reduce((t, r) => t + r.q, 0), go_ = $("#qgo", el);
     go_.hidden = !QA.rows.length;
     go_.innerHTML = `${PB}List ${copies} card${copies === 1 ? "" : "s"} · ${sgd(QA.rows.reduce((t, r) => t + price(r) * r.q, 0))}`;
@@ -4348,22 +4395,42 @@ function sellQuick(el) {
     return d.cards.map(c => ({ id: `${s.id}-${bare(c.localId)}`, dexId: c.id, name: c.name, number: bare(c.localId), images: { small: c.image ? `${c.image}/low.webp` : "" }, set: { id: s.id, name: s.name, ptcgoCode: s.ptcgoCode } }));
   };
   const addRarities = async (s, list) => {
-    const by = new Map(list.map(c => [c.dexId, c])), dex = dexEnSetId(s.id);
-    await pool(DEX_RARITIES, 6, async r => { try { (await DexDB.json(`en/cards?set.id=eq:${encodeURIComponent(dex)}&rarity=eq:${encodeURIComponent(r)}`)).forEach(x => { const c = by.get(x.id); if (c) c.rarity = r; }); } catch {} });
+    const lang = QA.lang, by = new Map(list.map(c => [c.dexId, c])), dex = lang === "ja" ? s.dexId || s.id : dexEnSetId(s.id);
+    await pool(DEX_RARITIES, 6, async r => { try { (await DexDB.json(`${lang}/cards?set.id=eq:${encodeURIComponent(dex)}&rarity=eq:${encodeURIComponent(r)}`)).forEach(x => { const c = by.get(x.id); if (c) c.rarity = r; }); } catch {} });
     if (QA.set === s.id && cards === list) browse();
   };
   let loading = null, loadingId = "";
+  const fromJa = async s => {
+    const code = s.code || s.id, d = await DexDB.json(`ja/sets/${encodeURIComponent(s.dexId || s.id)}`).catch(() => null);
+    jaReverse = !!d?.cardCount?.reverse;
+    let list = (d?.cards || []).map(c => ({ dexId: c.id, name: c.name, number: c.localId, own: c.image ? `${c.image}/low.webp` : "" }));
+    if (!list.length) list = (await LtcDB.set(code)).map(c => ({ dexId: null, name: c.name, number: c.num, own: "" }));
+    if (!list.length) throw new Error("no cards");
+    return list.map(c => ({ id: `ja/${code}-${bare(c.number)}`, dexId: c.dexId, name: c.name, number: bare(c.number), images: { small: ltcImg(code, c.number) }, imgAlt: c.own ? [c.own] : [], set: { id: s.id, name: s.en || s.name, ptcgoCode: code } }));
+  };
+  // Japanese card -> the English name buyers search for, by its Pokédex number (trainers keep their name until the seller types one)
+  const species = new Map();
+  const englishName = async d => {
+    const n = d.dexId?.[0]; if (!n) return null;
+    if (!species.has(n)) species.set(n, DexDB.json(`en/cards?dexId=eq:${n}`).then(l => l.map(x => x.name).filter(x => !/['’ ]|-/.test(x)).sort((a, b) => a.length - b.length)[0] || l.map(x => x.name).sort((a, b) => a.length - b.length)[0]).catch(() => { species.delete(n); return null; }));
+    const base = await species.get(n); if (!base) return null;
+    const tail = String(d.name || "").match(/(ex|EX|GX|VMAX|VSTAR|V)$/)?.[1];
+    return `${/^メガ/.test(d.name || "") ? "Mega " : ""}${base.replace(/[ -](ex|EX|GX|VMAX|VSTAR|V)$/, "")}${tail ? " " + tail : ""}`;
+  };
   const loadSet = () => {
     const s = sets.find(x => x.id === QA.set); if (!s) return Promise.resolve();
+    const lang = QA.lang;
     if (loading && loadingId === s.id) return loading;
     $("#qn", el).inputMode = /gallery|vault|promo/i.test(s.name) ? "text" : "numeric";   // those sets number cards TG05, SV12 and so on
     cards = []; browse(); msg("Loading the set…"); loadingId = s.id;
     return (loading = (async () => {
       try {
         let got, dex = true;
-        try { got = await fromDex(s); } catch { got = await CardDB.setCards(s.id); dex = false; }
-        if (QA.set !== s.id) return;
-        cards = got; msg(`${s.name}: ${cards.length} cards. Type a number, or tap pictures below.`); browse();
+        if (lang === "ja") { got = await fromJa(s); dex = false; }
+        else try { got = await fromDex(s); } catch { got = await CardDB.setCards(s.id); dex = false; }
+        if (QA.set !== s.id || QA.lang !== lang) return;
+        cards = got; msg(`${s.en || s.name}: ${cards.length} cards. Type a number, or tap pictures below.`); browse();
+        if (lang === "ja") { addRarities(s, got); QA.rows.forEach(lookUp); }
         if (dex) { addRarities(s, got); QA.rows.forEach(lookUp);
           LtcDB.enVariants(dexEnSetId(s.id)).then(vars => { const by = new Map((Array.isArray(vars) ? vars : []).map(x => [String(x.n), x.v]));
             got.forEach(c => { const k = by.get(c.number); if (k?.length) c.tcgplayer = { prices: Object.fromEntries(k.map(x => [x, {}])) }; }); if (QA.set === s.id && cards === got) browse(); }).catch(() => {}); }
@@ -4374,9 +4441,16 @@ function sellQuick(el) {
   // a card's market price and version, looked up as it is added
   const waiting = new Map();
   const lookUp = r => {
-    const c = cards.find(x => x.id === r.id); if (!c?.dexId || r.usd != null) return;
+    const c = cards.find(x => x.id === r.id); if (!c?.dexId || r.usd != null || r.named) return;
     const job = (async () => {
       try {
+        if (r.lang === "JP") {
+          const d = await DexDB.json(`ja/cards/${encodeURIComponent(c.dexId)}`), en = await englishName(d);
+          if (en && r.name === c.name) r.name = en;
+          r.named = true;
+          r.facts = cardFacts({ supertype: d.category === "Pokemon" ? "Pokémon" : d.category, regulationMark: d.regulationMark, subtypes: [] });
+          waiting.delete(r); if (el.isConnected) draw(); return;
+        }
         const d = await DexDB.json(`en/cards/${encodeURIComponent(c.dexId)}`);
         const t = d.pricing?.tcgplayer || (d.variants_detailed || []).map(v => v.pricing?.tcgplayer).find(Boolean) || {};
         const prices = {}; for (const [from, to] of [["normal", "normal"], ["holofoil", "holofoil"], ["reverse-holofoil", "reverseHolofoil"]]) if (t[from]?.marketPrice) prices[to] = { market: t[from].marketPrice };
@@ -4389,16 +4463,25 @@ function sellQuick(el) {
     })();
     waiting.set(r, job);
   };
-  CardDB.sets().then(all => {
-    sets = [...all].sort((a, b) => (b.releaseDate || "").localeCompare(a.releaseDate || ""));
+  const loadSets = () => { const lang = QA.lang;
+  $("#qs", el).innerHTML = `<option value="">Loading sets…</option>`;
+  $$("[data-qlang]", el).forEach(b => { b.classList.toggle("on", b.dataset.qlang === lang); b.setAttribute("aria-pressed", b.dataset.qlang === lang); });
+  return (lang === "ja" ? setsFor("ja") : CardDB.sets()).then(all => {
+    if (QA.lang !== lang) return;
+    sets = lang === "ja" ? all : [...all].sort((a, b) => (b.releaseDate || "").localeCompare(a.releaseDate || ""));
+    if (QA.set && !sets.some(s => s.id === QA.set)) QA.set = "";
     const series = [...new Set(sets.map(s => s.series))];
-    $("#qs", el).innerHTML = `<option value="">Pick a set…</option>` + series.map(g => `<optgroup label="${esc(g)}">${sets.filter(s => s.series === g).map(s => `<option value="${esc(s.id)}" ${QA.set === s.id ? "selected" : ""}>${esc(s.name)}${s.ptcgoCode ? ` (${esc(s.ptcgoCode)})` : ""}</option>`).join("")}</optgroup>`).join("");
+    $("#qs", el).innerHTML = `<option value="">Pick a set…</option>` + series.map(g => `<optgroup label="${esc(g)}">${sets.filter(s => s.series === g).map(s => `<option value="${esc(s.id)}" ${QA.set === s.id ? "selected" : ""}>${esc(s.en && s.en !== s.name ? `${s.en} · ${s.name}` : s.name)}${(s.ptcgoCode || s.code) ? ` (${esc((s.ptcgoCode || s.code))})` : ""}</option>`).join("")}</optgroup>`).join("");
     loadSet();
-  }).catch(() => msg("Card database unavailable. Try again, or use Paste or upload."));
+  }).catch(() => msg("Card database unavailable. Try again, or use Paste or upload.")); };
+  loadSets();
+  $$("[data-qlang]", el).forEach(b => b.onclick = () => { if (QA.lang === b.dataset.qlang) return; QA.lang = b.dataset.qlang; QA.set = ""; QA.rar = "all"; cards = []; loading = null; browse(); msg("Pick a set."); qaSave(); loadSets(); });
   $("#qs", el).onchange = e => { QA.set = e.target.value; qaSave(); loadSet(); };
   $("#qrar", el).onchange = e => { QA.rar = e.target.value; $(".qgrid", el).scrollTop = 0; browse(); qaSave(); };
-  $(".qgrid", el).onclick = e => { const b = e.target.closest("[data-add]"), c = b && cards.find(x => x.id === b.dataset.add); if (!c) return; const r = addCard(c); msg(`Added ${c.name} #${c.number}${r.q > 1 ? ` (now ${r.q})` : ""}.`); draw(); };
-  $("#qall", el).onclick = () => { let n = 0; for (const c of shown()) if (!QA.rows.some(r => r.id === c.id && (r.req || r.v) === variantOf(c) && r.cond === QA.cond)) { addCard(c); n++; }
+  $(".qgrid", el).onclick = e => { const b = e.target.closest("[data-add]"), c = b && cards.find(x => x.id === b.dataset.add); if (!c) return; const r = addCard(c, b.dataset.ver); msg(`Added ${c.name} #${c.number}${b.dataset.ver ? ` ${b.dataset.ver.toLowerCase()}` : ""}${r.q > 1 ? ` (now ${r.q})` : ""}.`); draw(); };
+  $("#qall", el).onclick = e => { const btn = e.target.closest("[data-all]"); if (!btn) return; const want = btn.dataset.all; let n = 0;
+    for (const c of shown()) { if (want && !versions(c).some(k => k[0] === want)) continue; const v = want || variantOf(c);
+      if (!QA.rows.some(r => r.id === c.id && (r.req || r.v) === v && r.cond === QA.cond)) { addCard(c, v); n++; } }
     msg(n ? `Added ${n} cards. Change quantities below.` : "Those are all on your list already."); draw(); };
   $("#qc", el).onchange = e => { QA.cond = e.target.value; qaSave(); };
   $("#qm", el).onchange = e => { QA.min = Math.max(0, +e.target.value || 0); e.target.value = QA.min; draw(); };
@@ -4410,9 +4493,12 @@ function sellQuick(el) {
     if (!QA.set) return msg("Pick a set first.");
     if (!v.trim()) return;
     if (!cards.length) { await loadSet(); if (!cards.length) return; }   // still loading (or it failed): wait, then add what was typed
-    const c = cards.find(x => nn(x.number) === nn(v)); if (!c) return msg(`No card number ${v} in this set.`);
+    let c = cards.find(x => nn(x.number) === nn(v)), ver;
+    const end = !c && v.trim().match(/^(.*\d)\s*([rh])$/i);   // 25r = reverse holo, 25h = holo
+    if (end) { c = cards.find(x => nn(x.number) === nn(end[1])); ver = /r/i.test(end[2]) ? "Reverse Holo" : "Holo"; if (c && !versions(c).some(k => k[0] === ver)) return msg(`#${c.number} doesn't come in ${ver.toLowerCase()}.`); }
+    if (!c) return msg(`No card number ${v} in this set.`);
     inp.value = "";
-    const r = addCard(c);
+    const r = addCard(c, ver);
     msg(`Added ${c.name} #${c.number}${r.q > 1 ? ` (now ${r.q})` : ""}.`); draw();
   };
   $("#ql", el).onclick = e => {
@@ -4424,6 +4510,7 @@ function sellQuick(el) {
   $("#ql", el).onchange = async e => {
     const row = e.target.closest("[data-i]"); if (!row) return; const r = QA.rows[+row.dataset.i];
     if (e.target.matches("[data-v]")) { r.v = e.target.value; r.usd = CardDB.marketUSD({ tcgplayer: { prices: r.prices || {} } }, r.v); r.own = null; }
+    else if (e.target.matches("[data-n]")) r.name = e.target.value.trim() || r.name;
     else if (e.target.matches("[data-p]")) r.own = e.target.value === "" ? null : Math.max(0, Math.round(+e.target.value * 100) / 100);
     else if (e.target.matches("[data-photo]") && e.target.files[0]) await setPhoto(r, e.target.files[0]);
     draw();
@@ -4438,6 +4525,8 @@ function sellQuick(el) {
     const btn = $("#qgo", el); btn.disabled = true;
     try {
       if (waiting.size) { btn.textContent = "Checking prices…"; await Promise.all([...waiting.values()]); btn.disabled = true; }
+      const foreign = QA.rows.filter(r => r.lang === "JP" && /[\u3040-\u30ff\u4e00-\u9fff]/.test(r.name)).length;
+      if (foreign && !(await ask(`${foreign} card${foreign === 1 ? " still has a" : "s still have"} Japanese name${foreign === 1 ? "" : "s"}, so buyers searching in English won't find ${foreign === 1 ? "it" : "them"}. List anyway?`, "List"))) { draw(); btn.disabled = false; return; }
       const unpriced = QA.rows.filter(r => r.usd == null && r.own == null).length;
       if (unpriced && !(await ask(`${unpriced} card${unpriced === 1 ? " has" : "s have"} no market price and will be listed at ${sgd(QA.min)}. List anyway?`, "List"))) { draw(); btn.disabled = false; return; }
       const rows = [];
@@ -4445,8 +4534,8 @@ function sellQuick(el) {
         btn.textContent = `Listing… ${i + 1}/${QA.rows.length}`;
         if (QA.pics === "own" && r.blob && !r.url) r.url = await S.be.upload(S.user.id, r.blob);
         rows.push({ card_name: r.name.slice(0, 120), set_name: r.setName.slice(0, 80) || undefined, set_code: /^[A-Za-z0-9.-]{1,12}$/.test(r.code) ? r.code : undefined,
-          card_number: String(r.num).slice(0, 16), lang: "EN", condition: r.cond, variant: r.v, qty: r.q, price: price(r), image_url: r.img || undefined,
-          photos: QA.pics === "own" && r.url ? [r.url] : undefined, ext_card_id: r.id, market_usd: r.usd != null ? Math.round(r.usd * 100) / 100 : undefined, ...r.facts });
+          card_number: String(r.num).slice(0, 16), lang: r.lang || "EN", condition: r.cond, variant: r.v, qty: r.q, price: price(r), image_url: r.img || undefined,
+          photos: QA.pics === "own" && r.url ? [r.url] : undefined, ext_card_id: r.lang === "JP" ? undefined : r.id, market_usd: r.usd != null ? Math.round(r.usd * 100) / 100 : undefined, ...r.facts });
       }
       await markReprints(rows);
       await S.be.create(S.user.id, rows);
