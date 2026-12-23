@@ -279,6 +279,7 @@ ${FOOTER}
 .shp-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.25)}
 .shp-row input{width:96px;font-size:16px;flex:none}
 .shp-pre{white-space:pre-line;overflow-wrap:anywhere}
+@media (min-width:1000px){.shp-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:20px 16px}}
 </style>`;
   const info = (id, title, text) => `<div id="${id}w" ${text ? "" : "hidden"}><h3>${title}</h3><p class="shp-pre" id="${id}">${esc(text || "")}</p></div>`;
   writeLight(SHOP, {

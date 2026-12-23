@@ -448,16 +448,32 @@ input[type=text],input[type=email],input[type=number],input[type=search],select,
 .searchbox input[type=search]{padding:8px 12px 8px 36px;font-size:15px;border-radius:10px}
 .searchbox kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:600 11px/1 ui-monospace,monospace;color:var(--mut);border:1px solid var(--line);border-radius:5px;padding:3px 6px}
 .filters select,.filters input[type=number]{border-radius:10px;padding:7px 10px;font-size:14px}
-.qbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end}.qbar>*{margin:0!important}.qadd .qset select{width:250px;text-overflow:ellipsis}
-#ql{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:10px;margin-top:12px}
+.qbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-bottom:16px}.qbar>*{margin:0!important}.qadd .qset select{width:280px;text-overflow:ellipsis}
+.qadd input[type=text],.qadd input[type=number],.qadd select,.qadd .qbar .tabs button,.qaadd .btn{height:40px;box-sizing:border-box}
+.qadd .field label{display:block;margin-bottom:4px}
+.qtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}.qtools .qall{margin:0}.qtools select,.qtools .btn{height:40px}
+.qsidet{margin:0 0 8px;font-size:18px}
+#ql{display:flex;flex-direction:column;gap:8px}
 /* boxes and dropdowns stay the size of what they hold, never stretched across the panel */
 .qadd select,.qadd input[type=text],.qadd input[type=number]{width:auto;max-width:100%}.qadd #qm{width:100px}.qadd .qaprice input{width:82px}
-.qapics{margin:4px 0 10px}.qaadd{display:flex;gap:8px}.qaadd input{flex:0 1 250px;min-width:0;font-size:18px}
+.qapics{margin:4px 0 10px}.qaadd{display:flex;gap:8px}.qaadd input{flex:0 1 280px;min-width:0;font-size:16px}
 .qacard{display:flex;gap:10px;padding:10px;background:var(--card);border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);min-width:0}.qapic{flex:none;width:64px;text-align:center;font-size:11px;color:var(--acc);cursor:pointer}
 .qapic img,.qanopic{display:block;width:64px;aspect-ratio:5/7;object-fit:cover;border-radius:6px;background:var(--line)}.qanopic{display:flex;align-items:center;justify-content:center;color:var(--ink2)}
-.qainfo{flex:1;min-width:0}.qactl{display:flex;align-items:center;gap:8px;margin-top:6px}.qactl select{min-width:148px}.qactl{flex-wrap:wrap}.qaprice{display:flex;align-items:center;gap:4px;margin:0}.qaprice input{width:78px}
+.qainfo{flex:1;min-width:0}.qactl{display:flex;align-items:center;gap:8px;margin-top:6px}.qactl select{min-width:138px}.qactl{flex-wrap:wrap}.qaprice{display:flex;align-items:center;gap:4px;margin:0}.qaprice input{width:78px}
 .qadd input,.qadd select{font-size:16px}
 .listas{align-items:center;gap:8px}
+@media (min-width:1000px){
+  .qcols{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:28px;align-items:start}
+  .qgrid{max-height:none!important;overflow:visible!important;grid-template-columns:repeat(auto-fill,minmax(165px,1fr))!important;gap:20px 16px!important}
+  .qside{position:sticky;top:84px;max-height:calc(100vh - 100px);display:flex;flex-direction:column}
+  .qside #ql{overflow-y:auto;min-height:0;padding:2px}
+  .qside #qgo{position:static;width:100%;justify-content:center;flex:none}
+}
+@media (max-width:999px){.qside{display:contents}.qside>*{margin-top:12px}}
+/* wide screens use the width; header, page and footer stay lined up */
+@media (min-width:1200px){.bar,main,footer{max-width:1760px;padding-left:32px;padding-right:32px}}
+.onecard .row{align-items:flex-start}
+@media (min-width:1000px){.shopform{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start;max-width:none!important}.shopform .panel{margin:0!important;height:100%;box-sizing:border-box}.shopsave{grid-column:1/-1;order:-1;position:static!important;padding:0!important}}
 .shopform{max-width:520px}.shopform input[type=text],.shopform textarea{width:320px;max-width:100%;font-size:16px}.shopform input[type=number]{width:120px}
 #sh_prev div{height:96px;border-radius:12px}#sh_prev img{width:64px;height:64px;border-radius:50%;object-fit:cover;margin:-32px 0 8px 12px;position:relative;border:3px solid var(--bg,#fff);background:var(--bg,#fff)}
 .swatches{display:flex;gap:8px;flex-wrap:wrap}.swatches button{width:36px;height:36px;border-radius:50%;border:2px solid rgba(128,128,128,.4);cursor:pointer}.swatches button.on{outline:3px solid var(--ink);outline-offset:2px}
@@ -466,7 +482,7 @@ input[type=text],input[type=email],input[type=number],input[type=search],select,
 .qtile{display:flex;flex-direction:column;gap:3px;min-width:0}.qgrid .qt{position:relative;border:2px solid transparent;background:none;padding:0;border-radius:8px;cursor:pointer;color:var(--ink2)}.qtile.on .qt{border-color:var(--acc)}
 .qgrid img,.qgrid .qanopic{display:flex;width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:6px;font-size:11px;align-items:center;justify-content:center;text-align:center;overflow:hidden}.qgrid small{display:block;font-size:11px}
 .qgrid i{position:absolute;top:3px;right:3px;background:var(--acc);color:#fff;border-radius:99px;min-width:20px;font-style:normal;font-size:12px;font-weight:700;line-height:20px}
-.qvs{display:flex;gap:3px;justify-content:center}.qvs button{position:relative;min-height:28px;padding:0 6px;white-space:nowrap;font-size:11px;font-weight:700;border-radius:6px;border:1px solid rgba(128,128,128,.45);background:none;color:var(--ink2);cursor:pointer}.qvs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.qvs{display:flex;gap:3px;justify-content:center}.qvs button{flex:1 1 auto;position:relative;min-height:28px;padding:0 6px;white-space:nowrap;font-size:11px;font-weight:700;border-radius:6px;border:1px solid rgba(128,128,128,.45);background:none;color:var(--ink2);cursor:pointer}.qvs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .qvs sup{position:absolute;top:-6px;right:-3px;min-width:15px;border-radius:99px;background:var(--ink);color:var(--bg);font-size:10px;line-height:15px}
 .qall{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.qainfo input[data-n]{width:230px;max-width:100%;font-size:16px}
 #qgo{display:flex;position:sticky;bottom:80px;z-index:4;width:max-content;max-width:100%;margin:14px auto 0;padding-left:28px;padding-right:28px}
@@ -4353,14 +4369,14 @@ function sellQuick(el) {
     <div class="field"><label for="qc">Condition</label><select id="qc">${CONDS.map(x => `<option ${QA.cond === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
       <div class="field"><label for="qm">Lowest S$</label><input type="number" id="qm" min="0" step="0.05" inputmode="decimal" value="${esc(QA.min)}"></div>
     <div class="tabs qapics" role="group" aria-label="Pictures"><button type="button" data-pics="db">Database pictures</button><button type="button" data-pics="own">My scans or photos</button></div></div>
-    <form id="qf" class="qaadd"><input type="text" id="qn" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Card number, e.g. 25 or 25r" aria-label="Card number"><button class="btn pri">${PB}Add</button></form>
+    <div class="qcols"><div class="qmain"><form id="qf" class="qaadd"><input type="text" id="qn" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Card number, e.g. 25 or 25r" aria-label="Card number"><button class="btn pri">${PB}Add</button></form>
     <p class="hint" id="qmsg" aria-live="polite">Same number again adds one more copy. Add r for reverse holo (25r), h for holo.</p>
-    <div id="qbrowse" hidden><div class="field"><label for="qrar">Show cards</label><select id="qrar"></select></div>
-      <div id="qall" class="qall"></div>
-      <div class="qgrid"></div></div>
+    <div id="qbrowse" hidden><div class="qtools"><select id="qrar" aria-label="Show cards"></select><div id="qall" class="qall"></div></div>
+      <div class="qgrid"></div></div></div>
+    <aside class="qside"><h2 class="qsidet">Your list</h2><p class="small qempty">Cards you add show up here.</p>
     <div id="qown" hidden><label class="btn sm">${PB}Add several scans<input type="file" id="qmany" accept="image/*" multiple hidden></label> <span class="hint">They go to the rows without one, oldest row first. Tap a picture to change one. Rows left without use the database picture.</span></div>
     <div id="ql"></div>
-    <button type="button" class="btn pri" id="qgo" hidden></button></div>`;
+    <button type="button" class="btn pri" id="qgo" hidden></button></aside></div></div>`;
   const msg = t => { $("#qmsg", el).textContent = t; };
   const price = r => r.own != null ? r.own : Math.max(QA.min, r.usd != null ? Math.round(toSGD(r.usd) * 20) / 20 : 0);
   const RANK = ["Common", "Uncommon", "Rare", "Rare Holo", "Double Rare", "Ultra Rare", "Illustration Rare", "Special Illustration Rare", "Hyper Rare"];
@@ -4380,7 +4396,7 @@ function sellQuick(el) {
     const have = {}, byV = {}; for (const r of QA.rows) { have[r.id] = (have[r.id] || 0) + r.q; byV[`${r.id}|${r.req || r.v}`] = (byV[`${r.id}|${r.req || r.v}`] || 0) + r.q; }
     const grid = $(".qgrid", el), top = grid.scrollTop, list = shown();
     grid.innerHTML = list.map(c => `<div class="qtile${have[c.id] ? " on" : ""}"><button type="button" class="qt" data-add="${esc(c.id)}" aria-label="Add ${esc(c.name)} ${esc(c.number)}">${c.images?.small ? `<img src="${esc(c.images.small)}" data-alt="${esc((c.imgAlt || []).join("|"))}" alt="" loading="lazy">` : `<span class="qanopic">${esc(c.name)}</span>`}<small>${esc(c.number)}</small>${have[c.id] ? `<i>${have[c.id]}</i>` : ""}</button>
-      <span class="qvs">${versions(c).map(([v, t]) => `<button type="button" data-add="${esc(c.id)}" data-ver="${v}" class="${byV[`${c.id}|${v}`] ? "on" : ""}" aria-label="Add ${esc(c.name)} ${esc(c.number)}, ${v}">${t}${byV[`${c.id}|${v}`] ? `<sup>${byV[`${c.id}|${v}`]}</sup>` : ""}</button>`).join("")}</span></div>`).join("");
+      <span class="qvs">${versions(c).map(([v, t]) => `<button type="button" data-add="${esc(c.id)}" data-ver="${v}" class="${byV[`${c.id}|${v}`] ? "on" : ""}" aria-label="Add ${esc(c.name)} ${esc(c.number)}, ${v}">${t}${byV[`${c.id}|${v}`] ? `<sup>${byV[`${c.id}|${v}`]}</sup>` : ""}</button>`).join("") || `<button type="button" data-add="${esc(c.id)}" aria-label="Add ${esc(c.name)} ${esc(c.number)}">Add</button>`}</span></div>`).join("");
     $$("img", grid).forEach(i => i.onerror = () => { const alt = (i.dataset.alt || "").split("|").filter(Boolean), next = alt.shift(); i.dataset.alt = alt.join("|"); if (next) i.src = next; else { i.onerror = null; i.replaceWith(Object.assign(document.createElement("span"), { className: "qanopic", textContent: cards.find(c => c.id === i.closest("[data-add]")?.dataset.add)?.name || "No picture" })); } });
     grid.scrollTop = top;
     const extra = ["Reverse Holo", "Holo"].map(v => [v, list.filter(c => versions(c).some(k => k[0] === v) && variantOf(c) !== v).length]).filter(x => x[1]);
@@ -4415,7 +4431,7 @@ function sellQuick(el) {
     $$("#ql .qapic img", el).forEach(i => i.onerror = () => { const r = QA.rows[+i.closest("[data-i]").dataset.i]; if (!r || i.src !== r.img) return;
       r.img = cards.find(c => c.id === r.id)?.imgAlt?.find(u => u !== r.img) || ""; draw(); });
     const copies = QA.rows.reduce((t, r) => t + r.q, 0), go_ = $("#qgo", el);
-    go_.hidden = !QA.rows.length;
+    go_.hidden = !QA.rows.length; $(".qempty", el).hidden = !!QA.rows.length;
     go_.innerHTML = `${PB}List ${copies} card${copies === 1 ? "" : "s"} · ${sgd(QA.rows.reduce((t, r) => t + price(r) * r.q, 0))}`;
     qaSave();
   };
@@ -4581,7 +4597,7 @@ function sellQuick(el) {
 
 function sellOne(el) {
   let picked = null, pp = null;
-  el.innerHTML = `<div class="panel">
+  el.innerHTML = `<div class="panel onecard">
     <details class="carou" id="carou"><summary><b>🛍 Already selling it on Carousell?</b> <span class="small">Bring it over in 30 seconds</span></summary>
       <p class="small">Paste the link to <b>your own</b> Carousell listing - we'll read the card from its photos and fill in the details, price and photos for you. It's listed here under <b>Carousell listings</b> with a "Claim on Carousell" button, and your Carousell username in the notes.</p>
       <div class="row" style="align-items:flex-end"><div class="field"><label for="cu">Your Carousell listing link</label><input type="url" id="cu" placeholder="https://www.carousell.sg/p/..." autocomplete="off"></div>
