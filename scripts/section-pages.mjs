@@ -307,12 +307,18 @@ ${FOOTER}
 <p style="font-size:22px;margin:12px 0">About <b id="total">S$0.00</b></p>
 <a class="btn pri" id="offer" href="https://t.me/${esc(tg)}" target="_blank" rel="noopener" ${set.open ? "" : "hidden"}>Send this to us on Telegram</a>
 <p class="small">Anything else (Chinese cards, plain rares, higher hits): ask first. The final amount follows the weight and the checks below. Nothing is sent until you press send in Telegram.</p></div>
+<div class="panel"><h2 style="margin-top:0">Quick check first</h2>
+<ul><li><b>English or Japanese?</b> We buy both. Anything else, ask first.</li>
+<li><b>Playable condition?</b> Take out water damaged, creased, bent or written-on cards. No fakes.</li>
+<li><b>Code cards and basic energy taken out?</b> We don't buy them.</li></ul></div>
 <div class="panel"><h2 style="margin-top:0">How selling works</h2>
-<ol><li>Send a photo of the whole lot on a scale showing the weight, and a photo of any ex or holo you want counted.</li>
-<li>We agree on a price, then you post it to us by tracked mail. <b>You pay the postage both ways</b> (sending it in, and the return if the cards go back). <b>No meetups.</b></li>
-<li>We count by weight (about 1.77 g a card, so 1,000 cards is about 1.8 kg). Up to 5% short is fine; past that the price drops by the missing weight.</li>
-<li>Paid by PayNow within 24 hours of your parcel arriving. Unboxing is filmed in one take.</li></ol>
-<p><b>Condition:</b> any playable condition is fine. Water damaged, creased, bent or written-on cards don't count. No fakes.</p></div></section>
+<ol><li><b>Check the rates.</b> Type your counts above to see an estimate.</li>
+<li><b>Tell us what you have on Telegram.</b> Give the language and how many of each type, a photo of the whole lot on a scale showing the weight, and a photo of any ex or holo you want counted.</li>
+<li><b>Wait for our OK.</b> We agree on a price in chat. Please don't post anything before that.</li>
+<li><b>Pack and post it by tracked mail.</b> Bag each type separately, with English and Japanese apart. <b>You pay the postage both ways</b> (sending it in, and the return if the cards go back), and the parcel is your risk until it reaches us. <b>No meetups.</b></li>
+<li><b>We check it.</b> Unboxing is filmed in one take, then we check condition and weigh the cards (about 1.77 g each, so 1,000 cards is about 1.8 kg). Up to 5% short is fine; past that the price drops by the missing weight.</li>
+<li><b>Get paid.</b> PayNow within 24 hours of your parcel arriving. If something's off, we offer a new price first: take it, or have the cards sent back at your cost.</li></ol>
+</div></section>
 
 <section data-pane="info" hidden><div class="panel">
 <h2 style="margin-top:0">About the shop</h2><p class="shp-pre" id="about">${esc(set.about || ABOUT)}</p>
