@@ -256,7 +256,7 @@ ${FOOTER}
 {
   const SHOP = "shops/janks-tcg/";
   const OLD_SHOP = "shops/janks-buyer-tcg/";   // the shop's first address, kept so old links still work
-  let set = { open: true, rate_en: 15, rate_jp: 5, rate_holo: 0.05, rate_ex: 0.2 };
+  let set = { open: true, rate_en: 10, rate_jp: 5, rate_holo: 0.03, rate_ex: 0.2 };
   try { set = (await readAll("shop_settings", { select: "*", id: "eq.janks-tcg" }))[0] || set; } catch (e) { console.warn("shop settings skipped:", e.message); }
   const per1000 = v => "S$" + (+v).toFixed(2).replace(/\.00$/, "") + " per 1,000", each = v => "S$" + (+v).toFixed(2) + " each";
   const RATES = [["en", "English commons and uncommons", per1000(set.rate_en), set.rate_en / 1000], ["jp", "Japanese commons and uncommons", per1000(set.rate_jp), set.rate_jp / 1000],
