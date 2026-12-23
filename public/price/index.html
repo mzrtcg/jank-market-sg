@@ -12,7 +12,7 @@
 window.__setFont=function(k){var f=F[k]||F.nunito,l=document.getElementById("fontLink");if(f[1]){if(!l){l=document.createElement("link");l.rel="stylesheet";l.id="fontLink";document.head.appendChild(l)}l.href="https://fonts.googleapis.com/css2?family="+f[1]+"&display=swap"}else if(l)l.remove();document.documentElement.style.setProperty("--font",f[0]?'"'+f[0]+'",':" ")};
 var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunito")})()</script>
 <script>try{var t=localStorage.getItem("jm_theme")||"pokeball",d=document.documentElement,b=/^(pokeball|masterball|dreamball|greatball|ultraball|premierball|luxuryball|duskball|netball|nestball|repeatball|timerball|quickball|healball|fastball|moonball|loveball|safariball)$/.test(t);if(t==="raikou"||t==="lugia")d.dataset.skin=t;if(t==="light"||t==="raikou"||t==="lugia"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
-<link rel="stylesheet" href="/site.css?v=7dc2f4d29b">
+<link rel="stylesheet" href="/site.css?v=c3bbe7ba2d">
 <style>
 h2{font-size:16px;margin:20px 0 8px}.small{font-size:12.5px;color:var(--mut)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{flex:1}
@@ -102,8 +102,7 @@ main #detail{box-shadow:none;border:0;background:transparent}.row.srch input.q,s
     <a href="/about/" data-r="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>About</a>
   </nav>
   <div class="who" id="who"><a class="btn sm pri loginpill" href="/login/"><span class="pkb" aria-hidden="true"></span>Log in</a></div>
-  <div class="hbtns"><button class="btn sm ghost" id="donBtn" hidden aria-label="Support the site">♥<span class="lbl"> Support</span></button>
-  <button class="btn sm ghost" id="themeBtn"></button></div>
+  <div class="hbtns"><button class="btn sm ghost" id="themeBtn"></button></div>
 </div></header>
 <main>
   <div class="eyebrow ph">Price checker</div><h1 class="ph">What's it really <span class="acc">worth?</span></h1>
@@ -116,8 +115,6 @@ main #detail{box-shadow:none;border:0;background:transparent}.row.srch input.q,s
   <div id="detail"><div id="hint"><div class="hint2"><b>Type a card name</b> to see what it really sells for in Singapore, against the market price. The best match opens here, and you can flip between printings without leaving the page.</div></div></div>
   <p class="small note">Local prices come from listings on Janks Market SG and the Telegram and Carousell posts it follows. "Sold or claimed" means the post was marked sold or disappeared, so the asking price is shown, not a confirmed sale price. Market prices come from TCGplayer (USD, converted to SGD) with Cardmarket (EU) as a fallback, via TCGdex, and update through the day. Some cards, especially very new or Chinese ones, have no market price yet.</p>
 </main>
-<footer id="foot"><div class="flinks"><a href="/shops/">Shops</a><a href="/feedback/">Report a bug / feedback</a><a href="/?open=remove" id="footRm">Remove my Carousell listings</a><a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Remove my Telegram listings</a><a href="/?open=support" id="footDonA">Support the site ♥</a></div>
-<p class="fdisc">Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. Card data from pokemontcg.io, TCGdex, Limitless TCG, asia.pokemon-card.com and TCG Collector. Theme emblem artwork: Raikou by Dragon-Dance (DeviantArt), Zekrom line art from DragoArt.com, used with credit.</p></footer>
 <script type="module">
 const SB = "https://zxbnbssnxctzyghhwjxx.supabase.co", KEY = "sb_publishable_Iq98SQkDodsOd6spUy9zxg_V4MLTLAC";
 const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
@@ -253,10 +250,6 @@ document.addEventListener("error", e => {
 }, true);
 const q0 = new URLSearchParams(location.search).get("q"); if (q0) { $("#q").value = q0; state.q = q0.trim(); search(); }
 </script>
-<script src="/shell.js?v=8d9a9f3047" defer></script>
-<div id="banner"></div>
-<div id="tray"><button class="btn pri" id="trayBtn"></button></div>
-<div id="toast" role="status"></div>
-<dialog id="modal"><div class="dh"><b id="mTitle"></b><button class="btn ghost" id="mClose" aria-label="Close">✕</button></div><div class="db" id="mBody"></div></dialog>
+<script src="/shell.js?v=53c36e9e66" defer></script>
 </body>
 </html>
