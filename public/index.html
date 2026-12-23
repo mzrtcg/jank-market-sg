@@ -1797,7 +1797,7 @@ function SupabaseBackend(sb) {
     },
     async getProfile(id) { const { data, error } = await sb.from("profiles").select("*").eq("id", id).maybeSingle(); if (error) throw error; return data; },
     async saveProfile(uid, p) { const { error } = await sb.from("profiles").upsert({ id: uid, ...p }); if (error) throw error; },
-    async search({ q, lang, cond, max, sort, seller, play, type, meet, offset = 0, limit = 48 }) {
+    async search({ q, lang, cond, max, sort, seller, play, type, meet, free, offset = 0, limit = 48 }) {
       let x = live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`));
       if (meet?.startsWith("L:")) x = x.contains("meet_lines", [meet.slice(2)]);   // each listing carries its meetups (seller's, or a Carousell listing's own)
       if (meet?.startsWith("R:")) x = x.eq("meet_region", meet.slice(2));
@@ -1806,6 +1806,7 @@ function SupabaseBackend(sb) {
       if (sq.lang) x = x.eq("lang", sq.lang);
       if (condSet(cond)) x = x.in("condition", condSet(cond));
       if (max) x = x.lte("price", max);
+      if (free) x = x.eq("price", 0);   // "Free to claim" chip: give-aways are listed at S$0
       if (seller) x = x.eq("seller_id", seller);
       if (play) x = x.eq("playable", true);
       if (type) x = x.eq("supertype", type);
@@ -1976,10 +1977,10 @@ function DemoBackend() {
     async saveShop(row) { (db.shops ||= {})[row.user_id] = { verified_at: new Date().toISOString(), ...row }; store.set(KEY, db); },
     async removeShop(id) { delete (db.shops || {})[id]; store.set(KEY, db); },
     async saveProfile(uid, p) { const old = db.profiles[uid] || {}; db.profiles[uid] = { id: uid, ...old, ...p, avatar_review: p.avatar_url && p.avatar_url !== old.avatar_url ? "pending" : (old.avatar_review || "ok") }; save(); },
-    async search({ q, lang, cond, max, sort, seller, play, type, meet, offset = 0, limit = 48 }) {
+    async search({ q, lang, cond, max, sort, seller, play, type, meet, free, offset = 0, limit = 48 }) {
       const sq = searchQuery(q, lang), pr = l => db.profiles[l.seller_id] || {};
       let r = db.listings.filter(isLive).filter(l => { const k = searchKey(l); return sq.words.every(w => k.includes(" " + w)); }).filter(l => (!sq.lang || l.lang === sq.lang)
-        && (!condSet(cond) || condSet(cond).includes(l.condition)) && (!max || l.price <= max) && (!seller || l.seller_id === seller)
+        && (!condSet(cond) || condSet(cond).includes(l.condition)) && (!max || l.price <= max) && (!free || Number(l.price) === 0) && (!seller || l.seller_id === seller)
         && (!play || l.playable) && (!type || l.supertype === type) && !isAway(pr(l))
         && (!meet || (meet.startsWith("L:") ? (meetOf(l).lines || []).includes(meet.slice(2)) : meetOf(l).region === meet.slice(2))));
       r.sort(sort === "price_asc" ? (a, b) => a.price - b.price : sort === "price_desc" ? (a, b) => b.price - a.price : (a, b) => b.id - a.id);
@@ -3777,7 +3778,7 @@ document.addEventListener("click", e => { const b = e.target.closest("button[dat
   $$("[data-lay]").forEach(x => { x.classList.toggle("on", x.dataset.lay === LAY); x.setAttribute("aria-pressed", x.dataset.lay === LAY); }); });
 // quick filter chips: [label, state patch]
 const QUICK = [["Playables", { play: "1" }, "Standard-legal (regulation H, I, J + basic Energy)"], ["Trainers", { type: "Trainer" }], ["Pokémon", { type: "Pokémon" }], ["Energy", { type: "Energy" }],
-  ["Under S$1", { max: "1" }], ["Japanese", { lang: "JP" }], ["NM", { cond: "NM" }]];
+  ["Under S$1", { max: "1" }], ["🎁 Free to claim", { free: "1" }, "Cards being given away for free"], ["Japanese", { lang: "JP" }], ["NM", { cond: "NM" }]];
 document.addEventListener("keydown", e => { if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement.tagName)) { const q = $("#fq") || $("#pkq"); if (q) { e.preventDefault(); q.focus(); } } });
 function filterBar(st) {
   return `<div class="filters fold">
@@ -3786,7 +3787,7 @@ function filterBar(st) {
     <select id="fl" aria-label="Language"><option value="">Any language</option>${LANGS.map(x => `<option ${st.lang === x ? "selected" : ""}>${x}</option>`).join("")}</select>
     <details class="fcd" id="fcd"><summary>${condSet(st.cond) ? "Cond: " + condSet(st.cond).join(", ") : "Any condition"}</summary><div class="fcdm">
       ${ALL_CONDS.map(x => `<label><input type="checkbox" value="${x}" ${condSet(st.cond)?.includes(x) ? "checked" : ""}> ${x === "UNK" ? "Not stated" : x} <small>${COND_NAME[x]}</small></label>`).join("")}</div></details>
-    <input type="hidden" id="fc" value="${esc(condSet(st.cond)?.join(",") || "")}">
+    <input type="hidden" id="fc" value="${esc(condSet(st.cond)?.join(",") || "")}"><input type="hidden" id="ff" value="${st.free ? "1" : ""}">
     <input type="number" id="fm" min="0" step="0.5" placeholder="Max S$" value="${esc(st.max || "")}" aria-label="Max price">
     <select id="fp" aria-label="Format"><option value="">Any format</option><option value="1" ${st.play ? "selected" : ""}>⚔ Standard playables</option></select>
     <select id="ft" aria-label="Card type"><option value="">Any type</option>${["Pokémon", "Trainer", "Energy"].map(t => `<option ${st.type === t ? "selected" : ""}>${t}</option>`).join("")}</select>
@@ -3799,7 +3800,7 @@ async function listingsView(el, st) {
   const grid = $("#grid", el), more = $("#more", el);
   let offset = 0, all = [];
   // nothing found: when filters are narrowing it, say so and offer to clear them (the search text stays)
-  const FKEYS = ["lang", "cond", "max", "play", "type", "meet"], narrowed = () => FKEYS.some(k => st[k]);
+  const FKEYS = ["lang", "cond", "max", "play", "type", "meet", "free"], narrowed = () => FKEYS.some(k => st[k]);
   const emptyMsg = () => `<div class="empty">No listings match${narrowed() ? " these filters" : ""}. ${narrowed() ? `<button type="button" class="btn sm" id="clrF">Clear filters</button> ` : ""}${st.seller ? "" : `Be the first — <a href="/sell/">list your cards</a>.`}</div>`;
   async function load(reset) {
     if (reset) { offset = 0; all = []; grid.innerHTML = Array(8).fill(`<div class="sk" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i></div>`).join(""); }
@@ -3812,13 +3813,13 @@ async function listingsView(el, st) {
       more.style.display = rows.length === 48 ? "inline-flex" : "none";
     } catch (e) { fail(grid, e); }
   }
-  const upd = () => { st.q = $("#fq", el).value; st.lang = $("#fl", el).value; st.cond = $("#fc", el).value; st.max = +$("#fm", el).value || null; st.sort = $("#fs", el).value; st.play = $("#fp", el).value; st.type = $("#ft", el).value; st.meet = $("#fmt", el).value; load(true); };
+  const upd = () => { st.q = $("#fq", el).value; st.lang = $("#fl", el).value; st.cond = $("#fc", el).value; st.max = +$("#fm", el).value || null; st.sort = $("#fs", el).value; st.play = $("#fp", el).value; st.type = $("#ft", el).value; st.meet = $("#fmt", el).value; st.free = $("#ff", el).value; load(true); };
   $("#fq", el).oninput = debounce(upd, 350);
   ["#fl", "#fc", "#fm", "#fs", "#fp", "#ft", "#fmt"].forEach(s => $(s, el).onchange = upd);
   more.onclick = () => load(false);
   wireSelect(el, () => load(true));
   const ab = $("#alertBtn", el); if (ab) ab.onclick = () => saveAlert(st);
-  const ids = { play: "#fp", type: "#ft", max: "#fm", lang: "#fl", cond: "#fc" };
+  const ids = { play: "#fp", type: "#ft", max: "#fm", lang: "#fl", cond: "#fc", free: "#ff" };
   const fcd = $("#fcd", el), condUI = () => { const v = condSet($("#fc", el).value); $$("input", fcd).forEach(c => c.checked = !!v?.includes(c.value)); $("summary", fcd).textContent = v ? "Cond: " + v.join(", ") : "Any condition"; };
   $$("input", fcd).forEach(c => c.onchange = () => { $("#fc", el).value = $$("input:checked", fcd).map(x => x.value).join(","); condUI(); syncChips(); upd(); });
   document.addEventListener("click", e => { if (fcd.open && !fcd.contains(e.target)) fcd.open = false; });
@@ -3829,7 +3830,7 @@ async function listingsView(el, st) {
     Object.entries(f).forEach(([k, v]) => { $(ids[k], el).value = on ? "" : v; }); condUI(); syncChips(); upd(); });
   $$(".filters select, .filters input", el).forEach(i => i.addEventListener("change", syncChips)); syncChips();
   grid.addEventListener("click", e => { if (!e.target.closest("#clrF")) return;
-    ["#fl", "#fc", "#fm", "#fp", "#ft", "#fmt"].forEach(s => $(s, el).value = ""); condUI(); syncChips(); upd(); });
+    ["#fl", "#fc", "#fm", "#fp", "#ft", "#fmt", "#ff"].forEach(s => $(s, el).value = ""); condUI(); syncChips(); upd(); });
   load(true);
 }
 const browseState = { q: "", lang: "", cond: "", max: null, sort: "new" };
