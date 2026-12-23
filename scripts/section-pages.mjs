@@ -271,8 +271,8 @@ ${FOOTER}
 .shp-id img{width:80px;height:80px;border-radius:50%;object-fit:cover;border:4px solid var(--bg,#fff);background:var(--bg,#fff);flex:none}
 .shp-id h1{margin:0;font-size:clamp(24px,6vw,34px);line-height:1.15}
 .shp-acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
-.shp-tabs{display:flex;gap:6px;margin:14px 0}.shp-tabs button{flex:1;min-height:44px}
-.shp-tools{display:flex;gap:8px;margin-bottom:12px}.shp-tools input{flex:1;min-width:0;font-size:16px}.shp-tools select{font-size:16px;max-width:48%}
+.shp-tabs{display:flex;gap:6px;margin:14px 0}.shp-tabs button{min-height:40px}
+.shp-tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}#find{width:220px;max-width:100%;font-size:16px}#sort{width:auto;max-width:100%;font-size:16px}
 .shp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
 .shp-grid a{display:block;color:inherit;text-decoration:none;min-width:0}.shp-grid img,.shp-grid .shp-nopic{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:10px;display:flex;align-items:center;justify-content:center}
 .shp-grid b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
