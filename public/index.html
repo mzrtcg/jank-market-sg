@@ -1055,6 +1055,38 @@ main .filters>select,main .filters>input,main .filters>.fcd>summary{border-color
   .alcols{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:40px;align-items:start}
 }
 
+/* ---- nothing stretched: controls are as wide as what goes in them ---- */
+main select{max-width:240px;text-overflow:ellipsis}
+.qadd .qset select{width:230px}
+.combo{flex:0 1 300px}
+main .searchbox{max-width:620px}
+#uq{max-width:320px}
+main textarea{max-width:460px}
+main .field>input[type=text],main .field>input[type=url]{max-width:340px}
+.shopedit textarea,.shopedit .field{max-width:420px}
+#bl{max-width:100%;width:100%}.field.wide:has(>#bl){flex:0 1 640px;min-width:0}
+main:has(#fbM){max-width:908px}
+/* ---- and nothing left blank: forms flow into columns ---- */
+.sellgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:36px;align-items:start}.recent h2{margin:0 0 8px;font-size:16px;color:var(--acc);display:flex;gap:8px;align-items:center}
+.recent ul{list-style:none;margin:0 0 10px;padding:0}.recent li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.recent li span{min-width:0}.recent li small{display:block;color:var(--mut)}.recent li i{font-style:normal;font-weight:800;white-space:nowrap}
+#bl~*{max-width:100%}
+@media (min-width:1100px){
+  .onecard{grid-template-columns:minmax(0,1fr) 340px}
+  .dkcols{display:grid;grid-template-columns:440px minmax(0,1fr);gap:40px;align-items:start}
+  .dkcols .field.wide{flex:1 1 100%}.dkcols textarea{width:100%;max-width:100%}
+  .dkcols #out:empty{display:flex;align-items:center;justify-content:center;min-height:340px;border:2px dashed var(--line);border-radius:18px;color:var(--mut)}
+  .dkcols #out:empty::before{content:"The sellers who have your cards show up here."}
+  .shopedit{grid-template-columns:minmax(0,1fr) 340px}
+  #shopF{columns:2 320px;column-gap:40px}#shopF section,#shopF>p{break-inside:avoid}#shopF .shopsave{column-span:all}
+  .pcols{display:block}.pcols>.panel{columns:2 340px;column-gap:48px}.pcols>.panel>*{break-inside:avoid}
+  main .panel:has(#fbM){max-width:none!important;display:grid;grid-template-columns:460px 340px;column-gap:40px;align-items:start}
+  main .panel:has(#fbM)>*{grid-column:2;justify-self:start}main .panel:has(#fbM)>.field:nth-child(-n+2){grid-column:1}main .panel:has(#fbM)>.field:nth-child(1){grid-row:1}main .panel:has(#fbM)>.field:nth-child(2){grid-row:2/span 4}
+  .modmain:has(#agentBox) #mbody{display:grid;grid-template-columns:repeat(2,minmax(0,520px));gap:40px;align-items:start}
+}
+@media (min-width:1500px){.sellgrid{grid-template-columns:minmax(0,1fr) 340px}}
+@media (min-width:1500px){#shopF{columns:3 320px}.pcols>.panel{columns:3 340px}}
+#guestBox .sthead{justify-content:flex-start!important}
+
 </style>
 <!-- visit counter: GoatCounter (open source, no cookies, no personal data). Pages are counted by hand from the router below. -->
 <script>window.goatcounter = { no_onload: true };</script>
@@ -4162,7 +4194,7 @@ function viewDeck() {
   const d = deckState;
   app().innerHTML = `<div class="eyebrow ph">Decklist</div><h1 class="ph">Deck <span class="acc">import</span></h1>
     <p class="sub">Paste a decklist from Pokémon TCG Live or Limitless. We'll find which local sellers have the cards and build one message per seller.</p>
-    <div class="panel">
+    <div class="dkcols"><div class="panel">
       <div class="row">
         <div class="field wide"><label for="dk">Decklist <button class="btn sm ghost dkex" id="ex" type="button">Use an example</button></label><textarea id="dk" placeholder="4 Buddy-Buddy Poffin TEF 144&#10;4 Ultra Ball SVI 196&#10;…">${esc(d.deck)}</textarea></div>
         <div class="field wide"><label for="hv">Cards you already own (optional, same format)</label><textarea id="hv" placeholder="2 Iono PAL 185&#10;4 Nest Ball SVI 181">${esc(d.have)}</textarea></div>
@@ -4175,7 +4207,7 @@ function viewDeck() {
         <div class="field dkgo" style="flex:0 0 auto"><button class="btn pri" id="go">Find cards</button></div>
       </div>
     </div>
-    <div id="out"></div>`;
+    <div id="out"></div></div>`;
   $("#ex").onclick = () => { $("#dk").value = EXAMPLE_DECK; };
   $("#go").onclick = runDeck;
 }
@@ -4483,7 +4515,13 @@ function viewSell() {
     <div class="sellhead"><div class="tabs">${[["quick", "Quick add"], ["one", "One card"], ["bulk", "Paste or upload"]].map(([k, t]) => `<button data-t="${k}" class="${sellTab === k ? "on" : ""}">${t}</button>`).join("")}</div>${S.isAdmin ? `<div class="tabs listas" role="group" aria-label="List as"><span class="small">List as</span>${[["shop", "Janks TCG"], ["me", S.profile.display_name]].map(([k, t]) => `<button type="button" data-as="${k}" class="${(listAs() ? "shop" : "me") === k ? "on" : ""}" aria-pressed="${(listAs() ? "shop" : "me") === k}">${esc(t)}</button>`).join("")}</div>` : ""}</div><div id="sv"></div>`;
   $$("[data-as]").forEach(b => b.onclick = () => { store.set("jm_listas", b.dataset.as); $$("[data-as]").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); });
   $$("[data-t]").forEach(b => b.onclick = () => { sellTab = b.dataset.t; viewSell(); });
+  if (sellTab !== "quick") { const sv = $("#sv"), g = document.createElement("div"); g.className = "sellgrid"; sv.before(g); g.append(sv); g.insertAdjacentHTML("beforeend", `<aside class="recent" id="recent" aria-label="Your latest listings"></aside>`); recentFill(); }
   ({ quick: sellQuick, one: sellOne, bulk: sellBulk })[sellTab]($("#sv"));
+}
+async function recentFill() {
+  const box = $("#recent"); if (!box) return;
+  const rows = await Promise.resolve(S.be.mine(S.user.id)).catch(() => []);
+  box.innerHTML = `<h2><span class="pkb" aria-hidden="true"></span>Your latest listings</h2>${rows.length ? `<ul>${rows.slice(0, 10).map(l => `<li><span><b>${esc(l.card_name)}</b><small>${esc([l.set_code, l.card_number].filter(Boolean).join(" "))}</small></span><i>${esc(lprice(l))}</i></li>`).join("")}</ul><a class="btn sm" href="/me/">All my listings</a>` : `<p class="small">Cards you list show up here.</p>`}`;
 }
 
 // Quick add: pick the set once, then type card numbers. Made for listing sorted bulk from a phone.
@@ -4844,7 +4882,7 @@ function sellOne(el) {
       if (cu) { Object.assign(row, { meet_lines: $$("#cuMeet .linepick input:checked").map(i => i.value), meet_region: $("#cuRg").value || null, meet_spots: $("#cuSp").value.trim() || null });
         const r = await S.be.publishCarousell(cu, row); toast(`Listed under Carousell listings (seller @${r.seller}) 🎉`, 4000); }
       else { await S.be.create(S.user.id, [row]); toast("Listed! 🎉"); }
-      sellOne(el);
+      sellOne(el); recentFill();
     } catch (e) { toast(e.message, 4000); btn.disabled = false; }
   };
 }
