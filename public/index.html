@@ -1624,7 +1624,12 @@ function removalDialog(prefill = "") {
 }
 function modal(title, html) { $("#mTitle").textContent = title; $("#mBody").innerHTML = html; const d = $("#modal"); if (!d.open) d.showModal(); return $("#mBody"); }
 $("#mClose").onclick = () => $("#modal").close();
-document.addEventListener("error", e => { if (e.target.tagName === "IMG") e.target.classList.add("noimg"); }, true);
+// a broken picture gets .noimg (hidden on cards). A card's small copy (thumbs/...) that isn't made yet falls back to the
+// full photo through its own onerror, so don't hide it while that fallback is still to come; and a picture that loads is never hidden.
+document.addEventListener("error", e => { const t = e.target; if (t.tagName !== "IMG") return;
+  if (t.dataset.full && t.getAttribute("src") !== t.dataset.full) return;
+  t.classList.add("noimg"); }, true);
+document.addEventListener("load", e => { if (e.target.tagName === "IMG") e.target.classList.remove("noimg"); }, true);
 async function pool(items, n, fn) { const out = new Array(items.length); let i = 0;
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); } })); return out; }
 
