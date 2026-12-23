@@ -279,6 +279,11 @@ ${FOOTER}
 .shp-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.25)}
 .shp-row input{width:96px;font-size:16px;flex:none}
 .shp-pre{white-space:pre-line;overflow-wrap:anywhere}
+.shp-show{background:var(--soft,rgba(128,128,128,.12));background:color-mix(in srgb,var(--shpc,var(--acc)) 13%,transparent);border-radius:18px;padding:14px;margin:12px 0}
+.shp-show h2{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:18px}
+.shp-show>div{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(130px,190px);gap:14px;overflow-x:auto}
+.shp-show a{color:inherit;text-decoration:none;min-width:0}.shp-show img{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:10px;display:block;box-shadow:0 6px 16px rgba(0,0,0,.18)}
+.shp-show b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (min-width:1000px){.shp-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:20px 16px}}
 </style>`;
   const info = (id, title, text) => `<div id="${id}w" ${text ? "" : "hidden"}><h3>${title}</h3><p class="shp-pre" id="${id}">${esc(text || "")}</p></div>`;
@@ -293,6 +298,7 @@ ${FOOTER}
 <div class="shp-acts"><a class="btn pri" id="msg" href="https://t.me/${esc(tg)}" target="_blank" rel="noopener"><span class="pkb" aria-hidden="true"></span>Message the shop</a><button class="btn" type="button" id="share">Share shop</button></div>
 <div id="manage" class="shp-acts" hidden><a class="btn sm" href="/profile/?tab=shop"><span class="pkb" aria-hidden="true"></span>Customise shop</a><a class="btn sm" href="/sell/"><span class="pkb" aria-hidden="true"></span>List cards</a><a class="btn sm" href="/me/"><span class="pkb" aria-hidden="true"></span>My listings</a></div>
 <div class="panel shp-pre" id="shopnote" ${set.note ? "" : "hidden"}>${esc(set.note || "")}</div>
+<div id="show" class="shp-show" hidden><h2><span class="pkb" aria-hidden="true"></span>Showcase</h2><div></div></div>
 <div class="shp-tabs" role="tablist"><button type="button" class="btn pri" data-tab="buy">Buy cards</button><button type="button" class="btn" data-tab="sell">Sell us bulk</button><button type="button" class="btn" data-tab="info">Info</button></div>
 
 <section data-pane="buy"><div class="shp-tools"><input type="search" id="find" placeholder="Search this shop" aria-label="Search this shop"><select id="sort" aria-label="Sort"><option value="new">Newest</option><option value="low">Price: low first</option><option value="high">Price: high first</option></select></div>
@@ -357,8 +363,13 @@ const draw = () => { const q = $("find").value.trim().toLowerCase(), by = $("sor
   }
   $("more_").hidden = list.length <= shown; $("nostock").hidden = !!list.length; $("nostock").textContent = all.length ? "No card matches that search." : "Nothing listed yet. Check back soon.";
 };
+// highlighted: the highest-priced cards with a picture
+const showcase = () => { const top = all.filter(l => (l.photos || [])[0] || l.image_url).sort((a, b) => b.price - a.price).slice(0, 6), box = $("show").lastElementChild;
+  $("show").hidden = !top.length; box.textContent = "";
+  for (const l of top) { const a = cell("a"); a.href = "/?l=" + encodeURIComponent(l.id); const i = cell("img"); i.src = (l.photos || [])[0] || l.image_url; i.alt = l.card_name; i.loading = "lazy";
+    a.append(i, cell("b", "", l.card_name), cell("div", "", +l.price ? "S$" + (+l.price).toFixed(2) : "Free")); box.append(a); } };
 $("find").oninput = () => { shown = 24; draw(); }; $("sort").onchange = draw; $("more_").onclick = () => { shown += 24; draw(); };
-fetch("${DB}/rest/v1/listings?shop_id=eq.janks-tcg&status=eq.active&expires_at=gt." + new Date().toISOString() + "&select=id,card_name,set_code,set_name,card_number,variant,price,qty,image_url,photos&order=created_at.desc&limit=1000", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(list => { all = list; draw(); }).catch(() => {});
+fetch("${DB}/rest/v1/listings?shop_id=eq.janks-tcg&status=eq.active&expires_at=gt." + new Date().toISOString() + "&select=id,card_name,set_code,set_name,card_number,variant,price,qty,image_url,photos&order=created_at.desc&limit=1000", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(list => { all = list; draw(); showcase(); }).catch(() => {});
 fetch("${DB}/rest/v1/shop_settings?id=eq.janks-tcg&select=*", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(([s]) => { if (!s) return;
   const n = v => (+v).toFixed(2), per = v => "S$" + n(v).replace(/\\.00$/, "") + " per 1,000";
   Object.entries({ en: per(s.rate_en), jp: per(s.rate_jp), holo: "S$" + n(s.rate_holo) + " each", ex: "S$" + n(s.rate_ex) + " each" }).forEach(([k, v]) => { document.querySelector('[data-r="' + k + '"]').textContent = v; });

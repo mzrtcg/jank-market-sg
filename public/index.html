@@ -1032,7 +1032,7 @@ main .filters>select,main .filters>input,main .filters>.fcd>summary{border-color
 @media (max-width:900px){.modwrap{grid-template-columns:minmax(0,1fr);gap:12px}.modnav{position:static;flex-direction:row;overflow-x:auto;gap:4px}.modnav>div{display:flex;gap:4px}.modg{display:none}.modnav button{white-space:nowrap;width:auto;background:var(--soft)}}
 /* ---- shop editor and verified shop page ---- */
 .ptabs a{text-decoration:none;padding:7px 14px;border-radius:999px;font-weight:600;color:inherit}.tabs.ptabs a.on{background:var(--acc);color:var(--onacc)}
-.shopedit{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:32px;align-items:start}
+.shopedit{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:32px;align-items:start}
 .shopedit section{margin-bottom:22px}.shopedit h2{margin:0 0 10px;font-size:17px;color:var(--acc)}
 .shopedit input[type=text],.shopedit textarea{width:100%;max-width:620px}.shopedit input[type=number]{width:120px}
 .shoprow{display:flex;flex-wrap:wrap;gap:12px 32px}
@@ -1042,6 +1042,11 @@ main .filters>select,main .filters>input,main .filters>.fcd>summary{border-color
 .sp-ban{height:110px;border-radius:12px;margin-top:6px}.sp-ban.big{height:clamp(110px,18vw,200px);margin:0}
 .sp-ava{width:72px;height:72px;border-radius:50%;object-fit:cover;border:4px solid var(--card);margin:-36px 0 0 12px;display:block;background:var(--card)}
 .shead.hasban{justify-content:flex-start;margin:-30px 0 8px;padding-left:14px;align-items:flex-end}.shead.hasban .av.lg{border:4px solid var(--card);width:84px;height:84px;object-fit:cover;border-radius:50%}
+.showcase{background:var(--soft);border-radius:16px;padding:12px;margin:10px 0}.showcase h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;color:var(--acc)}
+.showcase>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.showcase a{color:inherit;text-decoration:none;font-size:12px;min-width:0}
+.showcase img,.showcase i{display:block;width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:8px}.showcase i{border:2px dashed var(--line)}
+.showcase b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.showcase p{margin:8px 0 0}
+#vshow .showcase{max-width:960px}#vshow .showcase>div{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
 .sp-note{background:var(--soft);border-radius:12px;padding:8px 12px;margin:8px 0;width:max-content;max-width:100%}.sp-pre{white-space:pre-line}
 .shopno{max-width:640px}
 .shopsave{position:sticky;bottom:12px;display:flex;gap:8px;flex-wrap:wrap;padding:10px;z-index:5;background:var(--bg);border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.1);width:max-content;max-width:100%;box-sizing:border-box}
@@ -1077,7 +1082,7 @@ main:has(#fbM){max-width:908px}
   .dkcols .field.wide{flex:1 1 100%}.dkcols textarea{width:100%;max-width:100%}
   .dkcols #out:empty{display:flex;align-items:center;justify-content:center;min-height:340px;border:2px dashed var(--line);border-radius:18px;color:var(--mut)}
   .dkcols #out:empty::before{content:"The sellers who have your cards show up here."}
-  .shopedit{grid-template-columns:minmax(0,1fr) 340px}
+  .shopedit{grid-template-columns:minmax(0,1fr) 400px}
   #shopF{columns:2 320px;column-gap:40px}#shopF section,#shopF>p{break-inside:avoid}#shopF .shopsave{column-span:all}
   .pcols{display:block}.pcols>.panel{columns:2 340px;column-gap:48px}.pcols>.panel>*{break-inside:avoid}
   main .panel:has(#fbM){max-width:none!important;display:grid;grid-template-columns:460px 340px;column-gap:40px;align-items:start}
@@ -2713,6 +2718,9 @@ function renderGuestBox() {
   $("#gDel").onclick = async () => { if (!(await ask("Delete every guest account and everything they posted?", "Delete guests"))) return;
     try { const n = await S.be.deleteGuests(); toast(`Deleted ${n} guest account${n === 1 ? "" : "s"}`); } catch (e) { toast(e.message, 6000); } };
 }
+// a shop's showcase: its highest-priced cards that have a picture
+const topCards = (rows, n = 6) => rows.filter(l => (!l.status || l.status === "active") && photosOf(l).length).sort((a, b) => b.price - a.price).slice(0, n);
+const showcaseHtml = rows => `<div class="showcase"><h4><span class="pkb" aria-hidden="true"></span>Showcase</h4><div>${rows.map(l => `<a href="/?l=${encodeURIComponent(l.id)}"><img src="${esc(thumbOf(photosOf(l)[0]))}" alt="${esc(l.card_name)}" loading="lazy"><b>${esc(l.card_name)}</b><span>${esc(lprice(l))}</span></a>`).join("")}</div></div>`;
 async function renderShopEditor(body) {
   body.innerHTML = `<div class="empty">Loading…</div>`;
   try {
@@ -2744,7 +2752,7 @@ async function renderShopEditor(body) {
         <div class="shoprow">${num("rate_en", "English, S$ per 1,000")}${num("rate_jp", "Japanese, S$ per 1,000")}${num("rate_holo", "Holo or reverse holo, S$ each")}${num("rate_ex", "Bulk ex, S$ each")}</div>`)}
       <div class="shopsave"><button class="btn pri">Save shop</button><a class="btn" href="${url}">View shop</a><a class="btn" href="/me/">Change card prices</a></div></form>
       <aside class="shopprev" aria-label="Preview"><div class="small">What buyers see</div><div class="sp-ban"></div><img class="sp-ava" alt=""><h3>${esc(name)} <span class="vshop">✓</span></h3>
-        <p data-pv="tagline"></p><div class="sp-note" data-pv="note"></div><p data-pv="about"></p><h4 data-ph="postage">Postage</h4><p data-pv="postage"></p><h4 data-ph="payment">Payment</h4><p data-pv="payment"></p></aside></div>`;
+        <p data-pv="tagline"></p><div class="sp-note" data-pv="note"></div><div id="pvshow"></div><p data-pv="about"></p><h4 data-ph="postage">Postage</h4><p data-pv="postage"></p><h4 data-ph="payment">Payment</h4><p data-pv="payment"></p></aside></div>`;
     const paint = () => {
       $(".sp-ban", body).style.background = pic.banner_url ? `center/cover url("${encodeURI(pic.banner_url)}")` : colour || "var(--acc)";
       $(".sp-ava", body).src = pic.avatar_url || (mine ? (S.profile?.avatar_url || "/shop-avatar.png") : "/shop-avatar.png");
@@ -2752,6 +2760,10 @@ async function renderShopEditor(body) {
       $$("[data-colour]", body).forEach(b => { const on = b.dataset.colour === (colour || ""); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     };
     paint();
+    Promise.resolve(S.be.mine(S.user.id)).then(rows => {
+      const top = topCards(rows.filter(l => (mine ? !l.shop_id : l.shop_id === "janks-tcg") && (!l.expires_at || new Date(l.expires_at) > new Date()))), box = $("#pvshow", body);
+      if (box) box.innerHTML = top.length ? showcaseHtml(top) : `<div class="showcase"><h4><span class="pkb" aria-hidden="true"></span>Showcase</h4><div>${"<i></i>".repeat(3)}</div><p class="small">Your top-priced cards show here once they're listed.</p></div>`;
+    }).catch(() => {});
     $("#shopF", body).oninput = paint;
     $$("[data-colour]", body).forEach(b => b.onclick = () => { colour = b.dataset.colour || null; paint(); });
     $$("[data-clear]", body).forEach(b => b.onclick = () => { pic[b.dataset.clear] = null; paint(); });
@@ -4139,6 +4151,7 @@ async function viewSeller(id) {
       ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}
       ${sp ? `${sp.tagline ? `<p class="bio"><b>${esc(sp.tagline)}</b></p>` : ""}${sp.note ? `<div class="sp-note">${esc(sp.note)}</div>` : ""}${["about", "postage", "payment"].filter(k => sp[k]).map(k => `${k === "about" ? "" : `<h4 style="margin:10px 0 0">${k[0].toUpperCase() + k.slice(1)}</h4>`}<p class="bio sp-pre">${esc(sp[k])}</p>`).join("")}` : ""}
       ${shop ? shopPanel(shop) : ""}
+      <div id="vshow"></div>
       ${S.isAdmin ? `<div class="cbtns" style="margin-bottom:10px"><button class="btn sm" id="shopEdit">✓ ${shop ? "Edit shop details" : "Verify as shop"}</button>${shop ? `<button class="btn sm" id="shopDel">Remove verification</button>` : ""}</div><div id="shopBox"></div>` : ""}
       ${isAway(p) ? `<div class="away">🏖 ${S.user?.id === id ? "You're" : "On a break"}${S.user?.id === id ? " in vacation mode" : ""} until ${fmtDay(p.away_until)} - listings are hidden from search${S.user?.id === id ? ". Turn it off under My listings → Seller profile." : "."}</div>` : ""}
       ${(p.mrt_lines || []).length || p.region || p.meet_spots ? `<div class="meet"><b>Meetups</b> ${lineBadges(p.mrt_lines, true)}${p.region ? `<span class="small">${esc(p.region)}</span>` : ""}${p.meet_spots ? `<span class="small">· ${esc(p.meet_spots)}</span>` : ""}</div>` : ""}
@@ -4154,6 +4167,7 @@ async function viewSeller(id) {
     $("#shareB").onclick = async () => toast(await copy(location.href) ? "Link copied" : location.href);
     $$("[data-sanc]", el).forEach(b => b.onclick = () => sanctionDialog({ id, display_name: p.display_name }, b.dataset.sanc, +b.dataset.days || 0));
     listingsView(el, st);
+    if (shop) Promise.resolve(S.be.mine(id)).then(rows => { const top = topCards(rows.filter(l => !l.shop_id && (!l.expires_at || new Date(l.expires_at) > new Date()))), box = $("#vshow", el); if (box && top.length && !isAway(p)) box.innerHTML = showcaseHtml(top); }).catch(() => {});
     openFromUrl("/seller/?id=" + encodeURIComponent(id));
   } catch (e) { fail(el, e); }
 }
