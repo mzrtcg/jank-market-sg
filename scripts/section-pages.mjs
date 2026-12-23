@@ -258,9 +258,10 @@ ${FOOTER}
   const OLD_SHOP = "shops/janks-buyer-tcg/";   // the shop's first address, kept so old links still work
   let set = { open: true, rate_en: 10, rate_jp: 5, rate_holo: 0.03, rate_ex: 0.2 };
   try { set = (await readAll("shop_settings", { select: "*", id: "eq.janks-tcg" }))[0] || set; } catch (e) { console.warn("shop settings skipped:", e.message); }
-  const per1000 = v => "S$" + (+v).toFixed(2).replace(/\.00$/, "") + " per 1,000", each = v => "S$" + (+v).toFixed(2) + " each";
-  const RATES = [["en", "English commons and uncommons", per1000(set.rate_en), set.rate_en / 1000], ["jp", "Japanese commons and uncommons", per1000(set.rate_jp), set.rate_jp / 1000],
-    ["holo", "Holos and reverse holos", each(set.rate_holo), +set.rate_holo], ["ex", "Bulk ex", each(set.rate_ex), +set.rate_ex]];
+  // what the shop buys: its own list, or the older four rates turned into one (public/index.html has the same rule)
+  const UNITS = { each: "each", 100: "per 100", 1000: "per 1,000", kg: "per kg" };
+  const buys = Array.isArray(set.buy_options) ? set.buy_options : [["English commons and uncommons", set.rate_en, "1000"], ["Japanese commons and uncommons", set.rate_jp, "1000"], ["Holos and reverse holos", set.rate_holo, "each"], ["Bulk ex", set.rate_ex, "each"]].map(([n, p, u]) => ({ n, p: +p, u, c: "" }));
+  const priceLine = o => "S$" + (+o.p || 0).toFixed(2) + " " + (UNITS[o.u] || "") + (o.c ? " · " + o.c : "");
   const DB = html.match(/SUPABASE_URL:\s*"([^"]+)"/)?.[1], KEY = html.match(/SUPABASE_ANON_KEY:\s*"([^"]+)"/)?.[1];
   const OWNER = "25f17ff7-89f1-4fec-a502-3290b5c841ec";   // only decides who sees the buttons; the database checks who can change anything
   const tagline = open => open ? "Singles from our stock, and we buy your Pokémon bulk." : "Singles from our stock.", ABOUT = "This shop is run by the owner of Janks Market SG.";
@@ -293,7 +294,7 @@ ${FOOTER}
   const info = (id, title, text) => `<div id="${id}w" ${text ? "" : "hidden"}><h3>${title}</h3><p class="shp-pre" id="${id}">${esc(text || "")}</p></div>`;
   writeLight(SHOP, {
     title: "Janks TCG | Pokémon Card Shop in Singapore",
-    desc: set.open ? `Janks TCG in Singapore: Pokémon singles for sale, and we buy bulk at ${per1000(set.rate_en)} English, ${per1000(set.rate_jp)} Japanese. Posted, no meetups.` : "Janks TCG in Singapore: Pokémon singles for sale, posted to you.",
+    desc: set.open ? "Janks TCG in Singapore: Pokémon singles for sale, and we buy your Pokémon bulk. Posted, no meetups." : "Janks TCG in Singapore: Pokémon singles for sale, posted to you.",
     crumbs: [["Shops", "shops/"], ["Janks TCG", SHOP]],
     body: `${SHOP_CSS}<div id="shp" ${set.colour ? `style="--shpc:${esc(set.colour)}"` : ""}>
 <div class="shp-banner" id="banner_" ${set.banner_url ? `style="background-image:url('${esc(set.banner_url)}')"` : ""}></div>
@@ -312,7 +313,7 @@ ${FOOTER}
 
 <section data-pane="sell" hidden>
 <div class="shp-bulk"><div id="est"><h2>What we pay</h2>
-<div id="calc">${RATES.map(([k, n, r]) => `<label class="shp-row"><span>${n}<br><small data-r="${k}">${r}</small></span><input type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-k="${k}"></label>`).join("")}</div>
+<div id="calc">${buys.map((o, i) => `<label class="shp-row"><span>${esc(o.n)}<br><small>${esc(priceLine(o))}</small></span><input type="number" min="0" step="${o.u === "kg" ? "0.1" : "1"}" inputmode="decimal" placeholder="${o.u === "kg" ? "kg" : "qty"}" data-k="${i}"></label>`).join("")}</div>
 <div class="shp-total"><span>About <b id="total">S$0.00</b></span><a class="btn pri" id="offer" href="https://t.me/${esc(tg)}" target="_blank" rel="noopener"><span class="pkb" aria-hidden="true"></span>Send on Telegram</a></div>
 <p class="small">Posted only, no meetups. You pay postage both ways. Please wait for our OK before posting.</p></div>
 <div class="shp-read"><details open><summary>Before you send</summary><ul><li><b>English or Japanese?</b> We buy both. Anything else, ask first.</li>
@@ -331,10 +332,11 @@ ${FOOTER}
 ${info("postage", "Postage", set.postage)}${info("payment", "Payment", set.payment)}
 </div></section>
 </div>
-<script>(() => { const R = ${JSON.stringify(Object.fromEntries(RATES.map(([k, n, , v]) => [k, [n, v]])))}, $ = id => document.getElementById(id), box = $("calc");
+<script>(() => { const UNITS = ${JSON.stringify(UNITS)}; let B = ${JSON.stringify(buys).replace(/</g, "\\u003c")}; const $ = id => document.getElementById(id), box = $("calc");
 let tg = ${JSON.stringify(tg)}, all = [], shown = 24;
 const msgLink = () => { let t = 0; const got = [];
-  box.querySelectorAll("input").forEach(i => { const q = Math.max(0, Math.floor(+i.value || 0)); if (!q) return; t += q * R[i.dataset.k][1]; got.push(q + " x " + R[i.dataset.k][0]); });
+  box.querySelectorAll("input").forEach(i => { const o = B[i.dataset.k], q = Math.max(0, o.u === "kg" ? +i.value || 0 : Math.floor(+i.value || 0)); if (!q) return;
+    t += q * (+o.p || 0) / (o.u === "100" ? 100 : o.u === "1000" ? 1000 : 1); got.push((o.u === "kg" ? q + " kg of " : q + " x ") + o.n + (o.c ? " (" + o.c + ")" : "")); });
   $("total").textContent = "S$" + t.toFixed(2);
   $("offer").href = "https://t.me/" + tg + (got.length ? "?text=" + encodeURIComponent("Hi, I have bulk to sell:\\n" + got.join("\\n") + "\\nEstimate: S$" + t.toFixed(2)) : "");
   $("msg").href = "https://t.me/" + tg; };
@@ -369,9 +371,12 @@ const showcase = () => { const top = all.filter(l => (l.photos || [])[0] || l.im
 $("find").oninput = () => { shown = 24; draw(); }; $("sort").onchange = draw; $("more_").onclick = () => { shown += 24; draw(); };
 fetch("${DB}/rest/v1/listings?shop_id=eq.janks-tcg&status=eq.active&expires_at=gt." + new Date().toISOString() + "&select=id,card_name,set_code,set_name,card_number,variant,price,qty,image_url,photos&order=created_at.desc&limit=1000", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(list => { all = list; draw(); showcase(); }).catch(() => {});
 fetch("${DB}/rest/v1/shop_settings?id=eq.janks-tcg&select=*", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(([s]) => { if (!s) return;
-  const n = v => (+v).toFixed(2), per = v => "S$" + n(v).replace(/\\.00$/, "") + " per 1,000";
-  Object.entries({ en: per(s.rate_en), jp: per(s.rate_jp), holo: "S$" + n(s.rate_holo) + " each", ex: "S$" + n(s.rate_ex) + " each" }).forEach(([k, v]) => { document.querySelector('[data-r="' + k + '"]').textContent = v; });
-  R.en[1] = s.rate_en / 1000; R.jp[1] = s.rate_jp / 1000; R.holo[1] = +s.rate_holo; R.ex[1] = +s.rate_ex;
+  // the owner's latest list, without waiting for the next site rebuild
+  if (Array.isArray(s.buy_options)) { B = s.buy_options; box.textContent = "";
+    B.forEach((o, i) => { const row = cell("label", "shp-row"), name = cell("span"), q = cell("input");
+      name.append(o.n, cell("br"), cell("small", "", "S$" + (+o.p || 0).toFixed(2) + " " + (UNITS[o.u] || "") + (o.c ? " · " + o.c : "")));
+      Object.assign(q, { type: "number", min: "0", step: o.u === "kg" ? "0.1" : "1", inputMode: "decimal", placeholder: o.u === "kg" ? "kg" : "qty" }); q.dataset.k = i;
+      row.append(name, q); box.append(row); }); }
   if (s.telegram) tg = s.telegram; msgLink();
   tabs.find(b => b.dataset.tab === "sell").hidden = !s.open; show(location.hash.slice(1));
   if (s.colour) $("shp").style.setProperty("--shpc", s.colour);

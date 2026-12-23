@@ -35,3 +35,9 @@ alter table public.shop_pages
   add column rate_jp numeric(8,2) check (rate_jp >= 0),
   add column rate_holo numeric(8,2) check (rate_holo >= 0),
   add column rate_ex numeric(8,2) check (rate_ex >= 0);
+
+-- A shop's own list of what it buys: [{n: name, p: price, u: "each"|"100"|"1000"|"kg", c: condition}].
+alter table public.shop_settings add column buy_options jsonb
+  check (buy_options is null or case when jsonb_typeof(buy_options) = 'array' then jsonb_array_length(buy_options) <= 20 and length(buy_options::text) <= 4000 else false end);
+alter table public.shop_pages add column buy_options jsonb
+  check (buy_options is null or case when jsonb_typeof(buy_options) = 'array' then jsonb_array_length(buy_options) <= 20 and length(buy_options::text) <= 4000 else false end);

@@ -1026,10 +1026,12 @@ main .filters>select,main .filters>input,main .filters>.fcd>summary{border-color
 .shopedit .field>input[type=text],.shopedit textarea{width:100%;max-width:none;box-sizing:border-box}
 .shopedit textarea{min-height:76px;font-family:inherit;font-size:14px}
 .raterow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);margin:0;font-weight:600}
-.raterow input[type=number]{width:96px;margin:0 4px}
-.raterow>span:last-child{display:flex;align-items:center;gap:4px;font-weight:400;white-space:nowrap}
-.raterow>span:last-child input+*{margin:0}
-#bulkRates .raterow>span:last-child{min-width:215px}
+.raterow>span:first-child small{display:block;font-weight:400;color:var(--mut)}.raterow>span:first-child{min-width:0;overflow-wrap:anywhere}
+.raterow>span:last-child{font-weight:400;white-space:nowrap}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.opt>div{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.opt input[type=text][data-o=n]{width:100%;box-sizing:border-box}.opt input[type=number]{width:88px}.opt input[data-o=c]{flex:1 1 110px;min-width:0;box-sizing:border-box}
+#optAdd{margin-top:10px}
 .sp-chip,.bulkbox h4{display:inline-flex;align-items:center;gap:6px}.sp-chip{background:var(--soft);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700}
 .sp-chip[hidden]{display:none}
 .bulkbox{max-width:420px;background:var(--soft);border-radius:16px;padding:12px 14px;margin:10px 0}.bulkbox h4{margin:0;color:var(--acc)}
@@ -2730,6 +2732,10 @@ function renderGuestBox() {
 // a shop's showcase: its highest-priced cards that have a picture
 const topCards = (rows, n = 6) => rows.filter(l => (!l.status || l.status === "active") && photosOf(l).length).sort((a, b) => b.price - a.price).slice(0, n);
 const showcaseHtml = rows => `<div class="showcase"><h4><span class="pkb" aria-hidden="true"></span>Showcase</h4><div>${rows.map(l => `<a href="/?l=${encodeURIComponent(l.id)}"><img src="${esc(thumbOf(photosOf(l)[0]))}" alt="${esc(l.card_name)}" loading="lazy"><b>${esc(l.card_name)}</b><span>${esc(lprice(l))}</span></a>`).join("")}</div></div>`;
+// what a shop buys: its own list, or the older four rates turned into one
+const UNITS = { each: "per card", 100: "per 100", 1000: "per 1,000", kg: "per kg" };
+const buyOptions = r => Array.isArray(r?.buy_options) ? r.buy_options : [["English commons and uncommons", r?.rate_en, "1000"], ["Japanese commons and uncommons", r?.rate_jp, "1000"], ["Holos and reverse holos", r?.rate_holo, "each"], ["Bulk ex", r?.rate_ex, "each"]].filter(x => x[1] != null).map(([n, p, u]) => ({ n, p: +p, u, c: "" }));
+const buyListHtml = list => list.filter(o => o.n).map(o => `<div class="raterow"><span>${esc(o.n)}${o.c ? `<small>${esc(o.c)}</small>` : ""}</span><span><b>S$${(+o.p || 0).toFixed(2)}</b> ${UNITS[o.u] || ""}</span></div>`).join("");
 async function renderShopEditor(body) {
   body.innerHTML = `<div class="empty">Loading…</div>`;
   try {
@@ -2752,7 +2758,6 @@ async function renderShopEditor(body) {
     const picker = (k, label) => `<div class="field"><label>${label}</label><div class="cbtns"><label class="btn sm"><span class="pkb" aria-hidden="true"></span>Choose picture<input type="file" accept="image/*" data-pic="${k}" hidden></label><button type="button" class="btn sm ghost" data-clear="${k}">Use default</button></div></div>`;
     const sec = (title, inner) => `<section><h2>${title}</h2>${inner}</section>`;
     const on = mine ? !!r.bulk : !!r.open;
-    const rate = (k, label, unit) => `<label class="raterow" for="sh_${k}"><span>${label}</span><span>S$ <input type="number" id="sh_${k}" min="0" step="0.01" inputmode="decimal" value="${esc(r[k] ?? "")}"> ${unit}</span></label>`;
     body.innerHTML = `<div class="shopbar"><button class="btn pri" form="shopF">Save shop</button><a class="btn" href="${url}">View shop</a><a class="btn" href="/me/">Change card prices</a></div>
     <div class="shopedit"><form id="shopF"><div>
       ${sec("Look", `<div class="shoprow">${picker("avatar_url", "Profile picture")}${picker("banner_url", "Banner picture")}</div>
@@ -2762,15 +2767,20 @@ async function renderShopEditor(body) {
       ${sec("Orders", `${mine ? "" : text("telegram", "Telegram username for the shop", 33, "without the @")}${area("postage", "Postage (buyers see this)", 200, "e.g. your normal mail and tracked mail fees")}${area("payment", "Payment (buyers see this)", 200, "e.g. PayNow after we confirm the cards")}`)}
       ${sec("Bulk buying", `<label class="tog"><input type="checkbox" id="sh_open" ${on ? "checked" : ""}> <span>Buy bulk from people</span></label>
         <p class="small" id="bulkOff">Off: your shop shows nothing about bulk.</p>
-        <div id="bulkRates">${rate("rate_en", "English", "per 1,000")}${rate("rate_jp", "Japanese", "per 1,000")}${rate("rate_holo", "Holo or reverse holo", "each")}${rate("rate_ex", "Bulk ex", "each")}</div>`)}
+        <div id="bulkRates"><p class="small">Type what you buy. Condition is optional, e.g. “NM” or “played is fine”.</p><div id="opts"></div><button type="button" class="btn sm" id="optAdd"><span class="pkb" aria-hidden="true"></span>Add option</button></div>`)}
       ${mine ? `<p class="small">Shop name, UEN, opening hours and links were checked when you were verified. Message us to change them.</p>` : ""}</div></form>
       <aside class="shopprev" aria-label="Preview"><div class="small">What buyers see</div><div class="sp-ban"></div><img class="sp-ava" alt=""><h3>${esc(name)} <span class="vshop">✓</span></h3>
-        <p data-pv="tagline"></p><span class="sp-chip" id="pvbulk"><span class="pkb" aria-hidden="true"></span>Buys bulk</span><div class="sp-note" data-pv="note"></div><div id="pvshow"></div><p data-pv="about"></p><h4 data-ph="postage">Postage</h4><p data-pv="postage"></p><h4 data-ph="payment">Payment</h4><p data-pv="payment"></p></aside></div>`;
+        <p data-pv="tagline"></p><span class="sp-chip" id="pvbulk"><span class="pkb" aria-hidden="true"></span>Buys bulk</span><div class="sp-note" data-pv="note"></div><div id="pvopts"></div><div id="pvshow"></div><p data-pv="about"></p><h4 data-ph="postage">Postage</h4><p data-pv="postage"></p><h4 data-ph="payment">Payment</h4><p data-pv="payment"></p></aside></div>`;
+    const optRow = (o = {}) => `<div class="opt"><input type="text" data-o="n" maxlength="60" placeholder="What you buy, e.g. Trainer commons" aria-label="What you buy" value="${esc(o.n || "")}"><button type="button" class="btn sm ghost" data-odel aria-label="Remove this option">✕</button>
+      <div>S$ <input type="number" data-o="p" min="0" step="0.01" inputmode="decimal" aria-label="Price" value="${esc(o.p ?? "")}"><select data-o="u" aria-label="Priced">${Object.entries(UNITS).map(([v, t]) => `<option value="${v}" ${o.u === v ? "selected" : ""}>${t}</option>`).join("")}</select><input type="text" data-o="c" maxlength="40" placeholder="Condition" aria-label="Condition" value="${esc(o.c || "")}"></div></div>`;
+    $("#opts", body).innerHTML = buyOptions(r).map(optRow).join("");
+    const readOpts = () => $$("#opts .opt", body).map(row => Object.fromEntries($$("[data-o]", row).map(i => [i.dataset.o, i.value.trim()])));
     const paint = () => {
       $(".sp-ban", body).style.background = pic.banner_url ? `center/cover url("${encodeURI(pic.banner_url)}")` : colour || "var(--acc)";
       $(".sp-ava", body).src = pic.avatar_url || (mine ? (S.profile?.avatar_url || "/shop-avatar.png") : "/shop-avatar.png");
       $$("[data-pv]", body).forEach(n => { const v = $("#sh_" + n.dataset.pv, body).value.trim(); n.textContent = v; n.hidden = !v; const h = $(`[data-ph="${n.dataset.pv}"]`, body); if (h) h.hidden = !v; });
       const bulk = $("#sh_open", body).checked; $("#bulkRates", body).hidden = !bulk; $("#bulkOff", body).hidden = bulk; $("#pvbulk", body).hidden = !bulk;
+      $("#pvopts", body).innerHTML = bulk ? buyListHtml(readOpts()) : ""; $("#optAdd", body).disabled = $$("#opts .opt", body).length >= 20;
       $$("[data-colour]", body).forEach(b => { const on = b.dataset.colour === (colour || ""); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     };
     paint();
@@ -2779,6 +2789,8 @@ async function renderShopEditor(body) {
       if (box) box.innerHTML = top.length ? showcaseHtml(top) : `<div class="showcase"><h4><span class="pkb" aria-hidden="true"></span>Showcase</h4><div>${"<i></i>".repeat(3)}</div><p class="small">Your top-priced cards show here once they're listed.</p></div>`;
     }).catch(() => {});
     $("#shopF", body).oninput = paint;
+    $("#optAdd", body).onclick = () => { $("#opts", body).insertAdjacentHTML("beforeend", optRow({ u: "each" })); $("#opts .opt:last-child [data-o=n]", body).focus(); paint(); };
+    $("#opts", body).onclick = e => { const d = e.target.closest("[data-odel]"); if (d) { d.closest(".opt").remove(); paint(); } };
     $$("[data-colour]", body).forEach(b => b.onclick = () => { colour = b.dataset.colour || null; paint(); });
     $$("[data-clear]", body).forEach(b => b.onclick = () => { pic[b.dataset.clear] = null; paint(); });
     $$("[data-pic]", body).forEach(i => i.onchange = async () => {
@@ -2797,7 +2809,10 @@ async function renderShopEditor(body) {
         row.telegram = $("#sh_telegram", body).value.trim().replace(/^@|^https?:\/\/t\.me\//, "") || null;
         if (row.telegram && !/^[A-Za-z0-9_]{4,32}$/.test(row.telegram)) return toast("That Telegram username doesn't look right");
       }
-      for (const k of ["rate_en", "rate_jp", "rate_holo", "rate_ex"]) { const v = $("#sh_" + k, body).value; if (bulk && (v === "" || !(+v >= 0))) return toast("Fill in every bulk price"); if (v !== "" && +v >= 0) row[k] = +v; }
+      const opts = readOpts().filter(o => o.n || o.p !== "");
+      if (bulk && !opts.length) return toast("Add at least one thing you buy");
+      if (bulk && opts.some(o => !o.n || o.p === "" || !(+o.p >= 0))) return toast("Every option needs a name and a price");
+      row.buy_options = opts.filter(o => o.n && +o.p >= 0).map(o => ({ n: o.n, p: Math.round(+o.p * 100) / 100, u: o.u, c: o.c }));
       try { await (mine ? S.be.saveShopPage({ user_id: S.user.id, ...row }) : S.be.saveShop(row)); if (!mine) shopMe = null; toast("Shop saved"); } catch (err) { toast(err.message, 6000); }
     };
   } catch (e) { fail(body, e); }
@@ -4165,7 +4180,7 @@ async function viewSeller(id) {
       <p class="sub" style="margin:2px 0 0">${[p.area && esc(p.area), p.delivery && esc(p.delivery)].filter(Boolean).join(" · ")}</p></div></div>
       ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}
       ${sp ? `${sp.tagline ? `<p class="bio"><b>${esc(sp.tagline)}</b></p>` : ""}${sp.note ? `<div class="sp-note">${esc(sp.note)}</div>` : ""}${["about", "postage", "payment"].filter(k => sp[k]).map(k => `${k === "about" ? "" : `<h4 style="margin:10px 0 0">${k[0].toUpperCase() + k.slice(1)}</h4>`}<p class="bio sp-pre">${esc(sp[k])}</p>`).join("")}` : ""}
-      ${sp?.bulk ? `<div class="bulkbox"><h4><span class="pkb" aria-hidden="true"></span>Buys bulk</h4>${[["English", sp.rate_en, "per 1,000"], ["Japanese", sp.rate_jp, "per 1,000"], ["Holo or reverse holo", sp.rate_holo, "each"], ["Bulk ex", sp.rate_ex, "each"]].filter(x => x[1] != null).map(([n, v, u]) => `<div class="raterow"><span>${n}</span><span><b>S$${(+v).toFixed(2)}</b> ${u}</span></div>`).join("")}<p class="small">Message the shop before sending anything.</p></div>` : ""}
+      ${sp?.bulk && buyOptions(sp).length ? `<div class="bulkbox"><h4><span class="pkb" aria-hidden="true"></span>Buys bulk</h4>${buyListHtml(buyOptions(sp))}<p class="small">Message the shop before sending anything.</p></div>` : ""}
       ${shop ? shopPanel(shop) : ""}
       <div id="vshow"></div>
       ${S.isAdmin ? `<div class="cbtns" style="margin-bottom:10px"><button class="btn sm" id="shopEdit">✓ ${shop ? "Edit shop details" : "Verify as shop"}</button>${shop ? `<button class="btn sm" id="shopDel">Remove verification</button>` : ""}</div><div id="shopBox"></div>` : ""}
