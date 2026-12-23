@@ -291,7 +291,7 @@ ${FOOTER}
 <div class="shp-id"><img id="ava" src="${esc(set.avatar_url || "/shop-avatar.png")}" alt="Janks TCG" width="80" height="80"><h1>Janks <span class="acc">TCG</span></h1></div>
 <p class="sub" id="tagline">${esc(set.tagline || TAGLINE)}</p>
 <div class="shp-acts"><a class="btn pri" id="msg" href="https://t.me/${esc(tg)}" target="_blank" rel="noopener"><span class="pkb" aria-hidden="true"></span>Message the shop</a><button class="btn" type="button" id="share">Share shop</button></div>
-<div id="manage" class="shp-acts" hidden><a class="btn sm" href="/admin/?tab=shop"><span class="pkb" aria-hidden="true"></span>Customise shop</a><a class="btn sm" href="/sell/"><span class="pkb" aria-hidden="true"></span>List cards</a><a class="btn sm" href="/me/"><span class="pkb" aria-hidden="true"></span>My listings</a></div>
+<div id="manage" class="shp-acts" hidden><a class="btn sm" href="/profile/?tab=shop"><span class="pkb" aria-hidden="true"></span>Customise shop</a><a class="btn sm" href="/sell/"><span class="pkb" aria-hidden="true"></span>List cards</a><a class="btn sm" href="/me/"><span class="pkb" aria-hidden="true"></span>My listings</a></div>
 <div class="panel shp-pre" id="shopnote" ${set.note ? "" : "hidden"}>${esc(set.note || "")}</div>
 <div class="shp-tabs" role="tablist"><button type="button" class="btn pri" data-tab="buy">Buy cards</button><button type="button" class="btn" data-tab="sell">Sell us bulk</button><button type="button" class="btn" data-tab="info">Info</button></div>
 

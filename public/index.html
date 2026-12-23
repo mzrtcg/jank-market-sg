@@ -473,11 +473,8 @@ input[type=text],input[type=email],input[type=number],input[type=search],select,
 /* wide screens use the width; header, page and footer stay lined up */
 @media (min-width:1200px){.bar,main,footer{max-width:1760px;padding-left:32px;padding-right:32px}}
 .onecard .row{align-items:flex-start}
-@media (min-width:1000px){.shopform{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start;max-width:none!important}.shopform .panel{margin:0!important;height:100%;box-sizing:border-box}.shopsave{grid-column:1/-1;order:-1;position:static!important;padding:0!important}}
-.shopform{max-width:520px}.shopform input[type=text],.shopform textarea{width:320px;max-width:100%;font-size:16px}.shopform input[type=number]{width:120px}
-#sh_prev div{height:96px;border-radius:12px}#sh_prev img{width:64px;height:64px;border-radius:50%;object-fit:cover;margin:-32px 0 8px 12px;position:relative;border:3px solid var(--bg,#fff);background:var(--bg,#fff)}
+
 .swatches{display:flex;gap:8px;flex-wrap:wrap}.swatches button{width:36px;height:36px;border-radius:50%;border:2px solid rgba(128,128,128,.4);cursor:pointer}.swatches button.on{outline:3px solid var(--ink);outline-offset:2px}
-.shopsave{position:sticky;bottom:72px;display:flex;gap:8px;flex-wrap:wrap;padding:8px;z-index:5;background:var(--bg);border-radius:12px}
 #qbrowse{margin-top:8px}.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:12px 16px;max-height:60vh;overflow-y:auto;margin:8px 0;padding:2px}
 .qtile{display:flex;flex-direction:column;gap:3px;min-width:0}.qgrid .qt{position:relative;border:2px solid transparent;background:none;padding:0;border-radius:8px;cursor:pointer;color:var(--ink2)}.qtile.on .qt{border-color:var(--acc)}
 .qgrid img,.qgrid .qanopic{display:flex;width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:6px;font-size:11px;align-items:center;justify-content:center;text-align:center;overflow:hidden}.qgrid small{display:block;font-size:11px}
@@ -1017,6 +1014,46 @@ main .tabs button.on{box-shadow:0 3px 10px color-mix(in srgb,var(--acc) 35%,tran
 .qacard{border-left:4px solid var(--acc)}
 main .filters>select,main .filters>input,main .filters>.fcd>summary{border-color:var(--line)}
 #toast{background:var(--acc);color:var(--onacc)}
+
+/* master sets: the progress panel must not stretch the gap between the picker and the cards */
+@media (min-width:901px){.sgrid2{grid-template-rows:auto 1fr;row-gap:18px}main .sside{top:84px}}
+/* ---- moderation ---- */
+.modhead{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}.modhead h1{margin:0;font-size:32px}
+.modwrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start}
+.modnav{display:flex;flex-direction:column;gap:14px;position:sticky;top:84px}
+.modg{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:0 0 4px 12px}
+.modnav button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;border:0;background:transparent;color:inherit;font:inherit;font-weight:650;text-align:left;padding:8px 12px;border-radius:10px;cursor:pointer}
+.modnav button:hover{background:var(--soft)}.modnav button.on{background:var(--acc);color:var(--onacc)}
+.modnav i{font-style:normal;font-size:11px;font-weight:800;min-width:20px;text-align:center;border-radius:99px;padding:1px 6px;background:var(--acc);color:var(--onacc)}.modnav button.on i{background:var(--card);color:var(--acc)}
+.modmain>h2{margin:0 0 12px;color:var(--acc)}.modmain .stats{margin-top:0}
+.modmain .modrow,.modmain [data-rid],.modmain .offer{background:var(--card)!important;border-radius:14px!important;padding:14px!important;margin-bottom:10px!important}
+.modmain .tbl{background:var(--card)!important;border-radius:14px!important;padding:6px 14px!important}.modmain table{width:100%}.modmain td,.modmain th{padding:9px 8px;text-align:left}
+@media (max-width:900px){.modwrap{grid-template-columns:minmax(0,1fr);gap:12px}.modnav{position:static;flex-direction:row;overflow-x:auto;gap:4px}.modnav>div{display:flex;gap:4px}.modg{display:none}.modnav button{white-space:nowrap;width:auto;background:var(--soft)}}
+/* ---- shop editor and verified shop page ---- */
+.ptabs a{text-decoration:none;padding:7px 14px;border-radius:999px;font-weight:600;color:inherit}.tabs.ptabs a.on{background:var(--acc);color:var(--onacc)}
+.shopedit{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:32px;align-items:start}
+.shopedit section{margin-bottom:22px}.shopedit h2{margin:0 0 10px;font-size:17px;color:var(--acc)}
+.shopedit input[type=text],.shopedit textarea{width:100%;max-width:620px}.shopedit input[type=number]{width:120px}
+.shoprow{display:flex;flex-wrap:wrap;gap:12px 32px}
+.shopedit .swatches{display:flex;flex-wrap:wrap;gap:8px}.shopedit .swatches button{width:34px;height:34px;border-radius:50%;border:2px solid var(--card);cursor:pointer}.shopedit .swatches button.on{box-shadow:0 0 0 3px var(--ink)}
+.shopprev{position:sticky;top:84px;background:var(--card);border-radius:18px;padding:14px;box-shadow:0 8px 28px rgba(0,0,0,.08);overflow-wrap:anywhere}
+.shopprev h3{margin:8px 0 2px}.shopprev h4{margin:10px 0 0}.shopprev p{margin:4px 0;white-space:pre-line;font-size:14px}
+.sp-ban{height:110px;border-radius:12px;margin-top:6px}.sp-ban.big{height:clamp(110px,18vw,200px);margin:0}
+.sp-ava{width:72px;height:72px;border-radius:50%;object-fit:cover;border:4px solid var(--card);margin:-36px 0 0 12px;display:block;background:var(--card)}
+.shead.hasban{justify-content:flex-start;margin:-30px 0 8px;padding-left:14px;align-items:flex-end}.shead.hasban .av.lg{border:4px solid var(--card);width:84px;height:84px;object-fit:cover;border-radius:50%}
+.sp-note{background:var(--soft);border-radius:12px;padding:8px 12px;margin:8px 0;width:max-content;max-width:100%}.sp-pre{white-space:pre-line}
+.shopno{max-width:640px}
+.shopsave{position:sticky;bottom:12px;display:flex;gap:8px;flex-wrap:wrap;padding:10px;z-index:5;background:var(--bg);border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.1);width:max-content;max-width:100%;box-sizing:border-box}
+@media (max-width:899px){.shopsave{bottom:72px}}
+.shopedit .field{max-width:620px}.shopedit textarea{min-height:76px;font-family:inherit;font-size:14px;max-width:620px}
+@media (max-width:999px){.shopedit{grid-template-columns:minmax(0,1fr)}.shopprev{position:static}}
+/* ---- other pages use the width ---- */
+.dkopts{justify-content:flex-start!important;align-items:flex-end!important;gap:14px 24px!important}.dkopts>*{flex:0 0 auto!important;margin:0!important}
+@media (min-width:1100px){
+  .onecard{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:32px;align-items:start}.oneside{position:sticky;top:84px}
+  .pcols{display:grid;grid-template-columns:minmax(0,820px) minmax(0,1fr);gap:40px;align-items:start}
+  .alcols{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:40px;align-items:start}
+}
 
 </style>
 <!-- visit counter: GoatCounter (open source, no cookies, no personal data). Pages are counted by hand from the router below. -->
@@ -1918,7 +1955,9 @@ function SupabaseBackend(sb) {
     async shops() { const { data } = await sb.from("verified_shops").select("*"); return data || []; },
     async getShop(id) { const { data, error } = await sb.from("shop_settings").select("*").eq("id", id).maybeSingle(); if (error) throw error; return data; },
     async saveShop(row) { const { error } = await sb.from("shop_settings").upsert({ ...row, updated_at: new Date().toISOString() }); if (error) throw error; },
-    async saveShop(row) { const { error } = await sb.from("verified_shops").upsert(row); if (error) throw error; },
+    async saveVerified(row) { const { error } = await sb.from("verified_shops").upsert(row); if (error) throw error; },
+    async getShopPage(uid) { const { data, error } = await sb.from("shop_pages").select("*").eq("user_id", uid).maybeSingle(); if (error) throw error; return data; },
+    async saveShopPage(row) { const { error } = await sb.from("shop_pages").upsert({ ...row, updated_at: new Date().toISOString() }); if (error) throw error; },
     async removeShop(id) { const { error } = await sb.from("verified_shops").delete().eq("user_id", id); if (error) throw error; },
     async byIds(ids) { if (!ids.length) return []; const { data, error } = await live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`)).in("id", ids.slice(0, 500)); if (error) throw error; return asShop(data); },
     async forKeys(keys) {
@@ -2075,7 +2114,9 @@ function DemoBackend() {
     async shops() { return Object.values(db.shops || {}); },
     async getShop() { return db.shopSet || { id: "janks-tcg", open: true, rate_en: 10, rate_jp: 5, rate_holo: 0.03, rate_ex: 0.2, note: "" }; },
     async saveShop(row) { db.shopSet = row; save(); },
-    async saveShop(row) { (db.shops ||= {})[row.user_id] = { verified_at: new Date().toISOString(), ...row }; store.set(KEY, db); },
+    async saveVerified(row) { (db.shops ||= {})[row.user_id] = { verified_at: new Date().toISOString(), ...row }; store.set(KEY, db); },
+    async getShopPage(uid) { return db.shopPages?.[uid] || null; },
+    async saveShopPage(row) { (db.shopPages ||= {})[row.user_id] = row; store.set(KEY, db); },
     async removeShop(id) { delete (db.shops || {})[id]; store.set(KEY, db); },
     async saveProfile(uid, p) { const old = db.profiles[uid] || {}; db.profiles[uid] = { id: uid, ...old, ...p, avatar_review: p.avatar_url && p.avatar_url !== old.avatar_url ? "pending" : (old.avatar_review || "ok") }; save(); },
     async search({ q, lang, cond, max, sort, seller, play, type, meet, free, offset = 0, limit = 48 }) {
@@ -2370,6 +2411,7 @@ function renderWho() {
         <a href="/sell/" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>List cards</span></a>
         <a href="/offers/" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Offers</span></a>
         <a href="/alerts/" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 21a2 2 0 0 0 4 0"/></svg><span>Alerts</span></a>
+        <a href="/profile/?tab=shop" role="menuitem"><span class="pkb" aria-hidden="true"></span>My shop</a>
         <a href="/profile/" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>My profile</span></a>
         ${S.isAdmin ? `<div class="mgrp">Admin</div><a href="/admin/" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg><span>Moderation</span></a><a href="/styles/" role="menuitem"><span aria-hidden="true">🎨</span><span>Card designs</span></a>` : ""}
         <div class="mgrp">Help</div>
@@ -2638,36 +2680,46 @@ function renderGuestBox() {
   $("#gDel").onclick = async () => { if (!(await ask("Delete every guest account and everything they posted?", "Delete guests"))) return;
     try { const n = await S.be.deleteGuests(); toast(`Deleted ${n} guest account${n === 1 ? "" : "s"}`); } catch (e) { toast(e.message, 6000); } };
 }
-async function renderShopAdmin(body) {
+async function renderShopEditor(body) {
   body.innerHTML = `<div class="empty">Loading…</div>`;
   try {
-    const r = await S.be.getShop("janks-tcg"); if (!r) throw new Error("No shop settings yet");
+    await shopsReady;
+    const mine = !S.isAdmin, shop = SHOPS[S.user.id];
+    if (mine && !shop) {
+      body.innerHTML = `<div class="shopno"><h2>Open a shop on Janks Market</h2>
+        <p>A verified shop gets a ✓ tick, its own banner, picture and description, and space for postage and payment details.</p>
+        <p>To be verified, message us from the shop's own account with your shop name and UEN.</p>
+        <div class="cbtns"><a class="btn pri" href="/feedback/"><span class="pkb" aria-hidden="true"></span>Ask to be verified</a><a class="btn" href="/shops/janks-tcg/">See an example shop</a></div></div>`;
+      return;
+    }
+    const r = mine ? await S.be.getShopPage(S.user.id) || {} : await S.be.getShop("janks-tcg"); if (!r) throw new Error("No shop settings yet");
+    const name = mine ? shop.shop_name : "Janks TCG", url = mine ? `/seller/?id=${encodeURIComponent(S.user.id)}` : SHOP_URL;
     const num = (k, label) => `<div class="field"><label for="sh_${k}">${label}</label><input type="number" id="sh_${k}" min="0" step="0.01" inputmode="decimal" value="${esc(r[k])}"></div>`;
     const text = (k, label, max, ph) => `<div class="field"><label for="sh_${k}">${label}</label><input type="text" id="sh_${k}" maxlength="${max}" value="${esc(r[k] || "")}" placeholder="${esc(ph)}"></div>`;
     const area = (k, label, max, ph) => `<div class="field"><label for="sh_${k}">${label}</label><textarea id="sh_${k}" rows="3" maxlength="${max}" placeholder="${esc(ph)}">${esc(r[k] || "")}</textarea></div>`;
     const pic = { banner_url: r.banner_url || null, avatar_url: r.avatar_url || null };
     let colour = r.colour || null;
     const picker = (k, label) => `<div class="field"><label>${label}</label><div class="cbtns"><label class="btn sm"><span class="pkb" aria-hidden="true"></span>Choose picture<input type="file" accept="image/*" data-pic="${k}" hidden></label><button type="button" class="btn sm ghost" data-clear="${k}">Use default</button></div></div>`;
-    body.innerHTML = `<form class="shopform" id="shopF">
-      <div class="panel"><h2 style="margin-top:0">How your shop looks</h2>
-        <div id="sh_prev"><div></div><img alt=""></div>
-        ${picker("avatar_url", "Profile picture")}${picker("banner_url", "Banner picture")}
-        <div class="field"><label>Banner colour (when there is no picture)</label><div class="swatches">${[["", "Theme"], ["#c0285a", "Red"], ["#2563eb", "Blue"], ["#15803d", "Green"], ["#b45309", "Amber"], ["#6d28d9", "Purple"], ["#111827", "Black"]].map(([v, t]) => `<button type="button" data-colour="${v}" style="background:${v || "var(--acc)"}" aria-label="${t}" title="${t}"></button>`).join("")}</div></div>
-        ${text("tagline", "One line under the shop name", 90, "Singles from our stock, and we buy your Pokémon bulk.")}${area("about", "About the shop", 600, "What you sell, how fast you post…")}
-        ${text("note", "Announcement (leave empty for none)", 200, "e.g. Back on 2 January")}</div>
-      <div class="panel"><h2 style="margin-top:0">Contact and orders</h2>
-        ${text("telegram", "Telegram username for the shop", 33, "without the @")}${area("postage", "Postage (buyers see this)", 200, "e.g. your normal mail and tracked mail fees")}${area("payment", "Payment (buyers see this)", 200, "e.g. PayNow after we confirm stock")}</div>
-      <div class="panel"><h2 style="margin-top:0">Buying bulk</h2>
-        <label style="display:flex;gap:8px;align-items:center;margin:0 0 12px"><input type="checkbox" id="sh_open" ${r.open ? "checked" : ""}> Buying bulk now</label>
-        ${num("rate_en", "English, S$ per 1,000")}${num("rate_jp", "Japanese, S$ per 1,000")}${num("rate_holo", "Holo or reverse holo, S$ each")}${num("rate_ex", "Bulk ex, S$ each")}</div>
-      <div class="shopsave"><button class="btn pri">Save shop</button> <a class="btn" href="/shops/janks-tcg/">View shop</a> <a class="btn" href="/me/">Change card prices</a></div></form>`;
+    const sec = (title, inner) => `<section><h2>${title}</h2>${inner}</section>`;
+    body.innerHTML = `<div class="shopedit"><form id="shopF">
+      ${sec("Look", `<div class="shoprow">${picker("avatar_url", "Profile picture")}${picker("banner_url", "Banner picture")}</div>
+        <div class="field"><label>Banner colour (when there is no picture)</label><div class="swatches">${[["", "Theme"], ["#c0285a", "Red"], ["#2563eb", "Blue"], ["#15803d", "Green"], ["#b45309", "Amber"], ["#6d28d9", "Purple"], ["#111827", "Black"]].map(([v, n]) => `<button type="button" data-colour="${v}" title="${n}" aria-label="${n}" style="background:${v || "var(--acc)"}"></button>`).join("")}</div></div>`)}
+      ${sec("Words", `${text("tagline", "One line under the shop name", 90, "What your shop is about, in one line")}${area("about", "About the shop", 600, "What you sell, how fast you post…")}
+        ${text("note", "Announcement (leave empty for none)", 200, "e.g. Back on 2 January")}`)}
+      ${sec("Orders", `${mine ? "" : text("telegram", "Telegram username for the shop", 33, "without the @")}${area("postage", "Postage (buyers see this)", 200, "e.g. your normal mail and tracked mail fees")}${area("payment", "Payment (buyers see this)", 200, "e.g. PayNow after we confirm the cards")}`)}
+      ${mine ? `<p class="small">Shop name, UEN, opening hours and links were checked when you were verified. Message us to change them.</p>` : sec("Buying bulk", `<label class="tog"><input type="checkbox" id="sh_open" ${r.open ? "checked" : ""}> <span>Buying bulk now</span></label>
+        <div class="shoprow">${num("rate_en", "English, S$ per 1,000")}${num("rate_jp", "Japanese, S$ per 1,000")}${num("rate_holo", "Holo or reverse holo, S$ each")}${num("rate_ex", "Bulk ex, S$ each")}</div>`)}
+      <div class="shopsave"><button class="btn pri">Save shop</button><a class="btn" href="${url}">View shop</a><a class="btn" href="/me/">Change card prices</a></div></form>
+      <aside class="shopprev" aria-label="Preview"><div class="small">What buyers see</div><div class="sp-ban"></div><img class="sp-ava" alt=""><h3>${esc(name)} <span class="vshop">✓</span></h3>
+        <p data-pv="tagline"></p><div class="sp-note" data-pv="note"></div><p data-pv="about"></p><h4 data-ph="postage">Postage</h4><p data-pv="postage"></p><h4 data-ph="payment">Payment</h4><p data-pv="payment"></p></aside></div>`;
     const paint = () => {
-      const [ban, img] = [$("#sh_prev div", body), $("#sh_prev img", body)];
-      ban.style.background = pic.banner_url ? `center/cover url("${encodeURI(pic.banner_url)}")` : colour || "var(--acc)";
-      img.src = pic.avatar_url || "/shop-avatar.png";
+      $(".sp-ban", body).style.background = pic.banner_url ? `center/cover url("${encodeURI(pic.banner_url)}")` : colour || "var(--acc)";
+      $(".sp-ava", body).src = pic.avatar_url || (mine ? (S.profile?.avatar_url || "/shop-avatar.png") : "/shop-avatar.png");
+      $$("[data-pv]", body).forEach(n => { const v = $("#sh_" + n.dataset.pv, body).value.trim(); n.textContent = v; n.hidden = !v; const h = $(`[data-ph="${n.dataset.pv}"]`, body); if (h) h.hidden = !v; });
       $$("[data-colour]", body).forEach(b => { const on = b.dataset.colour === (colour || ""); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     };
     paint();
+    $("#shopF", body).oninput = paint;
     $$("[data-colour]", body).forEach(b => b.onclick = () => { colour = b.dataset.colour || null; paint(); });
     $$("[data-clear]", body).forEach(b => b.onclick = () => { pic[b.dataset.clear] = null; paint(); });
     $$("[data-pic]", body).forEach(i => i.onchange = async () => {
@@ -2678,48 +2730,53 @@ async function renderShopAdmin(body) {
     });
     $("#shopF", body).onsubmit = async e => {
       e.preventDefault();
-      const row = { id: "janks-tcg", open: $("#sh_open", body).checked, colour, ...pic };
+      const row = { colour, ...pic };
       for (const k of ["tagline", "about", "note", "postage", "payment"]) row[k] = $("#sh_" + k, body).value.trim() || null;
-      row.telegram = $("#sh_telegram", body).value.trim().replace(/^@|^https?:\/\/t\.me\//, "") || null;
-      if (row.telegram && !/^[A-Za-z0-9_]{4,32}$/.test(row.telegram)) return toast("That Telegram username doesn't look right");
-      for (const k of ["rate_en", "rate_jp", "rate_holo", "rate_ex"]) { const v = $("#sh_" + k, body).value; if (v === "" || !(+v >= 0)) return toast("Fill in every price"); row[k] = +v; }
-      try { await S.be.saveShop(row); toast("Shop saved"); } catch (err) { toast(err.message, 6000); }
+      if (!mine) {
+        Object.assign(row, { id: "janks-tcg", open: $("#sh_open", body).checked });
+        row.telegram = $("#sh_telegram", body).value.trim().replace(/^@|^https?:\/\/t\.me\//, "") || null;
+        if (row.telegram && !/^[A-Za-z0-9_]{4,32}$/.test(row.telegram)) return toast("That Telegram username doesn't look right");
+        for (const k of ["rate_en", "rate_jp", "rate_holo", "rate_ex"]) { const v = $("#sh_" + k, body).value; if (v === "" || !(+v >= 0)) return toast("Fill in every price"); row[k] = +v; }
+      }
+      try { await (mine ? S.be.saveShopPage({ user_id: S.user.id, ...row }) : S.be.saveShop(row)); if (!mine) shopMe = null; toast("Shop saved"); } catch (err) { toast(err.message, 6000); }
     };
-  } catch (e) { body.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  } catch (e) { fail(body, e); }
 }
 async function viewAdmin() { try { await viewAdminRun(); } finally { $("#mbody")?.classList.remove("mfade"); } }
 async function viewAdminRun() {
   if (!S.user) { try { sessionStorage.setItem("jm_after_login", "#admin"); } catch {} go("#login"); return; }
   if (!S.isAdmin) { app().innerHTML = `<div class="empty">Admins only.</div>`; return; }
-  if (new URLSearchParams(location.search).get("tab") === "shop") { AST.tab = "shop"; history.replaceState(null, "", location.pathname); }
-  const el = app(), again = !!($("#mbody", el) && $("#agentBox", el) && $(".tabs [data-t='queue']", el));
-  if (again) { $$(".tabs [data-t]", el).forEach(b => b.classList.toggle("on", b.dataset.t === AST.tab)); $("#mbody", el).classList.add("mfade"); }
-  else el.innerHTML = `<div class="eyebrow ph">Admin</div><h1 class="ph">Moderation</h1><p class="sub">Every report goes to the AI agent first. It acts alone on clear cases (confidence ≥ 85%) and leaves the rest here. Everything it does is logged.</p>
-    <p><a class="btn pri" href="/control/"><span class="pkb" aria-hidden="true"></span>Control room</a></p>
+  if (new URLSearchParams(location.search).get("tab") === "shop") return go("/profile/?tab=shop", true);
+  const el = app(), again = !!$(".modnav", el);
+  const GROUPS = [["To do", [["queue", "Needs you"], ["check", "To check"], ["appeals", "Appeals"]]], ["People and listings", [["users", "Users"], ["activity", "Activity"], ["held", "Paused listings"], ["all", "All reports"]]],
+    ["Tools", [["imports", "Imports"], ["taps", "Taps"], ["feedback", "Feedback"], ["log", "Agent log"], ["settings", "Settings"]]]];
+  const titles = Object.fromEntries(GROUPS.flatMap(g => g[1]));
+  if (!titles[AST.tab]) AST.tab = "queue";
+  if (again) { $$(".modnav [data-t]", el).forEach(b => b.classList.toggle("on", b.dataset.t === AST.tab)); $("#mtitle", el).textContent = titles[AST.tab]; $("#mbody", el).classList.add("mfade"); }
+  else el.innerHTML = `<div class="modhead"><div><div class="eyebrow">Admin</div><h1>Moderation</h1></div><div class="cbtns"><a class="btn" href="/profile/?tab=shop">Janks TCG shop</a><a class="btn pri" href="/control/"><span class="pkb" aria-hidden="true"></span>Control room</a></div></div>
     ${S.be.demo ? `<div class="banner" style="margin:0 0 12px">Demo: a simple rule-based stand-in plays the agent here. On the live site it's Claude.</div>` : ""}
-    <div class="panel" id="guestBox"></div>
-    <div class="panel" id="agentBox">Loading…</div><div class="stats" id="mstats"></div>
-    <div class="tabs">${[["queue", "Needs you"], ["check", "To check"], ["activity", "Activity"], ["users", "Users"], ["appeals", "Appeals"], ["all", "All reports"], ["held", "Paused listings"], ["log", "Agent log"], ["imports", "Imports"], ["taps", "Taps"], ["shop", "Shop"], ["feedback", "Feedback"]].map(([k, t]) => `<button data-t="${k}" class="${AST.tab === k ? "on" : ""}">${t}</button>`).join("")}</div>
-    <div id="mbody"><div class="empty">Loading…</div></div>`;
-  $$(".tabs [data-t]", el).forEach(b => b.onclick = () => { AST.tab = b.dataset.t; viewAdmin(); });
-  renderGuestBox();
-  if (AST.tab === "feedback") { renderFeedbackAdmin($("#mbody")); return; }
-  if (AST.tab === "imports") { renderImports($("#mbody")); return; }
-  if (AST.tab === "taps") { renderTaps($("#mbody")); return; }
-  if (AST.tab === "shop") { renderShopAdmin($("#mbody")); return; }
+    <div class="modwrap"><div class="modnav" role="navigation" aria-label="Moderation sections">${GROUPS.map(([g, items]) => `<div><div class="modg">${g}</div>${items.map(([k, t]) => `<button type="button" data-t="${k}" class="${AST.tab === k ? "on" : ""}"><span>${t}</span><i data-n="${k}" hidden></i></button>`).join("")}</div>`).join("")}</div>
+    <div class="modmain"><h2 id="mtitle">${titles[AST.tab]}</h2><div class="stats" id="mstats"></div><div id="mbody"><div class="empty">Loading…</div></div></div></div>`;
+  $$(".modnav [data-t]", el).forEach(b => b.onclick = () => { AST.tab = b.dataset.t; viewAdmin(); });
   try {
     const [cfg, reps, held, log, chk, apps] = await Promise.all([S.be.agentSettings(), S.be.reportsQueue(), S.be.held(), S.be.agentLog(150), S.be.toCheck(), S.be.appealsQueue()]);
+    const counts = { queue: reps.filter(r => r.status === "needs_human" || r.status === "open").length, check: chk.listings.length + chk.avatars.length, appeals: apps.filter(a => a.status === "open").length, held: held.length };
+    $$(".modnav [data-n]", el).forEach(i => { const n = counts[i.dataset.n] || 0; i.textContent = n; i.hidden = !n; });
+    $("#mstats").innerHTML = "";
+    if (AST.tab === "settings") {
+      $("#mbody").innerHTML = `<div class="panel" id="agentBox"></div><div class="panel" id="guestBox"></div>`;
+      $("#agentBox").innerHTML = `<h2 style="margin-top:0">AI agent</h2><p class="small">Every report goes to the AI agent first. It acts alone on clear cases (confidence 85% or more) and leaves the rest to you. Everything it does is logged. ${cfg.enabled ? (cfg.auto_act ? "Now: on, acting alone on clear cases." : "Now: on, suggestions only.") : "Now: off, reports wait for you."}</p>
+        <label class="tog"><input type="checkbox" id="agOn" ${cfg.enabled ? "checked" : ""}> <span>Agent on</span></label> <label class="tog"><input type="checkbox" id="agAuto" ${cfg.auto_act ? "checked" : ""}> <span>Acts alone</span></label>`;
+      const save = async () => { try { await S.be.setAgent($("#agOn").checked, $("#agAuto").checked); toast("Agent settings saved"); viewAdmin(); } catch (e) { toast(e.message); } };
+      $("#agOn").onchange = save; $("#agAuto").onchange = save; renderGuestBox(); return;
+    }
+    if (AST.tab === "feedback") return void renderFeedbackAdmin($("#mbody"));
+    if (AST.tab === "imports") return void renderImports($("#mbody"));
+    if (AST.tab === "taps") return void renderTaps($("#mbody"));
     const openApps = apps.filter(a => a.status === "open"), unv = chk.listings.filter(l => l.review_state === "unverified");
-    $("#agentBox").innerHTML = `<div class="row" style="align-items:center">
-      <div><b>AI agent</b><div class="small">${cfg.enabled ? (cfg.auto_act ? "On, acting alone on clear cases" : "On, suggestions only (you decide everything)") : "Off - reports wait for you"}</div></div>
-      <label style="flex:0 0 auto;display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="agOn" ${cfg.enabled ? "checked" : ""}> Agent on</label>
-      <label style="flex:0 0 auto;display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="agAuto" ${cfg.auto_act ? "checked" : ""}> Acts alone</label></div>`;
-    const save = async () => { try { await S.be.setAgent($("#agOn").checked, $("#agAuto").checked); toast("Agent settings saved"); viewAdmin(); } catch (e) { toast(e.message); } };
-    $("#agOn").onchange = save; $("#agAuto").onchange = save;
     const day = Date.now() - 864e5, need = reps.filter(r => r.status === "needs_human" || r.status === "open");
     const recent = log.filter(x => new Date(x.at) > day && x.kind === "report");
-    $("#mstats").innerHTML = [[need.length, "reports need you"], [unv.length + chk.avatars.length, "to check"], [openApps.length, "open appeals"], [held.length, "paused listings"], [recent.length, "agent decisions (24h)"],
-      [recent.filter(x => x.action === "dismiss_report").length, "reports dismissed (24h)"], [log.filter(x => x.kind === "error" && new Date(x.at) > day).length, "agent errors (24h)"]]
+    if (AST.tab === "queue") $("#mstats").innerHTML = [[need.length, "reports need you"], [unv.length + chk.avatars.length, "to check"], [openApps.length, "open appeals"], [recent.length, "agent decisions (24h)"], [log.filter(x => x.kind === "error" && new Date(x.at) > day).length, "agent errors (24h)"]]
       .map(([n, t]) => `<div class="stat"><b>${n}</b><span>${t}</span></div>`).join("");
     const pct = c => c == null ? "" : `${Math.round(c * 100)}%`;
     const when = t => new Date(t).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -2888,13 +2945,13 @@ async function viewAlerts() {
   if (needLogin("#alerts")) return;
   const el = app();
   el.innerHTML = `<div class="eyebrow ph">Stay notified</div><h1 class="ph">Alerts</h1><p class="sub">Get pinged (🔔 top right) the moment someone lists a card you want. Save a search with <b>Alert me</b> on the browse page, or paste a want list below.</p>
-    <div id="tgPing"></div>
+    <div class="alcols"><div><div id="tgPing"></div>
     <div class="panel"><h2 style="margin-top:0">Add from a want list</h2><p class="small">One card per line, deck lists work too (e.g. <code>4 Buddy-Buddy Poffin</code>). Set codes and numbers are ignored so any printing matches.</p>
       <textarea id="wl" rows="4" style="min-height:96px" placeholder="Iono&#10;Boss's Orders&#10;2 Dusknoir PRE 38"></textarea>
       <div class="row mt" style="align-items:flex-end"><div class="field" style="max-width:160px"><label for="wlm">Max S$ each (optional)</label><input type="number" id="wlm" min="0" step="0.5"></div>
       <label class="tog" style="margin-bottom:12px"><input type="checkbox" id="wlp"> <span>Standard playables only</span></label>
       <button class="btn pri" id="wlgo" style="margin-bottom:10px;flex:none">Create alerts</button></div></div>
-    <div id="al"><div class="empty">Loading…</div></div>`;
+    </div><div id="al"><div class="empty">Loading…</div></div></div>`;
   Promise.resolve(S.be.tgInfo?.()).then(i => { const b = $("#tgPing"); if (!b) return;
     b.innerHTML = i && i.linked ? `<div class="banner" style="margin:0 0 12px">✈️ Telegram pings are on${i.username ? ` for @${esc(i.username)}` : ""}: the bot messages you the moment a match is listed. In the bot: <code>/alerts</code>, <code>/alert charizard ex under 50</code>, <code>/mute</code>.</div>`
       : `<div class="panel" style="margin:0 0 12px"><b>✈️ Get these on Telegram, instantly</b><p class="small" style="margin:4px 0 8px">Link your Telegram once and the bot messages you the moment a card you want is listed (and when someone sends you an offer). You can also add alerts from the chat.</p><a class="btn sm pri" href="/profile/">Link Telegram</a></div>`; }).catch(() => {});
@@ -3381,7 +3438,7 @@ function shopForm(box, id, x, name) {
     if (!/^[0-9A-Z]{9,10}$/.test(v.uen)) return toast("A UEN has 9 or 10 letters and numbers");
     if (v.website && !/^https:\/\/[^\s<>"]{3,}$/.test(v.website)) return toast("The website must start with https://");
     if (!v.shop_name || v.shop_name.length < 2) return toast("Enter the shop name");
-    try { await S.be.saveShop({ user_id: id, ...v }); await loadShops(); toast("Shop verified"); viewSeller(id); } catch (err) { toast(err.message || "Could not save"); }
+    try { await S.be.saveVerified({ user_id: id, ...v }); await loadShops(); toast("Shop verified"); viewSeller(id); } catch (err) { toast(err.message || "Could not save"); }
   };
 }
 const tgPost = l => {   // the Telegram message a listing came from (post_url is filled in by the database)
@@ -4040,12 +4097,14 @@ async function viewSeller(id) {
   try {
     const p = await S.be.getProfile(id);
     await shopsReady; const shop = SHOPS[id];
+    const sp = shop ? await Promise.resolve(S.be.getShopPage?.(id)).catch(() => null) : null;
     if (!p) { el.innerHTML = `<div class="empty">Seller not found.</div>`; return; }
     const st = { q: "", seller: id, sort: "new" };
-    el.innerHTML = `<div class="shead">${avatar(p, true)}<div><h1>${esc(shop?.shop_name || p.display_name)} ${shopTick(id)}</h1>
+    el.innerHTML = `${sp ? `<div class="sp-ban big" style="background:${sp.banner_url ? `center/cover url('${esc(encodeURI(sp.banner_url))}')` : esc(sp.colour || "var(--acc)")}"></div>` : ""}<div class="shead${sp ? " hasban" : ""}">${sp?.avatar_url ? `<img class="av lg" src="${esc(sp.avatar_url)}" alt="">` : avatar(p, true)}<div><h1>${esc(shop?.shop_name || p.display_name)} ${shopTick(id)}</h1>
       <p class="small" style="margin:2px 0 0">${p.created_at ? `Member since ${new Date(p.created_at).toLocaleDateString("en-SG", { month: "short", year: "numeric" })}` : ""}</p>
       <p class="sub" style="margin:2px 0 0">${[p.area && esc(p.area), p.delivery && esc(p.delivery)].filter(Boolean).join(" · ")}</p></div></div>
       ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ""}
+      ${sp ? `${sp.tagline ? `<p class="bio"><b>${esc(sp.tagline)}</b></p>` : ""}${sp.note ? `<div class="sp-note">${esc(sp.note)}</div>` : ""}${["about", "postage", "payment"].filter(k => sp[k]).map(k => `${k === "about" ? "" : `<h4 style="margin:10px 0 0">${k[0].toUpperCase() + k.slice(1)}</h4>`}<p class="bio sp-pre">${esc(sp[k])}</p>`).join("")}` : ""}
       ${shop ? shopPanel(shop) : ""}
       ${S.isAdmin ? `<div class="cbtns" style="margin-bottom:10px"><button class="btn sm" id="shopEdit">✓ ${shop ? "Edit shop details" : "Verify as shop"}</button>${shop ? `<button class="btn sm" id="shopDel">Remove verification</button>` : ""}</div><div id="shopBox"></div>` : ""}
       ${isAway(p) ? `<div class="away">🏖 ${S.user?.id === id ? "You're" : "On a break"}${S.user?.id === id ? " in vacation mode" : ""} until ${fmtDay(p.away_until)} - listings are hidden from search${S.user?.id === id ? ". Turn it off under My listings → Seller profile." : "."}</div>` : ""}
@@ -4676,7 +4735,7 @@ function sellQuick(el) {
 
 function sellOne(el) {
   let picked = null, pp = null;
-  el.innerHTML = `<div class="panel onecard">
+  el.innerHTML = `<div class="panel onecard"><div class="onemain">
     <details class="carou" id="carou"><summary><b>🛍 Already selling it on Carousell?</b> <span class="small">Bring it over in 30 seconds</span></summary>
       <p class="small">Paste the link to <b>your own</b> Carousell listing - we'll read the card from its photos and fill in the details, price and photos for you. It's listed here under <b>Carousell listings</b> with a "Claim on Carousell" button, and your Carousell username in the notes.</p>
       <div class="row" style="align-items:flex-end"><div class="field"><label for="cu">Your Carousell listing link</label><input type="url" id="cu" placeholder="https://www.carousell.sg/p/..." autocomplete="off"></div>
@@ -4701,10 +4760,10 @@ function sellOne(el) {
       <div class="field"><label for="va">Version</label><select id="va">${VARIANTS.map(x => `<option>${x}</option>`).join("")}</select></div>
       <div class="field" style="flex:0 1 90px"><label for="q">Qty *</label><input type="number" id="q" min="1" max="999" value="1"></div>
       <div class="field"><label for="pr">Price each (S$) *</label><input type="number" id="pr" min="0" step="0.05"><div id="mh" class="hint"></div><div class="qp" id="qp"></div></div></div>
-    <div class="row">
+    </div><div class="oneside">
       <div class="field"><label for="nt">Notes</label><input type="text" id="nt" maxlength="300" placeholder="e.g. pulled straight to sleeve, slight whitening on back"></div>
-      <div class="field"><label>Your photos (optional, up to 4 - recommended above S$10)</label><div id="phs"></div></div></div>
-    <button class="btn pri" id="sub">List it</button></div>`;
+      <div class="field"><label>Your photos (optional, up to 4 - recommended above S$10)</label><div id="phs"></div></div>
+    <button class="btn pri" id="sub">List it</button></div></div>`;
   const setMarket = () => {
     const usd = picked ? CardDB.marketUSD(picked, $("#va").value) : null, s = toSGD(usd);
     $("#mh").textContent = s != null ? `US TCGplayer reference ~${sgd(s)} (not shown to buyers)` : "";
@@ -5084,15 +5143,18 @@ function wireAppeal(root, again) {
 async function viewProfile() {   // edit profile + account settings; "see it as buyers do" goes to the public binder page
   if (!S.user) { go("#login"); return; }
   const el = app(); const banner = await sanctionBanner();
-  el.innerHTML = `<div class="eyebrow ph">Account</div><h1 class="ph">My <span class="acc">profile</span></h1>${banner}<p class="sub">This is what buyers see on your binder page.</p>
+  const shopTab = new URLSearchParams(location.search).get("tab") === "shop";
+  const tabs = `<div class="tabs ptabs"><a class="${shopTab ? "" : "on"}" href="/profile/">My profile</a><a class="${shopTab ? "on" : ""}" href="/profile/?tab=shop">My shop</a></div>`;
+  if (shopTab) { el.innerHTML = `<div class="eyebrow ph">Account</div><h1 class="ph">My <span class="acc">shop</span></h1>${banner}${tabs}<div id="shopBody"></div>`; renderShopEditor($("#shopBody")); return; }
+  el.innerHTML = `<div class="eyebrow ph">Account</div><h1 class="ph">My <span class="acc">profile</span></h1>${banner}${tabs}<p class="sub">This is what buyers see on your binder page.</p>
     ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm" href="/seller/?id=${encodeURIComponent(S.user.id)}">👤 See it as buyers do</a><a class="btn sm" href="/me/">My listings</a></div>` : ""}
-    <div class="panel">${profileForm(S.profile || {})}</div>
+    <div class="pcols"><div class="panel">${profileForm(S.profile || {})}</div><div>
     <div class="panel" id="emailpanel" hidden></div>
     <div class="panel" id="tgpanel" hidden></div>
     <details class="panel danger" style="margin-top:18px"><summary><b>Delete account</b></summary>
       <p>Deletes your profile, every listing and every photo you uploaded, then logs you out. This can't be undone.</p>
       <div class="field" style="max-width:320px"><label for="delc">Type <b>DELETE</b> to confirm</label><input type="text" id="delc" autocomplete="off"></div>
-      <button class="btn bad mt" id="delacct" disabled>Delete my account</button></details>`;
+      <button class="btn bad mt" id="delacct" disabled>Delete my account</button></details></div></div>`;
   wireAppeal(el, viewProfile);
   $("#delc").oninput = e => { $("#delacct").disabled = e.target.value.trim() !== "DELETE"; };
   $("#delacct").onclick = async () => {
