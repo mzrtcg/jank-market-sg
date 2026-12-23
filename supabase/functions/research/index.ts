@@ -91,7 +91,7 @@ async function marketContext() {
     db.from("shop_settings").select("rate_en,rate_jp").eq("id", "janks-tcg").maybeSingle()]);
   return `Janks Market SG (janksmarket.sg) is a free Singapore Pokémon TCG marketplace with no fees; sellers and buyers deal directly. ` +
     `It has ${all.count ?? "?"} live listings, ${cheap.count ?? "?"} at S$2 or less, ${jp.count ?? "?"} Japanese. Most listings are imported from sellers' Telegram and Carousell posts. ` +
-    `The owner also runs a small bulk business, Janks TCG (buys commons at S$${shop?.rate_en ?? 15} per 1,000 English and S$${shop?.rate_jp ?? 5} per 1,000 Japanese; plans to sell pick-your-own singles). ` +
+    `The owner also runs a small bulk business, Janks TCG (buys commons at S$${shop?.rate_en ?? 10} per 1,000 English and S$${shop?.rate_jp ?? 5} per 1,000 Japanese; plans to sell pick-your-own singles). ` +
     `The owner is one person with almost no marketing budget.`;
 }
 

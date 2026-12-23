@@ -1972,7 +1972,7 @@ function DemoBackend() {
       const cards = Object.entries(by).map(([id, n]) => { const l = db.listings.find(y => String(y.id) === id) || {}; return { id, n, card_name: l.card_name, set_code: l.set_code, card_number: l.card_number, price: l.price, seller: db.profiles[l.seller_id]?.display_name }; }).sort((a, b) => b.n - a.n);
       return { total: t.length, people: t.length ? 1 : 0, kinds, cards, sellers: [] }; },
     async shops() { return Object.values(db.shops || {}); },
-    async getShop() { return db.shopSet || { id: "janks-tcg", open: true, rate_en: 15, rate_jp: 5, rate_holo: 0.05, rate_ex: 0.2, note: "" }; },
+    async getShop() { return db.shopSet || { id: "janks-tcg", open: true, rate_en: 10, rate_jp: 5, rate_holo: 0.03, rate_ex: 0.2, note: "" }; },
     async saveShop(row) { db.shopSet = row; save(); },
     async saveShop(row) { (db.shops ||= {})[row.user_id] = { verified_at: new Date().toISOString(), ...row }; store.set(KEY, db); },
     async removeShop(id) { delete (db.shops || {})[id]; store.set(KEY, db); },

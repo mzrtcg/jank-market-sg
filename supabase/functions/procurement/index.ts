@@ -1,5 +1,5 @@
 // Procurement agent (no AI, no cost). When you approve a bulk-lot idea, this drafts the message you could send the seller
-// (our rates: S$15 per 1,000 EN commons/uncommons, S$5 per 1,000 JP, S$0.05 per holo, S$0.20 per bulk ex; plus the Janks buying rules in janks/buying-rules.md: scale photo, photo of the good cards, any playable
+// (our rates: S$10 per 1,000 EN commons/uncommons, S$5 per 1,000 JP, S$0.03 per holo, S$0.20 per bulk ex; plus the Janks buying rules in janks/buying-rules.md: scale photo, photo of the good cards, any playable
 // condition, count by weight with 5% leeway, pay on weighing or within 24h of arrival). It NEVER sends anything or contacts anyone: the draft
 // appears in the control room under "Drafts" and as a Telegram ping, and you copy it yourself.
 // Auth: x-hook-secret or x-run-token.
@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
   let made = 0;
   // the same prices the shop page shows (set under Moderation -> Shop)
   const { data: shop } = await admin.from("shop_settings").select("*").eq("id", "janks-tcg").maybeSingle();
-  const r = shop || { rate_en: 15, rate_jp: 5, rate_holo: 0.05, rate_ex: 0.2 };
+  const r = shop || { rate_en: 10, rate_jp: 5, rate_holo: 0.03, rate_ex: 0.2 };
   const sd = (v: number) => "S$" + Number(v).toFixed(2).replace(/\.00$/, "");
   for (const m of msgs || []) {
     const lotId = m.payload?.lot;
