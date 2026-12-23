@@ -204,10 +204,31 @@ const showTab = t => { t = t === "bulk" ? "bulk" : "market"; document.querySelec
   document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t))); try { localStorage.setItem("jm_ctab", t); } catch (_) {} if (location.hash !== "#" + t) history.replaceState(null, "", "#" + t); };
 document.addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
 let t0 = location.hash.slice(1); if (!t0) { try { t0 = localStorage.getItem("jm_ctab") || ""; } catch (_) {} } showTab(t0);
-const { data: { session } } = await sb.auth.getSession();
-if (!session) $("#gate").innerHTML = `Sign in on the main site first, then reload this page. <a href="/#login">Sign in</a>`;
-else if (!(await sb.rpc("is_owner")).data) $("#gate").textContent = "Not available.";
-else { $("#gate").hidden = true; $("#app").hidden = false; await load(); setInterval(() => { if (!document.hidden) load(); }, 20000); }
+// Admin sign-in: email + password for an account made in the Supabase dashboard (no inbox needed). No sign-up and no
+// password reset here on purpose. Anyone can sign in, but only is_owner() accounts get past the gate; RLS does the rest.
+async function gate() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) {
+    $("#gate").innerHTML = `<form id="adminLogin" style="display:grid;gap:8px;max-width:300px;margin:0 auto;text-align:left">
+      <b>Admin sign-in</b>
+      <label class="small">Email<input name="e" type="email" autocomplete="username" required></label>
+      <label class="small">Password<input name="p" type="password" autocomplete="current-password" required></label>
+      <button class="btn sm pri" type="submit">Sign in</button>
+      <span class="small" id="loginMsg"></span>
+      <span class="small">Or sign in on the main site as usual, then reload. <a href="/#login">Main site sign-in</a></span></form>`;
+    $("#adminLogin").addEventListener("submit", async e => {
+      e.preventDefault(); const f = e.target, b = f.querySelector("button"); b.disabled = true; $("#loginMsg").textContent = "Signing in...";
+      const { error } = await sb.auth.signInWithPassword({ email: f.e.value.trim(), password: f.p.value });
+      f.p.value = ""; b.disabled = false;
+      if (error) { $("#loginMsg").textContent = "That email and password didn't work."; return; }
+      $("#gate").textContent = "Checking..."; await gate();
+    });
+    return;
+  }
+  if (!(await sb.rpc("is_owner")).data) { $("#gate").innerHTML = `Not available for this account. <a href="#" id="signOut">Sign out</a>`; $("#signOut").onclick = async ev => { ev.preventDefault(); await sb.auth.signOut(); gate(); }; return; }
+  $("#gate").hidden = true; $("#app").hidden = false; await load(); setInterval(() => { if (!document.hidden) load(); }, 20000);
+}
+await gate();
 </script>
 <script src="/shell.js" defer></script>
 </body>
