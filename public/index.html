@@ -950,7 +950,7 @@ nav a.navpk{display:inline-flex;align-items:center;gap:6px}
 <div id="banner"></div>
 <main id="app"><!-- plain-text version for search engines and tools that don't run JavaScript; the app replaces it on load -->
 <div class="seo-static">
-<h1>Janks Market SG - Buy &amp; Sell Pokémon Cards in Singapore</h1>
+<h1>Buy &amp; sell Pokémon cards in Singapore</h1>
 <p>Janks Market SG is a free marketplace for Pokémon Trading Card Game cards in Singapore. Local players and collectors list English, Japanese and Chinese cards - playables, janks, binder pulls, promos and graded slabs. Buyers message sellers directly on Telegram, WhatsApp or Carousell and meet up or arrange delivery. There are no fees and no ads, and the site never holds money or cards.</p>
 <h2>What you can do</h2>
 <ul>
@@ -2314,6 +2314,8 @@ const PAGE_TITLES = { "": "Buy & Sell Pokémon Cards in Singapore | Janks Market
   me: "My listings | Janks Market SG", offers: "Offers | Janks Market SG", alerts: "Alerts | Janks Market SG", profile: "My profile | Janks Market SG", admin: "Moderation | Janks Market SG",
   styles: "Card designs | Janks Market SG", seller: "Seller | Janks Market SG" };   // the page this copy of the app was loaded at (e.g. /pokemon/pikachu/ keeps its own content)
 // janksmarket.sg/pokemon/... pages: keep their content (built at deploy) to show as the page, with the site around it
+// a /cards/... page keeps its own heading (e.g. "Japanese Pokémon cards for sale in Singapore") once the app takes over, so each page has its own h1
+const CARDS_H1 = /^\/cards\//.test(location.pathname) ? { path: location.pathname, text: document.querySelector(".seo-static h1")?.textContent.trim() || "" } : null;
 const PKP = /\/pokemon\//.test(location.pathname) ? document.querySelector(".seo-static[data-pk] .pkpage")?.outerHTML || null : null;
 function toPath(h) {   // "#about" -> "/about/", "#seller-x" -> "/seller/?id=x", "#browse?q=y" -> "/?q=y"; a path stays as it is; null = not a page
   h = String(h ?? ""); if (!h.startsWith("#")) return h || "/";
@@ -3850,12 +3852,17 @@ function viewPoke() {
     hits.innerHTML = v ? `${n ? `${n} Pokémon ${n === 1 ? "matches" : "match"}` : "No Pokémon page matches"}. <a href="/?q=${encodeURIComponent(raw)}">Search every card for “${esc(raw)}” ›</a>` : "";
   };
 }
+function heroH1() {
+  const c = CARDS_H1 && CARDS_H1.path === location.pathname && CARDS_H1.text, m = c && c.match(/^(.*?)\s*(for sale in Singapore)$/);
+  if (c) return m ? `<h1>${esc(m[1])} <span class="acc">${m[2]}</span></h1>` : `<h1>${esc(c)}</h1>`;
+  return `<h1>Buy &amp; sell <span class="acc">Pokémon cards in Singapore</span></h1>`;
+}
 function viewBrowse() {
   // links like #browse?q=charizard&lang=JP (used by the /cards/ pages and shareable searches)
   { const p = new URLSearchParams(location.search);   // /?q=… and /cards/<set>/ pages open Browse already searched
     if (/^\/cards\//.test(location.pathname) && !p.has("q") && !p.has("lang")) { const d = document.querySelector(".seo-static")?.dataset || {}; if (d.q) p.set("q", d.q); if (d.lang) p.set("lang", d.lang); } if (p.has("q")) browseState.q = p.get("q"); if (LANGS.includes(p.get("lang"))) browseState.lang = p.get("lang"); }
-  app().innerHTML = `<div class="shero bhero"><div class="eyebrow">Singapore · Pokémon TCG</div><h1>Pokémon cards from <span class="acc">Singapore Pokémon players &amp; collectors</span></h1>
-    <p style="margin:0 0 12px;font-size:15px;color:var(--ink2);max-width:640px">Playables, janks and binder pulls from collectors around Singapore.</p>
+  app().innerHTML = `<div class="shero bhero"><div class="eyebrow">Singapore · Pokémon TCG</div>${heroH1()}
+    <p style="margin:0 0 12px;font-size:15px;color:var(--ink2);max-width:640px">Singles, playables, janks and binder pulls from local players and collectors.</p>
     <div class="flinks" style="margin:0"><a href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a><a href="/deck/"><span class="pkb" aria-hidden="true"></span>Paste a decklist</a><a href="/sets/"><span class="pkb" aria-hidden="true"></span>Master sets</a><a href="/sell/"><span class="pkb" aria-hidden="true"></span>Sell here</a></div></div>
     ${filterBar(browseState)}<div class="qrow"><div class="quick" id="quick"><a class="qshop" href="/shops/"><span class="pkb" aria-hidden="true"></span>Shops</a><a class="qpk" href="/pokemon/"><span class="pkb" aria-hidden="true"></span>Pokédex</a>${QUICK.map(([t, f, tip], i) => `<button type="button" data-qi="${i}" ${tip ? `title="${esc(tip)}"` : ""}>${esc(t)}</button>`).join("")}</div><button type="button" class="btn sm" id="alertBtn" title="Get pinged when a listing matches this search"><span class="pkb" aria-hidden="true"></span>Alert me</button>${selectButton(false)}${layoutSwitch()}${minToggle()}${S.isAdmin ? `<a class="btn sm ghost" href="/styles/" title="Compare card designs (admin only)">🎨 Designs</a>` : ""}</div><div class="grid" id="grid"></div><div class="mt right"><button class="btn" id="more" style="display:none">Load more</button></div>`;
   listingsView(app(), browseState);
