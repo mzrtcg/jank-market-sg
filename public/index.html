@@ -3035,13 +3035,20 @@ const LtcDB = {
   enVariants(dexId) { const k = "ev:" + dexId; if (!this._sets.has(k)) { const p = this.get(`envar=${encodeURIComponent(dexId)}`); this._sets.set(k, p); p.catch(() => this._sets.delete(k)); } return this._sets.get(k); },
   cnSet(tid, slug) { const k = "cn:" + tid; if (!this._sets.has(k)) { const p = this.get(`cnset=${encodeURIComponent(tid)}&slug=${encodeURIComponent(slug)}`); this._sets.set(k, p); p.catch(() => this._sets.delete(k)); } return this._sets.get(k); },
   twSet(code) { const k = "tw:" + code; if (!this._sets.has(k)) { const p = this.get(`twset=${encodeURIComponent(code)}`); this._sets.set(k, p); p.catch(() => this._sets.delete(k)); } return this._sets.get(k); },
+  async pics(code) {   // pictures for the cards Limitless has no scan of; ltcImg() picks them up
+    const [tid, slug] = JP_PICS[code];
+    for (const c of await this.cnSet(tid, slug)) if (+c.num > (JP_BASE[code] || 0)) jpPic.set(`${code}-${+c.num}`, c.img);
+  },
   set(code) { if (!this._sets.has(code)) { const full = JP_FULL[code]?.split("|");
-      const p = full ? Promise.resolve(full.map((name, i) => ({ num: String(i + 1), name }))) : this.get(`jpset=${encodeURIComponent(code)}`); this._sets.set(code, p); p.catch(() => this._sets.delete(code)); } return this._sets.get(code); }
+      let p = full ? Promise.resolve(full.map((name, i) => ({ num: String(i + 1), name }))) : this.get(`jpset=${encodeURIComponent(code)}`);
+      if (JP_PICS[code]) p = Promise.all([p, this.pics(code).catch(() => {})]).then(x => x[0]);
+      this._sets.set(code, p); p.catch(() => this._sets.delete(code)); } return this._sets.get(code); }
 };
 // Sets the source lists only partly (or only in Japanese) just after release: the full English list, in number order.
 const JP_FULL = { M7: "Bellsprout|Weepinbell|Victreebel|Yanma|Yanmega|Treecko|Grovyle|Sceptile ex|Karrablast|Shelmet|Accelgor|Vulpix|Ninetales|Squirtle|Wartortle|Blastoise|Wooper|Quagsire|Buizel|Floatzel ex|Cryogonal|Oricorio|Pawmi|Pawmo|Pawmot|Natu|Xatu|Meditite|Medicham|Mega Absol Z ex|Sigilyph ex|Meloetta|Oranguru|Hatenna|Hattrem|Hatterene|Machop|Machoke|Machamp|Hitmontop|Trapinch|Barboach|Whiscash|Riolu|Throh|Hawlucha|Falinks|Kubfu|Single Strike Urshifu|Rapid Strike Urshifu|Inkay|Malamar|Glimmet|Mega Glimmora ex|Ting-Lu|Mawile|Mega Lucario Z ex|Escavalier|Togedemaru ex|Varoom|Revavroom|Orthworm|Vibrava|Flygon|Gible|Gabite|Mega Garchomp Z ex|Drampa|Meowth|Persian|Kecleon|Munchlax|Regigigas|Bonding Sash|Korrina's Seriousness|Crasher Wake's Fervor|Reporter|Fighting Arena|Bellsprout|Ninetales|Blastoise|Buizel|Oranguru|Hatterene|Riolu|Hawlucha|Falinks|Glimmet|Persian|Regigigas|Sceptile ex|Floatzel ex|Mega Absol Z ex|Sigilyph ex|Mega Glimmora ex|Mega Lucario Z ex|Togedemaru ex|Mega Garchomp Z ex|Pokégear 3.0|Bonding Sash|Korrina's Seriousness|Crasher Wake's Fervor|Reporter|Fighting Arena|Telepathic Psychic Energy|Shadowy Darkness Energy|Magnetic Metal Energy|Mega Absol Z ex|Sigilyph ex|Mega Lucario Z ex|Mega Garchomp Z ex|Korrina's Seriousness|Crasher Wake's Fervor|Mega Lucario Z ex" };
 const JP_BASE = { M7: 78 };
-const ltcImg = (code, n) => `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${encodeURIComponent(code)}/${encodeURIComponent(code)}_${String(n).replace(/^0+(?=\d)/, "")}_R_JP_SM.png`;
+const JP_PICS = { M7: ["111254", "aura-seeker"] }, jpPic = new Map();   // TCG Collector set pages
+const ltcImg = (code, n) => jpPic.get(`${code}-${+n}`) || `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${encodeURIComponent(code)}/${encodeURIComponent(code)}_${String(n).replace(/^0+(?=\d)/, "")}_R_JP_SM.png`;
 const eraOf = d => !d ? "Promos & other" : d >= "2025-08-01" ? "MEGA" : d >= "2023-01-20" ? "Scarlet & Violet" : d >= "2019-12-06" ? "Sword & Shield" : d >= "2016-12-09" ? "Sun & Moon" : d >= "2013-12-06" ? "XY" : "Black & White";
 const pad3 = n => /^\d+$/.test(String(n)) ? String(n).padStart(3, "0") : String(n);
 const same = (a, b) => { a = norm(a); b = norm(b); return !!a && !!b && (a === b || a.startsWith(b) || b.startsWith(a)); };
@@ -4501,6 +4508,7 @@ function sellQuick(el) {
     let list = (d?.cards || []).map(c => ({ dexId: c.id, name: c.name, number: c.localId, own: c.image ? `${c.image}/low.webp` : "" }));
     if (!list.length) list = (await LtcDB.set(code)).map(c => ({ dexId: null, name: c.name, number: c.num, own: "" }));
     if (!list.length) throw new Error("no cards");
+    if (JP_PICS[code]) await LtcDB.pics(code).catch(() => {});   // before the tiles ask ltcImg for addresses
     const base = d ? 0 : JP_BASE[code] || 0;
     return list.map(c => ({ rarity: !base ? undefined : +c.number > base ? "Art & secret rares" : / ex$/.test(c.name) ? "ex" : "Main set", id: `ja/${code}-${bare(c.number)}`, dexId: c.dexId, name: c.name, number: bare(c.number), images: { small: ltcImg(code, c.number) }, imgAlt: c.own ? [c.own] : [], set: { id: s.id, name: s.en || s.name, ptcgoCode: code } }));
   };
