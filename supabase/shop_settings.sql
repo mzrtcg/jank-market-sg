@@ -16,3 +16,14 @@ revoke all on public.shop_settings from anon, authenticated;
 grant select on public.shop_settings to anon, authenticated;
 grant insert, update on public.shop_settings to authenticated;
 insert into public.shop_settings (id, rate_en, rate_jp, rate_holo, rate_ex) values ('janks-tcg', 15, 7, 0.05, 0.20);
+
+-- 24 Dec 2026: shop profile fields (applied as migration shop_profile_fields)
+alter table public.shop_settings
+  add column if not exists tagline text check (char_length(tagline) <= 90),
+  add column if not exists about text check (char_length(about) <= 600),
+  add column if not exists colour text check (colour ~ '^#[0-9a-fA-F]{6}$'),
+  add column if not exists banner_url text check (banner_url ~ '^https://zxbnbssnxctzyghhwjxx\.supabase\.co/storage/v1/object/public/photos/[A-Za-z0-9/._-]+$'),
+  add column if not exists avatar_url text check (avatar_url ~ '^https://zxbnbssnxctzyghhwjxx\.supabase\.co/storage/v1/object/public/photos/[A-Za-z0-9/._-]+$'),
+  add column if not exists telegram text check (telegram ~ '^[A-Za-z0-9_]{4,32}$'),
+  add column if not exists postage text check (char_length(postage) <= 200),
+  add column if not exists payment text check (char_length(payment) <= 200);

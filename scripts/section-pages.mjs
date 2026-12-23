@@ -251,68 +251,119 @@ ${FOOTER}
 }
 
 /* ---------- shops ---------- */
-// The first shop is the owner's own bulk buying. Rates and rules match the Procurement agent's offer drafts: change both together.
+// The first shop is the owner's own. Everything the owner can change (look, text, prices) is in shop_settings
+// (Moderation -> Shop). It is built in here for search engines, then read live. Bulk rules match the Procurement agent's drafts.
 {
   const SHOP = "shops/janks-tcg/";
   const OLD_SHOP = "shops/janks-buyer-tcg/";   // the shop's first address, kept so old links still work
-  // Prices and the open/closed switch are set by the admin (Moderation -> Shop). Built in here for search engines, then read live.
-  let set = { open: true, rate_en: 15, rate_jp: 5, rate_holo: 0.05, rate_ex: 0.2, note: null };
+  let set = { open: true, rate_en: 15, rate_jp: 5, rate_holo: 0.05, rate_ex: 0.2 };
   try { set = (await readAll("shop_settings", { select: "*", id: "eq.janks-tcg" }))[0] || set; } catch (e) { console.warn("shop settings skipped:", e.message); }
   const per1000 = v => "S$" + (+v).toFixed(2).replace(/\.00$/, "") + " per 1,000", each = v => "S$" + (+v).toFixed(2) + " each";
   const RATES = [["en", "English commons and uncommons", per1000(set.rate_en), set.rate_en / 1000], ["jp", "Japanese commons and uncommons", per1000(set.rate_jp), set.rate_jp / 1000],
     ["holo", "Holos and reverse holos", each(set.rate_holo), +set.rate_holo], ["ex", "Bulk ex", each(set.rate_ex), +set.rate_ex]];
   const DB = html.match(/SUPABASE_URL:\s*"([^"]+)"/)?.[1], KEY = html.match(/SUPABASE_ANON_KEY:\s*"([^"]+)"/)?.[1];
-  const OWNER = "25f17ff7-89f1-4fec-a502-3290b5c841ec";   // only decides who sees the button; the database checks who can change anything
+  const OWNER = "25f17ff7-89f1-4fec-a502-3290b5c841ec";   // only decides who sees the buttons; the database checks who can change anything
+  const TAGLINE = "Singles from our stock, and we buy your Pokémon bulk.", ABOUT = "This shop is run by the owner of Janks Market SG.";
+  const tg = set.telegram || "mzrmzr";
+  const SHOP_CSS = `<style>
+.shp-banner{height:clamp(96px,22vw,180px);border-radius:16px;background:var(--shpc,var(--acc));background-size:cover;background-position:center}
+.shp-id{display:flex;gap:12px;align-items:flex-end;margin:-34px 0 0;padding:0 14px}
+.shp-id img{width:80px;height:80px;border-radius:50%;object-fit:cover;border:4px solid var(--bg,#fff);background:var(--bg,#fff);flex:none}
+.shp-id h1{margin:0;font-size:clamp(24px,6vw,34px);line-height:1.15}
+.shp-acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.shp-tabs{display:flex;gap:6px;margin:14px 0}.shp-tabs button{flex:1;min-height:44px}
+.shp-tools{display:flex;gap:8px;margin-bottom:12px}.shp-tools input{flex:1;min-width:0;font-size:16px}.shp-tools select{font-size:16px;max-width:48%}
+.shp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.shp-grid a{display:block;color:inherit;text-decoration:none;min-width:0}.shp-grid img,.shp-grid .shp-nopic{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.shp-grid b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shp-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.25)}
+.shp-row input{width:96px;font-size:16px;flex:none}
+.shp-pre{white-space:pre-line;overflow-wrap:anywhere}
+</style>`;
+  const info = (id, title, text) => `<div id="${id}w" ${text ? "" : "hidden"}><h3>${title}</h3><p class="shp-pre" id="${id}">${esc(text || "")}</p></div>`;
   writeLight(SHOP, {
-    title: "Sell Your Pokémon Bulk in Singapore | Janks TCG",
-    desc: `Janks TCG buys Pokémon bulk in Singapore: ${per1000(set.rate_en)} English commons and uncommons, ${per1000(set.rate_jp)} Japanese. Paid by PayNow.`,
+    title: "Janks TCG | Pokémon Card Shop in Singapore",
+    desc: `Janks TCG in Singapore: Pokémon singles for sale, and we buy bulk at ${per1000(set.rate_en)} English, ${per1000(set.rate_jp)} Japanese. Posted, no meetups.`,
     crumbs: [["Shops", "shops/"], ["Janks TCG", SHOP]],
-    body: `<img src="/shop-avatar.png" alt="Janks TCG" width="72" height="72" style="display:block;border-radius:50%;margin-bottom:8px">${head("Shop · Buy and sell", "Janks", "TCG", "We buy your Pokémon bulk. This shop is run by the owner of Janks Market SG.")}
-<div id="manage" hidden><p style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn pri" href="/sell/"><span class="pkb" aria-hidden="true"></span>List cards</a><a class="btn" href="/me/"><span class="pkb" aria-hidden="true"></span>My listings</a><a class="btn" href="/admin/?tab=shop"><span class="pkb" aria-hidden="true"></span>Manage shop</a></p></div>
-<div class="panel"><h2 style="margin-top:0">For sale</h2>
-<div id="stock" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px"></div>
-<p class="small" id="nostock">Nothing listed yet. Check back soon.</p>
-<p id="allstock" hidden><a class="btn" href="/seller/?id=${OWNER}">See all cards</a></p></div>
+    body: `${SHOP_CSS}<div id="shp" ${set.colour ? `style="--shpc:${esc(set.colour)}"` : ""}>
+<div class="shp-banner" id="banner_" ${set.banner_url ? `style="background-image:url('${esc(set.banner_url)}')"` : ""}></div>
+<div class="shp-id"><img id="ava" src="${esc(set.avatar_url || "/shop-avatar.png")}" alt="Janks TCG" width="80" height="80"><h1>Janks <span class="acc">TCG</span></h1></div>
+<p class="sub" id="tagline">${esc(set.tagline || TAGLINE)}</p>
+<div class="shp-acts"><a class="btn pri" id="msg" href="https://t.me/${esc(tg)}" target="_blank" rel="noopener"><span class="pkb" aria-hidden="true"></span>Message the shop</a><button class="btn" type="button" id="share">Share shop</button></div>
+<div id="manage" class="shp-acts" hidden><a class="btn sm" href="/admin/?tab=shop"><span class="pkb" aria-hidden="true"></span>Customise shop</a><a class="btn sm" href="/sell/"><span class="pkb" aria-hidden="true"></span>List cards</a><a class="btn sm" href="/me/"><span class="pkb" aria-hidden="true"></span>My listings</a></div>
+<div class="panel shp-pre" id="shopnote" ${set.note ? "" : "hidden"}>${esc(set.note || "")}</div>
+<div class="shp-tabs" role="tablist"><button type="button" class="btn pri" data-tab="buy">Buy cards</button><button type="button" class="btn" data-tab="sell">Sell us bulk</button><button type="button" class="btn" data-tab="info">Info</button></div>
+
+<section data-pane="buy"><div class="shp-tools"><input type="search" id="find" placeholder="Search this shop" aria-label="Search this shop"><select id="sort" aria-label="Sort"><option value="new">Newest</option><option value="low">Price: low first</option><option value="high">Price: high first</option></select></div>
+<div id="stock" class="shp-grid"></div>
+<p id="nostock">Nothing listed yet. Check back soon.</p>
+<p><button type="button" class="btn" id="more_" hidden>Show more</button></p></section>
+
+<section data-pane="sell" hidden>
 <div class="panel" id="closed" ${set.open ? "hidden" : ""}><b>Not buying right now.</b> Check back soon.</div>
-<div class="panel" id="shopnote" ${set.note ? "" : "hidden"}>${esc(set.note || "")}</div>
-<div class="panel"><h2 style="margin-top:0">What we pay</h2>
-${RATES.map(([k, n, r]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.25)"><span>${n}</span><b style="white-space:nowrap" data-r="${k}">${r}</b></div>`).join("")}
-<p class="small">Anything else (Chinese cards, plain rares, higher hits): ask first.</p></div>
-<div class="panel" id="est" ${set.open ? "" : "hidden"}><h2 style="margin-top:0">Estimate your bulk</h2>
-<div id="calc">${RATES.map(([k, n]) => `<label style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0"><span>${n}</span><input type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-k="${k}" style="width:110px"></label>`).join("")}</div>
+<div class="panel" id="est"><h2 style="margin-top:0">What we pay</h2>
+<p class="small">Type how many you have to see an estimate.</p>
+<div id="calc">${RATES.map(([k, n, r]) => `<label class="shp-row"><span>${n}<br><b data-r="${k}">${r}</b></span><input type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-k="${k}"></label>`).join("")}</div>
 <p style="font-size:22px;margin:12px 0">About <b id="total">S$0.00</b></p>
-<a class="btn pri" id="offer" href="https://t.me/mzrmzr" target="_blank" rel="noopener">Message us on Telegram</a>
-<p class="small">An estimate only. The final amount follows the weight and the checks below. Nothing is sent until you press send in Telegram.</p></div>
-<div class="panel"><h2 style="margin-top:0">How it works</h2>
+<a class="btn pri" id="offer" href="https://t.me/${esc(tg)}" target="_blank" rel="noopener" ${set.open ? "" : "hidden"}>Send this to us on Telegram</a>
+<p class="small">Anything else (Chinese cards, plain rares, higher hits): ask first. The final amount follows the weight and the checks below. Nothing is sent until you press send in Telegram.</p></div>
+<div class="panel"><h2 style="margin-top:0">How selling works</h2>
 <ol><li>Send a photo of the whole lot on a scale showing the weight, and a photo of any ex or holo you want counted.</li>
 <li>We agree on a price, then you post it to us by tracked mail. <b>You pay the postage both ways</b> (sending it in, and the return if the cards go back). <b>No meetups.</b></li>
 <li>We count by weight (about 1.77 g a card, so 1,000 cards is about 1.8 kg). Up to 5% short is fine; past that the price drops by the missing weight.</li>
 <li>Paid by PayNow within 24 hours of your parcel arriving. Unboxing is filmed in one take.</li></ol>
-<p><b>Condition:</b> any playable condition is fine. Water damaged, creased, bent or written-on cards don't count. No fakes.</p></div>
-<script>(() => { const R = ${JSON.stringify(Object.fromEntries(RATES.map(([k, n, , v]) => [k, [n, v]])))}, box = document.getElementById("calc");
-box.addEventListener("input", () => { let t = 0; const got = [];
+<p><b>Condition:</b> any playable condition is fine. Water damaged, creased, bent or written-on cards don't count. No fakes.</p></div></section>
+
+<section data-pane="info" hidden><div class="panel">
+<h2 style="margin-top:0">About the shop</h2><p class="shp-pre" id="about">${esc(set.about || ABOUT)}</p>
+<h3>Buying a card</h3><p>Tap a card, or message the shop with what you want. Orders are posted, with no meetups.</p>
+${info("postage", "Postage", set.postage)}${info("payment", "Payment", set.payment)}
+</div></section>
+</div>
+<script>(() => { const R = ${JSON.stringify(Object.fromEntries(RATES.map(([k, n, , v]) => [k, [n, v]])))}, $ = id => document.getElementById(id), box = $("calc");
+let tg = ${JSON.stringify(tg)}, all = [], shown = 24;
+const msgLink = () => { let t = 0; const got = [];
   box.querySelectorAll("input").forEach(i => { const q = Math.max(0, Math.floor(+i.value || 0)); if (!q) return; t += q * R[i.dataset.k][1]; got.push(q + " x " + R[i.dataset.k][0]); });
-  document.getElementById("total").textContent = "S$" + t.toFixed(2);
-  document.getElementById("offer").href = "https://t.me/mzrmzr" + (got.length ? "?text=" + encodeURIComponent("Hi, I have bulk to sell:\\n" + got.join("\\n") + "\\nEstimate: S$" + t.toFixed(2)) : "");
-});
-try { const k = Object.keys(localStorage).find(k => /^sb-[a-z0-9]+-auth-token$/.test(k)); if (JSON.parse(localStorage.getItem(k))?.user?.id === "${OWNER}") document.getElementById("manage").hidden = false; } catch {}
+  $("total").textContent = "S$" + t.toFixed(2);
+  $("offer").href = "https://t.me/" + tg + (got.length ? "?text=" + encodeURIComponent("Hi, I have bulk to sell:\\n" + got.join("\\n") + "\\nEstimate: S$" + t.toFixed(2)) : "");
+  $("msg").href = "https://t.me/" + tg; };
+box.addEventListener("input", msgLink);
+const tabs = [...document.querySelectorAll("[data-tab]")];
+const show = t => { if (!tabs.some(b => b.dataset.tab === t)) t = "buy";
+  tabs.forEach(b => { b.classList.toggle("pri", b.dataset.tab === t); b.setAttribute("aria-selected", b.dataset.tab === t); b.setAttribute("role", "tab"); });
+  document.querySelectorAll("[data-pane]").forEach(p => { p.hidden = p.dataset.pane !== t; }); };
+tabs.forEach(b => b.onclick = () => { history.replaceState(null, "", "#" + b.dataset.tab); show(b.dataset.tab); });
+addEventListener("hashchange", () => show(location.hash.slice(1))); show(location.hash.slice(1));
+$("share").onclick = async () => { const url = "${BASE}${SHOP}"; try { if (navigator.share) await navigator.share({ title: "Janks TCG", url }); else { await navigator.clipboard.writeText(url); $("share").textContent = "Link copied"; } } catch {} };
+try { const k = Object.keys(localStorage).find(k => /^sb-[a-z0-9]+-auth-token$/.test(k)); if (JSON.parse(localStorage.getItem(k))?.user?.id === "${OWNER}") $("manage").hidden = false; } catch {}
 const cell = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
-fetch("${DB}/rest/v1/listings?seller_id=eq.${OWNER}&status=eq.active&expires_at=gt." + new Date().toISOString() + "&select=id,card_name,set_code,set_name,card_number,condition,price,qty,image_url,photos&order=created_at.desc&limit=25", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(list => {
-  if (!list.length) return; document.getElementById("nostock").hidden = true; document.getElementById("allstock").hidden = list.length <= 24;
-  for (const l of list.slice(0, 24)) {
-    const a = cell("a"); a.href = "/?l=" + encodeURIComponent(l.id); a.style.cssText = "display:block;color:inherit;text-decoration:none";
+const draw = () => { const q = $("find").value.trim().toLowerCase(), by = $("sort").value;
+  const list = all.filter(l => !q || [l.card_name, l.set_code, l.set_name, l.card_number].join(" ").toLowerCase().includes(q));
+  if (by !== "new") list.sort((a, b) => by === "low" ? a.price - b.price : b.price - a.price);
+  $("stock").textContent = "";
+  for (const l of list.slice(0, shown)) {
+    const a = cell("a"); a.href = "/?l=" + encodeURIComponent(l.id);
     const src = (l.photos || [])[0] || l.image_url;
-    if (src) { const i = cell("img"); i.src = src; i.alt = l.card_name; i.loading = "lazy"; i.style.cssText = "width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:8px"; a.append(i); }
-    a.append(cell("b", "", l.card_name), cell("div", "small", [l.set_code || l.set_name, l.card_number, l.condition].filter(Boolean).join(" · ")), cell("div", "", "S$" + (+l.price).toFixed(2) + (l.qty > 1 ? " × " + l.qty : "")));
-    document.getElementById("stock").append(a);
+    if (src) { const i = cell("img"); i.src = src; i.alt = l.card_name; i.loading = "lazy"; a.append(i); } else a.append(cell("span", "shp-nopic small", "No picture"));
+    a.append(cell("b", "", l.card_name), cell("div", "small", [l.set_code || l.set_name, l.card_number, l.variant === "Normal" ? "" : l.variant].filter(Boolean).join(" · ")), cell("div", "", (+l.price ? "S$" + (+l.price).toFixed(2) : "Free") + (l.qty > 1 ? " × " + l.qty : "")));
+    $("stock").append(a);
   }
-}).catch(() => {});
+  $("more_").hidden = list.length <= shown; $("nostock").hidden = !!list.length; $("nostock").textContent = all.length ? "No card matches that search." : "Nothing listed yet. Check back soon.";
+};
+$("find").oninput = () => { shown = 24; draw(); }; $("sort").onchange = draw; $("more_").onclick = () => { shown += 24; draw(); };
+fetch("${DB}/rest/v1/listings?seller_id=eq.${OWNER}&status=eq.active&expires_at=gt." + new Date().toISOString() + "&select=id,card_name,set_code,set_name,card_number,variant,price,qty,image_url,photos&order=created_at.desc&limit=1000", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(list => { all = list; draw(); }).catch(() => {});
 fetch("${DB}/rest/v1/shop_settings?id=eq.janks-tcg&select=*", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(([s]) => { if (!s) return;
-  const n = v => (+v).toFixed(2), per = v => "S$" + n(v).replace(/\\.00$/, "") + " per 1,000", show = { en: per(s.rate_en), jp: per(s.rate_jp), holo: "S$" + n(s.rate_holo) + " each", ex: "S$" + n(s.rate_ex) + " each" };
-  Object.entries(show).forEach(([k, v]) => { document.querySelector('[data-r="' + k + '"]').textContent = v; });
-  R.en[1] = s.rate_en / 1000; R.jp[1] = s.rate_jp / 1000; R.holo[1] = +s.rate_holo; R.ex[1] = +s.rate_ex; box.dispatchEvent(new Event("input"));
-  document.getElementById("closed").hidden = s.open; document.getElementById("est").hidden = !s.open;
-  const note = document.getElementById("shopnote"); note.textContent = s.note || ""; note.hidden = !s.note;
+  const n = v => (+v).toFixed(2), per = v => "S$" + n(v).replace(/\\.00$/, "") + " per 1,000";
+  Object.entries({ en: per(s.rate_en), jp: per(s.rate_jp), holo: "S$" + n(s.rate_holo) + " each", ex: "S$" + n(s.rate_ex) + " each" }).forEach(([k, v]) => { document.querySelector('[data-r="' + k + '"]').textContent = v; });
+  R.en[1] = s.rate_en / 1000; R.jp[1] = s.rate_jp / 1000; R.holo[1] = +s.rate_holo; R.ex[1] = +s.rate_ex;
+  if (s.telegram) tg = s.telegram; msgLink();
+  $("closed").hidden = s.open; $("offer").hidden = !s.open;
+  if (s.colour) $("shp").style.setProperty("--shpc", s.colour);
+  $("banner_").style.backgroundImage = s.banner_url ? "url('" + encodeURI(s.banner_url) + "')" : "";
+  $("ava").src = s.avatar_url || "/shop-avatar.png";
+  $("tagline").textContent = s.tagline || ${JSON.stringify(TAGLINE)}; $("about").textContent = s.about || ${JSON.stringify(ABOUT)};
+  for (const k of ["postage", "payment"]) { $(k).textContent = s[k] || ""; $(k + "w").hidden = !s[k]; }
+  $("shopnote").textContent = s.note || ""; $("shopnote").hidden = !s.note;
 }).catch(() => {}); })();</script>
 ${NAV}`,
   });
@@ -335,7 +386,7 @@ el("p", [s.address, s.hours].filter(Boolean).join(" \u00b7 "), box); } }).catch(
     title: "Pokémon Card Shops | Janks Market SG", desc: "Shops on Janks Market SG, the Pokémon card marketplace for Singapore.",
     crumbs: [["Shops", "shops/"]],
     body: `${head("Shops", "Shops on", "Janks Market", "Card shops and buyers on the site.")}
-<div class="panel"><h2 style="margin-top:0"><a href="/${SHOP}">Janks TCG</a></h2><p>Buys Pokémon bulk, English and Japanese. Run by the site owner.</p><a class="btn pri" href="/${SHOP}">Sell us your bulk</a></div>
+<div class="panel"><h2 style="margin-top:0"><a href="/${SHOP}">Janks TCG</a></h2><p>Sells singles, and buys Pokémon bulk in English and Japanese. Run by the site owner.</p><a class="btn pri" href="/${SHOP}">Visit shop</a> <a class="btn" href="/${SHOP}#sell">Sell us your bulk</a></div>
 <div id="more"></div>
 <p class="small">Run a card shop? <a href="/feedback/">Tell us</a> to get it listed here.</p>
 ${VERIFIED}
