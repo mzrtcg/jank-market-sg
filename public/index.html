@@ -953,6 +953,52 @@ nav a.navpk{display:inline-flex;align-items:center;gap:6px}
 .vshopform{display:grid;gap:8px;max-width:420px;margin-bottom:12px}.vshopform input:not([type=checkbox]){display:block;width:100%;margin-top:3px}.vshopform .vck{display:flex;gap:8px;align-items:flex-start}
 /* small phones: keep the whole header on one row, the admin's shield included */
 @media (max-width:420px){header .bar .brand{font-size:16px;gap:7px}header .bar .brand svg{width:24px;height:24px}header .bar #who{gap:4px}header .bar .acctbtn .caret{display:none}}
+/* ---- flat and open: no boxes, soft controls, nothing stretched ---- */
+:root{--soft:color-mix(in srgb,var(--ink) 6%,transparent)}
+main .panel,:root[data-ball] main .pkpage .dex.panel,:root[data-ball] .pkpage .dex.panel{background:transparent;border:0;box-shadow:none;border-radius:0;padding:2px 0 6px;margin-bottom:24px}
+main .sside,:root[data-ball] main .sside{background:var(--card);border:0;border-radius:18px;padding:16px;box-shadow:0 6px 24px rgba(0,0,0,.07)}
+main .btn,main .fcd>summary,dialog .btn{border-radius:999px}
+main .btn:not(.pri):not(.on):not(.bad):not(.ghost){background:var(--soft);border-color:transparent}
+main .btn:not(.pri):not(.on):not(.ghost):not(:disabled):hover{background:color-mix(in srgb,var(--ink) 11%,transparent)}
+:root[data-ball] main .btn.pri,:root[data-ball] dialog .btn.pri,:root[data-ball] #tray .btn{border:1px solid transparent;box-shadow:0 2px 8px color-mix(in srgb,var(--acc) 30%,transparent)}
+:root[data-ball] main .btn.pri:active,:root[data-ball] dialog .btn.pri:active,:root[data-ball] #tray .btn:active{transform:translateY(1px);box-shadow:none}
+main input[type=text],main input[type=email],main input[type=url],main input[type=number],main input[type=search],main select,main textarea{border-radius:12px}
+main select{width:auto;max-width:100%}
+main input[type=number]{width:130px;max-width:100%}
+main .tabs{display:flex;flex-wrap:wrap;gap:2px;background:var(--soft);padding:4px;border-radius:22px;width:max-content;max-width:100%;box-sizing:border-box;margin-left:0}
+main .tabs button{border:0;background:transparent;border-radius:999px}
+main .tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+@media (min-width:641px){
+  main .row>.field:has(>select),main .row>.field:has(>input[type=number]){flex:0 0 auto}
+  main .row>.field:has(>input[type=text]),main .row>.field:has(>input[type=url]){flex:0 1 340px}
+  main .filters>select,main .filters>input[type=number],main .filters>.fcd{flex:0 0 auto;width:auto}
+  main .filters>input[type=number]{width:120px}
+}
+.sellhead{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:14px}.sellhead>*{margin:0!important}
+.sellhead .listas{align-items:center}.sellhead .listas .small{padding:0 8px}
+/* Quick add: one toolbar, every control the same height on one line */
+.qadd .qbar{align-items:center;gap:10px}
+.qadd .qbar .tabs button{height:32px;padding:0 14px}
+.qadd select,.qadd .qbar input[type=number],.qadd .qaadd input,.qadd .qtools .btn,.qadd .qaadd .btn{height:40px;box-sizing:border-box}
+.qadd .qbar .field label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+.qadd .qbar .field.qmin{display:flex;align-items:center;gap:8px}
+.qadd .qbar .field.qmin label{position:static;width:auto;height:auto;clip-path:none;white-space:nowrap;color:var(--mut)}
+.qadd .qmain{display:flex;flex-wrap:wrap;gap:0 10px;align-content:flex-start;align-items:center}
+.qadd #qbrowse:not([hidden]){display:contents}
+.qadd #qf{order:1;margin:0;flex:0 0 auto;max-width:100%}.qadd .qtools{order:2;margin:0}
+.qadd #qmsg{order:3;flex:0 0 100%;margin:8px 0 12px}.qadd .qgrid{order:4;flex:0 0 100%}
+@media (max-width:999px){.qadd .qtools{margin-top:10px}}
+.btn:not(.ghost),.btn.pri,.btn.on{box-shadow:none}
+.row.pfrow>*{flex:0 1 auto}
+main textarea{max-width:900px}main .field>input[type=text]{max-width:720px}
+main fieldset{border:0;padding:0;margin-left:0;margin-right:0}
+main .rows li{padding:2px 0;border:0;background:transparent}main .rows{gap:4px}
+main .sstep{border:0;background:var(--soft)}
+.qadd .qmain{row-gap:8px}.qadd .qaadd input{flex:0 1 230px}.qadd #qmsg{margin:0 0 4px}
+.qsidet{height:40px;line-height:40px;margin:0 0 8px}
+.qvs button,.qt~.qvs button{border-radius:999px;border-color:transparent;background:var(--soft)}
+.qvs button.on{background:var(--acc)}
+
 </style>
 <!-- visit counter: GoatCounter (open source, no cookies, no personal data). Pages are counted by hand from the router below. -->
 <script>window.goatcounter = { no_onload: true };</script>
@@ -4278,7 +4324,7 @@ function avatar(p, lg) {
   return ok ? `<img class="av${lg ? " lg" : ""}" src="${esc(p.avatar_url)}" alt="" loading="lazy">` : `<span class="av ph${lg ? " lg" : ""}" aria-hidden="true">${esc((p?.display_name || "?").trim().charAt(0).toUpperCase())}</span>`;
 }
 function profileForm(p = {}) {
-  return `<div class="row" style="align-items:center;flex-wrap:nowrap;gap:14px;margin-bottom:6px">
+  return `<div class="row pfrow" style="align-items:center;flex-wrap:nowrap;gap:14px;margin-bottom:6px">
     <span id="avp">${avatar(p, true)}</span>
     <div><label class="btn sm" style="cursor:pointer;margin:0">Choose photo<input type="file" id="avf" accept="image/*" hidden></label>
     ${p.avatar_url ? `<button type="button" class="btn sm ghost" id="avx">Remove</button>` : ""}
@@ -4349,7 +4395,7 @@ function viewSell() {
   if (S.sanction && !S._sancChecked) { sanctionBanner().then(b => { if (!b) { S._sancChecked = true; viewSell(); S._sancChecked = false; return; }
     app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1>${b}`; wireAppeal(app(), () => { S.sanction = undefined; viewSell(); }); }); return; }
   app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1><p class="sub">Listings stay up for ${CONFIG.LISTING_DAYS} days; renew them from <a href="/me/">My listings</a>.</p>
-    <div class="tabs">${[["quick", "Quick add"], ["one", "One card"], ["bulk", "Paste or upload"]].map(([k, t]) => `<button data-t="${k}" class="${sellTab === k ? "on" : ""}">${t}</button>`).join("")}</div>${S.isAdmin ? `<div class="tabs listas" role="group" aria-label="List as"><span class="small">List as</span>${[["shop", "Janks TCG"], ["me", S.profile.display_name]].map(([k, t]) => `<button type="button" data-as="${k}" class="${(listAs() ? "shop" : "me") === k ? "on" : ""}" aria-pressed="${(listAs() ? "shop" : "me") === k}">${esc(t)}</button>`).join("")}</div>` : ""}<div id="sv"></div>`;
+    <div class="sellhead"><div class="tabs">${[["quick", "Quick add"], ["one", "One card"], ["bulk", "Paste or upload"]].map(([k, t]) => `<button data-t="${k}" class="${sellTab === k ? "on" : ""}">${t}</button>`).join("")}</div>${S.isAdmin ? `<div class="tabs listas" role="group" aria-label="List as"><span class="small">List as</span>${[["shop", "Janks TCG"], ["me", S.profile.display_name]].map(([k, t]) => `<button type="button" data-as="${k}" class="${(listAs() ? "shop" : "me") === k ? "on" : ""}" aria-pressed="${(listAs() ? "shop" : "me") === k}">${esc(t)}</button>`).join("")}</div>` : ""}</div><div id="sv"></div>`;
   $$("[data-as]").forEach(b => b.onclick = () => { store.set("jm_listas", b.dataset.as); $$("[data-as]").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); });
   $$("[data-t]").forEach(b => b.onclick = () => { sellTab = b.dataset.t; viewSell(); });
   ({ quick: sellQuick, one: sellOne, bulk: sellBulk })[sellTab]($("#sv"));
@@ -4367,7 +4413,7 @@ function sellQuick(el) {
     <div class="qbar"><div class="tabs qapics" role="group" aria-label="Card language"><button type="button" data-qlang="en">English</button><button type="button" data-qlang="ja">Japanese</button></div>
     <div class="field qset"><label for="qs">Set</label><select id="qs"><option value="">Loading sets…</option></select></div>
     <div class="field"><label for="qc">Condition</label><select id="qc">${CONDS.map(x => `<option ${QA.cond === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
-      <div class="field"><label for="qm">Lowest S$</label><input type="number" id="qm" min="0" step="0.05" inputmode="decimal" value="${esc(QA.min)}"></div>
+      <div class="field qmin"><label for="qm">Min S$</label><input type="number" id="qm" min="0" step="0.05" inputmode="decimal" value="${esc(QA.min)}"></div>
     <div class="tabs qapics" role="group" aria-label="Pictures"><button type="button" data-pics="db">Database pictures</button><button type="button" data-pics="own">My scans or photos</button></div></div>
     <div class="qcols"><div class="qmain"><form id="qf" class="qaadd"><input type="text" id="qn" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Card number, e.g. 25 or 25r" aria-label="Card number"><button class="btn pri">${PB}Add</button></form>
     <p class="hint" id="qmsg" aria-live="polite">Same number again adds one more copy. Add r for reverse holo (25r), h for holo.</p>
@@ -4400,7 +4446,7 @@ function sellQuick(el) {
     $$("img", grid).forEach(i => i.onerror = () => { const alt = (i.dataset.alt || "").split("|").filter(Boolean), next = alt.shift(); i.dataset.alt = alt.join("|"); if (next) i.src = next; else { i.onerror = null; i.replaceWith(Object.assign(document.createElement("span"), { className: "qanopic", textContent: cards.find(c => c.id === i.closest("[data-add]")?.dataset.add)?.name || "No picture" })); } });
     grid.scrollTop = top;
     const extra = ["Reverse Holo", "Holo"].map(v => [v, list.filter(c => versions(c).some(k => k[0] === v) && variantOf(c) !== v).length]).filter(x => x[1]);
-    $("#qall", el).innerHTML = `<button type="button" class="btn sm" data-all="">${PB}Add one of each (${list.length})</button>` + extra.map(([v, n]) => `<button type="button" class="btn sm" data-all="${v}">${PB}All ${v.toLowerCase()} (${n})</button>`).join("");
+    $("#qall", el).innerHTML = `<button type="button" class="btn sm" data-all="">${PB}Add all (${list.length})</button>` + extra.map(([v, n]) => `<button type="button" class="btn sm" data-all="${v}">${PB}All ${v === "Holo" ? "holo" : "R.Holo"} (${n})</button>`).join("");
   };
   const addCard = (c, variant = variantOf(c)) => {
     let r = QA.rows.find(x => x.id === c.id && (x.req || x.v) === variant && x.cond === QA.cond);
