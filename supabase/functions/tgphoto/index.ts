@@ -81,11 +81,18 @@ async function authed(req: Request) {
   if (sec) { const { data } = await admin.rpc("agent_hook_ok", { s: sec }); if (data === true) return true; }
   return false;
 }
-// active listings that came from one Telegram post (the post id is in the stored photo's file name)
-async function ofPost(c: number, m: number) {
-  const { data } = await admin.from("listings").select("id,card_name,price,photos").eq("source", "tgphoto").eq("status", "active");
-  return (data || []).filter(l => String((l.photos || [])[0] || "").includes(`/${c}-${m}-`));
+// every active listing from a group photo post, read in pages (one request returns at most 1000 rows)
+async function activeTg() {
+  const all: { id: number; card_name: string; price: number; photos: string[] | null }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await admin.from("listings").select("id,card_name,price,photos").eq("source", "tgphoto").eq("status", "active").order("id").range(from, from + 999);
+    if (error) throw new Error(error.message);
+    all.push(...(data || []));
+    if ((data || []).length < 1000) return all;
+  }
 }
+// the ones that came from one Telegram post (the post id is in the stored photo's file name)
+const fromPost = (rows: Awaited<ReturnType<typeof activeTg>>, c: number, m: number) => rows.filter(l => String((l.photos || [])[0] || "").includes(`/${c}-${m}-`));
 const b64bytes = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
 async function handlePost(p: Record<string, any>) {
@@ -119,7 +126,7 @@ async function handlePost(p: Record<string, any>) {
   use = { ...use, model, in_tok: ai.usage.in, out_tok: ai.usage.out };
   if (p.dry) return { model, usage: ai.usage, is_sale: ai.is_sale, visible_cards: ai.visible_cards, cards: (ai.cards || []).map(c => `p${c.photo} ${c.slab} | ${c.where} | ${c.card_name} ${c.number || ""} | $${c.price} | ${c.crossed_out ? "CROSSED" : "ok"} | ${c.confidence}`) };
   if (p.recheck) {   // the seller edited the post: any card of ours that now shows crossed out / SOLD at the same price is marked sold
-    const mine = await ofPost(chat, msg);
+    const mine = fromPost(await activeTg(), chat, msg);
     const gone = (mine || []).filter(l => (ai.cards || []).some(c => c.crossed_out && +c.price === +l.price && (String(c.card_name).toLowerCase().includes(String(l.card_name).toLowerCase().split(" ")[0]) || String(l.card_name).toLowerCase().includes(String(c.card_name).toLowerCase().split(" ")[0]))));
     if (gone.length) await admin.from("listings").update({ status: "sold" }).in("id", gone.map(l => l.id));
     return done(`rechecked: ${gone.length} marked sold`);
@@ -188,16 +195,23 @@ Deno.serve(async (req) => {
       return json({ fresh });
     }
     if (b.live) {   // the Telegram posts our active listings came from (read from the photo path), with when we last read them
-      const { data } = await admin.from("listings").select("photos").eq("source", "tgphoto").eq("status", "active");
       const ids = new Map<string, { c: number; m: number }>();
-      for (const l of data || []) { const mm = /\/(-?\d+)-(\d+)-\d+\.jpg/.exec(String((l.photos || [])[0] || "")); if (mm) ids.set(`${mm[1]}:${mm[2]}`, { c: +mm[1], m: +mm[2] }); }
-      const out: { c: number; m: number; at: string }[] = [];
-      for (const v of ids.values()) { const { data: t } = await admin.from("tg_seen").select("at").eq("chat_id", v.c).eq("msg_id", v.m).maybeSingle(); out.push({ ...v, at: t?.at || "" }); }
+      for (const l of await activeTg()) { const mm = /\/(-?\d+)-(\d+)-\d+\.jpg/.exec(String((l.photos || [])[0] || "")); if (mm) ids.set(`${mm[1]}:${mm[2]}`, { c: +mm[1], m: +mm[2] }); }
+      // ask for 100 posts at a time per chat: one request per post ran the function out of time once there were hundreds
+      const by = new Map<number, number[]>(); for (const v of ids.values()) by.set(v.c, [...(by.get(v.c) || []), v.m]);
+      const at = new Map<string, string>();
+      for (const [c, ms] of by) for (let i = 0; i < ms.length; i += 100) {
+        const { data, error } = await admin.from("tg_seen").select("msg_id,at").eq("chat_id", c).in("msg_id", ms.slice(i, i + 100));
+        if (error) throw new Error(error.message);
+        for (const t of data || []) at.set(`${c}:${t.msg_id}`, t.at);
+      }
+      const out = [...ids.values()].map(v => ({ ...v, at: at.get(`${v.c}:${v.m}`) || "" }));
       return json({ live: out });
     }
     if (Array.isArray(b.gone)) {   // posts the seller deleted in Telegram: their listings come down
       let n = 0;
-      for (const x of b.gone.slice(0, 200)) { const ids = (await ofPost(+x.c, +x.m)).map(l => l.id); if (ids.length) { await admin.from("listings").update({ status: "sold" }).in("id", ids); n += ids.length; } }
+      const rows = await activeTg();   // read once, not once per deleted post
+      for (const x of b.gone.slice(0, 200)) { const ids = fromPost(rows, +x.c, +x.m).map(l => l.id); if (ids.length) { await admin.from("listings").update({ status: "sold" }).in("id", ids); n += ids.length; } }
       if (n) await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "import_run", summary: `Telegram: ${n} listing${n === 1 ? "" : "s"} taken down because the seller deleted the post.` });
       return json({ removed: n });
     }
