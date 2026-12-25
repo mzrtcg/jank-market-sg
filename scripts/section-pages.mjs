@@ -115,7 +115,8 @@ const money = n => +n === 0 ? "Free to claim" : "S$" + (+n).toFixed(2).replace(/
 const table = (rows, withSet = false) => `<table><thead><tr><th>Card</th>${withSet ? "<th>Set</th>" : ""}<th>No.</th><th>Printing</th><th>Language</th><th>Condition</th><th>Price</th></tr></thead><tbody>
 ${rows.map(r => `<tr><td><a href="/card/${slug(r.card_name)}/">${esc(r.card_name)}</a></td>${withSet ? `<td>${esc(r.set_name || "")}</td>` : ""}<td>${esc(r.card_number)}</td><td>${esc(r.variant)}</td><td>${esc(LANG[r.lang] || r.lang)}</td><td>${r.condition === "UNK" ? "Not stated" : esc(r.condition)}</td><td>${+r.price === 0 ? freeLabel(r) : money(r.price)}</td></tr>`).join("\n")}
 </tbody></table>`;
-const range = rows => { const p = rows.map(r => +r.price); return `${money(Math.min(...p))} to ${money(Math.max(...p))}`; };
+const moneyIn = n => +n === 0 ? "free" : money(n);   // inside a sentence: "from free to S$300"
+const range = rows => { const p = rows.map(r => +r.price); return `${moneyIn(Math.min(...p))} to ${moneyIn(Math.max(...p))}`; };
 
 let rows = [];
 try { rows = (await liveListings()).map(r => ({ ...r, set_name: setLabel(r.set_name) || null })); } catch (e) { console.warn("card pages skipped:", e.message); }
@@ -474,7 +475,7 @@ for (const [k, list] of byName) {
     ld: [{ "@context": "https://schema.org", "@type": "Product", name: `${name} (Pokémon TCG)`, ...(img ? { image: img } : {}),
       brand: { "@type": "Brand", name: "Pokémon TCG" }, category: "Trading cards",
       offers: { "@type": "AggregateOffer", priceCurrency: "SGD", lowPrice: lo.toFixed(2), highPrice: hi.toFixed(2), offerCount: n, availability: "https://schema.org/InStock", url: BASE + `card/${k}/` } }],
-    body: `${head("Card", esc(name), "for sale", `${cards} of ${esc(name)} listed by players in Singapore right now, ${lo === hi ? `at ${money(lo)}` : `from ${money(lo)} to ${money(hi)}`}${inSets.length ? `. Sets: ${inSets.map(s => setPage.has(s) ? `<a href="${setPage.get(s)}">${esc(s)}</a>` : esc(s)).join(", ")}` : ""}. Prices are in Singapore dollars and you deal with the seller directly, with no fees.`)}
+    body: `${head("Card", esc(name), "for sale", `${cards} of ${esc(name)} listed by players in Singapore right now, ${lo === hi ? (lo ? `at ${money(lo)}` : "free to claim") : `from ${moneyIn(lo)} to ${money(hi)}`}${inSets.length ? `. Sets: ${inSets.map(s => setPage.has(s) ? `<a href="${setPage.get(s)}">${esc(s)}</a>` : esc(s)).join(", ")}` : ""}. Prices are in Singapore dollars and you deal with the seller directly, with no fees.`)}
 <div class="panel">${img ? `<img class="card" src="${esc(img)}" alt="${esc(name)} Pokémon card" width="150" height="209">` : ""}
 <p class="cbtns"><a class="btn pri" href="${q}">See photos and message the seller</a>${(pokeLinks.get(k) || []).map(p => `<a class="btn" href="/pokemon/${p.slug}/">All ${esc(p.name)} cards</a>`).join("")}<a class="btn" href="/sell/">Sell yours free</a></p>
 <h2>Every copy for sale</h2>
@@ -613,7 +614,7 @@ if (artistPages.length) writeLight("artist/", {
   crumbs: [["Artists", "artist/"]],
   body: `${head("Cards by illustrator", "Pokémon card", "artists", `Collect by artist? These ${artistPages.length} illustrators each have more than one card on sale from players in Singapore right now.`)}
 <div class="panel"><ul>
-${artistPages.map(([k, x]) => `<li><a href="/artist/${k}/">${esc(x.name)}</a> (${x.cards.size} cards, from ${money(lowest([...x.cards.values()].flat()))})</li>`).join("\n")}
+${artistPages.map(([k, x]) => `<li><a href="/artist/${k}/">${esc(x.name)}</a> (${x.cards.size} cards, from ${moneyIn(lowest([...x.cards.values()].flat()))})</li>`).join("\n")}
 </ul>
 <p class="cbtns"><a class="btn pri" href="/cards/">Every card for sale</a><a class="btn" href="/pokemon/">Cards by Pokémon</a></p></div>`,
 });
