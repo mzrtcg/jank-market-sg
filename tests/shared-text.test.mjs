@@ -1,5 +1,5 @@
 // Run:  node tests/shared-text.test.mjs   (Node 22.18+ reads the .ts file directly)
-import { priceOf, struckOut, likeExact, alertWords, sameCard, allRows } from "../supabase/functions/_shared/text.ts";
+import { priceOf, struckOut, likeExact, alertWords, sameCard, allRows, isAuction, isAuctionHouse } from "../supabase/functions/_shared/text.ts";
 let pass = 0, fail = 0;
 const eq = (label, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); ok ? pass++ : fail++; if (!ok) console.log(`FAIL ${label}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); };
 
@@ -18,6 +18,14 @@ eq("alert empty", alertWords("!!"), { words: [], lang: null });
 for (const [a, an, b, bn, want] of [["Pikachu", "", "Pikachu VMAX", "", false], ["Ralts", "", "Ralts (1st Ed Holo)", "", true], ["Espeon-GX", "", "Espeon GX", "", true], ["Terapagos ex", "", "Terapagos", "", true],
   ["Pikachu", "25", "Pikachu", "26", false], ["Pikachu", "025/165", "Pikachu", "25", true], ["Pikachu", "", "Pikachu", "25", true], ["Umbreon V", "", "Umbreon VMAX", "", false], ["ナンジャモ", "", "ボスの指令", "", false], ["ナンジャモ", "", "ナンジャモ", "", true]])
   eq(`same ${a} ${an} / ${b} ${bn}`, sameCard({ name: a, number: an }, { name: b, number: bn }), want);
+for (const [t, want] of [
+  ["Mega Absol Z SAR\n\nSB FREE\nNo RP\nMin increments of $0.50\n\nEnding 25th Dec 9pm (+3mins antisnipe)", true],
+  ["Arceus #41/DPT-P\n💰 SB: S$1\n📈 Min Increase: S$1\n⏰ Auction Ends: 25 Dec 2026, 8:30PM", true],
+  ["SB $5, BIN $40", true], ["Charizard 4/102\nStarting bid $1", true], ["Umbreon ex\n🔨 AUCTION 🔨\n$1", true], ["Pikachu, 2 min anti-snipe, $3", true],
+  ["pre christmas cutie salee\nunder market prices, starting from $0.50!!\nDate: 21 Dec 9pm (Monday)", false],
+  ["Raikou $6, below auction prices", false], ["Claim sale! $2 each, ends 9pm, RP $4", false], ["USB $5", false], ["SV8a set SB 187/187 $3", false],
+  ["No sniping claims please. Min spend $10", false], ["Mew ex $12 (min. 2 cards to mail, price increase next week)", false]]) eq(`auction "${t}"`, isAuction(t), want);
+eq("auction house", [isAuctionHouse("FluffyShark | TCG Auction House"), isAuctionHouse("PokémonTCG_Singapore"), isAuctionHouse("Sales and Auctions")], [true, false, false]);
 const table = Array.from({ length: 2142 }, (_, i) => i);
 eq("allRows", (await allRows(async (f, t) => ({ data: table.slice(f, t + 1), error: null }))).length, 2142);
 eq("allRows exact page", (await allRows(async (f, t) => ({ data: table.slice(0, 1000).slice(f, t + 1), error: null }))).length, 1000);

@@ -7,7 +7,7 @@
 // Auth: x-run-token or x-hook-secret (forwarded to tglist). Body: {tid}
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { likeExact } from "../_shared/text.ts";
+import { likeExact, isAuction, isAuctionHouse } from "../_shared/text.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -66,9 +66,10 @@ Deno.serve(async (req) => {
   const post = JSON.parse(tl.value) as { user: string; chat: string; text: string; imgs?: string[] };
   const user = String(post.user || "").replace(/^@/, "");
   const skip = async (why: string) => { await setKey(autoKey, `skip: ${why}`); await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "auto_skip", summary: `Text list from @${user}: not auto-listed (${why}).` });
-    if (!/bot|opted/.test(why)) await ping(`📝 @${user} posted a text list in "${clean(post.chat, 60)}" but I didn't list it: ${why}.\n\n"${clean(post.text, 300)}"\n\nTell Claude if you want it listed.`); return json({ skipped: why }); };
+    if (!/bot|opted|auction/.test(why)) await ping(`📝 @${user} posted a text list in "${clean(post.chat, 60)}" but I didn't list it: ${why}.\n\n"${clean(post.text, 300)}"\n\nTell Claude if you want it listed.`); return json({ skipped: why }); };
   if (!/^[A-Za-z0-9_]{4,32}$/.test(user)) return skip("bad username");
   if (/bot$/i.test(user)) return skip("posted by a bot");
+  if (isAuction(post.text) || isAuctionHouse(post.chat)) return skip("auction, not a fixed price");
   if ((await admin.from("tg_optout").select("username").ilike("username", likeExact(user)).maybeSingle()).data) return skip("seller opted out");
   const { data: real } = await admin.from("profiles").select("id").ilike("telegram", likeExact(user)).not("is_system", "is", true).limit(1);
   if (real?.length) return skip("seller has their own account");
