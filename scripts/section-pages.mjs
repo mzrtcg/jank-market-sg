@@ -53,7 +53,7 @@ function write(path, { title, desc, body, data = {}, crumbs = [], ld: extraLd = 
   if (!noindex) written.push(path);   // pages behind a login stay out of the sitemap
 }
 
-const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/pokemon/">Pokédex</a> · <a href="/artist/">Artists</a> · <a href="/sets/">Master set tracker</a> · <a href="/shops/">Shops</a> · <a href="/deck/">Deck checker</a> · <a href="/price/">Price checker</a> · <a href="/sell/">Sell for free</a> · <a href="/about/">About</a></p>`;
+const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/pokemon/">Pokédex</a> · <a href="/artist/">Artists</a> · <a href="/sets/">Master set tracker</a> · <a href="/shops/">Shops</a> · <a href="/deck/">Deck checker</a> · <a href="/price/">Price checker</a> · <a href="/sell/">Sell for free</a> · <a href="/faq/">Questions</a> · <a href="/about/">About</a></p>`;
 
 /* ---------- section pages ---------- */
 const SECTIONS = {
@@ -115,6 +115,12 @@ const range = rows => { const p = rows.map(r => +r.price); return `${money(Math.
 
 let rows = [];
 try { rows = await liveListings(); } catch (e) { console.warn("card pages skipped:", e.message); }
+
+// Sellers' lists spell one set more than one way ("MEGA Dream ex", "Mega Dream ex"). Both make the same page address, so the
+// second page overwrote the first: use the commonest spelling everywhere.
+const spelt = new Map();
+for (const r of rows) { const k = r.set_name && slug(r.set_name); if (!k) continue; const m = spelt.get(k) || new Map(); m.set(r.set_name, (m.get(r.set_name) || 0) + 1); spelt.set(k, m); }
+rows = rows.map(r => { const m = r.set_name && spelt.get(slug(r.set_name)); return m ? { ...r, set_name: [...m].sort((a, b) => b[1] - a[1])[0][0] } : r; });
 
 const bySet = new Map();
 for (const r of rows) { const k = r.set_name || "Other cards"; if (!bySet.has(k)) bySet.set(k, []); bySet.get(k).push(r); }
@@ -463,6 +469,11 @@ for (const [k, list] of byName) {
   const q = "/?q=" + encodeURIComponent(name);
   const n = list.length, cards = n === 1 ? "1 copy" : `${n} copies`;
   stamp(`card/${k}/`, list);
+  const priced = list.filter(r => +r.price > 0).sort((a, b) => a.price - b.price);
+  const middle = priced.length ? (+priced[(priced.length - 1) >> 1].price + +priced[priced.length >> 1].price) / 2 : 0;
+  const answer = !priced.length ? "" : `<h2>How much is ${esc(name)} in Singapore?</h2>
+<p>${priced.length === 1 ? `One priced copy is listed right now, at ${money(+priced[0].price)}${priced[0].set_name ? ` (${esc(priced[0].set_name)})` : ""}.`
+    : `The cheapest of ${priced.length} priced copies listed right now is ${money(+priced[0].price)}${priced[0].set_name ? ` (${esc(priced[0].set_name)})` : ""}, and the middle asking price across all sets and printings is ${money(middle)}.`} These are sellers' asking prices, not confirmed sales. The <a href="/price/?q=${encodeURIComponent(name)}">price checker</a> compares them with sold history and the market price.</p>`;
   writeLight(`card/${k}/`, {
     title: `${name} Pokémon Card Singapore${lo ? ` from ${money(lo)}` : ""} | Janks Market SG`,   // kept near 60 characters so Google doesn't cut it off
     // the sets (and a number or two) are what people type into Google next to the name, so say them; keep it under ~158 characters so it isn't cut off
@@ -476,6 +487,7 @@ for (const [k, list] of byName) {
 <p class="cbtns"><a class="btn pri" href="${q}">See photos and message the seller</a>${(pokeLinks.get(k) || []).map(p => `<a class="btn" href="/pokemon/${p.slug}/">All ${esc(p.name)} cards</a>`).join("")}<a class="btn" href="/sell/">Sell yours free</a></p>
 <h2>Every copy for sale</h2>
 <div class="tw">${table(list, true)}</div>
+${answer}
 <p class="upd">Listings change daily. This page was updated ${today}.</p></div>`,
   });
 }
@@ -685,6 +697,107 @@ try {
   mkdirSync("public/data", { recursive: true }); writeFileSync("public/data/sets.json", JSON.stringify(d));
   console.log(`sets snapshot: ${d.length} sets`);
 } catch (e) { console.warn("sets snapshot skipped:", e.message); }
+
+/* ---------- questions buyers and sellers ask, answered in one place ---------- */
+// Plain question-and-answer text, for search and for AI answers. Only say what the site really does (see About, Sell and Shop).
+let shopOpen = true;
+try { shopOpen = (await readAll("shop_settings", { select: "open", id: "eq.janks-tcg" }))[0]?.open ?? true; } catch (e) { console.warn("shop settings skipped:", e.message); }
+const FAQ = [
+  ["Where can I buy Pokémon cards in Singapore?", `On Janks Market SG you can search cards listed by players in Singapore, with prices in SGD, and message the seller directly. Card shops, card shows, Telegram groups and Carousell are other options.`, `<a href="/cards/">Cards for sale</a> · <a href="/guides/where-to-buy-pokemon-cards-singapore/">Guide: where to buy</a>`],
+  ["How do I buy a card on Janks Market SG?", `Find the card, then message the seller on Telegram, WhatsApp or Carousell. You agree the price, delivery and payment with the seller, and meet up or have it posted. The site never holds money or cards.`, `<a href="/cards/">Browse cards</a>`],
+  ["Are there any fees?", `No. Listing is free, there is no commission and there are no ads.`, ""],
+  ["How do I sell my Pokémon cards?", `Log in with an email code or Telegram. Add cards one at a time with photos, or paste a whole binder, bulk list or spreadsheet and set prices as a percentage of TCGplayer market.`, `<a href="/sell/">Sell for free</a>`],
+  ["How much is my Pokémon card worth?", `The price checker shows what sellers in Singapore ask, recent sold or claimed prices, and the TCGplayer market price to compare. An asking price is not a confirmed sale.`, `<a href="/price/">Price checker</a>`],
+  ["How do I avoid scams?", `Prefer meetups in public places, or tracked mail for anything over about S$20. For mailed orders, pay in a way that gives you buyer protection or deal with sellers who have reviews elsewhere. Ask for a photo with today's date or the seller's name for higher-value cards, and be wary of prices that look too good and of anyone pushing you to pay quickly.`, `<a href="/about/">Safety tips</a>`],
+  ["What are janks?", `"Janks" is local slang for cheap cards that still see play.`, `<a href="/cheap-pokemon-cards/">Cheap cards under S$1</a>`],
+  ...(shopOpen ? [["Who buys Pokémon bulk cards in Singapore?", `Janks TCG, the shop run by the owner of Janks Market SG, buys English and Japanese bulk. It is by post only, with no meetups. Current rates are on the shop page.`, `<a href="/shops/janks-tcg/#sell">Sell bulk to Janks TCG</a>`]] : []),
+  ["Why is my Telegram or Carousell post on the site?", `Posts in Singapore Pokémon Telegram buy and sell groups and Carousell listings may be copied here with a link back to the seller. Telegram sellers can send /remove to the site's bot, and Carousell sellers can use the removal link at the bottom of any page.`, `<a href="/about/">How listings are collected</a>`],
+];
+writeLight("faq/", {
+  title: "Buying and Selling Pokémon Cards in Singapore: FAQ",
+  desc: "How to buy and sell Pokémon cards in Singapore on Janks Market SG: fees, prices, safety, bulk cards and removing a listing.",
+  crumbs: [["Questions", "faq/"]],
+  ld: [{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }],
+  body: `${head("Questions", "Buying and selling", "Pokémon cards", "Short answers about buying and selling Pokémon cards in Singapore.")}
+<div class="panel">${FAQ.map(([q, a, more]) => `<h2>${esc(q)}</h2>\n<p>${esc(a)}${more ? `<br>${more}` : ""}</p>`).join("\n")}</div>
+${NAV}`,
+});
+
+/* ---------- the shop's cards in the page itself ---------- */
+// The shop page fills its grid from the database when it opens, so a visitor without JavaScript (and most AI crawlers) saw
+// "Nothing listed yet". Write today's cards into the grid; the page's own script redraws it with the live list.
+let shopRows = [];
+try {
+  shopRows = process.env.SHOP_JSON ? JSON.parse(readFileSync(process.env.SHOP_JSON, "utf8")) : await readAll("listings", {
+    select: "id,card_name,set_code,set_name,card_number,price,qty", shop_id: "eq.janks-tcg", status: "eq.active", mod_hold: "eq.false",
+    expires_at: "gt." + new Date().toISOString(), order: "created_at.desc,id.desc" });
+} catch (e) { console.warn("shop cards skipped:", e.message); }
+if (shopRows.length) {
+  const file = "public/shops/janks-tcg/index.html";
+  const cells = shopRows.slice(0, 200).map(l => `<a href="/?l=${encodeURIComponent(l.id)}"><b>${esc(l.card_name)}</b><div class="small">${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))}</div><div>${+l.price ? "S$" + (+l.price).toFixed(2) : "Free"}${l.qty > 1 ? " × " + l.qty : ""}</div></a>`).join("\n");
+  writeFileSync(file, readFileSync(file, "utf8")
+    .replace('<div id="stock" class="shp-grid"></div>', () => `<div id="stock" class="shp-grid">${cells}</div>`)
+    .replace('<p id="nostock"', '<p id="nostock" hidden'));
+}
+
+/* ---------- home page: today's cards and links in the plain-text block ---------- */
+// The home page is the app, which shows listings only after JavaScript runs. Put the newest and most listed cards in the block
+// the app replaces, so crawlers that don't run it see real cards and can follow them.
+if (rows.length) {
+  const newestFirst = rows.filter(r => slug(r.card_name)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const item = r => `<li><a href="/card/${slug(r.card_name)}/">${esc(r.card_name)}</a>${r.set_name ? `, ${esc(r.set_name)}` : ""}: ${money(r.price)}</li>`;
+  const most = [...byName].sort((a, b) => b[1].length - a[1].length).slice(0, 20);
+  const mons = [...pokePages].sort((a, b) => b.cards.size - a.cards.size).slice(0, 20);
+  const block = `<h2>Latest Pokémon cards listed in Singapore</h2>
+<ul>\n${newestFirst.slice(0, 30).map(item).join("\n")}\n</ul>
+<h2>Most listed cards</h2>
+<p>${most.map(([k, l]) => `<a href="/card/${k}/">${esc(l[0].card_name)}</a>`).join(" · ")}</p>
+${mons.length ? `<h2>Popular Pokémon</h2>\n<p>${mons.map(({ p }) => `<a href="/pokemon/${p.slug}/">${esc(p.name)} cards</a>`).join(" · ")}</p>` : ""}
+<p><a href="/faq/">Questions about buying and selling Pokémon cards in Singapore</a></p>`;
+  const org = ldTag({ "@context": "https://schema.org", "@type": "Organization", name: "Janks Market SG", url: BASE, logo: BASE + "og.jpg", areaServed: "SG" });
+  writeFileSync("public/index.html", readFileSync("public/index.html", "utf8")
+    .replace(/(<div class="seo-static">[\s\S]*?)(<\/div><\/main>)/, (_, a, b) => `${a}${block}\n${b}`)
+    .replace("</head>", () => org + "\n</head>"));
+}
+
+/* ---------- a helpful "not found" page (a card page goes away when its last copy sells) and a summary for AI assistants ---------- */
+writeFileSync("public/404.html", `<!doctype html>
+<html lang="en-SG"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light"><meta name="robots" content="noindex">
+<title>Page not found | Janks Market SG</title>
+${BOOT}
+<link rel="stylesheet" href="/site.css?v=${ver(APP_CSS)}">
+${GC}
+</head><body>
+<main id="app">
+<form class="pksearch" role="search" action="/"><label class="searchbox">${SEARCH_ICON}<input type="search" id="pkq" name="q" placeholder="Search cards, sets or numbers" aria-label="Search" enterkeyhint="search"></label><button class="btn pri">Search</button></form>
+<div class="seo-static" data-pk><div class="pkpage cardpage">
+${head("Not found", "That page is", "gone", "A card's page goes away when its last copy sells. Search above, or browse what's for sale now.")}
+<p class="cbtns"><a class="btn pri" href="/cards/">Cards for sale</a><a class="btn" href="/pokemon/">Cards by Pokémon</a><a class="btn" href="/">Home</a></p>
+</div></div>
+</main>
+</body></html>
+`);
+writeFileSync("public/llms.txt", `# Janks Market SG
+
+> A free marketplace for Pokémon Trading Card Game cards in Singapore. Players list English, Japanese and Chinese cards with prices in SGD; buyers message sellers directly on Telegram, WhatsApp or Carousell. No fees, and the site never holds money or cards.
+
+Prices on the site are sellers' asking prices, not confirmed sales, and listings change daily.
+
+## Pages
+- [Cards for sale](${BASE}cards/): every live listing by set and language
+- [Cards by Pokémon](${BASE}pokemon/)
+- [Cards by illustrator](${BASE}artist/)
+- [Price checker](${BASE}price/): Singapore asking prices, sold or claimed history and market price
+- [Cheap cards under S$1](${BASE}cheap-pokemon-cards/)
+- [Questions and answers](${BASE}faq/): buying, selling, safety, bulk cards, removing a listing
+- [Where to buy Pokémon cards in Singapore](${BASE}guides/where-to-buy-pokemon-cards-singapore/)
+- [Janks TCG](${BASE}shops/janks-tcg/): the site owner's shop
+- [Sell your cards](${BASE}sell/)
+- [About, safety and privacy](${BASE}about/)
+- [Sitemap](${BASE}sitemap.xml)
+`);
 
 written.push("price/");   // hand-built page (public/price/index.html), kept out of the generator
 /* ---------- same header and footer everywhere ---------- */
