@@ -3,7 +3,7 @@
 --   * post edited to SOLD / $OLD / claimed, or deleted        -> sold
 --   * a "claim" comment answered with "yours" / "confirmed"... -> sold
 --   * a "claim" comment with no answer yet                     -> claim pending (badge on the listing)
--- pg_cron runs it every 20 minutes with a run token that only lives in the database.
+-- pg_cron runs it every 4 hours with a run token that only lives in the database.
 
 alter table public.import_inbox add column if not exists claim_state text, add column if not exists claim_note text, add column if not exists checked_at timestamptz;
 alter table public.import_inbox drop constraint if exists import_inbox_status_check;
