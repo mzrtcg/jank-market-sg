@@ -141,7 +141,7 @@ Deno.serve(async (req) => {
   const call = async (rowsIn: any[], hold: boolean) => {
     if (!rowsIn.length) return 0;
     const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/tglist`, { method: "POST", headers: { "content-type": "application/json", "x-run-token": req.headers.get("x-run-token") ?? "", "x-hook-secret": req.headers.get("x-hook-secret") ?? "" },
-      body: JSON.stringify({ user, lang, condition: ["NM", "LP", "MP", "HP", "DMG"].includes(cond) ? cond : undefined, days: 14, hold, rows: rowsIn }) });
+      body: JSON.stringify({ user, lang, condition: ["NM", "LP", "MP", "HP", "DMG"].includes(cond) ? cond : undefined, hold, rows: rowsIn }) });
     return +((await r.json().catch(() => ({}))).listed || 0);
   };
   const nLive = await call(live, false), nHeld = await call(held, true);
@@ -157,6 +157,6 @@ Deno.serve(async (req) => {
   await setKey(autoKey, `done: ${nLive} live, ${nHeld} held, ${nameOnly.length} name only, ${review.length} for review, ${slabs} slabs, ${sold} sold (trust ${thr})`);
   const bits = [`${nLive} live`, nHeld && `${nHeld} held (over S$300)`, pinned && `${pinned} name-only matched to the photos`, nameOnly.length && `${nameOnly.length} with only a name NOT listed`, slabs && `${slabs} slab(s) NOT listed`, review.length && `${review.length} doubtful NOT listed (below ${Math.round(thr * 100)}% trust)`, sold && `${sold} marked sold`].filter(Boolean).join(", ");
   await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "auto_list", summary: `Auto-listed @${user}'s text list: ${bits}.` });
-  await ping(`🤖 Auto-listed @${user}'s text list in "${clean(post.chat, 60)}": ${bits}.${slabs || review.length || nameOnly.length ? "\nSome items need you; tell Claude to look at them." : ""}\nThey expire in 14 days; @${user} can /remove.${nameOnly.length ? `\n\nName only, not listed:\n${nameOnly.slice(0, 40).map(r => `• ${r.n}: S$${r.p}`).join("\n")}` : ""}`, slabs || review.length || nameOnly.length ? "needs" : "info");
+  await ping(`🤖 Auto-listed @${user}'s text list in "${clean(post.chat, 60)}": ${bits}.${slabs || review.length || nameOnly.length ? "\nSome items need you; tell Claude to look at them." : ""}\nThey stay up until sold or removed; @${user} can /remove.${nameOnly.length ? `\n\nName only, not listed:\n${nameOnly.slice(0, 40).map(r => `• ${r.n}: S$${r.p}`).join("\n")}` : ""}`, slabs || review.length || nameOnly.length ? "needs" : "info");
   return json({ live: nLive, held: nHeld, slabs, review: review.length, sold });
 });

@@ -84,7 +84,7 @@ What happens:
 
 - **Reports** land in the `reports` table (**Table Editor → reports**). To take a listing down, set its `status` to `hidden` in **Table Editor → listings**.
 - **Banning someone**: **Authentication → Users → … → Delete user** removes them and all their listings.
-- **Listings expire** after 60 days unless the seller renews them, which keeps sold cards off the site.
+- **Listings don't expire**: they stay up until marked sold, hidden or deleted, or until the Telegram post they came from is deleted or crossed out (`supabase/listings_stay_on.sql`, which also says how to undo it).
 - **Limits** built into the database: 3,000 active listings per seller and 20 reports per person per day. Photos are capped at 1 MB; the site shrinks them before uploading.
 - **Free tier**: Supabase's free plan pauses a project after a week with no activity. Any visit wakes it up, but the first load can be slow. Upgrade if the site gets regular traffic.
 
@@ -93,7 +93,7 @@ What happens:
 All of this is enforced by the database, not the website, so it holds even if someone edits the page:
 
 - Sellers can only create, edit and delete their **own** listings and photos.
-- Anyone can see **live** listings only (active and not expired). Sellers also see their own sold, hidden and expired ones.
+- Anyone can see **live** listings only (active and not held for checking). Sellers also see their own sold, hidden and held ones.
 - Reports can be sent but not read through the site.
 - Prices, quantities, contact formats and image links are all validated.
 

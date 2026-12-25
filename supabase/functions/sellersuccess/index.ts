@@ -40,10 +40,10 @@ Deno.serve(async (req) => {
     const { data: ps } = await admin.from("profiles").select("id,telegram,carousell,whatsapp,is_system").in("id", sellers.slice(i, i + 200));
     noContact += (ps || []).filter(p => !p.is_system && !p.telegram && !p.carousell && !p.whatsapp).length;
   }
-  const summary = `${expiring.size} seller(s) have listings expiring within 7 days; ${noContact} live seller(s) have no contact method`;
-  if (expiring.size || noContact) {
+  const summary = `${noContact} live seller(s) have no contact method`;
+  if (noContact) {
     await admin.from("drafts").insert({ agent: "seller_success", kind: "nudge", title: `Seller nudge (${new Date().toISOString().slice(0, 10)})`,
-      body: "Hi! A quick heads-up from Janks Market SG: some of your listings are about to expire. Open the site and renew them to keep them live. If you haven't yet, add a Telegram, Carousell or WhatsApp contact to your profile so buyers can reach you. Thanks for selling with us!" });
+      body: "Hi from Janks Market SG! Your listings have no way for buyers to reach you yet. Open the site and add a Telegram, Carousell or WhatsApp contact to your profile. Listings stay up until you mark them sold or delete them, so please clear any that are gone. Thanks for selling with us!" });
     await tell(`🤝 Seller success weekly: ${summary}. A nudge draft is waiting in the control room (not sent).`);
   }
   await admin.from("agent_log").insert({ actor: "seller_success", kind: "sellers", action: "weekly_check", summary });

@@ -46,7 +46,7 @@ create table if not exists public.listings (
   status       text not null default 'active' check (status in ('active','sold','hidden')),
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
-  expires_at   timestamptz not null default now() + interval '60 days'
+  expires_at   timestamptz not null default '9999-12-31 00:00:00+00'   -- listings don't expire (listings_stay_on.sql)
 );
 
 -- one searchable string per listing: " name set code number printing lang" (leading space = word-start matching)
@@ -80,10 +80,7 @@ create index if not exists reports_reporter_idx on public.reports (reporter_id);
 create or replace function public.touch_listing() returns trigger language plpgsql set search_path = '' as $$
 begin
   new.updated_at := now();
-  -- sellers can't push a listing more than 60 days into the future
-  if new.expires_at > now() + interval '61 days' then
-    new.expires_at := now() + interval '60 days';
-  end if;
+  new.expires_at := '9999-12-31 00:00:00+00';   -- listings don't expire
   return new;
 end $$;
 
