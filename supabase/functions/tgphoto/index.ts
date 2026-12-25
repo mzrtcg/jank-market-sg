@@ -3,6 +3,7 @@
 // and list the cards we're >= 75% sure of under a small account for the poster (like the price-list sheets). They stay up until sold, deleted or removed.
 // A poster can take everything down by messaging the bot /remove from their own Telegram account (tgbot), which also stops future listings (tg_optout).
 // Auth: x-run-token or x-hook-secret. Calls: {check:[{c,m}]} -> ids not seen yet; {post:{...}} -> read + list; {done:{...}} -> log one line.
+import { allRows, likeExact, sameCard } from "../_shared/text.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { findCard } from "../_shared/cardmatch.ts";
@@ -102,7 +103,7 @@ async function handlePost(p: Record<string, any>) {
   const done = async (verdict: string) => { if (!p.dry) await admin.from("tg_seen").upsert({ chat_id: chat, msg_id: msg, verdict: verdict.slice(0, 120), at: new Date().toISOString(), ...use }); return { verdict, ...use }; };
   if (!chat || !msg) return { error: "bad post" };
   if (!/^[A-Za-z0-9_]{4,32}$/.test(user)) return done("poster has no public username");
-  const { data: oo } = await admin.from("tg_optout").select("username").ilike("username", user).maybeSingle();
+  const { data: oo } = await admin.from("tg_optout").select("username").ilike("username", likeExact(user)).maybeSingle();
   if (oo) return done("poster asked to be removed");
   // test hook: photos already in our storage can be named instead of uploaded
   const fromUrls: string[] = [];
@@ -115,8 +116,9 @@ async function handlePost(p: Record<string, any>) {
   if (!p.dry) {
     const budget = +String((await admin.from("import_settings").select("value").eq("key", "tg_budget").maybeSingle()).data?.value ?? "1.5").replace(/"/g, "") || 1.5;
     const m0 = new Date(); m0.setUTCDate(1); m0.setUTCHours(0, 0, 0, 0);
-    const { data: rows } = await admin.from("tg_seen").select("in_tok,out_tok,gate_tok").gte("at", m0.toISOString()).not("in_tok", "is", null);
-    const spent = (rows || []).reduce((t, r) => t + ((+r.in_tok || 0) * 0.1 + (+r.out_tok || 0) * 0.5 + (+r.gate_tok || 0) * 0.15) / 1e6, 0);
+    // every page of the month: one request stops at 1,000 posts, which kept the total under the cap however much was really spent
+    const rows = await allRows((a, z) => admin.from("tg_seen").select("in_tok,out_tok,gate_tok").gte("at", m0.toISOString()).not("in_tok", "is", null).order("chat_id").order("msg_id").range(a, z));
+    const spent = rows.reduce((t, r) => t + ((+r.in_tok || 0) * 0.1 + (+r.out_tok || 0) * 0.5 + (+r.gate_tok || 0) * 0.15) / 1e6, 0);
     if (spent >= budget) return { verdict: `monthly AI budget reached (US$${spent.toFixed(2)})`, budget: true };
   }
   if (!p.dry && !p.recheck) { const g = await gate(images, String(p.caption || "")); use.gate_tok = g.tok; if (!g.ok) return done("not a sale post (quick check)"); }
@@ -129,7 +131,7 @@ async function handlePost(p: Record<string, any>) {
   if (p.recheck) {   // the seller edited the post: any card of ours that now shows crossed out / SOLD at the same price is marked sold
     const mine = fromPost(await activeTg(), chat, msg);
     const gone = (mine || []).filter(l => (ai.cards || []).some(c => c.crossed_out && +c.price === +l.price && (String(c.card_name).toLowerCase().includes(String(l.card_name).toLowerCase().split(" ")[0]) || String(l.card_name).toLowerCase().includes(String(c.card_name).toLowerCase().split(" ")[0]))));
-    if (gone.length) await admin.from("listings").update({ status: "sold" }).in("id", gone.map(l => l.id));
+    if (gone.length) await admin.from("listings").update({ status: "sold", sold_reason: "struck_out", sold_note: "Crossed out in the edited Telegram post" }).in("id", gone.map(l => l.id));
     return done(`rechecked: ${gone.length} marked sold`);
   }
   if (!ai.is_sale) return done("not a sale post");
@@ -163,12 +165,15 @@ async function handlePost(p: Record<string, any>) {
   }
   if (!photos.some(Boolean)) return done("couldn't store the photo");
   const seller = await posterAccount(user), rows: Record<string, unknown>[] = [], seen = new Map<string, number>();
+  // what this poster already has live, to skip a card posted again at the same price
+  const live = await allRows((a, z) => admin.from("listings").select("card_name,card_number,price").eq("seller_id", seller).eq("source", "tgphoto").eq("status", "active").order("id").range(a, z));
+  const listed = (name: unknown, number: unknown, price: number) => live.some(l => +l.price === price && sameCard({ name: l.card_name, number: l.card_number }, { name: String(name ?? ""), number }));
   for (const c of keep) {
     const k = `${String(c.card_name).toLowerCase()}|${String(c.number || "")}|${+c.price}`;
     if (seen.has(k)) { (rows[seen.get(k)!] as { qty: number }).qty++; continue; }
-    const { data: dup } = await admin.from("listings").select("id").eq("seller_id", seller).eq("source", "tgphoto").eq("status", "active").ilike("card_name", clean(c.card_name, 120)).eq("price", +c.price).limit(1);
-    if (dup?.length) continue;
+    if (listed(c.card_name, c.number, +c.price)) continue;
     const own = photos[idx(c) >= 0 ? idx(c) : 0] || photos.find(Boolean)!, m = await match(c), reg = String(m?.regulationMark || "").slice(0, 1), cond = ["NM", "LP", "MP", "HP", "DMG"].includes(String(c.condition)) ? c.condition : "UNK";
+    if (m && listed(m.name, m.number || c.number, +c.price)) continue;   // stored under the database name, not the one read off the photo
     const code = String(m?.set_code || "");
     seen.set(k, rows.length);
     rows.push({ seller_id: seller, card_name: clean(m?.name || c.card_name, 120), set_name: clean(m?.set_name || setHint(c.set_hint), 80) || null, set_code: /^[A-Za-z0-9.-]{1,12}$/.test(code) ? code : null,

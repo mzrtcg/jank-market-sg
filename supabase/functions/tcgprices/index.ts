@@ -5,6 +5,7 @@
 // Auth: x-hook-secret or x-run-token.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { allRows } from "../_shared/text.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
@@ -49,8 +50,8 @@ Deno.serve(async (req) => {
     for (const x of data || []) ids.add(x.ext_card_id);
     if (!data || data.length < 1000) break;
   }
-  const { data: have } = await admin.from("tcg_prices").select("ext_card_id").gte("updated_at", new Date(Date.now() - 20 * 36e5).toISOString()).limit(10000);
-  const fresh = new Set((have || []).map(x => x.ext_card_id));
+  const have = await allRows((a, z) => admin.from("tcg_prices").select("ext_card_id").gte("updated_at", new Date(Date.now() - 20 * 36e5).toISOString()).order("ext_card_id").range(a, z));
+  const fresh = new Set(have.map(x => x.ext_card_id));
   const pending = [...ids].filter(i => !fresh.has(i) && /^[A-Za-z0-9._\/-]+$/.test(i));
   if (!pending.length) return json({ ok: true, saved: 0, failed: 0, left: 0 });
   await admin.from("agents").update({ status: "working", current_task: "Copying prices" }).eq("key", "tcg_prices");

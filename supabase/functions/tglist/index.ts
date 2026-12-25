@@ -5,6 +5,7 @@
 // Auth: x-hook-secret. Body: {user, set:{code,name}, lang, condition, days, hold, post, rows:[{n:name, no:number, p:price, q:qty, v:variant, r:rarity, note, c:condition, l:lang, s:set code, sn:set name}]}  (hold:true = no set/number known: listed as held for the admin to identify)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { allRows, likeExact, sameCard } from "../_shared/text.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
@@ -35,21 +36,19 @@ Deno.serve(async (req) => {
     const b = await req.json();
     const user = String(b.user || "").replace(/^@/, "");
     if (!/^[A-Za-z0-9_]{4,32}$/.test(user)) return json({ error: "bad username" }, 400);
-    const { data: oo } = await admin.from("tg_optout").select("username").ilike("username", user).maybeSingle();
+    const { data: oo } = await admin.from("tg_optout").select("username").ilike("username", likeExact(user)).maybeSingle();
     if (oo) return json({ error: "that seller asked to be removed" }, 400);
     const code = clean(b.set?.code, 12), setName = clean(b.set?.name, 80), lang = ["EN", "JP", "CN", "KR"].includes(b.lang) ? b.lang : "JP";
     const cond = ["NM", "LP", "MP", "HP", "DMG"].includes(b.condition) ? b.condition : "UNK";
     const seller = await posterAccount(user), exp = new Date(Date.now() + (+b.days || 14) * 864e5).toISOString();
-    const { data: have } = await admin.from("listings").select("card_name,card_number,variant,price,notes").eq("seller_id", seller).eq("source", "tgphoto").eq("status", "active");
-    const norm = (t: string) => t.toLowerCase().replace(/\b(hisuian|ex|gx)\b/g, "").replace(/[^a-z0-9]/g, "");   // "Terapagos ex" = "Terapagos", "Espeon-GX" = "Espeon GX"
-    const same = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)));   // "Ralts" = "Ralts (1st Ed Holo)"
+    const have = await allRows((a, z) => admin.from("listings").select("card_name,card_number,variant,price,notes").eq("seller_id", seller).eq("source", "tgphoto").eq("status", "active").order("id").range(a, z));
     const had = new Set<string>();   // within this call; cards already listed are checked against `have` (the note tells apart e.g. two different reverse-holo patterns of the same card)
     const rows: Record<string, unknown>[] = [], from = /^text_-100(\d+)_(\d+)$/.exec(String(b.post || ""));
     const postUrl = from ? `https://t.me/c/${from[1]}/${from[2]}` : null;   // the cards come down when this post is deleted (tgphoto); without it the database looks for it
     for (const x of (Array.isArray(b.rows) ? b.rows : []).slice(0, 400)) {
       const name = clean(x.n, 120), no = clean(x.no, 16), price = +x.p, variant = clean(x.v || "Normal", 30), qty = Math.max(1, Math.min(99, Math.round(+x.q || 1)));
       const note = clean(x.note, 60), key = `${name}|${no}|${variant}|${price}|${note}`, rcode = clean(x.s, 12) || code, rsn = clean(x.sn, 80) || (clean(x.s, 12) ? "" : setName), rc = ["NM", "LP", "MP", "HP", "DMG"].includes(x.c) ? x.c : cond, rl = ["EN", "JP", "CN", "KR"].includes(x.l) ? x.l : lang;
-      if (!name || !(price > 0) || price > 2000 || had.has(key) || (have || []).some(l => +l.price === price && same(norm(l.card_name), norm(name))) || (have || []).some(l => l.card_name === name && l.card_number === (no || null) && l.variant === variant && +l.price === price && String(l.notes || "").includes(note))) continue;
+      if (!name || !(price > 0) || price > 2000 || had.has(key) || have.some(l => +l.price === price && sameCard({ name: l.card_name, number: l.card_number }, { name, number: no })) || have.some(l => l.card_name === name && l.card_number === (no || null) && l.variant === variant && +l.price === price && String(l.notes || "").includes(note))) continue;
       had.add(key);
       const n = no.split("/")[0].replace(/^0+(?=\d)/, "");
       rows.push({ seller_id: seller, card_name: name, set_name: rsn || null, set_code: /^[A-Za-z0-9.-]{1,12}$/.test(rcode) ? rcode : null, card_number: no || null, lang: rl, condition: rc, variant, price, qty,

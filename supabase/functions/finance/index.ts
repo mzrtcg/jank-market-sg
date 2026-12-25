@@ -11,6 +11,7 @@
 // Auth: x-hook-secret or x-run-token.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { allRows } from "../_shared/text.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -38,10 +39,10 @@ const tell = async (text: string, level: "info" | "needs" | "urgent" = "info", t
 const mark = (patch: Record<string, unknown>) => admin.from("agents").update({ ...patch, updated_at: new Date().toISOString() }).eq("key", "finance");
 
 async function state() {
-  const { data: led } = await admin.from("fin_ledger").select("kind,amount,at,lot").limit(20000);
+  const led = await allRows((a, z) => admin.from("fin_ledger").select("kind,amount,at,lot").order("id").range(a, z));
   const { data: st } = await admin.from("fin_settings").select("key,value");
   const S: Record<string, number> = {}; for (const x of st || []) S[x.key] = +x.value;
-  const L = led || [], balance = L.reduce((n, x) => n + +x.amount, 0);
+  const L = led, balance = L.reduce((n, x) => n + +x.amount, 0);
   const sgt = new Date(Date.now() + 8 * 36e5), monthStart = new Date(Date.UTC(sgt.getUTCFullYear(), sgt.getUTCMonth(), 1) - 8 * 36e5);
   const spent = (f: (x: any) => boolean) => -L.filter(f).reduce((n, x) => n + +x.amount, 0);
   const monthSpend = spent(x => ["buy", "supplies"].includes(x.kind) && new Date(x.at) >= monthStart);

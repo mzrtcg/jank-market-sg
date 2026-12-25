@@ -5,6 +5,7 @@
 // into their Carousell bio or into one of their listings' descriptions (only they can edit those); step 2 (verify:true) fetches those pages, and only if the code is there are the listings hidden.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { likeExact } from "../_shared/text.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -45,7 +46,7 @@ Deno.serve(async (req) => {
     return json({ ok: true, step: "verify", seller: user, code, listings: await liveCount(user) });
   }
   // step 2: look for the code on the seller's profile or on listings of theirs that we show (the one they pasted counts too)
-  const { data: mine } = await admin.from("listings").select("source_url").eq("source", "carousell").ilike("source_name", `@${user}`).not("source_url", "is", null).limit(4);
+  const { data: mine } = await admin.from("listings").select("source_url").eq("source", "carousell").ilike("source_name", likeExact(`@${user}`)).not("source_url", "is", null).limit(4);
   const pages = [...new Set([`https://www.carousell.sg/u/${user}/`, url, ...(mine || []).map(x => x.source_url)].filter(Boolean))] as string[];
   let proven = false;
   for (const pg of pages) {
@@ -56,11 +57,11 @@ Deno.serve(async (req) => {
     await admin.from("agent_log").insert({ actor: "agent", kind: "optout", action: "optout_request", summary: `Removal request for Carousell seller @${user} could not be verified yet (code ${code} not found on their profile or listings). Their listings are still up. To approve by hand: insert @${user} into carousell_optout and hide their listings.` });
     return json({ ok: false, step: "verify", seller: user, code, error: "We couldn't see the code yet. Add it to your Carousell bio or to the description of one of your listings, save, wait a minute and try again." }, 200);
   }
-  const { data: hid } = await admin.from("listings").update({ status: "hidden" }).eq("source", "carousell").ilike("source_name", `@${user}`).in("status", ["active", "sold"]).select("id");
+  const { data: hid } = await admin.from("listings").update({ status: "hidden" }).eq("source", "carousell").ilike("source_name", likeExact(`@${user}`)).in("status", ["active", "sold"]).select("id");
   await admin.from("carousell_optout").upsert({ username: user, listing_url: url || null, note: raw.slice(0, 200) });
   await admin.from("optout_requests").insert({ link: raw, result: `verified, hid ${hid?.length || 0} for @${user}` });
   await admin.from("agent_log").insert({ actor: "agent", kind: "optout", action: "optout_request",
     summary: `Verified removal request for Carousell seller @${user}: hid ${hid?.length || 0} listing${hid?.length === 1 ? "" : "s"}, won't list them again. (Undo: delete their row in carousell_optout and unhide.)`, detail: { link: raw, listing_ids: (hid || []).map(x => x.id) } });
   return json({ ok: true, step: "done", seller: user, hidden: hid?.length || 0 });
 });
-async function liveCount(user: string) { const { count } = await admin.from("listings").select("id", { count: "exact", head: true }).eq("source", "carousell").ilike("source_name", `@${user}`).eq("status", "active"); return count ?? 0; }
+async function liveCount(user: string) { const { count } = await admin.from("listings").select("id", { count: "exact", head: true }).eq("source", "carousell").ilike("source_name", likeExact(`@${user}`)).eq("status", "active"); return count ?? 0; }

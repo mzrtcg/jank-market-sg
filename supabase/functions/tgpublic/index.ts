@@ -8,6 +8,7 @@
 //   ?menus=1 (run token): sets the Telegram menu (the / list) for this bot (sellers see only seller commands) and for the backend bot (owner chat and Janks Control only).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { alertWords, likeExact } from "../_shared/text.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -28,7 +29,7 @@ async function tgRemove(chat: string, un: string, isPrivate: boolean) {
   if (!/^[A-Za-z0-9_]{4,32}$/.test(un)) { await send(chat, "To remove your listings I need your Telegram username (Settings > Username). Set one and send /remove again."); return; }
   const u = un.toLowerCase();
   await db.from("tg_optout").upsert({ username: u, note: "asked the bot" });
-  const { data: hid } = await db.from("listings").update({ status: "hidden" }).eq("source", "tgphoto").ilike("source_name", `@${u}`).in("status", ["active", "sold"]).select("id");
+  const { data: hid } = await db.from("listings").update({ status: "hidden" }).eq("source", "tgphoto").ilike("source_name", likeExact(`@${u}`)).in("status", ["active", "sold"]).select("id");
   await db.from("agent_log").insert({ actor: "importer", kind: "optout", action: "optout_request", summary: `Telegram poster @${u} asked to be removed: hid ${hid?.length || 0} listing${hid?.length === 1 ? "" : "s"}, won't list them again. (Undo: delete their row in tg_optout and unhide.)` });
   await send(chat, `Done. ${hid?.length ? `I took down ${hid.length} listing${hid.length === 1 ? "" : "s"} of yours and ` : ""}I won't list your posts again. Thanks for letting me know.`);
 }
@@ -48,7 +49,7 @@ async function tgManage(chat: string, un: string, isPrivate: boolean, cmd: strin
     await send(chat, cmd === "/pause" ? "Paused. I won't add any new posts of yours. Your current listings stay up until you mark them sold or delete the post in the group (I follow that), or they expire. Send /resume to start again, or /remove to take everything down." : "Resumed. I'll add your new buy/sell posts again.");
     return;
   }
-  const { count } = await db.from("listings").select("id", { count: "exact", head: true }).eq("source", "tgphoto").ilike("source_name", `@${u}`).in("status", ["active"]);
+  const { count } = await db.from("listings").select("id", { count: "exact", head: true }).eq("source", "tgphoto").ilike("source_name", likeExact(`@${u}`)).in("status", ["active"]);
   await send(chat, `Hi @${un}! ${count ? `I have ${count} active listing${count === 1 ? "" : "s"} of yours from the group chats on janksmarket.sg, each with a link back to you.` : "I don't have any active listings of yours right now."} Prices and photos are copied as you posted them, and when you mark a post sold or delete it, I update the listing too.\n\nYou're in control, from this chat:\n/pause - stop adding my new posts (current ones stay until sold or expired)\n/resume - add my new posts again\n/remove - take everything down and never list me\n\nStatus: ${oo ? (paused ? "paused" : "removed") : "listing automatically"}. Nothing here needs a login.`);
 }
 // /link JM123456: the code comes from the signed-in user's profile page on the site. Telegram tells us who is sending it, so we can tie that Telegram account to the site account.
@@ -203,11 +204,11 @@ async function userCmd(chat: string, from: any, c0: string, args: string) {
     const del = /^(?:delete|remove|del)\s+#?(\d+)$/i.exec(args.trim());
     if (del) { const { data } = await db.from("alerts").delete().eq("id", Number(del[1])).eq("user_id", uid).select("id"); await send(chat, data?.length ? `Removed alert #${del[1]}.` : "I couldn't find that alert on your account. Send /alerts to see the numbers."); return; }
     const pm = /\b(?:under|below|max|<=?)\s*(?:s?\$)?\s*(\d+(?:\.\d+)?)/i.exec(args), max = pm ? Number(pm[1]) : null;
-    const words = norm((pm ? args.replace(pm[0], " ") : args).replace(/★/g, " star ").replace(/(\d+)\s*\/\s*\d+/g, "$1")).split(" ").filter(Boolean).slice(0, 8);
+    const { words, lang } = alertWords(pm ? args.replace(pm[0], " ") : args);
     if (!words.length) { await send(chat, ASK_ALERT, { force_reply: true, input_field_placeholder: "charizard ex under 50" }); return; }
-    const { error } = await db.from("alerts").insert({ user_id: uid, label: args.trim().slice(0, 80), words, max_price: max });
+    const { error } = await db.from("alerts").insert({ user_id: uid, label: args.trim().slice(0, 80), words, lang, max_price: max });
     await send(chat, error ? (/limit/i.test(error.message) ? "You're at the 50-alert limit. Remove one with /alert delete <number> (see /alerts)." : "Couldn't save that alert, please try again.")
-      : `Alert set: ${words.join(" ")}${max != null ? ` under ${sgd(max)}` : ""}. I'll message you the moment a matching listing goes up. /alerts shows them all.`);
+      : `Alert set: ${words.join(" ")}${lang ? ` (${lang})` : ""}${max != null ? ` under ${sgd(max)}` : ""}. I'll message you the moment a matching listing goes up. /alerts shows them all.`);
     return;
   }
   if (c0 === "/mute" && /^digest/i.test(args.trim())) { await db.from("tg_identities").update({ digest: !u.digest }).eq("user_id", uid); await send(chat, u.digest ? "Weekly note off. /mute digest turns it back on." : "Weekly note on."); return; }
@@ -279,8 +280,8 @@ async function callback(q: any) {
     else { const { data: a } = await db.from("alerts").select("active").eq("id", id).eq("user_id", uid).maybeSingle(); if (a) await db.from("alerts").update({ active: !a.active }).eq("id", id); await ans(a ? (a.active ? "Alert paused" : "Alert back on") : "Not found"); }
     await userCmd(chat, from, "/alerts", "");
   } else if (k === "am") {
-    const words = v.split("_").filter(Boolean).slice(0, 8);
-    const { error } = words.length ? await db.from("alerts").insert({ user_id: uid, label: words.join(" ").slice(0, 80), words }) : { error: { message: "empty" } };
+    const { words, lang } = alertWords(v.replace(/_/g, " "));
+    const { error } = words.length ? await db.from("alerts").insert({ user_id: uid, label: words.join(" ").slice(0, 80), words, lang }) : { error: { message: "empty" } };
     await ans(error ? "Couldn't save that" : "Alert set. I'll message you when one is listed.");
   } else if (k === "tm") {
     await db.from("tg_identities").update({ muted: !u.muted }).eq("user_id", uid); await ans(u.muted ? "Pings are on" : "Pings paused");

@@ -11,6 +11,7 @@
 // Switch: agents.enabled for key "research". Auth: x-hook-secret. Query: ?ai=0 skips the Claude call, ?limit=N profiles up to N cards (default 250).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { allRows } from "../_shared/text.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const MODEL = Deno.env.get("AGENT_MODEL") ?? "claude-haiku-5-5";
@@ -152,11 +153,11 @@ async function run(limit: number, ai: boolean) {
   for (const r of refs || []) { if (r.kind === "artist") art.set(r.key, r.weight); else if (r.kind === "species") spc.set(Number(r.key), Math.max(spc.get(Number(r.key)) || 0, r.weight)); else play.set(r.key, r.weight); }
 
   // profile owned cards that TCGdex knows and card_meta doesn't have yet
-  const { data: owned } = await db.from("owner_collection").select("dex_id,variant,lang,tcgdex_id,rarity_class").not("tcgdex_id", "is", null).limit(5000);
+  const owned = await allRows((a, z) => db.from("owner_collection").select("dex_id,variant,lang,tcgdex_id,rarity_class").not("tcgdex_id", "is", null).order("dex_id").order("variant").range(a, z));
   const extOf = (o: any) => o.lang === "ja" ? `jp/${o.tcgdex_id}` : o.tcgdex_id;
   const exts = [...new Set((owned || []).map(extOf))];
   // card_meta is small (a few thousand rows): load it whole rather than send 1,500 ids in a URL
-  const { data: metaAll } = await db.from("card_meta").select("ext_card_id,name,rarity,illustrator,dex").not("name", "is", null).limit(20000);
+  const metaAll = await allRows((a, z) => db.from("card_meta").select("ext_card_id,name,rarity,illustrator,dex").not("name", "is", null).order("ext_card_id").range(a, z));
   const want = new Set(exts), metaAllMap = new Map((metaAll || []).map((m: any) => [m.ext_card_id, m]));
   const meta = new Map((metaAll || []).filter((m: any) => want.has(m.ext_card_id)).map((m: any) => [m.ext_card_id, m]));
   const fetched = new Map<string, any>();
@@ -193,9 +194,9 @@ async function run(limit: number, ai: boolean) {
   if (newOwned.length) await db.from("research_picks").upsert(newOwned.map(x => ({ source: "owned", ext_card_id: x.e, name: x.m.name, score: x.s, reasons: x.why, raw_usd: x.raw })), { onConflict: "source,ext_card_id" });
 
   // live listings that match the list and are priced under 80% of market
-  const { data: lst } = await db.from("listings").select("id,card_name,ext_card_id,price,variant").eq("status", "active").not("ext_card_id", "is", null).gt("price", 0).limit(5000);
+  const lst = await allRows((a, z) => db.from("listings").select("id,card_name,ext_card_id,price,variant").eq("status", "active").eq("mod_hold", false).gt("expires_at", new Date().toISOString()).not("ext_card_id", "is", null).gt("price", 0).order("id").range(a, z));
   const lids = [...new Set((lst || []).map((l: any) => l.ext_card_id))];
-  const { data: lp } = await db.from("tcg_prices").select("ext_card_id,prices,cm").limit(20000);
+  const lp = await allRows((a, z) => db.from("tcg_prices").select("ext_card_id,prices,cm").order("ext_card_id").range(a, z));
   const lset = new Set(lids), lmeta = metaAllMap, lprice = new Map((lp || []).filter((p: any) => lset.has(p.ext_card_id)).map((p: any) => [p.ext_card_id, p]));
   const deals = (lst || []).map((l: any) => {
     const m = lmeta.get(l.ext_card_id), p = lprice.get(l.ext_card_id); if (!m || !p) return null;
