@@ -4,7 +4,7 @@
 //   ?setup=1 (run token): points this bot's webhook here.
 //   ?notify=<notification id> (hook secret, called by a database trigger): pushes an alert/offer notification to the person's Telegram at once.
 //   ?digest=1 (hook secret, weekly cron): short weekly note to linked accounts.
-//   Linked-account commands: /alerts /alert /mute /unmute /price /mylistings /sold (Telegram tells us who is writing; the account is tied with /link).
+//   Linked-account commands: /alerts /alert /mute /unmute /price /mylistings /sold /offers (Telegram tells us who is writing; the account is tied with /link).
 //   ?menus=1 (run token): sets the Telegram menu (the / list) for this bot (sellers see only seller commands) and for the backend bot (owner chat and Janks Control only).
 //     &app=1 also makes the button beside the message box open the site as a Mini App (&app=0 undoes it).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -108,13 +108,13 @@ const ASK_ALERT = "What should I watch for? Reply with a card or Pokémon, and a
 const ASK_PRICE = "Which card should I price-check? Reply with its name (e.g. umbreon vmax).";
 const MAIN = kb([[{ text: "🔔 Alerts", callback_data: "m:alerts" }, { text: "➕ New alert", callback_data: "m:newalert" }],
   [{ text: "🔍 Prices", callback_data: "m:price" }, { text: "🎒 My listings", callback_data: "m:list" }],
-  [{ text: "⚙️ Settings", callback_data: "m:set" }, site("🏪 Open the site")]]);
+  [{ text: "💬 Offers", callback_data: "m:offers" }, { text: "⚙️ Settings", callback_data: "m:set" }], [site("🏪 Open the site")]]);
 async function mainMenu(chat: string, u: any, from: any, edit?: number) {
   const uid = u.user_id as string;
   const { count: al } = await db.from("alerts").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("active", true);
   const { count: ls } = await live(db.from("listings").select("id", { count: "exact", head: true }).eq("seller_id", uid));
   const who = from?.first_name ? `, ${esc(from.first_name)}` : "";
-  await show(chat, `<b>🔴 Janks Market SG</b>\n<i>Singapore's Pokémon card marketplace</i>\n\nWelcome back, Trainer${who}!\n\n<b>Your account</b>\n🔔 Active alerts: <b>${al || 0}</b>\n🎒 Live listings: <b>${ls || 0}</b>\n📡 Pings: <b>${u.muted ? "paused" : "on"}</b>\n\n<b>What would you like to do?</b>\n🔔 <b>Alerts</b> - see, pause or remove the cards you're hunting\n➕ <b>New alert</b> - I'll ping you the moment it's listed\n🔍 <b>Prices</b> - Singapore asking prices next to TCGplayer\n🎒 <b>My listings</b> - what you have up, mark one sold in a tap\n⚙️ <b>Settings</b> - alert pings and the weekly note\n\n<i>Tap a button below 👇 or just send me a card name.</i>`, MAIN, edit);
+  await show(chat, `<b>🔴 Janks Market SG</b>\n<i>Singapore's Pokémon card marketplace</i>\n\nWelcome back, Trainer${who}!\n\n<b>Your account</b>\n🔔 Active alerts: <b>${al || 0}</b>\n🎒 Live listings: <b>${ls || 0}</b>\n📡 Pings: <b>${u.muted ? "paused" : "on"}</b>\n\n<b>What would you like to do?</b>\n🔔 <b>Alerts</b> - see, pause or remove the cards you're hunting\n➕ <b>New alert</b> - I'll ping you the moment it's listed\n🔍 <b>Prices</b> - Singapore asking prices next to TCGplayer\n🎒 <b>My listings</b> - what you have up, mark one sold in a tap\n💬 <b>Offers</b> - accept, counter or decline\n⚙️ <b>Settings</b> - alert pings and the weekly note\n\n<i>Tap a button below 👇 or just send me a card name.</i>`, MAIN, edit);
 }
 const HOWLINK = "To link your Telegram: log in on janksmarket.sg, open My profile > Link Telegram, and tap the button there. Or send me the code it shows, like this: /link JM123456";
 const LINKBTN = kb([[site("🔗 Open My profile", "/profile/")]]);
@@ -130,6 +130,7 @@ const HELP = `<b>What I can do</b>
 
 <b>Selling on janksmarket.sg</b>
 /mylistings - your listings, mark one sold
+/offers - answer offers, and see the ones you made
 /mute - pause or resume my messages
 <i>Alerts and listings need your site account linked: /link</i>
 
@@ -151,7 +152,7 @@ async function notify(id: number) {
     if ((count || 0) >= 20) return "limit";
     if ((count || 0) === 19) extra = "\n\nThat's your 20th alert ping today. Any more today only show in your bell on the site. /mute pauses pings.";
   }
-  const rows: Btn[][] = [[{ text: n.kind === "offer" ? "💬 Open offers" : /&l=\d/.test(n.link || "") ? "🔗 See this card" : "🔗 See the seller's listings", web_app: { url: linkOf(n.link) } }]];
+  const rows: Btn[][] = [n.kind === "offer" ? [{ text: "💬 See and answer", callback_data: "o:list" }, site("🌐 On the site", "/offers/")] : [{ text: /&l=\d/.test(n.link || "") ? "🔗 See this card" : "🔗 See the seller's listings", web_app: { url: linkOf(n.link) } }]];
   if (n.kind === "alert") {
     const lab = /Matches your alert "(.+?)"/.exec(String(n.body || ""))?.[1];
     const { data: al } = lab ? await db.from("alerts").select("id").eq("user_id", n.user_id).eq("label", lab).limit(1) : { data: null };
@@ -259,6 +260,59 @@ async function guestPrice(chat: string, from: any, args: string): Promise<boolea
   else await send(chat, `That's your ${GUEST_PRICES} free price checks for today. Link your Janks Market account for as many as you like, or use the price checker on the site.`, kb([[site("🔗 Link my account", "/profile/")], [site("🔎 Price checker", "/price/")]]));
   return false;
 }
+// ---- offers ----
+// Reading is limited to the person's own offers here; every change goes through tg_offer (tg_offers.sql), which applies the site's own rules.
+const OFFER_COLS = "id,buyer_id,seller_id,price,counter_price,qty,message,status,updated_at,listings(id,card_name,price,status)";
+const agreed = (o: any) => Number(o.counter_price ?? o.price);
+const each = (o: any, p: unknown) => `<b>${sgd(p)}</b>${o.qty > 1 ? ` each × ${o.qty}` : ""}`;
+const cardOf = (o: any) => String(o.listings?.card_name || "a card no longer listed");
+async function oneOffer(uid: string, id: number) {
+  const { data: o } = await must(db.from("offers").select(OFFER_COLS).eq("id", id).maybeSingle());
+  return o && [o.buyer_id, o.seller_id].includes(uid) ? o : null;
+}
+// Does it, and returns what to tell the person if the rules said no.
+async function doOffer(uid: string, id: number, what: string, price: number | null): Promise<string | null> {
+  const { error } = await db.rpc("tg_offer", { p_user: uid, p_offer: id, p_do: what, p_price: price });
+  if (error && error.code !== "P0001") throw new Error(error.message);   // P0001: a rule's own message, written for people
+  return error ? error.message : null;
+}
+async function offersList(chat: string, uid: string, edit?: number) {
+  const q = (side: string) => must(db.from("offers").select(OFFER_COLS).eq(side, uid).in("status", ["open", "countered", "accepted"]).order("updated_at", { ascending: false }).limit(20));
+  const [{ data: got }, { data: made }] = await Promise.all([q("seller_id"), q("buyer_id")]);
+  const recent = Date.now() - 14 * 864e5, all = [...got.map((o: any) => ({ ...o, mine: true })), ...made].filter(o => o.status !== "accepted" || Date.parse(o.updated_at) > recent);
+  // waiting for this person first, then waiting for the other side, then agreed
+  const rank = (o: any) => o.status === "accepted" ? 2 : (o.status === "open") === !!o.mine ? 0 : 1;
+  all.sort((a, b) => rank(a) - rank(b));
+  const some = all.slice(0, 6);
+  if (!some.length) { await show(chat, "<b>💬 No open offers</b>\n\nWhen someone makes an offer on your listing, I'll message you and you can answer it here. To make one, tap <b>Offer</b> on a listing on the site.", kb([[site("🏪 Open the site")], BACK]), edit); return; }
+  const { data: people } = await must(db.from("profiles").select("id,display_name,telegram,whatsapp,carousell").in("id", [...new Set(some.map(o => o.mine ? o.buyer_id : o.seller_id))]));
+  const who = new Map<string, any>((people || []).map((p: any) => [p.id, p])), rows: Btn[][] = [];
+  const text = some.map(o => {
+    const p = who.get(o.mine ? o.buyer_id : o.seller_id), name = esc(p?.display_name || "Someone"), head = `<b>${esc(cardOf(o))}</b>${o.listings?.price != null ? ` <i>(listed ${sgd(o.listings.price)})</i>` : ""} <i>#${o.id}</i>`;
+    const no = { text: `✖ Decline #${o.id}`, callback_data: `od:${o.id}` }, yes = { text: `✅ Accept ${sgd(agreed(o))} #${o.id}`, callback_data: `oa:${o.id}:${agreed(o)}` };
+    let say = "";
+    if (o.status === "accepted") {   // contacts are shown once agreed, as on the site
+      const c = [p?.telegram && `<a href="https://t.me/${esc(p.telegram)}">Telegram</a>`, p?.whatsapp && `<a href="https://wa.me/${esc(p.whatsapp)}">WhatsApp</a>`, p?.carousell && `<a href="https://www.carousell.sg/u/${esc(p.carousell)}/">Carousell</a>`].filter(Boolean).join(" · ");
+      say = `✅ Agreed at ${each(o, agreed(o))} with ${name}. ${c ? `Arrange it: ${c}` : "They haven't added a contact yet."}`;
+      if (o.mine && o.listings?.status === "active") rows.push([{ text: `✅ Mark sold: ${cut(cardOf(o), 24)}`, callback_data: `s:${o.listings.id}` }]);
+    } else if (o.mine && o.status === "open") { say = `${name} offers ${each(o, o.price)}`; rows.push([yes], [{ text: `↩ Counter #${o.id}`, callback_data: `oc:${o.id}` }, no]); }
+    else if (o.mine) say = `${name} offered ${each(o, o.price)}, you asked for ${each(o, o.counter_price)}. Waiting for them.`;
+    else if (o.status === "countered") { say = `You offered ${each(o, o.price)}, ${name} asks for ${each(o, o.counter_price)}`; rows.push([yes, no]); }
+    else { say = `You offered ${each(o, o.price)}. Waiting for ${name}.`; rows.push([{ text: `Withdraw #${o.id}`, callback_data: `ow:${o.id}` }]); }
+    return `${head}\n${say}${o.message ? `\n<i>“${esc(cut(String(o.message), 200))}”</i>` : ""}`;
+  }).join("\n\n");
+  await show(chat, `<b>💬 Offers</b>\n\n${text}${all.length > some.length ? `\n\n…and ${all.length - some.length} more on the site` : ""}`, kb([...rows, [site("🌐 All offers on the site", "/offers/")], BACK]), edit);
+}
+const OFFERS_BTN = kb([[{ text: "💬 My offers", callback_data: "o:list" }]]);
+const askCounter = (chat: string, o: any) => send(chat, `Counter offer #${o.id} for ${cut(cardOf(o), 80)}. They offered ${sgd(o.price)}${o.qty > 1 ? " each" : ""}. Reply with your price${o.qty > 1 ? " each" : ""}, e.g. 45.`, { force_reply: true, input_field_placeholder: "45" });
+async function counterReply(chat: string, from: any, id: number, raw: string) {
+  const u = await me(Number(from?.id)); if (!u) { await send(chat, NEEDLINK, LINKBTN); return; }
+  const o = await oneOffer(u.user_id, id), m = /^(?:s?\$|sgd)?\s*(\d{1,6}(?:\.\d{1,2})?)$/i.exec(raw.replace(/(\d),(?=\d{3})/g, "$1").trim());
+  if (!o) { await send(chat, "I couldn't find that offer on your account.", OFFERS_BTN); return; }
+  if (!m || !(Number(m[1]) > 0)) { await send(chat, "I couldn't read a price there. Just the number, please."); await askCounter(chat, o); return; }
+  const no = await doOffer(u.user_id, id, "countered", Number(m[1]));
+  await send(chat, no || `Sent: you asked for ${sgd(m[1])}${o.qty > 1 ? " each" : ""} for ${cardOf(o)}. I'll message you when they answer.`, OFFERS_BTN);
+}
 // Commands for a linked account. Telegram tells us who is writing (from.id), so nobody can use someone else's account.
 async function userCmd(chat: string, from: any, c0: string, args: string, edit?: number) {
   const u = await me(Number(from?.id));
@@ -330,6 +384,7 @@ async function userCmd(chat: string, from: any, c0: string, args: string, edit?:
       kb([...data.slice(0, 8).map((l: any) => [{ text: `✅ Sold: ${cut(l.card_name, 24)} #${l.id}`, callback_data: `s:${l.id}` }]), [site("🌐 Manage on the site", "/me/")], BACK]), edit);
     return;
   }
+  if (c0 === "/offers") { await offersList(chat, uid, edit); return; }
   if (c0 === "/sold") {
     const id = Number(/^#?(\d+)$/.exec(args.trim())?.[1]);
     if (!id) { await send(chat, "Which listing? Send /mylistings, then /sold <number>."); return; }
@@ -354,7 +409,7 @@ async function callback(q: any) {
   if (k === "m") {
     await ans();
     if (v === "newalert") await send(chat, ASK_ALERT, { force_reply: true, input_field_placeholder: "charizard ex under 50" });
-    else await userCmd(chat, from, v === "alerts" ? "/alerts" : v === "list" ? "/mylistings" : v === "menu" ? "/menu" : "/settings", "", edit);
+    else await userCmd(chat, from, v === "alerts" ? "/alerts" : v === "list" ? "/mylistings" : v === "offers" ? "/offers" : v === "menu" ? "/menu" : "/settings", "", edit);
   } else if (k === "ad" || k === "ap" || k === "an") {   // delete, pause/resume (the list), pause only (under an alert ping)
     const id = Number(v);
     if (k === "ad") { const { data } = await must(db.from("alerts").delete().eq("id", id).eq("user_id", uid).select("id")); await ans(data?.length ? "Alert removed" : "Not found"); }
@@ -373,6 +428,21 @@ async function callback(q: any) {
   } else if (k === "td") {
     await must(db.from("tg_identities").update({ digest: !u.digest }).eq("user_id", uid)); await ans(u.digest ? "Weekly note off" : "Weekly note on");
     await userCmd(chat, from, "/settings", "", edit);
+  } else if (k === "o") {
+    await ans(); await offersList(chat, uid);
+  } else if (k === "oa" || k === "od" || k === "ow" || k === "oc") {   // these can't be undone, so ask once (a counter asks for the price instead)
+    const [id, price] = v.split(":"), o = await oneOffer(uid, Number(id));
+    await ans();
+    if (!o || !["open", "countered"].includes(o.status)) { await send(chat, "That offer is closed now.", OFFERS_BTN); return; }
+    if (k === "oc") { await askCounter(chat, o); return; }
+    const other = o.seller_id === uid ? "buyer" : "seller", yes = (text: string, what: string) => kb([[{ text, callback_data: `oy:${what}:${o.id}${price ? `:${price}` : ""}` }, { text: "Cancel", callback_data: "x" }]]);
+    if (k === "oa") await send(chat, `Accept ${sgd(price)}${o.qty > 1 ? ` each for ${o.qty}` : ""} for ${cardOf(o)}? The ${other} is told at once.`, yes("✅ Yes, accept", "accepted"));
+    else if (k === "od") await send(chat, `Decline the offer for ${cardOf(o)}?`, yes("✖ Yes, decline", "declined"));
+    else await send(chat, `Withdraw your offer for ${cardOf(o)}?`, yes("Yes, withdraw", "withdrawn"));
+  } else if (k === "oy") {
+    const [what, id, price] = v.split(":"), no = await doOffer(uid, Number(id), what, price ? Number(price) : null);
+    await ans(no ? undefined : "Done");
+    await show(chat, no ? esc(no) : what === "accepted" ? "✅ <b>Accepted.</b> Tap below for how to reach them, then arrange payment and the meetup." : what === "declined" ? "Declined." : "Offer withdrawn.", OFFERS_BTN, edit);
   } else if (k === "s") {
     const { data: l } = await must(db.from("listings").select("card_name,price").eq("id", Number(v)).eq("seller_id", uid).eq("status", "active").maybeSingle());
     await ans();
@@ -384,7 +454,7 @@ async function callback(q: any) {
   } else await ans();
 }
 
-const USER_CMDS = ["/alerts", "/alert", "/mute", "/unmute", "/price", "/mylistings", "/sold", "/menu", "/settings"];
+const USER_CMDS = ["/alerts", "/alert", "/mute", "/unmute", "/price", "/mylistings", "/sold", "/offers", "/menu", "/settings"];
 const WELCOME = "<b>🔴 Janks Market SG</b>\n<i>Singapore's Pokémon card marketplace</i>\n\nBrowse, price-check and list Pokémon cards from Singapore sellers, free.\n\n<b>Link your account</b>\nThen I'll ping you the moment a card you're hunting is listed, tell you when someone makes an offer, and let you manage your listings from this chat.\n\n<b>How to link (1 minute)</b>\n1. Log in on janksmarket.sg\n2. My profile → Link Telegram\n3. Tap the button there, or send me the code: <code>/link JM123456</code>\n\n<b>Sell in a Telegram group?</b>\nTap <b>My group posts</b> to see, pause or take down cards I copied from you. No account needed.\n\n<b>Just want a price?</b>\nSend <code>/price umbreon vmax</code>. No account needed.";
 // A message to the bot. Private chats only: it says nothing in groups.
 async function onMessage(msg: any) {
@@ -393,6 +463,7 @@ async function onMessage(msg: any) {
   const args = raw.split(/\s+/).slice(1).join(" "), rt = String(msg.reply_to_message?.text || ""), isReply = msg.reply_to_message?.from?.is_bot && !raw.startsWith("/");
   if (isReply && rt === ASK_ALERT) return userCmd(chat, msg.from, "/alert", raw);
   if (isReply && rt === ASK_PRICE) return userCmd(chat, msg.from, "/price", raw);
+  const co = isReply ? /^Counter offer #(\d+) /.exec(rt) : null; if (co) return counterReply(chat, msg.from, Number(co[1]), raw);
   if (USER_CMDS.includes(c0)) return userCmd(chat, msg.from, c0, args);
   if (c0 === "/start") {   // the site links here with t.me/<bot>?start=remove, ?start=manage or ?start=<link code>
     const to = args.trim().toLowerCase();
