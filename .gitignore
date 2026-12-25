@@ -19,4 +19,16 @@ public/pokemon/
 public/artist/
 public/site.css
 public/shell.js
+public/admin/
+public/alerts/
+public/login/
+public/me/
+public/offers/
+public/profile/
+public/seller/
+public/shops/
+public/styles/
+public/app.js
 supabase/functions/tgbot/raikou_data.ts
+
+__pycache__/
