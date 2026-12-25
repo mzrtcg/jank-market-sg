@@ -3,6 +3,7 @@
 // Auth: x-hook-secret or x-run-token.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { allRows } from "../_shared/text.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -31,9 +32,9 @@ Deno.serve(async (req) => {
   if (!(await authed(req))) return json({ error: "no" }, 401);
   await mark("seller_success", { status: "working", current_task: "Looking at seller listings" });
   const soon = new Date(Date.now() + 7 * 864e5).toISOString(), now = new Date().toISOString();
-  const { data: exp } = await admin.from("listings").select("seller_id").eq("status", "active").eq("mod_hold", false).gt("expires_at", now).lt("expires_at", soon).limit(5000);
+  const exp = await allRows((a, z) => admin.from("listings").select("seller_id").eq("status", "active").eq("mod_hold", false).gt("expires_at", now).lt("expires_at", soon).order("id").range(a, z));
   const expiring = new Map<string, number>(); for (const x of exp || []) if (x.seller_id) expiring.set(x.seller_id, (expiring.get(x.seller_id) || 0) + 1);
-  const { data: live } = await admin.from("listings").select("seller_id").eq("status", "active").eq("mod_hold", false).not("seller_id", "is", null).limit(20000);
+  const live = await allRows((a, z) => admin.from("listings").select("seller_id").eq("status", "active").eq("mod_hold", false).gt("expires_at", now).not("seller_id", "is", null).order("id").range(a, z));
   const sellers = [...new Set((live || []).map(x => x.seller_id))];
   let noContact = 0;
   for (let i = 0; i < sellers.length; i += 200) {

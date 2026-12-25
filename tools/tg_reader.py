@@ -232,9 +232,15 @@ async def main():
                         if m.edit_date and seen_at and m.edit_date > seen_at and len(redo) < 10: redo.append((gid, m, x))
                 if gone: print("deleted in Telegram:", call({"gone": gone}))
                 for gid, m, x in redo:
-                    raw = await tg.download_media(m, bytes)
-                    if raw:
-                        r = call({"post": {"chat_id": gid, "msg_id": m.id, "chat_title": "", "username": "recheck", "caption": m.message or "", "images": [shrink(raw)], "recheck": True}})
+                    # the whole album, not just its first photo: a card crossed out on photo 2 is sold too (album ids are consecutive)
+                    alb = [m]
+                    if m.grouped_id:
+                        near = await tg.get_messages(gid, ids=list(range(m.id, m.id + 10)))
+                        alb = [y for y in near if y and getattr(y, "photo", None) and y.grouped_id == m.grouped_id][:4] or [m]
+                    imgs = [shrink(raw) for raw in [await tg.download_media(y, bytes) for y in alb] if raw]
+                    if imgs:
+                        cap = next((y.message for y in alb if y.message), "") or m.message or ""
+                        r = call({"post": {"chat_id": gid, "msg_id": m.id, "chat_title": "", "username": "recheck", "caption": cap, "images": imgs, "recheck": True}})
                         print(f"re-read edited #{m.id}: {r.get('verdict', r)}")
                     time.sleep(1)
             except Exception as e:

@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
         image: p.avatar_review === "pending" ? p.avatar_url : null }]);
       const v = verdicts[0]; if (!v) throw new Error("no verdict");
       let action = "needs_human";
-      if (v.verdict !== "obscene" && v.confidence >= ACT_AT) { action = "approve"; if (p.avatar_review === "pending") await sb.from("profiles").update({ avatar_review: "ok" }).eq("id", p.id); }
+      if (v.verdict === "ok" && v.confidence >= ACT_AT) { action = "approve"; if (p.avatar_review === "pending") await sb.from("profiles").update({ avatar_review: "ok" }).eq("id", p.id); }
       else if (v.verdict === "obscene" && v.confidence >= ACT_AT && autoAct) {
         action = "remove_profile_content";
         await sb.from("profiles").update({ avatar_url: null, avatar_review: "removed", bio: null }).eq("id", p.id);

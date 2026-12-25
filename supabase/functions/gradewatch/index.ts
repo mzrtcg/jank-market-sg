@@ -4,6 +4,7 @@
 // Auth: x-hook-secret (agent_hook_ok). Secrets: TG_BOT_TOKEN, TG_ADMIN_CHAT.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { allRows } from "../_shared/text.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -45,9 +46,9 @@ async function fetchCard(ext: string) {
 // Rows saved with no name before this fix (or more than a week ago) get another try.
 const RETRY_BEFORE = Math.max(Date.parse("2026-12-20T14:00:00Z"), Date.now() - 7 * 864e5);
 async function fill() {
-  const { data: have } = await db.from("card_meta").select("ext_card_id,name,fetched_at").limit(10000);
+  const have = await allRows((a, z) => db.from("card_meta").select("ext_card_id,name,fetched_at").order("ext_card_id").range(a, z));
   const seen = new Set((have || []).filter((r: any) => r.name || (r.fetched_at && Date.parse(r.fetched_at) >= RETRY_BEFORE)).map((r: any) => r.ext_card_id));
-  const { data: all } = await db.from("tcg_prices").select("ext_card_id").limit(10000);
+  const all = await allRows((a, z) => db.from("tcg_prices").select("ext_card_id").order("ext_card_id").range(a, z));
   const pending = (all || []).map((r: any) => r.ext_card_id).filter((i: string) => !seen.has(i) && /^[A-Za-z0-9._\/-]+$/.test(i));
   const todo = pending.slice(0, 60);
   let done = 0;
@@ -76,10 +77,10 @@ const gradeInfo = (d: any) => {
 };
 
 async function report(quiet: boolean) {
-  const [{ data: meta }, { data: px }, { data: ov }, { data: refs }] = await Promise.all([
-    db.from("card_meta").select("*").not("name", "is", null).limit(20000),
-    db.from("tcg_prices").select("ext_card_id,prices").limit(20000),
-    db.from("overseas_prices").select("ext_card_id,data").limit(5000),
+  const [meta, px, ov, { data: refs }] = await Promise.all([
+    allRows((a, z) => db.from("card_meta").select("*").not("name", "is", null).order("ext_card_id").range(a, z)),
+    allRows((a, z) => db.from("tcg_prices").select("ext_card_id,prices").order("ext_card_id").range(a, z)),
+    allRows((a, z) => db.from("overseas_prices").select("ext_card_id,data").order("ext_card_id").range(a, z)),
     db.from("research_ref").select("kind,key,weight")]);
   // the Research agent's live list (research_ref) adds to the built-in artist and Pokémon lists
   const refArtists = new Set((refs || []).filter((r: any) => r.kind === "artist").map((r: any) => r.key));

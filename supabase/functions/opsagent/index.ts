@@ -7,6 +7,7 @@
 // Auth: x-hook-secret or x-run-token. Called weekly by pg_cron.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { allRows } from "../_shared/text.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -38,13 +39,14 @@ Deno.serve(async (req) => {
   const out: string[] = [];
 
   // 1. Volume monitor
+  const now = new Date().toISOString();
   const [newW, newP, soldW, soldP, active, tg] = await Promise.all([
     cnt(L().gte("created_at", days(7))),
     cnt(L().gte("created_at", days(14)).lt("created_at", days(7))),
     cnt(L().eq("status", "sold").gte("updated_at", days(7))),
     cnt(L().eq("status", "sold").gte("updated_at", days(14)).lt("updated_at", days(7))),
-    cnt(L().eq("status", "active").eq("mod_hold", false)),
-    cnt(L().eq("status", "active").eq("mod_hold", false).eq("source", "tgphoto")),
+    cnt(L().eq("status", "active").eq("mod_hold", false).gt("expires_at", now)),
+    cnt(L().eq("status", "active").eq("mod_hold", false).gt("expires_at", now).eq("source", "tgphoto")),
   ]);
   const arrow = (a: number, b: number) => (a > b ? "▲" : a < b ? "▼" : "=") + ` (was ${b})`;
   out.push("📈 Volume (7 days)");
@@ -52,7 +54,7 @@ Deno.serve(async (req) => {
   out.push(`Live now: ${active} (${tg} from Telegram posts)`);
 
   // 2. Sourcing scout: sellers with the most cheap active cards
-  const { data: cheap } = await admin.from("listings").select("seller_id,price").eq("status", "active").eq("mod_hold", false).lte("price", 2).limit(5000);
+  const cheap = await allRows((a, z) => admin.from("listings").select("seller_id,price").eq("status", "active").eq("mod_hold", false).gt("expires_at", now).lte("price", 2).order("id").range(a, z));
   const by = new Map<string, number>(); for (const x of cheap || []) by.set(x.seller_id, (by.get(x.seller_id) || 0) + 1);
   const top = [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
   const { data: profs } = top.length ? await admin.from("profiles").select("id,display_name,telegram,carousell").in("id", top.map(t => t[0])) : { data: [] as any[] };
@@ -73,7 +75,7 @@ Deno.serve(async (req) => {
   }
 
   // 4. Cost analyst
-  const { data: seen } = await admin.from("tg_seen").select("in_tok,out_tok").gte("at", days(7)).limit(20000);
+  const seen = await allRows((a, z) => admin.from("tg_seen").select("in_tok,out_tok").gte("at", days(7)).order("chat_id").order("msg_id").range(a, z));
   let inT = 0, outT = 0; for (const s of seen || []) { inT += s.in_tok || 0; outT += s.out_tok || 0; }
   const reader = inT * IN_RATE + outT * OUT_RATE;
   const autoRuns = await cnt(admin.from("agent_log").select("id", { count: "exact", head: true }).eq("action", "auto_list").gte("at", days(7)));

@@ -9,6 +9,7 @@
 // Only admins can run it (checked with the caller's own login), or a short-lived run token (x-run-token) for scheduled runs.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { priceOf, isFree, struckOut } from "../_shared/text.ts";
 import { matchCard, matchByCaption, firstWord } from "../_shared/cardmatch.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -41,10 +42,6 @@ function parse(html: string, handle: string) {
   }
   return out;
 }
-const priceOf = (t: string) => { const m = t.match(/(?:S\$|\$)\s*(\d+(?:\.\d{1,2})?)/i); return m ? +m[1] : (isFree(t) ? 0 : null); };
-// "free to claim" / "giveaway" / "$0" posts are listed at S$0, which the site shows as "Free to claim" (owner's rule, 19 Dec 2026).
-// "free mailing" / "free postage" alone doesn't count.
-const isFree = (t: string) => /free\s*(?:to\s*)?claim|\bgiv(?:e|ing)\s*away\b|(?:S?\$)\s*0(?:\.0+)?(?![\d.])/i.test(t || "");
 const KEY = (Deno.env.get("ANTHROPIC_API_KEY") || "").trim().replace(/^["'`]+|["'`]+$/g, "").replace(/^ANTHROPIC_API_KEY\s*=\s*/, "").trim();
 // The AI answers by filling in this form (tool use), so its reply is always valid data.
 const TOOL = { name: "report_card", description: "Report which Pokemon TCG card the sales photo shows.", input_schema: { type: "object", properties: {
@@ -103,10 +100,10 @@ async function postState(url: string): Promise<Claim | null> {
   const post = await tgPage(`https://t.me/${p.h}/${p.id}?embed=1`);
   if (/tgme_widget_message_error/.test(post) && /not found/i.test(post)) return { state: "gone", note: "Post was deleted from the channel", reason: "source_deleted" };
   const tm = post.match(/class="tgme_widget_message_text js-message_text"[^>]*>([\s\S]*?)<\/div>/), text = tm ? unesc(tm[1]) : "";
-  const struck = !!tm && /<(s|del|strike)>[\s\S]*?(\$|&#036;)/i.test(tm[1]);
+  const struck = !!tm && struckOut(tm[1]);
   const bot = struck ? null : botState(text); if (bot) return bot;
   if (SOLD_RE.test(text)) return { state: "sold", note: `Post now says: "${text.replace(/\s+/g, " ").slice(0, 80)}"`, reason: "marked_sold" };
-  if (tm && /<(s|del|strike)>[\s\S]*?(\$|&#036;)/i.test(tm[1])) return { state: "sold", note: "Price was struck out in the post", reason: "struck_out" };
+  if (struck) return { state: "sold", note: "Price was struck out in the post", reason: "struck_out" };
   if (RESERVED_RE.test(text)) return { state: "reserved", note: `Post now says: "${text.replace(/\s+/g, " ").slice(0, 80)}"` };
   // comments (the channel's linked discussion)
   let disc = ""; try { disc = await tgPage(`https://t.me/${p.h}/${p.id}?embed=1&discussion=1&comments_limit=50`); } catch { return { state: "available", note: "" }; }

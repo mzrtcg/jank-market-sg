@@ -7,6 +7,7 @@
 // Auth: x-run-token or x-hook-secret (forwarded to tglist). Body: {tid}
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { likeExact } from "../_shared/text.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -68,8 +69,8 @@ Deno.serve(async (req) => {
     if (!/bot|opted/.test(why)) await ping(`📝 @${user} posted a text list in "${clean(post.chat, 60)}" but I didn't list it: ${why}.\n\n"${clean(post.text, 300)}"\n\nTell Claude if you want it listed.`); return json({ skipped: why }); };
   if (!/^[A-Za-z0-9_]{4,32}$/.test(user)) return skip("bad username");
   if (/bot$/i.test(user)) return skip("posted by a bot");
-  if ((await admin.from("tg_optout").select("username").ilike("username", user).maybeSingle()).data) return skip("seller opted out");
-  const { data: real } = await admin.from("profiles").select("id").ilike("telegram", user).not("is_system", "is", true).limit(1);
+  if ((await admin.from("tg_optout").select("username").ilike("username", likeExact(user)).maybeSingle()).data) return skip("seller opted out");
+  const { data: real } = await admin.from("profiles").select("id").ilike("telegram", likeExact(user)).not("is_system", "is", true).limit(1);
   if (real?.length) return skip("seller has their own account");
   const day = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10), capKey = `auto_day_${day}`;
   const used = +((await admin.from("import_settings").select("value").eq("key", capKey).maybeSingle()).data?.value || 0);
