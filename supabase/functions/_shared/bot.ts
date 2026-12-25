@@ -9,6 +9,7 @@ export const SELLER_COMMANDS = [
   { command: "mute", description: "Pause or resume Telegram pings" },
   { command: "mylistings", description: "Your listings, mark one sold" },
   { command: "sold", description: "Mark one sold: /sold 123" },
+  { command: "offers", description: "Offers you've got and made: accept, counter, decline" },
   { command: "link", description: "Link Telegram to your site account" },
   { command: "manage", description: "Your listings copied from the groups" },
   { command: "pause", description: "Stop copying new group posts of yours" },

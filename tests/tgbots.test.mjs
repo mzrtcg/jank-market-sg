@@ -40,10 +40,10 @@ class Q {
   then(a, b) { return Promise.resolve().then(() => this.run()).then(a, b); }
 }
 globalThis.__db = { from: t => new Q(t), functions: { invoke: async () => ({ data: null }) },
-  rpc: async (n, a) => { rpcs.push([n, a]); if (n === "tg_price_guest") return broken === "guest" ? { data: null, error: { message: "no such function" } } : { data: (guest[a.p_tg] = (guest[a.p_tg] || 0) + 1) <= a.p_max, error: null }; return n === "check_run_token" ? { data: a.t === "run", error: null } : n === "agent_hook_ok" ? { data: a.s === "hook", error: null } : broken === "all" ? { data: null, error: { message: "database down" } } : { data: n === "price_cards" ? [{ card_name: "Umbreon VMAX", active_n: 1, lo: 9, hi: 9, med: 9 }] : null, error: null }; } };
+  rpc: async (n, a) => { rpcs.push([n, a]); if (n === "tg_offer") { if (broken === "rpc") return { data: null, error: { code: "PGRST202", message: "secret detail" } }; if (refuse) return { data: null, error: { code: "P0001", message: refuse } }; Object.assign(T.offers.find(o => o.id === a.p_offer), { status: a.p_do }, a.p_do === "countered" ? { counter_price: a.p_price } : {}); return { data: null, error: null }; } if (n === "tg_price_guest") return broken === "guest" ? { data: null, error: { message: "no such function" } } : { data: (guest[a.p_tg] = (guest[a.p_tg] || 0) + 1) <= a.p_max, error: null }; return n === "check_run_token" ? { data: a.t === "run", error: null } : n === "agent_hook_ok" ? { data: a.s === "hook", error: null } : broken === "all" ? { data: null, error: { message: "database down" } } : { data: n === "price_cards" ? [{ card_name: "Umbreon VMAX", active_n: 1, lo: 9, hi: 9, med: 9 }] : null, error: null }; } };
 
 // ---- a small stand-in for Telegram (and GoatCounter)
-let sent, blocked, gcDelay = 0, guest = {};
+let sent, blocked, gcDelay = 0, guest = {}, refuse = "";
 globalThis.fetch = async (url, o = {}) => {
   const m = /^https:\/\/api\.telegram\.org\/bot(PUB|BACK)\/(\w+)/.exec(url);
   if (m) { const b = JSON.parse(o.body || "{}"); sent.push({ bot: m[1], m: m[2], ...b }); return Response.json(blocked ? { ok: false, error_code: 403, description: "bot was blocked by the user" } : { ok: true, result: {} }); }
@@ -139,6 +139,34 @@ t = await tap("tm", "⚙️ Settings\n"); ok("settings refresh in place", edits(
 reset(); t = await say("/mylistings"); ok("counts what buyers can see", /1 live listing,? ?.*2 not showing/.test(t) && /⌛ expired/.test(t) && /being checked/.test(t), t);
 await tap("s:1"); ok("sold asks first", status(1) === "active" && buttons().includes("sy:1")); await tap("sy:1", "Mark A"); ok("sold", status(1) === "sold" && edits() === 1);
 await tap("sy:3", "", 4); ok("someone else's listing is safe", status(3) === "active");
+
+// offers (what each side may do is decided by the database: tg_offers.sql)
+const offers = () => { reset(); refuse = ""; const L = (id, card_name) => ({ id, card_name, price: 50, status: "active" }), at = now;
+  T.profiles = [{ id: "u4", display_name: "Bo <b>", telegram: "bo_sg" }, { id: "u1", display_name: "Ash", telegram: "ash_sg" }];
+  T.offers = [{ id: 11, seller_id: "u1", buyer_id: "u4", price: 40, counter_price: null, qty: 2, message: "hi <there>", status: "open", updated_at: at, listings: L(1, "Raikou") },
+    { id: 12, seller_id: "u4", buyer_id: "u1", price: 20, counter_price: 25, qty: 1, status: "countered", updated_at: at, listings: L(9, "Mew") },
+    { id: 13, seller_id: "u4", buyer_id: "u1", price: 5, counter_price: null, qty: 1, status: "open", updated_at: at, listings: null },
+    { id: 14, seller_id: "u4", buyer_id: "u9", price: 7, counter_price: null, qty: 1, status: "open", updated_at: at, listings: L(8, "Private") }]; };
+const offer = id => T.offers.find(o => o.id === id), acts = () => rpcs.filter(r => r[0] === "tg_offer").map(r => r[1]);
+offers(); t = await say("/offers"); ok("offers list", /Raikou/.test(t) && /Bo &lt;b&gt; offers <b>S\$40<\/b> each × 2/.test(t) && /hi &lt;there&gt;/.test(t) && /asks for <b>S\$25/.test(t) && /no longer listed/.test(t) && !/Private/.test(t) && !/t\.me\/bo_sg/.test(t), t);
+ok("offer buttons", ["oa:11:40", "oc:11", "od:11", "oa:12:25", "od:12", "ow:13"].every(b => buttons().includes(b)) && !buttons().includes("oc:12"), buttons());
+t = await tap("oa:11:40"); ok("accept asks first", /Accept S\$40 each for 2 for Raikou\?/.test(t) && !acts().length && buttons().includes("oy:accepted:11:40"), t);
+t = await tap("oy:accepted:11:40", "Accept"); ok("accept", /Accepted/.test(t) && edits() === 1 && JSON.stringify(acts()) === JSON.stringify([{ p_user: "u1", p_offer: 11, p_do: "accepted", p_price: 40 }]), acts());
+t = await tap("o:list"); ok("contact shown once agreed, and mark sold", /t\.me\/bo_sg/.test(t) && buttons().includes("s:1"), t);
+t = await tap("od:11"); ok("a closed offer says so", /closed now/.test(t), t);
+await tap("od:12"); await tap("oy:declined:12"); await tap("ow:13"); await tap("oy:withdrawn:13"); ok("decline and withdraw", offer(12).status === "declined" && offer(13).status === "withdrawn");
+offers(); t = await tap("oc:11"); ok("counter asks for a price", /^Counter offer #11 for Raikou/.test(t) && sent.some(x => x.reply_markup?.force_reply), t);
+const counter = (text, id = 1, ask = t) => say("x", id, "ab_cd", { text, reply_to_message: { from: { is_bot: true }, text: ask } }), ask11 = t;
+t = await counter("about fifty", 1, ask11); ok("a counter that isn't a price asks again", /couldn't read a price/.test(t) && /Counter offer #11/.test(t) && !acts().length, t);
+t = await counter("S$1,045.50", 1, ask11); ok("counter sent", offer(11).counter_price === 1045.5 && /asked for S\$1045.50/.test(t), t);
+offers(); for (const d of ["oa:14:7", "oc:14", "od:14", "ow:14"]) { t = await tap(d); ok(`someone else's offer is safe (${d})`, /closed now/.test(t) && !/Private/.test(t), t); }
+t = await counter("9", 1, "Counter offer #14 for Private. They"); ok("nor by reply", /couldn't find/.test(t) && !acts().length, t);
+refuse = "The price on that offer has changed. Have another look first."; t = await tap("oy:accepted:12:25"); ok("a rule's answer is passed on", /price on that offer has changed/.test(t) && offer(12).status === "countered", t);
+refuse = ""; broken = "rpc"; t = await tap("oy:accepted:12:25"); ok("another failure isn't 'accepted', and gives nothing away", /didn't work/.test(t) && !/Accepted|secret/.test(t), t);
+offers(); T.offers = []; t = await say("/offers"); ok("no offers", /No open offers/.test(t), t);
+t = await tap("o:list", "", 3); ok("offers need an account", /linked first/.test(t), t);
+T.notifications = [{ id: 1, user_id: "u1", kind: "offer", title: "💬 New offer", link: "#offers", tg_sent_at: null }]; sent = [];
+await pub(new Request("http://x/?notify=1", { method: "POST", headers: { "x-hook-secret": "hook" } })); ok("an offer message can be answered here", buttons().includes("o:list") && buttons().some(b => b.endsWith("/offers/")), buttons());
 
 // alert pings
 reset(); T.notifications = [{ id: 1, user_id: "u1", kind: "alert", title: "🔔 Raikou", body: 'Matches your alert "raikou" · NM', link: "#seller-abc&l=12", tg_sent_at: null }];
