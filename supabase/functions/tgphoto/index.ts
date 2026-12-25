@@ -7,6 +7,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { findCard } from "../_shared/cardmatch.ts";
 
+import { isPhotoPost, type List, newerList, postOf, repostedIn, type Row, urlOf } from "../_shared/tgposts.ts";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
@@ -83,16 +84,16 @@ async function authed(req: Request) {
 }
 // every active listing from a group photo post, read in pages (one request returns at most 1000 rows)
 async function activeTg() {
-  const all: { id: number; card_name: string; price: number; photos: string[] | null }[] = [];
+  const all: (Row & { price: number; variant: string | null })[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await admin.from("listings").select("id,card_name,price,photos").eq("source", "tgphoto").eq("status", "active").order("id").range(from, from + 999);
+    const { data, error } = await admin.from("listings").select("id,card_name,card_number,variant,price,photos,post_url,source_name").eq("source", "tgphoto").eq("status", "active").order("id").range(from, from + 999);
     if (error) throw new Error(error.message);
     all.push(...(data || []));
     if ((data || []).length < 1000) return all;
   }
 }
-// the ones that came from one Telegram post (the post id is in the stored photo's file name)
-const fromPost = (rows: Awaited<ReturnType<typeof activeTg>>, c: number, m: number) => rows.filter(l => String((l.photos || [])[0] || "").includes(`/${c}-${m}-`));
+// the ones that came from one Telegram post, photo posts and text price lists alike
+const fromPost = (rows: Awaited<ReturnType<typeof activeTg>>, c: number, m: number) => rows.filter(l => { const p = postOf(l); return p?.c === c && p.m === m; });
 const b64bytes = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
 async function handlePost(p: Record<string, any>) {
@@ -144,6 +145,10 @@ async function handlePost(p: Record<string, any>) {
   if (seenCount && keep.length + sold + slabs > seenCount) keep = [...keep].sort((a, b) => +b.confidence - +a.confidence).slice(0, Math.max(seenCount - sold - slabs, 0));
   keep = keep.slice(0, MAX_CARDS);
   const unsure = cards.length - sold - slabs - keep.length;
+  // posted again: cards we already have follow the newest post, so deleting the old copy doesn't take them down.
+  // Every card seen in the photo counts here, even one we weren't sure enough of to list for the first time.
+  const again = repostedIn(await activeTg(), user, chat, msg, cards.filter(c => !c.crossed_out && !isSlab(c) && +c.price > 0));
+  for (let i = 0; i < again.length; i += 100) { const { error } = await admin.from("listings").update({ post_url: urlOf(chat, msg) }).in("id", again.slice(i, i + 100)); if (error) throw new Error(error.message); }
   if (!keep.length) return done(`0 listed (${sold} sold, ${slabs} slabs skipped, ${unsure} unsure)`);
   // photos: copy the post's photos to our storage once
   const photos: string[] = [];
@@ -194,9 +199,9 @@ Deno.serve(async (req) => {
       }
       return json({ fresh });
     }
-    if (b.live) {   // the Telegram posts our active listings came from (read from the photo path), with when we last read them
-      const ids = new Map<string, { c: number; m: number }>();
-      for (const l of await activeTg()) { const mm = /\/(-?\d+)-(\d+)-\d+\.jpg/.exec(String((l.photos || [])[0] || "")); if (mm) ids.set(`${mm[1]}:${mm[2]}`, { c: +mm[1], m: +mm[2] }); }
+    if (b.live) {   // the Telegram posts our active listings came from, with when we last read them (photo posts only: an edited one is read again by AI, a text list is not)
+      const ids = new Map<string, { c: number; m: number }>(), pics = new Set<string>();
+      for (const l of await activeTg()) { const p = postOf(l); if (p) { ids.set(`${p.c}:${p.m}`, p); if (isPhotoPost(l)) pics.add(`${p.c}:${p.m}`); } }
       // ask for 100 posts at a time per chat: one request per post ran the function out of time once there were hundreds
       const by = new Map<number, number[]>(); for (const v of ids.values()) by.set(v.c, [...(by.get(v.c) || []), v.m]);
       const at = new Map<string, string>();
@@ -205,15 +210,29 @@ Deno.serve(async (req) => {
         if (error) throw new Error(error.message);
         for (const t of data || []) at.set(`${c}:${t.msg_id}`, t.at);
       }
-      const out = [...ids.values()].map(v => ({ ...v, at: at.get(`${v.c}:${v.m}`) || "" }));
+      const out = [...ids.values()].map(v => ({ ...v, at: pics.has(`${v.c}:${v.m}`) && at.get(`${v.c}:${v.m}`) || "" }));
       return json({ live: out });
     }
     if (Array.isArray(b.gone)) {   // posts the seller deleted in Telegram: their listings come down
-      let n = 0;
+      let n = 0, moved = 0;
       const rows = await activeTg();   // read once, not once per deleted post
-      for (const x of b.gone.slice(0, 200)) { const ids = fromPost(rows, +x.c, +x.m).map(l => l.id); if (ids.length) { await admin.from("listings").update({ status: "sold" }).in("id", ids); n += ids.length; } }
+      const gone = new Set<string>(b.gone.map((x: { c: unknown; m: unknown }) => `${+x.c!}:${+x.m!}`)), lists: List[] = [];
+      if (rows.some(l => { const p = postOf(l); return p && !isPhotoPost(l) && gone.has(`${p.c}:${p.m}`); })) for (let from = 0; ; from += 1000) {
+        const { data, error } = await admin.from("import_settings").select("key,value").like("key", "textlist_text_%").order("key").range(from, from + 999);
+        if (error) throw new Error(error.message);   // without the lists we can't tell a bumped list from a deleted one: take nothing down this time
+        lists.push(...(data || [])); if ((data || []).length < 1000) break;
+      }
+      for (const x of b.gone.slice(0, 200)) {
+        const c = +x.c, m = +x.m, ids: number[] = [], to = new Map<number, number[]>();
+        for (const l of fromPost(rows, c, m)) { const nx = isPhotoPost(l) ? null : newerList(l, c, m, lists, gone);
+          // the newer list may already have its own listing of this card (at a new price): then the old one comes down
+          const again = nx && fromPost(rows, c, nx).some(r => r.card_name === l.card_name && r.card_number === l.card_number && r.variant === l.variant);
+          if (nx && !again) to.set(nx, [...(to.get(nx) || []), l.id]); else ids.push(l.id); }
+        for (const [nx, some] of to) { const { error } = await admin.from("listings").update({ post_url: urlOf(c, nx) }).in("id", some); if (error) throw new Error(error.message); moved += some.length; }
+        if (ids.length) { const { error } = await admin.from("listings").update({ status: "sold" }).in("id", ids); if (error) throw new Error(error.message); n += ids.length; }
+      }
       if (n) await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "import_run", summary: `Telegram: ${n} listing${n === 1 ? "" : "s"} taken down because the seller deleted the post.` });
-      return json({ removed: n });
+      return json({ removed: n, moved });   // moved: still in a newer copy of the seller's list
     }
     if (b.post) return json(await handlePost(b.post));
     if (b.done) {

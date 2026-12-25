@@ -141,7 +141,7 @@ Deno.serve(async (req) => {
   const call = async (rowsIn: any[], hold: boolean) => {
     if (!rowsIn.length) return 0;
     const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/tglist`, { method: "POST", headers: { "content-type": "application/json", "x-run-token": req.headers.get("x-run-token") ?? "", "x-hook-secret": req.headers.get("x-hook-secret") ?? "" },
-      body: JSON.stringify({ user, lang, condition: ["NM", "LP", "MP", "HP", "DMG"].includes(cond) ? cond : undefined, hold, rows: rowsIn }) });
+      body: JSON.stringify({ user, lang, condition: ["NM", "LP", "MP", "HP", "DMG"].includes(cond) ? cond : undefined, hold, post: tid, rows: rowsIn }) });
     return +((await r.json().catch(() => ({}))).listed || 0);
   };
   const nLive = await call(live, false), nHeld = await call(held, true);
