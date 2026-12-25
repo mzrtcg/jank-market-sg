@@ -7,9 +7,9 @@
 // The scheduled run (pg_cron, every 4 hours) does all of it: fetch, read, claim check, list the sure ones (>= 90% + matched), ping the admin on Telegram about the rest.
 // ?publish=1 / ?unlist=1: admin actions from the Imports tab. ?check=1 only re-checks imported posts for claims / SOLD edits (on demand).
 // Only admins can run it (checked with the caller's own login), or a short-lived run token (x-run-token) for scheduled runs.
+import { priceOf, isFree, struckOut } from "../_shared/text.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { priceOf, isFree, struckOut } from "../_shared/text.ts";
 import { matchCard, matchByCaption, firstWord } from "../_shared/cardmatch.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;

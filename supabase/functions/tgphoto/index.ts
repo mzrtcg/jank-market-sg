@@ -3,9 +3,9 @@
 // and list the cards we're >= 75% sure of under a small account for the poster (like the price-list sheets), expiring after 7 days.
 // A poster can take everything down by messaging the bot /remove from their own Telegram account (tgbot), which also stops future listings (tg_optout).
 // Auth: x-run-token or x-hook-secret. Calls: {check:[{c,m}]} -> ids not seen yet; {post:{...}} -> read + list; {done:{...}} -> log one line.
+import { allRows, likeExact, sameCard } from "../_shared/text.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { allRows, likeExact, sameCard } from "../_shared/text.ts";
 import { findCard } from "../_shared/cardmatch.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
