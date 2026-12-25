@@ -1180,7 +1180,6 @@ const CONFIG = {
   CARD_PROXY: "",   // Japanese set lists for the Set completer; empty = SUPABASE_URL + /functions/v1/cardsrc
   REPO_URL: "",                // your GitHub repo link, shown in the footer
   USD_TO_SGD_FALLBACK: 1.30,   // used if the live exchange rate can't be loaded
-  LISTING_DAYS: 60,            // listings auto-hide after this many days unless renewed
   STANDARD_MARKS: ["H", "I", "J"], // regulation marks legal in the current Standard format (2026-27); update after each rotation
   // Contact details shown under "Contact us" (About page, footer, account menu). Leave "" to hide.
   CONTACT: {
@@ -1970,7 +1969,6 @@ async function markReprints(rows) {
   return rows;
 }
 const clean = l => Object.fromEntries(LISTING_FIELDS.filter(k => l[k] !== undefined && l[k] !== "").map(k => [k, l[k]]));
-const expiry = () => new Date(Date.now() + CONFIG.LISTING_DAYS * 864e5).toISOString();
 
 function SupabaseBackend(sb) {
   const live = q => q.eq("status", "active").eq("mod_hold", false).gt("expires_at", new Date().toISOString());
@@ -2044,7 +2042,7 @@ function SupabaseBackend(sb) {
     async mine(uid) { return allRows(() => sb.from("listings").select("*").eq("seller_id", uid).order("created_at", { ascending: false }).order("id", { ascending: false }), 20000); },
     async create(uid, rows) {
       for (let i = 0; i < rows.length; i += 500) {
-        const { error } = await sb.from("listings").insert(rows.slice(i, i + 500).map(r => ({ ...clean(r), seller_id: uid, shop_id: listAs(), expires_at: expiry() })));
+        const { error } = await sb.from("listings").insert(rows.slice(i, i + 500).map(r => ({ ...clean(r), seller_id: uid, shop_id: listAs() })));
         if (error) throw error;
       }
     },
@@ -2057,7 +2055,6 @@ function SupabaseBackend(sb) {
       for (let i = 0; i < keys.length; i += 500) { const k = keys.slice(i, i + 500);
         const { error } = on ? await sb.from("owned_cards").upsert(k.map(card_key => ({ user_id: uid, card_key })), { onConflict: "user_id,card_key", ignoreDuplicates: true })
           : await sb.from("owned_cards").delete().eq("user_id", uid).in("card_key", k); if (error) throw error; } },
-    async renewAll(uid) { const { error } = await sb.from("listings").update({ expires_at: expiry() }).eq("seller_id", uid).eq("status", "active"); if (error) throw error; },
     async remove(id) { const { error } = await sb.from("listings").delete().eq("id", id); if (error) throw error; },
     async updateMany(ids, patch) { for (let i = 0; i < ids.length; i += 200) { const { error } = await sb.from("listings").update(patch).in("id", ids.slice(i, i + 200)); if (error) throw error; } },
     async removeMany(ids) { for (let i = 0; i < ids.length; i += 200) { const { error } = await sb.from("listings").delete().in("id", ids.slice(i, i + 200)); if (error) throw error; } },
@@ -2209,7 +2206,7 @@ function DemoBackend() {
     async byIds(ids) { const s = new Set(ids.map(String)); return asShop(db.listings.filter(l => isLive(l) && s.has(String(l.id))).map(withProfile)); },
     async forKeys(keys) { const s = new Set(keys); return asShop(db.listings.filter(l => isLive(l) && s.has(norm(l.card_name))).map(withProfile)); },
     async mine(uid) { return db.listings.filter(l => l.seller_id === uid).sort((a, b) => b.id - a.id); },
-    async create(uid, rows) { for (const r of rows) { const l = { ...clean(r), id: ++db.seq, seller_id: uid, shop_id: listAs(), status: "active", created_at: new Date().toISOString(), expires_at: expiry() }; db.listings.push(l); demoAlerts(l); } save(); },
+    async create(uid, rows) { for (const r of rows) { const l = { ...clean(r), id: ++db.seq, seller_id: uid, shop_id: listAs(), status: "active", created_at: new Date().toISOString(), expires_at: "9999-12-31T00:00:00Z" }; db.listings.push(l); demoAlerts(l); } save(); },
     async update(id, patch) { const l = db.listings.find(x => x.id === id); if (l) Object.assign(l, patch); save(); },
     async owned(uid) { return new Set((db.owned || {})[uid] || []); },
     async clearOwned(uid) { db.owned = db.owned || {}; db.owned[uid] = []; save(); },
@@ -2236,7 +2233,6 @@ function DemoBackend() {
     async upload(uid, blob) { return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); }); },
     async removeAlerts(ids) { const s = new Set(ids.map(String)); db.alerts = (db.alerts || []).filter(a => !s.has(String(a.id))); save(); },
     async setOwned(uid, keys, on) { db.owned = db.owned || {}; const cur = new Set(db.owned[uid] || []); keys.forEach(k => on ? cur.add(k) : cur.delete(k)); db.owned[uid] = [...cur]; save(); },
-    async renewAll(uid) { db.listings.filter(l => l.seller_id === uid && l.status === "active").forEach(l => l.expires_at = expiry()); save(); },
     async remove(id) { db.listings = db.listings.filter(l => l.id !== id); save(); },
     async updateMany(ids, patch) { const s = new Set(ids); db.listings.forEach(l => { if (s.has(l.id)) Object.assign(l, patch); }); save(); },
     async removeMany(ids) { const s = new Set(ids); db.listings = db.listings.filter(l => !s.has(l.id)); save(); },
@@ -2328,7 +2324,7 @@ function seedDemo() {
     rows.push({ card_name: n, set_name: set, card_number: num, lang, variant, price, qty, condition: cond, seller_id: sid, image_url: img || undefined, market_usd: mkt ?? undefined });
   const now = Date.now();
   return { seq: rows.length, session: null, profiles: sellers,
-    listings: rows.map((r, i) => ({ ...r, id: i + 1, status: "active", created_at: new Date(now - i * 36e5).toISOString(), expires_at: new Date(now + 50 * 864e5).toISOString() })) };
+    listings: rows.map((r, i) => ({ ...r, id: i + 1, status: "active", created_at: new Date(now - i * 36e5).toISOString(), expires_at: "9999-12-31T00:00:00Z" })) };
 }
 
 /* ==========================================================================
@@ -3640,7 +3636,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
       ${l.notes ? `<p class="small qvnotes">${esc(l.notes)}</p>` : ""}
       ${(l.meet_lines || []).length || l.meet_spots ? `<div class="meet small qvmeet"><b>Meetup</b> ${lineBadges(l.meet_lines)}${l.meet_spots ? ` <span>${esc(l.meet_spots)}</span>` : ""}</div>` : ""}
       ${l.carousell_url ? `<a class="btn sm qvcarou" href="${esc(l.carousell_url)}" target="_blank" rel="noopener nofollow">🛍 Also on Carousell ↗</a><p class="small qvhint">Buy there if you'd like Carousell Protection.</p>` : ""}
-      ${l.source === "tgphoto" ? `<div class="qvoffer"><span class="small">Posted in a Singapore Telegram group by <b>${esc(l.source_name || "")}</b> - we mirror it here and it expires after a week. Are you the seller? <a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Message our bot /remove</a> to take it down.</span></div>` : ""}
+      ${l.source === "tgphoto" ? `<div class="qvoffer"><span class="small">Posted in a Singapore Telegram group by <b>${esc(l.source_name || "")}</b> - we mirror it here until they sell it or take it down, so check it's still available. Are you the seller? <a href="https://t.me/jnksmrkt_bot?start=remove" target="_blank" rel="noopener">Message our bot /remove</a> to take it down.</span></div>` : ""}
       ${l.source === "tgphoto" && tgPost(l) ? `<a class="btn sm qvcarou" href="${esc(tgPost(l))}" target="_blank" rel="noopener">✈ Open the Telegram post ↗</a>${tgPost(l).includes("t.me/c/") ? `<p class="small qvhint">Opens in Telegram. You need to be in that group to see the post.</p>` : ""}` : ""}
       ${isExt(l) ? `<div class="qvoffer"><span class="small">Listed on <b>${esc(srcLabel(l))}</b>${l.source_name ? ` by <b>${esc(l.source_name)}</b>` : ""}. Claim it or message the seller there.${l.source === "carousell" ? ` <a href="#" data-rm="1">Are you the seller? Request removal</a>` : ""}</span>${l.claim_state === "pending" ? `<span class="small imclaim" style="display:block">⏳ Someone already commented Claim - you may be next in line if it falls through.</span>` : l.claim_state === "reserved" ? `<span class="small imclaim" style="display:block">🔒 Reserved for someone on ${esc(srcLabel(l))} - you can still ask the seller to be next in line.</span>` : ""}</div>${claimBtn(l, "btn pri qvadd")}`
         : l.seller_id === S.user?.id ? "" : `<button class="btn pri qvadd" id="qvAdd">🧺 Add to basket</button><p class="small qvhint">Gather cards, then message each seller in one go. No payment on the site.</p>`}
@@ -4461,7 +4457,7 @@ async function loadTgPanel() {
   }
   const w = info.waiting || 0;
   box.innerHTML = `<div class="eyebrow">Telegram</div><h2 style="margin-top:0">Linked${info.username ? ` as @${esc(info.username)}` : ""} ✓</h2>
-    ${w ? `<p>We copied <b>${w}</b> of your listings from Telegram groups. Take them over to edit, renew, mark sold or delete them yourself. Should we keep adding your new group posts to your page automatically?</p>
+    ${w ? `<p>We copied <b>${w}</b> of your listings from Telegram groups. Take them over to edit, mark sold or delete them yourself. Should we keep adding your new group posts to your page automatically?</p>
       <div class="cbtns"><button class="btn pri" id="tgKeep">Take over, keep auto-listing</button><button class="btn" id="tgStop">Take over, stop auto-listing</button></div>`
       : `<p class="small">${info.username ? `No copied listings are waiting. Automatic listing of your group posts is <b>${info.auto ? "on" : "off"}</b> (message the bot /pause or /resume to change it).` : "Set a public Telegram username (Settings > Username in Telegram) to take over listings copied from group chats."}</p>`}`;
   const go = async keep => { $$("#tgKeep,#tgStop").forEach(b => b.disabled = true);
@@ -4606,7 +4602,7 @@ function viewSell() {
   if (S.sanction === undefined) { sanctionBanner().then(() => viewSell()); return; }
   if (S.sanction && !S._sancChecked) { sanctionBanner().then(b => { if (!b) { S._sancChecked = true; viewSell(); S._sancChecked = false; return; }
     app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1>${b}`; wireAppeal(app(), () => { S.sanction = undefined; viewSell(); }); }); return; }
-  app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1><p class="sub">Listings stay up for ${CONFIG.LISTING_DAYS} days; renew them from <a href="/me/">My listings</a>.</p>
+  app().innerHTML = `<div class="eyebrow ph">Sell</div><h1 class="ph">Sell your <span class="acc">cards</span></h1><p class="sub">Listings stay up until you mark them sold, hide or delete them in <a href="/me/">My listings</a>.</p>
     <div class="sellhead"><div class="tabs">${[["quick", "Quick add"], ["one", "One card"], ["bulk", "Paste or upload"]].map(([k, t]) => `<button data-t="${k}" class="${sellTab === k ? "on" : ""}">${t}</button>`).join("")}</div>${S.isAdmin ? `<div class="tabs listas" role="group" aria-label="List as"><span class="small">List as</span>${[["shop", "Janks TCG"], ["me", S.profile.display_name]].map(([k, t]) => `<button type="button" data-as="${k}" class="${(listAs() ? "shop" : "me") === k ? "on" : ""}" aria-pressed="${(listAs() ? "shop" : "me") === k}">${esc(t)}</button>`).join("")}</div>` : ""}</div><div id="sv"></div>`;
   $$("[data-as]").forEach(b => b.onclick = () => { store.set("jm_listas", b.dataset.as); $$("[data-as]").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); });
   $$("[data-t]").forEach(b => b.onclick = () => { sellTab = b.dataset.t; viewSell(); });
@@ -5309,7 +5305,7 @@ async function viewMe() {
   const el = app(); const banner = await sanctionBanner();
   el.innerHTML = `<div class="eyebrow ph">Your binder</div><h1 class="ph">My <span class="acc">listings</span></h1>${banner}
     ${S.profile ? "" : `<div class="panel"><h2 style="margin-top:0">Set up your seller profile</h2><p class="small">Needed before you list. You can change it any time under <b>My profile</b>.</p>${profileForm({})}</div>`}
-    ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm pri" href="/sell/">+ List cards</a><button class="btn sm" id="share">Copy my binder link</button><button class="btn sm" id="renew">Renew all for ${CONFIG.LISTING_DAYS} days</button><button class="btn sm" id="exp">Export my listings (CSV)</button></div>` : ""}
+    ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm pri" href="/sell/">+ List cards</a><button class="btn sm" id="share">Copy my binder link</button><button class="btn sm" id="exp">Export my listings (CSV)</button></div>` : ""}
     <div id="ml"><div class="empty">Loading…</div></div>`;
   wireAppeal(el, viewMe);
   if (!S.profile) wireProfile(el, viewMe);
@@ -5317,21 +5313,19 @@ async function viewMe() {
   $("#share").onclick = async () => { const url = location.origin + "/seller/?id=" + encodeURIComponent(S.user.id); toast(await copy(url) ? "Binder link copied - share it anywhere" : url, 4000); };
   $("#exp").onclick = async () => { try { const rows = (await S.be.mine(S.user.id)).filter(l => l.status === "active");
     fileDialog(`Your ${rows.length} active listings`, "my-listings.csv", IMP.toCSV(rows)); } catch (e) { toast(e.message); } };
-  $("#renew").onclick = async () => { try { await S.be.renewAll(S.user.id); toast("Renewed"); viewMe(); } catch (e) { toast(e.message); } };
   try {
-    const rows = await S.be.mine(S.user.id), now = Date.now();
+    const rows = await S.be.mine(S.user.id);
     if (!rows.length) { $("#ml").innerHTML = `<div class="empty">No listings yet. <a href="/sell/">List your first cards</a>.</div>`; return; }
-    const live = rows.filter(r => r.status === "active" && new Date(r.expires_at) > now);
-    $("#ml").innerHTML = `<p class="note">${live.length} live · ${rows.length - live.length} sold, hidden or expired · value listed ${sgd(live.reduce((t, r) => t + r.price * r.qty, 0))}</p>
+    const live = rows.filter(r => r.status === "active");
+    $("#ml").innerHTML = `<p class="note">${live.length} live · ${rows.length - live.length} sold or hidden · value listed ${sgd(live.reduce((t, r) => t + r.price * r.qty, 0))}</p>
       <div class="bulk" id="bulk"><label><input type="checkbox" id="mAll"> All</label><span id="mN" class="small">None selected</span>
         <button class="btn sm" data-bulk="sold" disabled>Mark sold</button><button class="btn sm" data-bulk="hidden" disabled>Hide</button><button class="btn sm" data-bulk="active" disabled>Relist</button><button class="btn sm bad" data-bulk="delete" disabled>Delete</button></div>
       <div class="panel tbl"><table><tr><th style="width:28px"></th><th>Card</th><th class="right">Qty</th><th class="right">Price S$</th><th>Status</th><th></th></tr>
-      ${rows.map(r => { const exp = new Date(r.expires_at) <= now, days = Math.max(0, Math.ceil((new Date(r.expires_at) - now) / 864e5));
-        return `<tr data-id="${esc(r.id)}"><td><input type="checkbox" data-m aria-label="Select ${esc(r.card_name)}"></td><td>${esc(r.card_name)} <span class="small">${esc(r.set_code || "")} ${esc(r.card_number || "")} · ${esc(r.lang)} · ${esc(r.condition)}${r.status === "active" ? (exp ? " · <b>expired</b>" : ` · ${days}d left`) : ""}</span>${r.mod_hold ? `<div class="small" style="color:var(--warn)">⏸ Paused by moderation: ${esc(r.mod_note || "under review")} <a href="#" data-contact>Contact us</a></div>` : ""}</td>
+      ${rows.map(r => `<tr data-id="${esc(r.id)}"><td><input type="checkbox" data-m aria-label="Select ${esc(r.card_name)}"></td><td>${esc(r.card_name)} <span class="small">${esc(r.set_code || "")} ${esc(r.card_number || "")} · ${esc(r.lang)} · ${esc(r.condition)}</span>${r.mod_hold ? `<div class="small" style="color:var(--warn)">⏸ Paused by moderation: ${esc(r.mod_note || "under review")} <a href="#" data-contact>Contact us</a></div>` : ""}</td>
           <td class="n"><input class="qtyin" type="number" min="1" max="999" value="${esc(r.qty)}" data-k="qty"></td>
           <td class="n"><input class="qtyin" type="number" min="0" step="0.05" value="${Number(r.price).toFixed(2)}" data-k="price"></td>
           <td><select data-k="status">${["active", "sold", "hidden"].map(s => `<option ${r.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></td>
-          <td style="white-space:nowrap"><button class="btn sm ghost" data-ph title="Photos" aria-label="Photos">📷${(r.photos || []).length ? ` ${(r.photos || []).length}` : ""}</button><button class="btn sm ghost" data-del aria-label="Delete">🗑</button></td></tr>`; }).join("")}</table></div>`;
+          <td style="white-space:nowrap"><button class="btn sm ghost" data-ph title="Photos" aria-label="Photos">📷${(r.photos || []).length ? ` ${(r.photos || []).length}` : ""}</button><button class="btn sm ghost" data-del aria-label="Delete">🗑</button></td></tr>`).join("")}</table></div>`;
     $$("#ml tr[data-id]").forEach(tr => {
       const id = isNaN(+tr.dataset.id) ? tr.dataset.id : +tr.dataset.id;
       $$("[data-k]", tr).forEach(inp => inp.onchange = async () => {
@@ -5339,7 +5333,7 @@ async function viewMe() {
         const undo = msg => { inp.value = old; toast(msg); };   // not saved: show what buyers still see
         if (k === "qty") { v = Math.round(+v); if (!(v >= 1 && v <= 999)) return undo("Quantity must be 1-999"); }
         if (k === "price") { if (v.trim() === "") return undo("Enter a price"); v = Math.round(+v * 100) / 100; if (!(v >= 0)) return undo("Invalid price"); }
-        const patch = { [k]: v }; if (k === "status" && v === "active") patch.expires_at = expiry();
+        const patch = { [k]: v };
         try { await S.be.update(id, patch); Object.assign(row, patch); toast("Saved"); } catch (e) { undo(e.message); }
       });
       $("[data-ph]", tr).onclick = () => { const r = rows.find(x => String(x.id) === String(id));
@@ -5357,7 +5351,7 @@ async function viewMe() {
     $$("#bulk [data-bulk]").forEach(b => b.onclick = async () => {
       const ids = sel(), what = b.dataset.bulk; if (!ids.length) return;
       if (what === "delete" && !(await ask(`Delete ${ids.length} listing${ids.length > 1 ? "s" : ""}?`, "Delete"))) return;
-      try { if (what === "delete") await S.be.removeMany(ids); else await S.be.updateMany(ids, what === "active" ? { status: "active", expires_at: expiry() } : { status: what });
+      try { if (what === "delete") await S.be.removeMany(ids); else await S.be.updateMany(ids, { status: what });
         toast(`${what === "delete" ? "Deleted" : "Updated"} ${ids.length}`); viewMe(); } catch (e) { toast(e.message, 5000); }
     });
   } catch (e) { fail($("#ml"), e); }
@@ -5389,8 +5383,8 @@ function viewAbout() {
   <div class="panel apanel"><div class="eyebrow">Sellers</div><h2>Seen your cards here? You're in control</h2>
     <p>To help buyers find cards in one place, we automatically read posts in Singapore Pokémon Telegram buy/sell groups and Carousell listings, and paste them here with a link back to you. Prices and photos are copied as you posted them, and when you mark a post sold or delete it, we update the listing too.</p>${rows([
     "<b>Telegram sellers:</b> message <a href=\"https://t.me/jnksmrkt_bot?start=manage\" target=\"_blank\" rel=\"noopener\">our bot</a> /manage from your own Telegram account. Telegram tells us it's really you, so there's nothing to log in to and no link to click.",
-    "<b>Want to edit them yourself?</b> Log in on the site (email, or with Telegram), open My profile, and link your Telegram. Then you can take over the listings we copied: edit, renew, mark sold or delete.",
-    "<b>/pause</b> stops us adding your new posts (what's up stays until sold, deleted or expired). <b>/resume</b> starts again. <b>/remove</b> takes everything down and we never list you again.",
+    "<b>Want to edit them yourself?</b> Log in on the site (email, or with Telegram), open My profile, and link your Telegram. Then you can take over the listings we copied: edit, mark sold or delete.",
+    "<b>/pause</b> stops us adding your new posts (what's up stays until sold or deleted). <b>/resume</b> starts again. <b>/remove</b> takes everything down and we never list you again.",
     "<b>Carousell sellers:</b> use the removal link in the footer, or <a href=\"/feedback/\">message us</a>. We'll ask you to put a short code in your Carousell bio so we know it's you.",
     "We don't keep anything about you beyond your public Telegram username and the listings you posted publicly."])}</div>
   <div class="panel apanel"><div class="eyebrow">Ideas</div><h2>Something annoying, or missing?</h2><p>Tell us what you'd like the site to do. Every message is read.</p>

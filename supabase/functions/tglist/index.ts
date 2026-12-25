@@ -1,6 +1,6 @@
 // Admin-approved listing of a seller's text price-list post from a Telegram group ("WTS ... $2 tier ... #208 [3x]").
 // The admin pastes the post to Claude, Claude turns it into rows and calls this once. Listings go under the seller's small account
-// (like tgphoto): source 'tgphoto', @handle shown, message-the-seller / /remove note, expiring after `days` (default 14). No photos: Japanese cards use the
+// (like tgphoto): source 'tgphoto', @handle shown, message-the-seller / /remove note, up until sold or removed (the database ignores `days`: listings_stay_on.sql). No photos: Japanese cards use the
 // official card picture from the set code + number (limitlesstcg), others none. Safe to re-run: a card already listed by this seller (same name, number, variant, price) is skipped.
 // Auth: x-hook-secret. Body: {user, set:{code,name}, lang, condition, days, hold, rows:[{n:name, no:number, p:price, q:qty, v:variant, r:rarity, note, c:condition, l:lang, s:set code, sn:set name}]}  (hold:true = no set/number known: listed as held for the admin to identify)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     }
     // the admin approved this import, so the card-database check ("name not found", JP cards) doesn't send them to the To-check queue
     for (let i = 0; i < ids.length; i += 100) await admin.from("listings").update(b.hold ? { review_state: "held", review_reason: "No set or card number - from the seller's text list", mod_hold: true } : { review_state: "ok", review_reason: null }).in("id", ids.slice(i, i + 100));
-    if (ids.length) await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "import_run", summary: `Listed ${ids.length} cards from @${user}'s Telegram group price-list post (admin approved). They expire in ${+b.days || 14} days; @${user} can remove them with /remove on the bot.` });
+    if (ids.length) await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "import_run", summary: `Listed ${ids.length} cards from @${user}'s Telegram group price-list post (admin approved). They stay up until sold or removed; @${user} can remove them with /remove on the bot.` });
     return json({ listed: ids.length, skipped: (b.rows?.length || 0) - ids.length });
   } catch (e) {
     return json({ error: String((e as Error).message || e) }, 500);

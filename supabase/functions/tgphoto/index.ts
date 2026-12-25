@@ -1,6 +1,6 @@
 // Telegram buy/sell group reader, server side. A small job (tools/tg_reader.py, GitHub Actions) reads the groups with a spare Telegram account
 // and sends each new photo post here. We read the photo with AI (many cards per photo, a price written on or next to each, crossed out = sold),
-// and list the cards we're >= 75% sure of under a small account for the poster (like the price-list sheets), expiring after 7 days.
+// and list the cards we're >= 75% sure of under a small account for the poster (like the price-list sheets). They stay up until sold, deleted or removed.
 // A poster can take everything down by messaging the bot /remove from their own Telegram account (tgbot), which also stops future listings (tg_optout).
 // Auth: x-run-token or x-hook-secret. Calls: {check:[{c,m}]} -> ids not seen yet; {post:{...}} -> read + list; {done:{...}} -> log one line.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -11,7 +11,7 @@ const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 const KEY = (Deno.env.get("ANTHROPIC_API_KEY") || "").trim().replace(/^["'`]+|["'`]+$/g, "").replace(/^ANTHROPIC_API_KEY\s*=\s*/, "").trim();
-const MIN_CONF = 0.75, MAX_CARDS = 25, MAX_PRICE = 2000, DAYS = 7, STANDARD = ["H", "I", "J"];
+const MIN_CONF = 0.75, MAX_CARDS = 25, MAX_PRICE = 2000, STANDARD = ["H", "I", "J"];
 const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 // a set hint is a set name or code only: drop a hint that reads like reasoning ("X? No: Y"), and long notes in brackets
 const setHint = (s: unknown) => { const t = clean(s, 120); if (!t || /\?|\bno:|\bmaybe\b|\bprobably\b|\bor\b.*\bera\b/i.test(t)) return ""; return clean(t.replace(/\s*\(([^)]{25,})\)?\s*$/, ""), 80); };
@@ -171,13 +171,13 @@ async function handlePost(p: Record<string, any>) {
       condition: cond, variant: clean(c.variant || "Normal", 30) || "Normal", price: +c.price, qty: 1, supertype: ["Pokémon", "Trainer", "Energy"].includes(String(m?.supertype)) ? m.supertype : null,
       regulation_mark: /^[A-Z]$/.test(reg) ? reg : null, playable: STANDARD.includes(reg), image_url: m?.image || own, photos: [own],
       notes: `${cond === "UNK" ? "Condition not stated by the seller · " : ""}From a Telegram group post, price as written ${c.price_from === "caption" ? "in the post" : "on the photo"} · message @${user} to buy`.slice(0, 300),
-      ...(c.slab === "unsure" ? { review_state: "held", mod_hold: true, review_reason: "Might be a graded slab - check the photo" } : !m && !(setHint(c.set_hint) && clean(c.number, 16)) && +c.confidence < 0.9 ? { review_state: "held", mod_hold: true, review_reason: "No set or card number - check the photo" } : { review_state: "ok", review_reason: null, mod_hold: false }), source: "tgphoto", source_url: null, source_name: `@${user}`, expires_at: new Date(Date.now() + DAYS * 864e5).toISOString() });
+      ...(c.slab === "unsure" ? { review_state: "held", mod_hold: true, review_reason: "Might be a graded slab - check the photo" } : !m && !(setHint(c.set_hint) && clean(c.number, 16)) && +c.confidence < 0.9 ? { review_state: "held", mod_hold: true, review_reason: "No set or card number - check the photo" } : { review_state: "ok", review_reason: null, mod_hold: false }), source: "tgphoto", source_url: null, source_name: `@${user}` });
   }
   if (!rows.length) return done("0 new (already listed)");
   const { error } = await admin.from("listings").insert(rows);
   if (error) throw new Error(error.message);
   const v = `listed ${rows.length} (${sold} sold, ${slabs} slabs skipped, ${unsure} unsure)`;
-  await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "import_run", summary: `Telegram group "${clean(p.chat_title, 60)}": listed ${rows.length} card${rows.length === 1 ? "" : "s"} from @${user}'s photo post (${sold} crossed out, ${slabs} slabs skipped, ${unsure} unsure). They expire in ${DAYS} days; @${user} can remove them with /remove on the bot.` });
+  await admin.from("agent_log").insert({ actor: "importer", kind: "import", action: "import_run", summary: `Telegram group "${clean(p.chat_title, 60)}": listed ${rows.length} card${rows.length === 1 ? "" : "s"} from @${user}'s photo post (${sold} crossed out, ${slabs} slabs skipped, ${unsure} unsure). They stay up until sold or deleted; @${user} can remove them with /remove on the bot.` });
   return done(v);
 }
 
