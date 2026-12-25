@@ -43,7 +43,7 @@ const esc = (t: unknown) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g,
 const cut = (t: string, n: number) => t.length > n ? t.slice(0, n - 1) + "…" : t;
 
 // Posters from Telegram groups control their copied listings here. Telegram itself tells us their username, so no one else can do this for them, and no account is needed.
-//   /manage  status and buttons;  /pause  stop adding new posts (current listings stay until sold, deleted in the group, or expired);  /resume  start again;
+//   /manage  status and buttons;  /pause  stop adding new posts (current listings stay until sold or deleted in the group);  /resume  start again;
 //   /remove  take everything down for good. That can't be undone from the chat, so it asks once before doing it.
 const UNAME = /^[A-Za-z0-9_]{4,32}$/;
 const mine = (u: string) => db.from("listings").select("id", { count: "exact", head: true }).eq("source", "tgphoto").ilike("source_name", likeExact(`@${u}`));
@@ -75,7 +75,7 @@ async function poster(chat: string, un: string, what: string, edit?: number) {
     if (what === "pause" && was === "on") await must(db.from("tg_optout").upsert({ username: u, note: "paused by the poster via the bot" }));
     if (what === "resume" && was === "paused") await must(db.from("tg_optout").delete().eq("username", u));
     if ((what === "pause") !== (was === "paused")) await db.from("agent_log").insert({ actor: "importer", kind: "optout", action: "optout_request", summary: `Telegram poster @${u} ${what === "pause" ? "paused" : "resumed"} automatic listing via the bot.` });
-    if (what === "pause") await show(chat, "⏸ <b>Paused.</b> I won't add any new posts of yours. Your current listings stay up until you mark them sold or delete the post in the group (I follow that), or they expire.", kb([[{ text: "▶ Resume", callback_data: "g:resume" }], [REMOVE_BTN]]), edit);
+    if (what === "pause") await show(chat, "⏸ <b>Paused.</b> I won't add any new posts of yours. Your current listings stay up until you mark them sold or delete the post in the group (I follow that).", kb([[{ text: "▶ Resume", callback_data: "g:resume" }], [REMOVE_BTN]]), edit);
     else await show(chat, "▶ <b>Listing automatically.</b> I'll add your new buy/sell posts.", kb([[{ text: "⏸ Pause", callback_data: "g:pause" }], [REMOVE_BTN]]), edit);
     return;
   }
@@ -314,7 +314,7 @@ async function userCmd(chat: string, from: any, c0: string, args: string, edit?:
       must(live(db.from("listings").select("id", { count: "exact", head: true }).eq("seller_id", uid)))]);
     const off = (count || 0) - (up || 0), why = (l: any) => l.mod_hold ? " 🔎 being checked" : Date.parse(l.expires_at) <= Date.now() ? " ⌛ expired" : "";
     if (!data?.length) { await show(chat, "<b>🎒 Your Bag is empty</b>\n\nNo live listings yet. Listing is free and takes a minute.", kb([[site("➕ List cards (free)", "/sell/")], BACK]), edit); return; }
-    await show(chat, `<b>🎒 Your Bag</b>\n<i>${up || 0} live listing${s_(up || 0)}${off > 0 ? `, ${off} not showing to buyers (expired ones can be renewed on the site)` : ""}</i>\n\n${data.map((l: any) => `▪️ <b>${esc(l.card_name)}</b> - ${sgd(l.price)} · ${esc(l.condition)} · ${Math.max(0, Math.floor((Date.now() - new Date(l.created_at).getTime()) / 864e5))}d <i>(#${l.id})</i>${why(l)}`).join("\n")}${(count || 0) > 15 ? `\n…and ${(count || 0) - 15} more` : ""}\n\nSold one? Tap it below.`,
+    await show(chat, `<b>🎒 Your Bag</b>\n<i>${up || 0} live listing${s_(up || 0)}${off > 0 ? `, ${off} not showing to buyers` : ""}</i>\n\n${data.map((l: any) => `▪️ <b>${esc(l.card_name)}</b> - ${sgd(l.price)} · ${esc(l.condition)} · ${Math.max(0, Math.floor((Date.now() - new Date(l.created_at).getTime()) / 864e5))}d <i>(#${l.id})</i>${why(l)}`).join("\n")}${(count || 0) > 15 ? `\n…and ${(count || 0) - 15} more` : ""}\n\nSold one? Tap it below.`,
       kb([...data.slice(0, 8).map((l: any) => [{ text: `✅ Sold: ${cut(l.card_name, 24)} #${l.id}`, callback_data: `s:${l.id}` }]), [site("🌐 Manage on the site", "/me/")], BACK]), edit);
     return;
   }
