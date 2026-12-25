@@ -2,7 +2,8 @@
 // One address, POST only. The key the seller made under My profile goes in "Authorization: Bearer jm_...", and says who they are.
 //   { do: "hello" }                                   who this key belongs to, and whether they can list right now
 //   { do: "put", cards: [{ ref, name, set, set_code, number, lang, condition, finish, cents, qty, notes, catalogue, photos: [{ id, url }] }] }   1 to 20
-//   { do: "drop", cards: [{ ref, why: "sold" | "held" | "off" }] }                                                                            1 to 200
+//   { do: "drop", cards: [{ ref, why: "sold" | "held" | "off", cents }] }                                                                     1 to 200
+//                                                    "sold" only for a card sold through this site, with what it really went for: it goes into the price history
 //   { do: "news", since }                             what the seller or a moderator did here, and offers
 //   { do: "answer", offer, say: "accepted" | "declined" | "countered", cents }
 //   { do: "forget", refs }   { do: "bye", hide }
@@ -110,7 +111,7 @@ Deno.serve(async (req) => {
         return say(r);
       }
       case "drop": {
-        const cards = (Array.isArray(b.cards) ? b.cards : []).map((c: any) => ({ ref: text(c?.ref, 64), why: c?.why === "sold" ? "sold" : "held" }));
+        const cards = (Array.isArray(b.cards) ? b.cards : []).map((c: any) => ({ ref: text(c?.ref, 64), why: c?.why === "sold" ? "sold" : "held", cents: Number.isInteger(c?.cents) ? c.cents : null }));
         return cards.length && cards.length <= 200 ? say(await ask("drop", { cards })) : no("count", "Send 1 to 200 cards at a time.");
       }
       case "news": { const at = typeof b.since === "string" ? Date.parse(b.since) : NaN; return say(await ask("news", Number.isNaN(at) ? {} : { since: new Date(at).toISOString() })); }

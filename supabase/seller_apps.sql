@@ -18,6 +18,8 @@ create table if not exists public.app_links (
   made_at timestamptz not null default now(),
   used_at timestamptz,
   win timestamptz, n integer not null default 0,                  -- calls in this minute
+  -- Disconnected. The row stays, because it remembers which listing is which card: connecting again picks them up instead of listing everything twice.
+  off boolean not null default false,
   unique (user_id, app)
 );
 alter table public.app_links enable row level security;           -- no policies: it's only read through the functions below
@@ -49,20 +51,24 @@ begin
   if not exists (select 1 from public.profiles where id = auth.uid()) then raise exception 'Set up your seller profile first'; end if;
   if public.active_sanction(auth.uid()) is not null then raise exception 'Your account is restricted, so you can''t connect an app right now.'; end if;
   insert into public.app_links (user_id, app, shop_id, key_hash, hint) values (auth.uid(), p_app, shop, encode(sha256(convert_to(k, 'UTF8')), 'hex'), right(k, 4))
-    on conflict (user_id, app) do update set shop_id = excluded.shop_id, key_hash = excluded.key_hash, hint = excluded.hint, made_at = now(), used_at = null;
+    on conflict (user_id, app) do update set shop_id = excluded.shop_id, key_hash = excluded.key_hash, hint = excluded.hint, made_at = now(), used_at = null, off = false;
   return k;
 end $$;
 
--- Stops the key. The listings stay up as ordinary ones.
+-- Stops a key for good. Its fingerprint is swapped for one that belongs to no key.
+create or replace function private.app_stop(p_link uuid) returns void
+language sql security definer set search_path = '' as $$ update public.app_links set off = true, used_at = null, key_hash = encode(sha256(extensions.gen_random_bytes(32)), 'hex') where id = p_link $$;
+
+-- Disconnects. The listings stay up as ordinary ones.
 create or replace function public.app_key_off(p_app text) returns void
-language sql security definer set search_path = '' as $$ delete from public.app_links where user_id = auth.uid() and app = p_app $$;
+language sql security definer set search_path = '' as $$ select private.app_stop(id) from public.app_links where user_id = auth.uid() and app = p_app and not off $$;
 
 -- What's connected, and which listings it looks after (for My profile and My listings).
 create or replace function public.app_mine() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('app', k.app, 'hint', k.hint, 'as_shop', k.shop_id is not null, 'made_at', k.made_at, 'used_at', k.used_at,
     'cards', (select coalesce(jsonb_agg(a.listing_id), '[]') from private.app_cards a where a.link_id = k.id and a.listing_id is not null))), '[]')
-  from public.app_links k where k.user_id = auth.uid()
+  from public.app_links k where k.user_id = auth.uid() and not k.off
 $$;
 
 revoke all on function public.app_key_new(text, boolean), public.app_key_off(text), public.app_mine() from public, anon;
@@ -134,7 +140,7 @@ begin
         own := array(select u from unnest(l.photos) u where u not like '%/app-%');
         if urls is not null then old := old || to_jsonb(array(select u from unnest(l.photos) u where u like '%/app-%' and u <> all (urls))); end if;
         f := c.facts;
-        update public.listings x set status = 'active', price = c.cents / 100.0, qty = least(c.qty, 999),
+        update public.listings x set status = 'active', shop_id = k.shop_id, price = c.cents / 100.0, qty = least(c.qty, 999),
           condition = case when a.rest <> rest then c.condition else x.condition end, variant = case when a.rest <> rest then c.finish else x.variant end, notes = case when a.rest <> rest then c.notes else x.notes end,
           photos = case when urls is null then x.photos else (urls || own)[1:4] end,
           image_url = case when urls is null and f is null then x.image_url else coalesce((coalesce(urls, x.photos) || own)[1], substring(f ->> 'image' from '^https://.*'), x.image_url) end,
@@ -157,16 +163,16 @@ begin
   return jsonb_build_object('ok', true, 'cards', report, 'old', old);
 end $$;
 
--- Takes cards down. 'sold' keeps it in the price history, anything else hides it until the app puts it back up.
+-- Takes cards down. 'sold' is for cards sold through this site: they stay in the price history, at what they really went for. Anything else hides them until the app puts them back up.
 create or replace function private.app_drop(k public.app_links, p_cards jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare c record; a private.app_cards; s text; report jsonb := '[]';
 begin
   if jsonb_typeof(p_cards) is distinct from 'array' or jsonb_array_length(p_cards) not between 1 and 200 then raise exception 'Send 1 to 200 cards at a time'; end if;
-  for c in select * from jsonb_to_recordset(p_cards) as x(ref text, why text) loop
+  for c in select * from jsonb_to_recordset(p_cards) as x(ref text, why text, cents integer) loop
     select * into a from private.app_cards where link_id = k.id and ref = c.ref;
     if not found then report := report || jsonb_build_object('ref', c.ref, 'state', 'down'); continue; end if;
-    update public.listings set status = case when c.why = 'sold' then 'sold' else 'hidden' end
+    update public.listings set status = case when c.why = 'sold' then 'sold' else 'hidden' end, price = case when c.why = 'sold' and c.cents between 1 and 10000000 then c.cents / 100.0 else price end
       where id = a.listing_id and seller_id = k.user_id and (status = 'active' or (status = 'hidden' and c.why = 'sold'));
     select status into s from public.listings where id = a.listing_id;
     if s is null then report := report || jsonb_build_object('ref', c.ref, 'state', 'gone'); continue; end if;
@@ -221,7 +227,7 @@ language plpgsql security definer set search_path = '' as $$
 declare k public.app_links; prev text := current_setting('request.jwt.claims', true); r jsonb;
 begin
   -- One call at a time for each seller, so two runs of the app can't put the same card up twice.
-  select * into k from public.app_links where key_hash = encode(sha256(convert_to(coalesce(p_key, ''), 'UTF8')), 'hex') for update;
+  select * into k from public.app_links where key_hash = encode(sha256(convert_to(coalesce(p_key, ''), 'UTF8')), 'hex') and not off for update;
   if not found then return jsonb_build_object('ok', false, 'why', 'key', 'message', 'That key doesn''t work any more. Make a new one on Janks Market, under My profile.'); end if;
   if k.win = date_trunc('minute', now()) and k.n >= 120 then return jsonb_build_object('ok', false, 'why', 'slow', 'message', 'Too many calls. Wait a minute and try again.'); end if;
   update public.app_links set used_at = now(), n = case when win = date_trunc('minute', now()) then n + 1 else 1 end, win = date_trunc('minute', now()) where id = k.id;
@@ -237,8 +243,11 @@ begin
       -- The app stops looking after these. The listings are left as they are.
       delete from private.app_cards where link_id = k.id and ref in (select jsonb_array_elements_text(p_data -> 'refs')); r := '{"ok": true}';
     elsif p_do = 'bye' then
-      if coalesce((p_data ->> 'hide')::boolean, false) then update public.listings l set status = 'hidden' from private.app_cards a where a.link_id = k.id and l.id = a.listing_id and l.seller_id = k.user_id and l.status = 'active'; end if;
-      delete from public.app_links where id = k.id; r := '{"ok": true}';
+      if coalesce((p_data ->> 'hide')::boolean, false) then
+        update public.listings l set status = 'hidden' from private.app_cards a where a.link_id = k.id and l.id = a.listing_id and l.seller_id = k.user_id and l.status = 'active';
+        update private.app_cards a set status = l.status, at = now() from public.listings l where a.link_id = k.id and l.id = a.listing_id and a.status = 'active' and l.status = 'hidden';
+      end if;
+      perform private.app_stop(k.id); r := '{"ok": true}';
     else raise exception 'That isn''t something an app can do here.'; end if;
   exception when raise_exception then r := jsonb_build_object('ok', false, 'why', 'refused', 'message', sqlerrm);
   end;
@@ -249,9 +258,9 @@ end $$;
 revoke all on function public.seller_app(text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.seller_app(text, text, jsonb) to service_role;
 revoke all on function private.app_hello(public.app_links), private.app_look(public.app_links, jsonb), private.app_put(public.app_links, jsonb), private.app_drop(public.app_links, jsonb),
-  private.app_offer(public.offers, text), private.app_news(public.app_links, timestamptz), private.app_answer(public.app_links, bigint, text, integer) from public, anon, authenticated;
+  private.app_offer(public.offers, text), private.app_news(public.app_links, timestamptz), private.app_answer(public.app_links, bigint, text, integer), private.app_stop(uuid) from public, anon, authenticated;
 
 -- To remove it all (listings stay up as ordinary ones), run this without the dashes, and delete the sellerapi function:
 -- drop function public.seller_app(text, text, jsonb), public.app_key_new(text, boolean), public.app_key_off(text), public.app_mine();
--- drop function private.app_hello(public.app_links), private.app_look(public.app_links, jsonb), private.app_put(public.app_links, jsonb), private.app_drop(public.app_links, jsonb), private.app_news(public.app_links, timestamptz), private.app_answer(public.app_links, bigint, text, integer), private.app_offer(public.offers, text);
+-- drop function private.app_hello(public.app_links), private.app_look(public.app_links, jsonb), private.app_put(public.app_links, jsonb), private.app_drop(public.app_links, jsonb), private.app_news(public.app_links, timestamptz), private.app_answer(public.app_links, bigint, text, integer), private.app_offer(public.offers, text), private.app_stop(uuid);
 -- drop table private.app_cards, public.app_links;

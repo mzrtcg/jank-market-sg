@@ -58,7 +58,7 @@ ok("and other sites are never even asked", !fetched.some(u => u.includes("evil")
 reply.put = { ok: true, old: ["https://db.example/storage/v1/object/public/photos/u1/app-old.jpg"], cards: [{ ref: "a", id: 7, state: "up" }] }; r = await send({ do: "put", cards: [card()] }); ok("replaced photos are cleared out", removed[0] === "u1/app-old.jpg" && !("old" in r), { removed, r });
 
 // the rest
-reply = {}; await send({ do: "drop", cards: [{ ref: "a", why: "sold" }, { ref: "b", why: "gone fishing" }] }); ok("taking down", last("drop").cards[0].why === "sold" && last("drop").cards[1].why === "held", last("drop"));
+reply = {}; await send({ do: "drop", cards: [{ ref: "a", why: "sold", cents: 1100 }, { ref: "b", why: "gone fishing", cents: "1" }] }); ok("taking down", last("drop").cards[0].why === "sold" && last("drop").cards[0].cents === 1100 && last("drop").cards[1].why === "held" && last("drop").cards[1].cents === null, last("drop"));
 await send({ do: "news", since: "2026-12-26T00:00:00Z" }); ok("news since", last("news").since === "2026-12-26T00:00:00.000Z"); await send({ do: "news", since: "yesterday'; drop table" }); ok("a date that isn't one is left out", !("since" in last("news")), last("news"));
 await send({ do: "answer", offer: 5, say: "accepted", cents: 100 }); ok("answering", last("answer").offer === 5 && last("answer").cents === 100); r = await send({ do: "answer", offer: "5 or 1=1", say: "accepted" }); ok("only by number", r.status === 400 && !asked.length, r);
 await send({ do: "bye" }); ok("leaving keeps the cards up unless told otherwise", last("bye").hide === false);
