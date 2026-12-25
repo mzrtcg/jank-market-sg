@@ -2480,10 +2480,10 @@ async function boot() {
   const linkErr = /error_code=|error_description=/.test(location.hash + location.search);
   if (linkErr) { history.replaceState(null, "", "/login/"); setTimeout(() => toast("That email link didn't work (it expires, and only works in the browser you asked from). Enter the code from the email instead.", 7000), 300); }
   renderWho(); route();
-  if (TG_ID && !S.user && LS.get("jm_tg_out", "") !== TG_ID) tgAppLogin(true).catch(() => {});   // the page is already up; it redraws signed in
   // footer and header links on the plain pages come here to open the same boxes
   const open = new URLSearchParams(location.search).get("open");
   if (open) { history.replaceState(null, "", location.pathname); if (open === "remove") removalDialog(); else if (open === "support" && donateCfg()) viewDonate(); }
+  if (TG_ID && !S.user && LS.get("jm_tg_out", "") !== TG_ID) tgAppLogin(true).catch(() => {});   // the page is already up; it redraws signed in
 }
 function renderWho() {
   const don = donateCfg(), con = contactCfg();
@@ -4412,7 +4412,8 @@ function loginError(e) {
 }
 function mountTgWidget(el) {
   if (TG_ID) {   // already inside Telegram: a plain button, no widget or pop-up
-    el.innerHTML = `<button class="btn pri" id="tgGo">Continue as ${esc(TG_USER.first_name || "your Telegram account")}</button><p class="hint">Do you already log in here with an email? Use it above, then open My profile &gt; Link Telegram. Otherwise you get a second, separate account.</p>`;
+    el.style.display = "block";
+    el.innerHTML = `<button class="btn pri" id="tgGo" style="width:100%;justify-content:center">Continue as ${esc(TG_USER.first_name || "your Telegram account")}</button><p class="hint">Do you already log in here with an email? Use it above, then open My profile &gt; Link Telegram. Otherwise you get a second, separate account.</p>`;
     $("#tgGo").onclick = async e => { e.target.disabled = true; try { await tgAppLogin(); } catch (er) { e.target.disabled = false; toast(er.message || "Telegram login failed", 6000); } };
     return;
   }
