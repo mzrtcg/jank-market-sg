@@ -4427,7 +4427,7 @@ async function loadTgPanel() {
     box.innerHTML = `<div class="eyebrow">Telegram</div><h2 style="margin-top:0">Link your Telegram</h2><p class="small">Linking proves the @username is yours, so you can take over cards we copied from your posts in Telegram groups, and log in with Telegram next time. We never see your messages.</p><button class="btn pri" id="tgLink">Link my Telegram</button><div id="tgCode"></div>`;
     $("#tgLink").onclick = async e => { e.target.disabled = true;
       try { const c = await S.be.linkStart();
-        $("#tgCode").innerHTML = `<div class="panel" style="margin-top:12px"><p style="margin-top:0">Open Telegram and send this to <b>@${esc(bot)}</b> (it works for 15 minutes):</p><p style="font:800 22px ui-monospace,monospace;letter-spacing:.06em">/link ${esc(c)}</p><div class="cbtns"><a class="btn sm" target="_blank" rel="noopener" href="https://t.me/${esc(bot)}">Open the bot ↗</a><button class="btn sm pri" id="tgDone">I've sent it</button></div></div>`;
+        $("#tgCode").innerHTML = `<div class="panel" style="margin-top:12px"><p style="margin-top:0">Open the bot with the button below and tap <b>Start</b>, or send this to <b>@${esc(bot)}</b> yourself (it works for 15 minutes):</p><p style="font:800 22px ui-monospace,monospace;letter-spacing:.06em">/link ${esc(c)}</p><div class="cbtns"><a class="btn sm" target="_blank" rel="noopener" href="https://t.me/${esc(bot)}?start=${esc(c)}">Open the bot and tap Start ↗</a><button class="btn sm pri" id="tgDone">I've sent it</button></div></div>`;
         $("#tgDone").onclick = () => loadTgPanel(); }
       catch (err) { e.target.disabled = false; toast(err.message || "Couldn't start linking", 5000); } };
     return;
