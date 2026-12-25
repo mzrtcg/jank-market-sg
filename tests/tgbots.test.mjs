@@ -40,10 +40,10 @@ class Q {
   then(a, b) { return Promise.resolve().then(() => this.run()).then(a, b); }
 }
 globalThis.__db = { from: t => new Q(t), functions: { invoke: async () => ({ data: null }) },
-  rpc: async (n, a) => { rpcs.push([n, a]); return n === "check_run_token" ? { data: a.t === "run", error: null } : n === "agent_hook_ok" ? { data: a.s === "hook", error: null } : broken === "all" ? { data: null, error: { message: "database down" } } : { data: n === "price_cards" ? [{ card_name: "Umbreon VMAX", active_n: 1, lo: 9, hi: 9, med: 9 }] : null, error: null }; } };
+  rpc: async (n, a) => { rpcs.push([n, a]); if (n === "tg_price_guest") return broken === "guest" ? { data: null, error: { message: "no such function" } } : { data: (guest[a.p_tg] = (guest[a.p_tg] || 0) + 1) <= a.p_max, error: null }; return n === "check_run_token" ? { data: a.t === "run", error: null } : n === "agent_hook_ok" ? { data: a.s === "hook", error: null } : broken === "all" ? { data: null, error: { message: "database down" } } : { data: n === "price_cards" ? [{ card_name: "Umbreon VMAX", active_n: 1, lo: 9, hi: 9, med: 9 }] : null, error: null }; } };
 
 // ---- a small stand-in for Telegram (and GoatCounter)
-let sent, blocked, gcDelay = 0;
+let sent, blocked, gcDelay = 0, guest = {};
 globalThis.fetch = async (url, o = {}) => {
   const m = /^https:\/\/api\.telegram\.org\/bot(PUB|BACK)\/(\w+)/.exec(url);
   if (m) { const b = JSON.parse(o.body || "{}"); sent.push({ bot: m[1], m: m[2], ...b }); return Response.json(blocked ? { ok: false, error_code: 403, description: "bot was blocked by the user" } : { ok: true, result: {} }); }
@@ -107,7 +107,7 @@ reset(); await say("/alert charizard ex jp under $1,200"); let a = T.alerts.at(-
 t = await say("/alert ex charizard japanese under 1200"); ok("same alert isn't saved twice", /already have/.test(t) && T.alerts.length === 2, t);
 t = await say("/alerts"); ok("numbers shown for /alert delete", /#7/.test(t), t);
 t = await tap("am:raikou"); ok("alert button: duplicate", /already have/.test(toast()) && T.alerts.length === 2, toast());
-t = await tap("ap:7", "📕 Your Pokédex"); ok("pausing in the list edits it", edits() === 1 && news() === 0 && T.alerts[0].active === false);
+t = await tap("ap:7", "🔔 Your alerts\nraikou"); ok("pausing in the list edits it", edits() === 1 && news() === 0 && T.alerts[0].active === false);
 t = await tap("an:7", "🔔 Raikou listed"); ok("pause under a ping only pauses, and leaves the ping", T.alerts[0].active === false && !edits() && !news() && /paused/.test(toast()), toast());
 t = await tap("mn", "🔔 Raikou listed"); t = await tap("mn", "🔔 Raikou listed"); ok("mute under a ping only mutes", T.tg_identities[0].muted === true);
 t = await tap("ad:7", "📕", 4); ok("someone else's alert is safe", T.alerts.some(x => x.id === 7) && /Not found/.test(toast()));
@@ -121,6 +121,19 @@ t = await tap("pq:umbreon_vmax"); ok("its price button", /Umbreon VMAX/.test(t) 
 ok("button data fits Telegram's 64 bytes", (await say("x".repeat(50)), buttons().every(b => Buffer.byteLength(b) <= 64)));
 for (const w of ["hi", "thanks", "ライコウ", "/nope", "/help"]) { t = await say(w); ok(`"${w}" gets help`, /What I can do/.test(t), t); }
 sent = []; await post(pub, SEC.pub, { message: { text: "/remove", chat: { id: -8, type: "supergroup" }, from: { id: 3, username: "ab_cd" } } }); ok("silent in groups", !sent.length);
+
+// prices without an account: a few a day, nothing else opens up
+reset(); t = await say("/price umbreon vmax", 3); ok("price without an account", /Umbreon VMAX/.test(t) && !/linked first/.test(t), t);
+t = await tap("m:price", "", 3); ok("price button without an account", /Which card should I price-check/.test(t) && guest[3] === 1, t);
+t = await tap("pq:umbreon_vmax", "", 3); ok("its button without an account", /Umbreon VMAX/.test(t) && guest[3] === 2, t);
+for (let i = 0; i < 8; i++) t = await say("/price umbreon vmax", 3); ok("the 10th still works", /Umbreon VMAX/.test(t), t);
+t = await say("/price umbreon vmax", 3); ok("then it says so", /10 free price checks/.test(t) && !/Umbreon VMAX/.test(t), t);
+for (let i = 0; i < 12; i++) t = await say("/price umbreon vmax"); ok("no limit with an account", /Umbreon VMAX/.test(t) && !guest[1], t);
+guest = {}; broken = "guest"; t = await say("/price umbreon vmax", 3); ok("no count, no guest prices", /linked first/.test(t), t); broken = "";
+t = await tap("am:raikou", "", 3); ok("alerts still need an account", /linked first/.test(t) && T.alerts.length === 1, t);
+t = await tap("m:list", "", 3); ok("listings still need an account", /linked first/.test(t), t);
+await say("/menu"); ok("plain menu names", ["🔔 Alerts", "🔍 Prices", "🎒 My listings", "⚙️ Settings"].every(n => sent.some(x => x.reply_markup?.inline_keyboard.flat().some(b => b.text === n))));
+t = await tap("tm", "⚙️ Settings\n"); ok("settings refresh in place", edits() === 1 && /Settings/.test(t), t);
 
 // my listings
 reset(); t = await say("/mylistings"); ok("counts what buyers can see", /1 live listing,? ?.*2 not showing/.test(t) && /⌛ expired/.test(t) && /being checked/.test(t), t);
