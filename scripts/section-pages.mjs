@@ -744,7 +744,7 @@ if (shopRows.length) {
 // The home page is the app, which shows listings only after JavaScript runs. Put the newest and most listed cards in the block
 // the app replaces, so crawlers that don't run it see real cards and can follow them.
 if (rows.length) {
-  const newestFirst = rows.filter(r => slug(r.card_name)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const newestFirst = rows.filter(r => slug(r.card_name) && +r.price > 0).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   const item = r => `<li><a href="/card/${slug(r.card_name)}/">${esc(r.card_name)}</a>${r.set_name ? `, ${esc(r.set_name)}` : ""}: ${money(r.price)}</li>`;
   const most = [...byName].sort((a, b) => b[1].length - a[1].length).slice(0, 20);
   const mons = [...pokePages].sort((a, b) => b.cards.size - a.cards.size).slice(0, 20);
