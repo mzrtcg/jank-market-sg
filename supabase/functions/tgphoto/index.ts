@@ -7,7 +7,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { findCard } from "../_shared/cardmatch.ts";
 
-import { isPhotoPost, type List, newerList, postOf, type Row, urlOf } from "../_shared/tgposts.ts";
+import { isPhotoPost, type List, newerList, postOf, repostedIn, type Row, urlOf } from "../_shared/tgposts.ts";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
@@ -145,6 +145,10 @@ async function handlePost(p: Record<string, any>) {
   if (seenCount && keep.length + sold + slabs > seenCount) keep = [...keep].sort((a, b) => +b.confidence - +a.confidence).slice(0, Math.max(seenCount - sold - slabs, 0));
   keep = keep.slice(0, MAX_CARDS);
   const unsure = cards.length - sold - slabs - keep.length;
+  // posted again: cards we already have follow the newest post, so deleting the old copy doesn't take them down.
+  // Every card seen in the photo counts here, even one we weren't sure enough of to list for the first time.
+  const again = repostedIn(await activeTg(), user, chat, msg, cards.filter(c => !c.crossed_out && !isSlab(c) && +c.price > 0));
+  for (let i = 0; i < again.length; i += 100) { const { error } = await admin.from("listings").update({ post_url: urlOf(chat, msg) }).in("id", again.slice(i, i + 100)); if (error) throw new Error(error.message); }
   if (!keep.length) return done(`0 listed (${sold} sold, ${slabs} slabs skipped, ${unsure} unsure)`);
   // photos: copy the post's photos to our storage once
   const photos: string[] = [];
