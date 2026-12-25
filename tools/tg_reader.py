@@ -4,7 +4,7 @@ Runs on GitHub Actions every few hours (.github/workflows/tg-reader.yml). Needs 
   TG_API_ID, TG_API_HASH, TG_SESSION (secrets), INGEST_TOKEN (secret), TG_GROUPS (variable: comma-separated group ids).
 It only reads. It never posts, reacts or marks anything as read. The one thing it does besides reading: it joins up to 2 PUBLIC buy/sell or claims groups per run
 that the Facebook scan found (table tg_group_finds, via the tggroups function), then reads them like the rest."""
-import re, asyncio, base64, io, json, os, sys, time, urllib.request
+import re, asyncio, base64, contextlib, io, json, os, sys, time, urllib.request
 from datetime import datetime, timedelta, timezone
 from telethon import TelegramClient
 from telethon.sessions import StringSession
@@ -27,7 +27,6 @@ def switched_off():
             return json.loads(r.read()).get("enabled") is False
     except Exception:
         return False
-if switched_off(): sys.exit("Telegram reader is switched off in the control room - nothing read")
 GROUPS = [int(x) for x in os.environ["TG_GROUPS"].replace("\n", ",").split(",") if x.strip()]
 LOOKBACK = timedelta(hours=int(os.environ.get("LOOKBACK_HOURS", "24")))   # only posts this recent are looked at
 DEAD_AFTER = timedelta(days=14)                                         # a group with nothing newer than this is skipped
@@ -79,10 +78,15 @@ async def topics_of(tg, ent):
     except Exception as e:
         print(f"  (couldn't list topics: {type(e).__name__}: {str(e)[:80]})"); return {}
 
+# tools/tg_watch.py runs this on its own connection (SHARED) and gets a turn between posts (TICK)
+SHARED = None
+TICK = None
+
 async def main():
     cutoff = datetime.now(timezone.utc) - LOOKBACK
     stats = dict(groups=0, new=0, listed=0, errors=0)
-    async with TelegramClient(StringSession(os.environ["TG_SESSION"]), int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"]) as tg:
+    client = contextlib.nullcontext(SHARED) if SHARED else TelegramClient(StringSession(os.environ["TG_SESSION"]), int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"])
+    async with client as tg:
         await tg.get_dialogs()          # fills the cache so group ids resolve
         if not DISCOVER:   # groups found by the Facebook scan: read the ones already joined, and join up to 2 new public ones (any failure here must never stop the normal run)
             try:
@@ -111,6 +115,7 @@ async def main():
         sheets = {}
         posts = []                      # (date, chat_id, title, msg_id, username, caption, [messages])
         for gid in GROUPS:
+            if TICK: await TICK()
             try:
                 ent = await tg.get_entity(gid)
                 title = getattr(ent, "title", str(gid)); broadcast = bool(getattr(ent, "broadcast", False))
@@ -204,6 +209,7 @@ async def main():
                 todo.append(p); per[p[1]] = per.get(p[1], 0) + 1
         print(f"{len(posts)} photo posts in range, {len(want)} new, reading {len(todo)}")
         for date, gid, title, mid, user, cap, ms in todo:
+            if TICK: await TICK()
             try:
                 imgs = []
                 for m in ms[:4]:
@@ -242,4 +248,6 @@ async def main():
     if not DISCOVER:
         call({"done": stats}); print(stats)
 
-asyncio.run(main())
+if __name__ == "__main__":
+    if switched_off(): sys.exit("Telegram reader is switched off in the control room - nothing read")
+    asyncio.run(main())

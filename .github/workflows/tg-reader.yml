@@ -1,6 +1,8 @@
 name: Read Telegram groups
 on:
-  schedule: [{ cron: "17 */3 * * *" }]
+  # hourly so a new run is always queued behind a long one; with nothing to watch the script only reads every 3rd hour
+  schedule: [{ cron: "17 * * * *" }]
+  push: { branches: [main], paths: ["tools/tg_watch.py", ".github/workflows/tg-reader.yml"] }
   workflow_dispatch:
     inputs:
       discover: { description: "Only print what each group looks like (reads nothing)", type: boolean, default: false }
@@ -8,14 +10,15 @@ concurrency: { group: tg-reader, cancel-in-progress: false }
 jobs:
   read:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 358
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install telethon pillow
-      - run: python tools/tg_reader.py
+      - run: python tools/tg_watch.py
         env:
+          PYTHONUNBUFFERED: "1"
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION: ${{ secrets.TG_SESSION }}
