@@ -13,6 +13,12 @@ var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunit
 <meta name="color-scheme" content="dark light">
 <script>try{var t=localStorage.getItem("jm_theme")||"pokeball",d=document.documentElement,b=/^(pokeball|masterball|dreamball|greatball|ultraball|premierball|luxuryball|duskball|netball|nestball|repeatball|timerball|quickball|healball|fastball|moonball|loveball|safariball)$/.test(t);if(t==="raikou"||t==="lugia")d.dataset.skin=t;if(t==="light"||t==="raikou"||t==="lugia"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>/* tgapp: opened as a Mini App inside Telegram? Keep Telegram's launch data for this visit, take it out of the address, and load tgapp.js.
+Only when really inside Telegram: otherwise a link with someone else's launch data could sign you in to their account. */
+(function(){try{var w=window,h=location.hash,ss=sessionStorage,o=(location.ancestorOrigins||[])[0]||document.referrer;
+if(!(w.TelegramWebviewProxy||(w.external&&"notify" in w.external)||(w.parent!==w&&/^https:\/\/web\.telegram\.org(\/|$)/.test(o))))return;
+if(/[#&]tgWebAppData=/.test(h)){var q={};new URLSearchParams(h.slice(1)).forEach(function(v,k){q[k]=v});ss.setItem("__telegram__initParams",JSON.stringify(q));ss.setItem("jm_tg",q.tgWebAppData);history.replaceState(null,"",location.pathname+location.search)}
+if(!ss.getItem("jm_tg"))return;w.__jmTg=ss.getItem("jm_tg");var s=document.createElement("script");s.src="/tgapp.js";document.head.appendChild(s)}catch(e){}})()</script>
 <title>Buy &amp; Sell Pokémon Cards in Singapore | Janks Market SG</title>
 <meta name="description" content="Buy and sell Pokémon cards in Singapore: cheap janks, singles and chase cards in English, Japanese and Chinese. Free to list, no fees, no middleman.">
 <link rel="canonical" href="https://janksmarket.sg/">
@@ -1983,14 +1989,15 @@ function SupabaseBackend(sb) {
     async setEmail(email) { const { error } = await sb.auth.updateUser({ email }); if (error) throw error; },
     async tgInfo() { const { data } = await sb.rpc("tg_claim_info"); return data; },
     async claimMine(keep) { const { data, error } = await sb.rpc("claim_my_telegram", { keep_auto: !!keep }); if (error) throw new Error(error.message); return data; },
+    // user: the Login Widget's reply, or { initData } from a Mini App. With auto, only signs in a Telegram account that is already linked; returns false if it isn't.
     async tgLogin(user) {
       const r = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/tglogin`, { method: "POST", headers: { "content-type": "application/json", apikey: CONFIG.SUPABASE_ANON_KEY || "" }, body: JSON.stringify(user) });
-      const j = await r.json().catch(() => ({})); if (!r.ok || !j.token_hash) throw new Error(j.error || "Telegram login failed");
-      const { error } = await sb.auth.verifyOtp({ token_hash: j.token_hash, type: "magiclink" }); if (error) throw error; },
+      const j = await r.json().catch(() => ({})); if (r.ok && j.linked === false) return false; if (!r.ok || !j.token_hash) throw new Error(j.error || "Telegram login failed");
+      const { error } = await sb.auth.verifyOtp({ token_hash: j.token_hash, type: "magiclink" }); if (error) throw error; return true; },
     async deleteGuests() { const { data, error } = await sb.rpc("delete_guests"); if (error) throw error; return data || 0; },
     async sendCode(email) { const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + "/" } }); if (error) throw error; },
     async verifyCode(email, token) { const { error } = await sb.auth.verifyOtp({ email, token, type: "email" }); if (error) throw error; },
-    async signOut() { await sb.auth.signOut(); },
+    async signOut(here) { await sb.auth.signOut(here ? { scope: "local" } : undefined); },   // here: this device only
     async deleteAccount(uid) {
       // photos first (Storage API), then the account; profile + listings + reports cascade in the database
       const b = sb.storage.from("photos");
@@ -2435,6 +2442,13 @@ function initChrome() {
   const d = donateCfg(); $("#donBtn").hidden = !d || !!S.user; $("#donBtn").onclick = viewDonate;
 }
 
+// Inside Telegram (a Mini App): who opened it, for this page only. The server checks Telegram's signature before signing anyone in.
+const LS = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+const TG_USER = (() => { try { return JSON.parse(new URLSearchParams(window.__jmTg || "").get("user")) || null; } catch { return null; } })(), TG_ID = TG_USER?.id ? String(TG_USER.id) : "";
+async function tgAppLogin(auto) {
+  const known = await S.be.tgLogin({ initData: window.__jmTg, auto: !!auto });
+  if (known) { LS.set("jm_tg_uid", TG_ID); LS.set("jm_tg_out", null); }
+}
 async function boot() {
   if (!/Janks Market SG/.test(document.title)) document.title = CONFIG.SITE_NAME;   // keep the SEO title from the page head
   const parts = CONFIG.SITE_NAME.split(" ");
@@ -2457,6 +2471,8 @@ async function boot() {
   S.settings = {};   // site settings only drive the guest box on the login page: fetch them without holding the first page back
   S.be.settings().catch(() => ({})).then(v => { S.settings = { ...v, ...S.settings }; renderGuestBox(); });
   S.user = await S.be.session();
+  if (TG_ID && S.user && LS.get("jm_tg_uid", TG_ID) !== TG_ID) { await S.be.signOut(true).catch(() => {}); S.user = null; }   // another Telegram account on this phone: not their session
+  if (TG_ID && S.user) LS.set("jm_tg_uid", TG_ID);
   S.profile = S.user ? await S.be.getProfile(S.user.id).catch(() => null) : null;
   await loadTgUser();
   S.isAdmin = S.user ? await S.be.isAdmin().catch(() => false) : false;
@@ -2464,6 +2480,7 @@ async function boot() {
   const linkErr = /error_code=|error_description=/.test(location.hash + location.search);
   if (linkErr) { history.replaceState(null, "", "/login/"); setTimeout(() => toast("That email link didn't work (it expires, and only works in the browser you asked from). Enter the code from the email instead.", 7000), 300); }
   renderWho(); route();
+  if (TG_ID && !S.user && LS.get("jm_tg_out", "") !== TG_ID) tgAppLogin(true).catch(() => {});   // the page is already up; it redraws signed in
   // footer and header links on the plain pages come here to open the same boxes
   const open = new URLSearchParams(location.search).get("open");
   if (open) { history.replaceState(null, "", location.pathname); if (open === "remove") removalDialog(); else if (open === "support" && donateCfg()) viewDonate(); }
@@ -2491,7 +2508,7 @@ function renderWho() {
       </div></div>`
     : `<a class="btn sm pri loginpill" href="/login/"><span class="pkb" aria-hidden="true"></span>Log in</a>`;
   $("#donBtn").hidden = !don || !!S.user;
-  const lo = $("#logout"); if (lo) lo.onclick = async () => { if (S.user?.guest && !(await ask("You're on a guest account - once you log out you can't get back into it. Log out anyway?", "Log out"))) return; await S.be.signOut(); S.user = null; S.profile = null; renderWho(); go("#browse"); };
+  const lo = $("#logout"); if (lo) lo.onclick = async () => { if (S.user?.guest && !(await ask("You're on a guest account - once you log out you can't get back into it. Log out anyway?", "Log out"))) return; if (TG_ID) { LS.set("jm_tg_out", TG_ID); LS.set("jm_tg_uid", null); } await S.be.signOut(); S.user = null; S.profile = null; renderWho(); go("#browse"); };
   const btn = $("#acctBtn"), menu = $("#acctMenu");
   if (btn) {
     const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); };
@@ -4394,6 +4411,11 @@ function loginError(e) {
   return m || "Something went wrong";
 }
 function mountTgWidget(el) {
+  if (TG_ID) {   // already inside Telegram: a plain button, no widget or pop-up
+    el.innerHTML = `<button class="btn pri" id="tgGo">Continue as ${esc(TG_USER.first_name || "your Telegram account")}</button><p class="hint">Do you already log in here with an email? Use it above, then open My profile &gt; Link Telegram. Otherwise you get a second, separate account.</p>`;
+    $("#tgGo").onclick = async e => { e.target.disabled = true; try { await tgAppLogin(); } catch (er) { e.target.disabled = false; toast(er.message || "Telegram login failed", 6000); } };
+    return;
+  }
   window.onTgAuth = async u => { try { await S.be.tgLogin(u); } catch (e) { toast(e.message || "Telegram login failed", 6000); } };
   const sc = document.createElement("script"); sc.async = true; sc.src = "https://telegram.org/js/telegram-widget.js?22";
   Object.assign(sc.dataset, { telegramLogin: CONFIG.TG_BOT || "jnksmrkt_bot", size: "large", radius: "10", onauth: "onTgAuth(user)" });
@@ -4469,7 +4491,7 @@ function viewLogin() {
         <div class="cbtns"><button class="btn sm" id="resend">Send a new code</button><button class="btn sm ghost" id="chg">Use a different email</button></div>
       </div>
     </div>
-    ${S.be.demo ? "" : `<div class="panel lgtg" style="max-width:440px"><div class="lgor"><span>or</span></div><h2><span class="pkb" aria-hidden="true"></span> Log in with Telegram</h2><div id="tgw"></div><p class="hint">One tap, no code. We only get your public @username, never your phone number or messages. Wrong Telegram account? Telegram's popup uses the one signed in on this browser, so open this page in a private window to pick another.</p></div>`}`;
+    ${S.be.demo ? "" : `<div class="panel lgtg" style="max-width:440px"><div class="lgor"><span>or</span></div><h2><span class="pkb" aria-hidden="true"></span> Log in with Telegram</h2><div id="tgw"></div><p class="hint">One tap, no code. We only get your public @username, never your phone number or messages.${TG_ID ? "</p>" : ` Wrong Telegram account? Telegram's popup uses the one signed in on this browser, so open this page in a private window to pick another.</p>`}</div>`}`;
   if ($("#tgw")) mountTgWidget($("#tgw"));
   let wait = 0, timer = null;
   const tick = () => { const b = $("#resend"); if (!b) return clearInterval(timer); if (wait > 0) { b.disabled = true; b.textContent = `Send a new code (${wait--}s)`; } else { b.disabled = false; b.textContent = "Send a new code"; clearInterval(timer); } };

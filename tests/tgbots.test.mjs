@@ -40,7 +40,7 @@ class Q {
   then(a, b) { return Promise.resolve().then(() => this.run()).then(a, b); }
 }
 globalThis.__db = { from: t => new Q(t), functions: { invoke: async () => ({ data: null }) },
-  rpc: async (n, a) => { rpcs.push([n, a]); return n === "agent_hook_ok" ? { data: a.s === "hook", error: null } : broken === "all" ? { data: null, error: { message: "database down" } } : { data: n === "price_cards" ? [{ card_name: "Umbreon VMAX", active_n: 1, lo: 9, hi: 9, med: 9 }] : null, error: null }; } };
+  rpc: async (n, a) => { rpcs.push([n, a]); return n === "check_run_token" ? { data: a.t === "run", error: null } : n === "agent_hook_ok" ? { data: a.s === "hook", error: null } : broken === "all" ? { data: null, error: { message: "database down" } } : { data: n === "price_cards" ? [{ card_name: "Umbreon VMAX", active_n: 1, lo: 9, hi: 9, med: 9 }] : null, error: null }; } };
 
 // ---- a small stand-in for Telegram (and GoatCounter)
 let sent, blocked, gcDelay = 0;
@@ -72,7 +72,7 @@ const post = (h, sec, body) => h(new Request("http://x/", { method: "POST", head
 const say = async (text, id = 1, username = "ab_cd", more = {}) => { sent = []; const r = await post(pub, SEC.pub, { message: { message_id: 5, text, chat: { id, type: "private" }, from: { id, username }, ...more } }); ok(`"${text}" answers 200`, r.status === 200, r.status); return texts(); };
 const tap = async (data, shown = "", id = 1, username = "ab_cd") => { sent = []; await post(pub, SEC.pub, { callback_query: { id: "q", data, from: { id, username }, message: { message_id: 50, text: shown, chat: { id, type: "private" } } } }); return texts(); };
 const texts = () => sent.filter(x => /sendMessage|editMessageText|sendPhoto/.test(x.m)).map(x => x.text ?? x.caption).join("\n---\n");
-const buttons = () => sent.flatMap(x => x.reply_markup?.inline_keyboard?.flat() || []).map(b => b.callback_data || b.url);
+const buttons = () => sent.flatMap(x => x.reply_markup?.inline_keyboard?.flat() || []).map(b => b.callback_data || b.url || b.web_app?.url);
 const toast = () => sent.find(x => x.m === "answerCallbackQuery")?.text || "";
 const edits = () => sent.filter(x => x.m === "editMessageText").length, news = () => sent.filter(x => x.m === "sendMessage").length;
 const status = id => T.listings.find(l => l.id === id).status;
@@ -134,6 +134,13 @@ blocked = true; ok("blocked: not marked as sent", /^failed 403/.test(await ping(
 blocked = false; sent = []; ok("ping sent", await ping() === "sent" && !!T.notifications[0].tg_sent_at && buttons().join().includes("/seller/?id=abc&l=12") && buttons().includes("an:7"), buttons());
 ok("no hook secret, no ping", (await pub(new Request("http://x/?notify=1", { method: "POST" }))).status === 403);
 ok("no Telegram secret, no answer", (await post(pub, "x", { message: {} })).status === 403);
+
+// Mini App: site buttons open inside Telegram; the button beside the message box only changes when asked
+reset(); await say("/start"); ok("the site button is a Mini App button", sent.some(x => x.reply_markup?.inline_keyboard.flat().some(b => b.web_app?.url === "https://janksmarket.sg/")));
+const menus = q => { sent = []; return pub(new Request("http://x/?menus=1" + q, { headers: { "x-run-token": "run" } })); };
+await menus(""); ok("menu button left alone", !sent.some(x => x.m === "setChatMenuButton"));
+await menus("&app=1"); ok("menu button opens the site", sent.find(x => x.m === "setChatMenuButton")?.menu_button.web_app?.url === "https://janksmarket.sg/");
+await menus("&app=0"); ok("and back", sent.find(x => x.m === "setChatMenuButton")?.menu_button.type === "commands");
 
 // the owner's bot
 const own = async (text, id = 9) => { sent = []; const r = await post(back, SEC.back, { message: { text, chat: { id: 9, type: "private" }, from: { id } } }); return [r.status, texts()]; };

@@ -6,6 +6,7 @@
 //   ?digest=1 (hook secret, weekly cron): short weekly note to linked accounts.
 //   Linked-account commands: /alerts /alert /mute /unmute /price /mylistings /sold (Telegram tells us who is writing; the account is tied with /link).
 //   ?menus=1 (run token): sets the Telegram menu (the / list) for this bot (sellers see only seller commands) and for the backend bot (owner chat and Janks Control only).
+//     &app=1 also makes the button beside the message box open the site as a Mini App (&app=0 undoes it).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { alertPrice, alertWords, likeExact } from "../_shared/text.ts";
@@ -34,7 +35,9 @@ const must = async (q: PromiseLike<any>): Promise<any> => { const r = await q; i
 // deno-lint-ignore no-explicit-any
 const live = (q: any) => q.eq("status", "active").eq("mod_hold", false).gt("expires_at", new Date().toISOString());
 const s_ = (n: number) => n === 1 ? "" : "s";
-type Btn = { text: string; url?: string; callback_data?: string };
+type Btn = { text: string; url?: string; callback_data?: string; web_app?: { url: string } };
+// opens a page of the site inside Telegram (a Mini App). Telegram allows these buttons in private chats only, which is the only place this bot talks.
+const site = (text: string, path = "/"): Btn => ({ text, web_app: { url: SITE + path } });
 const kb = (rows: Btn[][]) => ({ inline_keyboard: rows });
 const esc = (t: unknown) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const cut = (t: string, n: number) => t.length > n ? t.slice(0, n - 1) + "…" : t;
@@ -78,7 +81,7 @@ async function poster(chat: string, un: string, what: string, edit?: number) {
   }
   const { count } = await must(live(mine(u)));
   await show(chat, `<b>Your group posts on Janks Market</b>\n\nHi @${esc(un)}! ${count ? `I have ${count} live listing${s_(count)} of yours from the group chats, each with a link back to you.` : "I don't have any live listings of yours right now."} Prices and photos are copied as you posted them. Mark a post sold or delete it in the group and I update the listing too.\n\nStatus: <b>${was === "on" ? "listing automatically" : was}</b>`,
-    kb([...(was === "on" ? [[{ text: "⏸ Stop adding my new posts", callback_data: "g:pause" }]] : was === "paused" ? [[{ text: "▶ Add my new posts again", callback_data: "g:resume" }]] : []), ...(was === "removed" && !count ? [] : [[REMOVE_BTN]]), [{ text: "🏪 Open the site", url: SITE }]]), edit);
+    kb([...(was === "on" ? [[{ text: "⏸ Stop adding my new posts", callback_data: "g:pause" }]] : was === "paused" ? [[{ text: "▶ Add my new posts again", callback_data: "g:resume" }]] : []), ...(was === "removed" && !count ? [] : [[REMOVE_BTN]]), [site("🏪 Open the site")]]), edit);
 }
 // /link JM123456: the code comes from the signed-in user's profile page on the site. Telegram tells us who is sending it, so we can tie that Telegram account to the site account.
 async function tgLink(chat: string, from: any, raw: string) {
@@ -100,12 +103,12 @@ const SITE = (Deno.env.get("SITE_URL") || "https://janksmarket.sg").replace(/\/+
 const hookOk = async (req: Request) => { const { data } = await db.rpc("agent_hook_ok", { s: req.headers.get("x-hook-secret") || "" }); return data === true; };
 const norm = (s: string) => String(s || "").toLowerCase().replace(/[éÉ]/g, "e").replace(/[’‘]/g, "'").replace(/[^a-z0-9]+/g, " ").trim();
 const sgd = (n: unknown) => n == null || isNaN(Number(n)) ? "-" : "S$" + Number(n).toFixed(2).replace(/\.00$/, "");
-const linkOf = (l: string | null) => { const m = /^#seller-(.+)$/.exec(l || ""); return m ? `${SITE}/seller/?id=${m[1]}` : l === "#offers" ? `${SITE}/offers/` : SITE; };
+const linkOf = (l: string | null) => { const m = /^#seller-(.+)$/.exec(l || ""); return m ? `${SITE}/seller/?id=${m[1]}` : l === "#offers" ? `${SITE}/offers/` : `${SITE}/`; };
 const ASK_ALERT = "What should I watch for? Reply with a card or Pokémon, and a top price if you like (e.g. charizard ex under 50).";
 const ASK_PRICE = "Which card should I price-check? Reply with its name (e.g. umbreon vmax).";
 const MAIN = kb([[{ text: "📕 Pokédex (alerts)", callback_data: "m:alerts" }, { text: "🎯 Catch a card", callback_data: "m:newalert" }],
   [{ text: "🔍 Rotom Scan (prices)", callback_data: "m:price" }, { text: "🎒 My Bag (listings)", callback_data: "m:list" }],
-  [{ text: "💻 PC Box (settings)", callback_data: "m:set" }, { text: "🏪 Poké Mart (the site)", url: SITE }]]);
+  [{ text: "💻 PC Box (settings)", callback_data: "m:set" }, site("🏪 Poké Mart (the site)")]]);
 async function mainMenu(chat: string, u: any, from: any, edit?: number) {
   const uid = u.user_id as string;
   const { count: al } = await db.from("alerts").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("active", true);
@@ -114,7 +117,7 @@ async function mainMenu(chat: string, u: any, from: any, edit?: number) {
   await show(chat, `<b>🔴 Janks Market SG</b>\n<i>Singapore's Pokémon card marketplace</i>\n\nWelcome back, Trainer${who}!\n\n<b>Your Trainer card</b>\n🔔 Active alerts: <b>${al || 0}</b>\n🎒 Live listings: <b>${ls || 0}</b>\n📡 Pings: <b>${u.muted ? "paused" : "on"}</b>\n\n<b>What would you like to do?</b>\n📕 <b>Pokédex</b> - see, pause or remove the cards you're hunting\n🎯 <b>Catch a card</b> - set an alert and I'll ping you the moment it's listed\n🔍 <b>Rotom Scan</b> - Singapore asking prices next to TCGplayer\n🎒 <b>My Bag</b> - your live listings, mark one sold in a tap\n💻 <b>PC Box</b> - alert pings and the weekly note\n🏪 <b>Poké Mart</b> - open the site\n\n<i>Tap a button below 👇 or just send me a card name.</i>`, MAIN, edit);
 }
 const HOWLINK = "To link your Telegram: log in on janksmarket.sg, open My profile > Link Telegram, and tap the button there. Or send me the code it shows, like this: /link JM123456";
-const LINKBTN = kb([[{ text: "🔗 Open My profile", url: `${SITE}/profile/` }]]);
+const LINKBTN = kb([[site("🔗 Open My profile", "/profile/")]]);
 const BACK = [{ text: "⬅ Menu", callback_data: "m:menu" }];
 const NEEDLINK = `This needs your Janks Market account linked first (one minute). ${HOWLINK}`;
 const me = async (tgId: number) => (await must(db.from("tg_identities").select("user_id,muted,digest").eq("tg_id", tgId).maybeSingle())).data;
@@ -148,7 +151,7 @@ async function notify(id: number) {
     if ((count || 0) >= 20) return "limit";
     if ((count || 0) === 19) extra = "\n\nThat's your 20th alert ping today. Any more today only show in your bell on the site. /mute pauses pings.";
   }
-  const rows: Btn[][] = [[{ text: n.kind === "offer" ? "💬 Open offers" : /&l=\d/.test(n.link || "") ? "🔗 See this card" : "🔗 See the seller's listings", url: linkOf(n.link) }]];
+  const rows: Btn[][] = [[{ text: n.kind === "offer" ? "💬 Open offers" : /&l=\d/.test(n.link || "") ? "🔗 See this card" : "🔗 See the seller's listings", web_app: { url: linkOf(n.link) } }]];
   if (n.kind === "alert") {
     const lab = /Matches your alert "(.+?)"/.exec(String(n.body || ""))?.[1];
     const { data: al } = lab ? await db.from("alerts").select("id").eq("user_id", n.user_id).eq("label", lab).limit(1) : { data: null };
@@ -224,7 +227,7 @@ async function catalogueReply(chat: string, raw: string): Promise<boolean> {
     const eu = p?.cm?.trend != null ? `\n🇪🇺 Cardmarket trend: <b>€${Number(p.cm.trend).toFixed(2)}</b>` : "";
     const cap = `${i === 0 ? "<b>🔍 Rotom Scan</b>\n<i>Nobody has listed this in Singapore yet, so here is the worldwide catalogue.</i>\n\n" : ""}${head}\n🇸🇬 <b>None listed in Singapore yet</b>${us}${eu}${!us && !eu ? "\n<i>No market price published for this card yet.</i>" : ""}`;
     const w = norm(`${nm} ${setName}`).split(" ").filter(Boolean).join("_").slice(0, 50);
-    const mk = kb([[...(w ? [{ text: "🎯 Catch it (alert me)", callback_data: `am:${w}` }] : []), { text: "🔎 Full details", url: `${SITE}/price/?q=${encodeURIComponent(nm)}` }]]);
+    const mk = kb([[...(w ? [{ text: "🎯 Catch it (alert me)", callback_data: `am:${w}` }] : []), site("🔎 Full details", `/price/?q=${encodeURIComponent(nm)}`)]]);
     const img = String(p?.image || c.image || "").replace(/\.webp$/, ".jpg");
     if (img) { const x = await tgApi("sendPhoto", { chat_id: chat, photo: img, caption: cap, parse_mode: "HTML", reply_markup: mk }); if (x?.ok) continue; }
     await send(chat, cap, mk, true);
@@ -256,7 +259,7 @@ async function userCmd(chat: string, from: any, c0: string, args: string, edit?:
   }
   if (c0 === "/alerts") {
     const { data, count } = await must(db.from("alerts").select("id,label,max_price,active", { count: "exact" }).eq("user_id", uid).order("created_at", { ascending: false }).limit(20));
-    const more = [{ text: "🎯 Catch a card", callback_data: "m:newalert" }, { text: "🌐 More options", url: `${SITE}/alerts/` }];
+    const more = [{ text: "🎯 Catch a card", callback_data: "m:newalert" }, site("🌐 More options", "/alerts/")];
     if (data?.length) await show(chat, `<b>📕 Your Pokédex</b>\n<i>The cards you're hunting. I message you the moment a match is listed.</i>\n\n${data.map((a: any) => `▪️ <b>${esc(a.label)}</b>${a.max_price != null ? ` <i>(under ${sgd(a.max_price)})</i>` : ""}${a.active ? "" : " ⏸ paused"} <i>#${a.id}</i>`).join("\n")}${(count || 0) > data.length ? `\n…and ${count - data.length} more on the site` : ""}\n\nTap a card below to pause or remove it${data.length > 10 ? ", or send <code>/alert delete</code> and its number" : ""}.`,
         kb([...data.slice(0, 10).map((a: any) => [{ text: `🗑 ${cut(a.label, 22)}`, callback_data: `ad:${a.id}` }, { text: a.active ? "⏸ Pause" : "▶ Resume", callback_data: `ap:${a.id}` }]), more, BACK]), edit);
     else await show(chat, "<b>📕 Your Pokédex is empty</b>\n\nTell me which card or Pokémon you're hunting and I'll message you the moment it's listed. Add a top price if you like.\n\nTap <b>Catch a card</b>, or send <code>/alert charizard ex under 50</code>.", kb([more, BACK]), edit);
@@ -298,7 +301,7 @@ async function userCmd(chat: string, from: any, c0: string, args: string, edit?:
     // one message per result, so each card gets its own picture, prices and "Catch it" button
     for (let i = 0; i < (data as any[]).length; i++) {
       const r = (data as any[])[i], w = norm(r.card_name).split(" ").filter(Boolean).join("_").slice(0, 50);
-      const cap = `${i === 0 ? `<b>🔍 Rotom Scan</b>\n\n${note}` : ""}${lines[i]}`, mk = kb([[...(w ? [{ text: "🎯 Catch it (alert me)", callback_data: `am:${w}` }] : []), { text: "🔎 Full details", url: `${SITE}/price/?q=${q}` }]]);
+      const cap = `${i === 0 ? `<b>🔍 Rotom Scan</b>\n\n${note}` : ""}${lines[i]}`, mk = kb([[...(w ? [{ text: "🎯 Catch it (alert me)", callback_data: `am:${w}` }] : []), site("🔎 Full details", `/price/?q=${q}`)]]);
       const img = r.image_url ? String(r.image_url).replace(/\.webp$/, ".jpg") : "";
       if (img) { const x = await tgApi("sendPhoto", { chat_id: chat, photo: img, caption: cap, parse_mode: "HTML", reply_markup: mk }); if (x?.ok) continue; }
       await send(chat, cap, mk, true);
@@ -310,9 +313,9 @@ async function userCmd(chat: string, from: any, c0: string, args: string, edit?:
       must(db.from("listings").select("id,card_name,price,condition,created_at,expires_at,mod_hold", { count: "exact" }).eq("seller_id", uid).eq("status", "active").order("created_at", { ascending: false }).limit(15)),
       must(live(db.from("listings").select("id", { count: "exact", head: true }).eq("seller_id", uid)))]);
     const off = (count || 0) - (up || 0), why = (l: any) => l.mod_hold ? " 🔎 being checked" : Date.parse(l.expires_at) <= Date.now() ? " ⌛ expired" : "";
-    if (!data?.length) { await show(chat, "<b>🎒 Your Bag is empty</b>\n\nNo live listings yet. Listing is free and takes a minute.", kb([[{ text: "➕ List cards (free)", url: `${SITE}/sell/` }], BACK]), edit); return; }
+    if (!data?.length) { await show(chat, "<b>🎒 Your Bag is empty</b>\n\nNo live listings yet. Listing is free and takes a minute.", kb([[site("➕ List cards (free)", "/sell/")], BACK]), edit); return; }
     await show(chat, `<b>🎒 Your Bag</b>\n<i>${up || 0} live listing${s_(up || 0)}${off > 0 ? `, ${off} not showing to buyers (expired ones can be renewed on the site)` : ""}</i>\n\n${data.map((l: any) => `▪️ <b>${esc(l.card_name)}</b> - ${sgd(l.price)} · ${esc(l.condition)} · ${Math.max(0, Math.floor((Date.now() - new Date(l.created_at).getTime()) / 864e5))}d <i>(#${l.id})</i>${why(l)}`).join("\n")}${(count || 0) > 15 ? `\n…and ${(count || 0) - 15} more` : ""}\n\nSold one? Tap it below.`,
-      kb([...data.slice(0, 8).map((l: any) => [{ text: `✅ Sold: ${cut(l.card_name, 24)} #${l.id}`, callback_data: `s:${l.id}` }]), [{ text: "🌐 Manage on the site", url: `${SITE}/me/` }], BACK]), edit);
+      kb([...data.slice(0, 8).map((l: any) => [{ text: `✅ Sold: ${cut(l.card_name, 24)} #${l.id}`, callback_data: `s:${l.id}` }]), [site("🌐 Manage on the site", "/me/")], BACK]), edit);
     return;
   }
   if (c0 === "/sold") {
@@ -385,7 +388,7 @@ async function onMessage(msg: any) {
     if (to === "remove" || to === "manage") return poster(chat, un, to);
     if (/^jm\d{6}$/.test(to)) return tgLink(chat, msg.from, to);
     const l = await me(Number(msg.from?.id));
-    return l ? mainMenu(chat, l, msg.from) : show(chat, WELCOME, kb([[{ text: "🔗 Link my account", url: `${SITE}/profile/` }], [{ text: "✈ My group posts", callback_data: "g:manage" }, { text: "🏪 Poké Mart (the site)", url: SITE }]]));
+    return l ? mainMenu(chat, l, msg.from) : show(chat, WELCOME, kb([[site("🔗 Link my account", "/profile/")], [{ text: "✈ My group posts", callback_data: "g:manage" }, site("🏪 Poké Mart (the site)")]]));
   }
   if (c0 === "/stop") {
     if ((await me(Number(msg.from?.id)))) await send(chat, "To stop alert and offer messages, send /mute.");
@@ -437,6 +440,8 @@ Deno.serve(async req => {
       await reset("backend", B, {});
       for (const id of [Deno.env.get("TG_OWNER_CHAT"), Deno.env.get("TG_ADMIN_CHAT")].filter(Boolean)) out[`backend_chat_${id}`] = (await api(B, "setMyCommands", { commands: OWNER_COMMANDS, scope: { type: "chat", chat_id: Number(id) } })).ok;
     }
+    // &app=1: the button beside the message box opens the site; &app=0: back to the list of commands. Left alone without it.
+    if (qp.has("app")) out.menu_button = await api(BOT, "setChatMenuButton", { menu_button: qp.get("app") === "1" ? { type: "web_app", text: "Open site", web_app: { url: `${SITE}/` } } : { type: "commands" } });
     return new Response(JSON.stringify(out), { headers: { "content-type": "application/json" } });
   }
   if (qp.get("notify")) { if (!await hookOk(req)) return new Response("forbidden", { status: 403 }); return new Response(await notify(Number(qp.get("notify"))).catch(e => `error ${(e as Error).message}`)); }

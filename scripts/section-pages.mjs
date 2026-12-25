@@ -187,7 +187,10 @@ writeFileSync("public/app.js", APP_JS);
 // what that header needs on a page: the pop-up box, the message bar and the basket button
 const EXTRAS = '<div id="banner"></div>\n' + html.match(/<div id="tray">[\s\S]*?<\/dialog>/)[0];
 const ver = t => createHash("sha1").update(t).digest("hex").slice(0, 10);
-const SHELL_JS = `(() => { const $ = s => document.querySelector(s);
+// opened inside Telegram as a Mini App: the same check as the app's own pages
+const TGAPP = html.match(/<script>(\/\* tgapp:[\s\S]*?)<\/script>/)[1];
+const SHELL_JS = `${TGAPP};
+(() => { const $ = s => document.querySelector(s);
 ${THEME_CODE}
 setTheme(curTheme()); $("#themeBtn").onclick = themeMenu;
 const don = $("#donBtn"); let signedIn = false;
