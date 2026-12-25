@@ -30,6 +30,23 @@ export function priceOf(t: string): number | null {
   return m ? +(m[1].replace(/,/g, "") + (m[2] || "")) : isFree(t) ? 0 : null;
 }
 
+// Auction posts ("SB FREE", "min increments of $0.50", "+3mins antisnipe") are not fixed-price sales: the first amount in them is a
+// starting bid or a bid step. No importer lists them (owner's report, 26 Dec 2026). Words a plain claim sale also uses
+// ("starting from $0.50", "RP", an end date) don't count on their own.
+const AUCTION = [
+  /\banti[\s-]*snip(?:e[ds]?|ing)?\b/i,
+  /\bmin(?:imum)?\.?\s*(?:bid\s*)?(?:inc|incr|increments?|increase)\b/i,
+  /\bbid\s*(?:increments?|steps?)\b/i,
+  /\b(?:start(?:ing|s)?|current|highest|winning|opening)\s+(?:valid\s+)?bid(?:s|der)?\b/i,
+  /\b(?:place|post)\s+(?:your|ur)\s+bids?\b/i,
+  /\bS\.?B\.?\s*[:=\u2013-]?\s*(?:free\b|s?\$\s*\d)/i,                 // SB = starting bid: "SB FREE", "SB: S$1"
+  /\bauction\s*(?:ends?|ending|closes?|closing|starts?|rules?|#\s*\d)|#auction/i,
+  /(?:^|\n)[^a-z0-9\n]*(?:(?:live|mini)\s+)?auction[^a-z0-9\n]*(?=\n|$)/i,   // a heading line that only says Auction
+];
+export const isAuction = (t: string) => AUCTION.some(re => re.test(t || ""));
+// A group that is an auction house: its lot photos carry the current bid, often with no caption saying so.
+export const isAuctionHouse = (title: string) => /\bauction\s*(?:house|room)\b/i.test(title || "");
+
 // Was the price crossed out in a Telegram post (its HTML)? A new price next to the crossed-out one is a price cut, not a sale.
 export function struckOut(html: string): boolean {
   const cur = /\$|&#0?36;/;

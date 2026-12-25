@@ -3,7 +3,7 @@
 // and list the cards we're >= 75% sure of under a small account for the poster (like the price-list sheets). They stay up until sold, deleted or removed.
 // A poster can take everything down by messaging the bot /remove from their own Telegram account (tgbot), which also stops future listings (tg_optout).
 // Auth: x-run-token or x-hook-secret. Calls: {check:[{c,m}]} -> ids not seen yet; {post:{...}} -> read + list; {done:{...}} -> log one line.
-import { allRows, likeExact, sameCard } from "../_shared/text.ts";
+import { allRows, likeExact, sameCard, isAuction, isAuctionHouse } from "../_shared/text.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { findCard } from "../_shared/cardmatch.ts";
@@ -105,6 +105,7 @@ async function handlePost(p: Record<string, any>) {
   if (!/^[A-Za-z0-9_]{4,32}$/.test(user)) return done("poster has no public username");
   const { data: oo } = await admin.from("tg_optout").select("username").ilike("username", likeExact(user)).maybeSingle();
   if (oo) return done("poster asked to be removed");
+  if (!p.recheck && (isAuction(String(p.caption || "")) || isAuctionHouse(String(p.chat_title || "")))) return done("auction, not a fixed price");   // before any AI cost
   // test hook: photos already in our storage can be named instead of uploaded
   const fromUrls: string[] = [];
   for (const u of (Array.isArray(p.image_urls) ? p.image_urls : []).slice(0, 4)) if (String(u).startsWith(`${URL_}/storage/v1/object/public/photos/`)) {

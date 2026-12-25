@@ -7,7 +7,7 @@
 // The scheduled run (pg_cron, every 4 hours) does all of it: fetch, read, claim check, list the sure ones (>= 90% + matched), ping the admin on Telegram about the rest.
 // ?publish=1 / ?unlist=1: admin actions from the Imports tab. ?check=1 only re-checks imported posts for claims / SOLD edits (on demand).
 // Only admins can run it (checked with the caller's own login), or a short-lived run token (x-run-token) for scheduled runs.
-import { priceOf, isFree, struckOut } from "../_shared/text.ts";
+import { priceOf, isFree, struckOut, isAuction } from "../_shared/text.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { matchCard, matchByCaption, firstWord } from "../_shared/cardmatch.ts";
@@ -201,6 +201,7 @@ function verdict(it: Item): { do: "list" | "skip" | "ask"; why: string } {
   const ai = it.ai, conf = +(ai?.confidence || 0);
   if (!ai) return { do: "ask", why: "The AI hasn't read the photo yet" };
   if (ai.error) return { do: "ask", why: `Couldn't read the photo (${String(ai.error).slice(0, 60)})` };
+  if (isAuction(String(it.text || ""))) return { do: "skip", why: "Auction, not a fixed price" };
   if (ai.is_card === false) return { do: "skip", why: "Not a single card (bundle, box or no card)" };
   if (!(it.images || []).some(u => /^https:\/\//.test(u))) return { do: "ask", why: "No photo of the actual card - never listed by itself" };
   if (it.claim_state) return { do: "ask", why: "Someone already commented Claim" };
@@ -291,7 +292,7 @@ Deno.serve(async req => {
     const urls = posts.map(p => p.url);
     const { data: have } = await admin.from("import_inbox").select("source_url").in("source_url", urls);
     const known = new Set((have ?? []).map(x => x.source_url));
-    const todo = posts.filter(p => { const ok = !known.has(p.url) && p.images.length && priceOf(p.text) !== null && (botState(p.text)?.state === "available" || !SOLD_RE.test(p.text)); if (!ok) rep.skipped++; return ok; });   // only new, priced, unsold posts with a photo
+    const todo = posts.filter(p => { const ok = !known.has(p.url) && p.images.length && priceOf(p.text) !== null && !isAuction(p.text) && (botState(p.text)?.state === "available" || !SOLD_RE.test(p.text)); if (!ok) rep.skipped++; return ok; });   // only new, priced, unsold posts with a photo, no auctions
     const one = async (p: typeof posts[number]) => {
       const price = priceOf(p.text);
       const stored: string[] = []; let first: { bytes: ArrayBuffer; mime: string } | null = null;
