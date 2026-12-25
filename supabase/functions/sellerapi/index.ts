@@ -5,6 +5,8 @@
 //   { do: "drop", cards: [{ ref, why: "sold" | "held" | "off", cents }] }                                                                     1 to 200
 //                                                    "sold" only for a card sold through this site, with what it really went for: it goes into the price history
 //   { do: "news", since }                             what the seller or a moderator did here, and offers
+//   { do: "prices", cards: [{ ref, name, set, number, lang, condition, finish, catalogue }] }                                                 1 to 100
+//                                                    what others ask for the same card now, and what it sold for here in the last half year
 //   { do: "answer", offer, say: "accepted" | "declined" | "countered", cents }
 //   { do: "forget", refs }   { do: "bye", hide }
 // ref is the app's own id for a card. catalogue is the card in TCGdex, like "en/sv03.5/199", so nothing has to be guessed.
@@ -115,6 +117,10 @@ Deno.serve(async (req) => {
         return cards.length && cards.length <= 200 ? say(await ask("drop", { cards })) : no("count", "Send 1 to 200 cards at a time.");
       }
       case "news": { const at = typeof b.since === "string" ? Date.parse(b.since) : NaN; return say(await ask("news", Number.isNaN(at) ? {} : { since: new Date(at).toISOString() })); }
+      case "prices": {
+        const cards = (Array.isArray(b.cards) ? b.cards : []).map(tidy).map((c: Card) => { const m = /^(en|ja)\/([A-Za-z0-9.-]{1,16})\/([A-Za-z0-9]{1,8})$/.exec(c.catalogue); return { ref: c.ref, name: c.name, set: c.set, number: bare(c.number), lang: c.lang, condition: c.condition, finish: c.finish || "Normal", ext: m ? `${m[1] === "ja" ? "jp/" : ""}${m[2]}-${m[3]}` : null }; });
+        return cards.length && cards.length <= 100 ? say(await ask("prices", { cards })) : no("count", "Ask about 1 to 100 cards at a time.");
+      }
       case "answer": return Number.isSafeInteger(b.offer) && (b.cents == null || Number.isInteger(b.cents)) ? say(await ask("answer", { offer: b.offer, say: text(b.say, 20), cents: b.cents ?? null })) : no("offer", "Which offer?");
       case "forget": return say(await ask("forget", { refs: (Array.isArray(b.refs) ? b.refs : []).slice(0, 500).map((r: unknown) => text(r, 64)) }));
       case "bye": return say(await ask("bye", { hide: b.hide === true }));

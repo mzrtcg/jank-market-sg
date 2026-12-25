@@ -59,6 +59,8 @@ reply.put = { ok: true, old: ["https://db.example/storage/v1/object/public/photo
 
 // the rest
 reply = {}; await send({ do: "drop", cards: [{ ref: "a", why: "sold", cents: 1100 }, { ref: "b", why: "gone fishing", cents: "1" }] }); ok("taking down", last("drop").cards[0].why === "sold" && last("drop").cards[0].cents === 1100 && last("drop").cards[1].why === "held" && last("drop").cards[1].cents === null, last("drop"));
+await send({ do: "prices", cards: [{ ref: "a", name: "Mew", number: "193/165", lang: "EN", condition: "NM", catalogue: "en/sv03.5/193" }, { ref: "b", name: "Mew", number: "201", lang: "JP", condition: "NM", finish: "Reverse Holo", catalogue: "ja/SV2a/201" }, { ref: "c", name: "Mew", catalogue: "../x" }] });
+ok("asking for prices", last("prices").cards[0].ext === "sv03.5-193" && last("prices").cards[0].number === "193" && last("prices").cards[0].finish === "Normal" && last("prices").cards[1].ext === "jp/SV2a-201" && last("prices").cards[2].ext === null, last("prices")); r = await send({ do: "prices", cards: [] }); ok("prices of nothing", r.status === 400, r);
 await send({ do: "news", since: "2026-12-26T00:00:00Z" }); ok("news since", last("news").since === "2026-12-26T00:00:00.000Z"); await send({ do: "news", since: "yesterday'; drop table" }); ok("a date that isn't one is left out", !("since" in last("news")), last("news"));
 await send({ do: "answer", offer: 5, say: "accepted", cents: 100 }); ok("answering", last("answer").offer === 5 && last("answer").cents === 100); r = await send({ do: "answer", offer: "5 or 1=1", say: "accepted" }); ok("only by number", r.status === 400 && !asked.length, r);
 await send({ do: "bye" }); ok("leaving keeps the cards up unless told otherwise", last("bye").hide === false);

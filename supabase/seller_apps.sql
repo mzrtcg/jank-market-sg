@@ -118,6 +118,13 @@ begin
       c.finish := left(coalesce(nullif(btrim(c.finish), ''), 'Normal'), 30); c.notes := nullif(left(btrim(coalesce(c.notes, '')), 300), '');
       rest := concat_ws('|', c.condition, c.finish, c.notes);
       urls := case when c.photos is not null then array(select p ->> 'url' from jsonb_array_elements(c.photos) p where p ->> 'url' like 'https://%') end;
+      if a.ref is null then
+        -- They listed this same card by hand before connecting: that listing is taken over, so it isn't up twice.
+        select x.* into l from public.listings x where x.seller_id = k.user_id and x.shop_id is not distinct from k.shop_id and x.status = 'active' and x.source = 'site' and x.lang = c.facts ->> 'lang' and x.condition = c.condition and lower(x.variant) = lower(c.finish)
+          and (x.ext_card_id = c.facts ->> 'ext' or (x.card_key = public.norm_key(c.facts ->> 'name') and x.card_number <> '' and ltrim(split_part(x.card_number, '/', 1), '0') = ltrim(split_part(c.facts ->> 'number', '/', 1), '0') and (x.ext_card_id is null or c.facts ->> 'ext' is null)))
+          and not exists (select 1 from private.app_cards o where o.listing_id = x.id) order by x.created_at limit 1 for update;
+        if l.id is not null then a.rest := rest; end if;
+      end if;
 
       if l.id is null or l.status = 'sold' then
         -- New here, or back in stock after it sold. The sold one stays as it is, because it's part of the price history.
@@ -205,6 +212,26 @@ language sql stable security definer set search_path = '' as $$
       join private.app_cards a on a.listing_id = o.listing_id and a.link_id = k.id))
 $$;
 
+-- What cards go for here: what others ask right now, and what they sold for in the last half year. Never who asked or who sold.
+-- Only the same card, language and condition count, and a reverse holo only against other reverse holos. The seller's own listings are left out, so nobody follows themselves.
+create or replace function private.app_prices(k public.app_links, p_cards jsonb) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if jsonb_typeof(p_cards) is distinct from 'array' or jsonb_array_length(p_cards) not between 1 and 100 then raise exception 'Ask about 1 to 100 cards at a time'; end if;
+  return jsonb_build_object('ok', true, 'now', now(), 'cards', (
+    with want as (select w.ref, public.norm_key(w.name) as key, coalesce(ltrim(split_part(w.number, '/', 1), '0'), '') as num, w.lang, w.condition, w.finish ilike '%reverse%' as reverse, w.finish ilike '%1st ed%' as first, private.ext_norm(nullif(w.ext, '')) as ext, lower(coalesce(w.set, '')) as set
+        from jsonb_to_recordset(p_cards) as w(ref text, name text, number text, lang text, condition text, finish text, ext text, set text) where w.ref is not null and coalesce(w.name, '') <> '')
+    select coalesce(jsonb_agg(jsonb_build_object('ref', w.ref, 'asks', a.a, 'sold', h.h)), '[]') from want w
+    cross join lateral (select jsonb_build_object('n', count(*), 'low', round(min(l.price) * 100)::integer, 'mid', round(percentile_cont(0.5) within group (order by l.price)::numeric * 100)::integer) as a from public.listings l
+      where l.card_key = w.key and l.lang = w.lang and coalesce(ltrim(split_part(l.card_number, '/', 1), '0'), '') = w.num and l.condition = w.condition and l.variant ilike '%reverse%' = w.reverse and l.variant ilike '%1st ed%' = w.first
+        and l.status = 'active' and not l.mod_hold and l.expires_at > now() and l.claim_state is distinct from 'gone' and l.price > 0 and l.seller_id is distinct from k.user_id
+        -- Two sets can have a card with the same name and number.
+        and (w.ext is null or l.ext_card_id is null or private.ext_norm(l.ext_card_id) = w.ext) and (w.num <> '' or w.set = lower(coalesce(l.set_name, '')))) a
+    cross join lateral (select jsonb_build_object('n', count(*), 'mid', round(percentile_cont(0.5) within group (order by x.price)::numeric * 100)::integer, 'last', (array_agg(round(x.price * 100)::integer order by x.at desc))[1], 'at', max(x.at)) as h from public.price_history x left join public.listings l on l.id = x.listing_id
+      where x.card_key = w.key and x.lang = w.lang and coalesce(ltrim(split_part(x.card_number, '/', 1), '0'), '') = w.num and x.condition = w.condition and coalesce(x.variant, '') ilike '%reverse%' = w.reverse and coalesce(x.variant, '') ilike '%1st ed%' = w.first
+        and x.outcome = 'sold' and x.price > 0 and x.at > now() - interval '180 days' and (w.ext is null or l.ext_card_id is null or private.ext_norm(l.ext_card_id) = w.ext) and (w.num <> '' or w.set = lower(coalesce(l.set_name, '')))) h));
+end $$;
+
 -- Accept, decline or counter an offer. p_cents: the price the seller was shown when accepting, or the new price when countering.
 create or replace function private.app_answer(k public.app_links, p_offer bigint, p_say text, p_cents integer) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -238,6 +265,7 @@ begin
     elsif p_do = 'put' then r := private.app_put(k, p_data -> 'cards');
     elsif p_do = 'drop' then r := private.app_drop(k, p_data -> 'cards');
     elsif p_do = 'news' then r := private.app_news(k, (p_data ->> 'since')::timestamptz);
+    elsif p_do = 'prices' then r := private.app_prices(k, p_data -> 'cards');
     elsif p_do = 'answer' then r := private.app_answer(k, (p_data ->> 'offer')::bigint, p_data ->> 'say', (p_data ->> 'cents')::integer);
     elsif p_do = 'forget' then
       -- The app stops looking after these. The listings are left as they are.
@@ -258,9 +286,9 @@ end $$;
 revoke all on function public.seller_app(text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.seller_app(text, text, jsonb) to service_role;
 revoke all on function private.app_hello(public.app_links), private.app_look(public.app_links, jsonb), private.app_put(public.app_links, jsonb), private.app_drop(public.app_links, jsonb),
-  private.app_offer(public.offers, text), private.app_news(public.app_links, timestamptz), private.app_answer(public.app_links, bigint, text, integer), private.app_stop(uuid) from public, anon, authenticated;
+  private.app_offer(public.offers, text), private.app_news(public.app_links, timestamptz), private.app_answer(public.app_links, bigint, text, integer), private.app_stop(uuid), private.app_prices(public.app_links, jsonb) from public, anon, authenticated;
 
 -- To remove it all (listings stay up as ordinary ones), run this without the dashes, and delete the sellerapi function:
 -- drop function public.seller_app(text, text, jsonb), public.app_key_new(text, boolean), public.app_key_off(text), public.app_mine();
--- drop function private.app_hello(public.app_links), private.app_look(public.app_links, jsonb), private.app_put(public.app_links, jsonb), private.app_drop(public.app_links, jsonb), private.app_news(public.app_links, timestamptz), private.app_answer(public.app_links, bigint, text, integer), private.app_offer(public.offers, text), private.app_stop(uuid);
+-- drop function private.app_hello(public.app_links), private.app_look(public.app_links, jsonb), private.app_put(public.app_links, jsonb), private.app_drop(public.app_links, jsonb), private.app_news(public.app_links, timestamptz), private.app_answer(public.app_links, bigint, text, integer), private.app_offer(public.offers, text), private.app_stop(uuid), private.app_prices(public.app_links, jsonb);
 -- drop table private.app_cards, public.app_links;
