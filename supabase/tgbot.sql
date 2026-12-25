@@ -1,4 +1,4 @@
--- Admin Telegram bot (functions/tgbot): /stats, /yesterday, /week, /month + a summary every evening at 9:07 pm SGT.
+-- Admin Telegram bot (functions/tgbot): /stats, /yesterday, /week, /month + one owner note every evening (schedule now 9:40 pm SGT, set in light_split.sql).
 -- One-time: POST functions/v1/tgbot?setup=1 with a run token to point the bot's webhook at the function.
 select cron.unschedule('tg-digest') where exists (select 1 from cron.job where jobname = 'tg-digest');
 select cron.schedule('tg-digest', '7 13 * * *', $$

@@ -11,6 +11,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { raikouCmd } from "./raikou.ts";
 import { lotCmd } from "./lot.ts";
+import { later } from "../_shared/bot.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -23,6 +24,8 @@ const hookSecret = async () => [...new Uint8Array(await crypto.subtle.digest("SH
   .map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 48);
 const send = (chat: string, text: string) => fetch(`https://api.telegram.org/bot${BOT}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
   body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }), signal: AbortSignal.timeout(10000) });
+const typing = (chat: string) => { fetch(`https://api.telegram.org/bot${BOT}/sendChatAction`, { method: "POST", headers: { "content-type": "application/json" },
+  body: JSON.stringify({ chat_id: chat, action: "typing" }), signal: AbortSignal.timeout(5000) }).catch(() => {}); };
 // a picture by URL (Telegram fetches it); false if Telegram couldn't use that URL
 const sendPhoto = async (chat: string, photo: string, caption: string) => {
   try {
@@ -56,7 +59,7 @@ async function siteNumbers(since: Date) {
   const c = async (q: any) => (await q).count ?? 0;
   const [newListings, active, newUsers, offers] = await Promise.all([
     c(db.from("listings").select("id", { count: "exact", head: true }).gte("created_at", iso(since))),
-    c(db.from("listings").select("id", { count: "exact", head: true }).eq("status", "active")),
+    c(db.from("listings").select("id", { count: "exact", head: true }).eq("status", "active").eq("mod_hold", false).gt("expires_at", iso(new Date()))),
     c(db.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", iso(since)).eq("is_system", false)),
     c(db.from("offers").select("id", { count: "exact", head: true }).gte("created_at", iso(since))).catch(() => 0)]);
   return { newListings, active, newUsers, offers };
@@ -193,11 +196,40 @@ async function logCmd(arg: string) {
   if (["market", "bulk", "shared"].includes(a)) q = q.eq("biz", a);
   else if (a === "needs") q = q.neq("level", "info");
   else if (a) q = q.eq("agent", a);
-  const { data } = await q;
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
   if (!data?.length) return a ? `Nothing in the log for "${a}".` : "Nothing in the log yet.";
   return `Agent log${a ? ` (${a})` : ""}, newest first. ❗ = needs you.\n\n`
     + data.map(x => `#${x.id} ${x.level !== "info" ? "❗" : "·"} ${ago(x.at)} ${x.agent}: ${x.title}`).join("\n")
     + "\n\nRead one: /log 12 · Filter: /log market, /log bulk, /log needs";
+}
+
+// One command from the owner (already checked). Runs after Telegram has been answered.
+async function ownerCmd(chat: string, msg: any, full: string, text: string) {
+  const cmd = text.split(/[\s@]/)[0];
+  // these read other services and can take a few seconds
+  if (["/stats", "/today", "/yesterday", "/week", "/stats7", "/month", "/stats30", "/note", "/donations", "/donate", "/raikou", "/rk", "/lot"].includes(cmd)) typing(chat);
+  if (cmd === "/donations" || cmd === "/donate") { await send(chat, await donationsReport().catch(e => `Couldn't check donations: ${(e as Error).message}`)); return; }
+  // the admin's own Raikou collection lookup (admin chat only)
+  if (cmd === "/raikou" || cmd === "/rk") {
+    await raikouCmd(chat, String(msg?.text || "").trim().split(/\s+/).slice(1).join(" "), { send, photo: sendPhoto, listingPhoto: raikouListingPhoto })
+      .catch(e => send(chat, `Raikou lookup failed: ${(e as Error).message}`));
+    return;
+  }
+  // a bulk lot the owner found by hand (e.g. Facebook Marketplace) -> Sourcing (admin chat only)
+  if (cmd === "/lot") {
+    await lotCmd(chat, msg, full, { send, bot: BOT, url: URL_, key: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")! })
+      .catch(e => send(chat, `Couldn't log that lot: ${(e as Error).message}`));
+    return;
+  }
+  if (cmd === "/log") { await send(chat, await logCmd(String(msg?.text || "").trim().split(/\s+/).slice(1).join(" "))); return; }
+  if (cmd === "/note") { await send(chat, await dailyNote()); return; }
+  // a photo with no command (no caption, or a caption that isn't a command) gets no help text
+  if (!msg?.text && msg?.photo) return;
+  const reply = cmd === "/stats" || cmd === "/today" ? await report("today")
+    : cmd === "/yesterday" ? await report("yesterday") : cmd === "/week" || cmd === "/stats7" ? await report("week") : cmd === "/stats30" || cmd === "/month" ? await report("month")
+    : "Commands:\n/note - what needs you now, per business\n/log - agent detail (/log 12 reads one, /log bulk, /log needs)\n/stats - today so far\n/yesterday\n/week - last 7 days\n/month - last 30 days\n/donations - crypto donations received\n/raikou - look up a card in your Raikou collection (picture + prices)\n/lot - send a bulk lot you found (e.g. Facebook Marketplace link + post text) to Sourcing\n\nYou get one short note every evening at 9:40 PM. Agents only ping you right away when a bulk lot needs your yes.";
+  await send(chat, reply);
 }
 
 Deno.serve(async req => {
@@ -231,27 +263,10 @@ Deno.serve(async req => {
   if (!chat) return new Response("ok");
   // The backend bot is the owner's only: it answers the owner's private chat and the Janks Control group (TG_ADMIN_CHAT), and in the group only the owner. Sellers use the public bot (tgpublic).
   if ((chat !== ADMIN && chat !== OWNER) || String(msg?.from?.id ?? "") !== OWNER) return new Response("ok");
-  const cmd = text.split(/[\s@]/)[0];
-  if (cmd === "/donations" || cmd === "/donate") { await send(chat, await donationsReport().catch(e => `Couldn't check donations: ${(e as Error).message}`)); return new Response("ok"); }
-  // the admin's own Raikou collection lookup (admin chat only)
-  if (cmd === "/raikou" || cmd === "/rk") {
-    await raikouCmd(chat, String(msg?.text || "").trim().split(/\s+/).slice(1).join(" "), { send, photo: sendPhoto, listingPhoto: raikouListingPhoto })
-      .catch(e => send(chat, `Raikou lookup failed: ${(e as Error).message}`));
-    return new Response("ok");
-  }
-  // a bulk lot the owner found by hand (e.g. Facebook Marketplace) -> Sourcing (admin chat only)
-  if (cmd === "/lot") {
-    await lotCmd(chat, msg, full, { send, bot: BOT, url: URL_, key: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")! })
-      .catch(e => send(chat, `Couldn't log that lot: ${(e as Error).message}`));
-    return new Response("ok");
-  }
-  if (cmd === "/log") { await send(chat, await logCmd(String(msg?.text || "").trim().split(/\s+/).slice(1).join(" "))); return new Response("ok"); }
-  if (cmd === "/note") { await send(chat, await dailyNote()); return new Response("ok"); }
-  // a photo with no command (no caption, or a caption that isn't a command) gets no help text
-  if (!msg?.text && msg?.photo) return new Response("ok");
-  const reply = cmd === "/stats" || cmd === "/today" ? await report("today")
-    : cmd === "/yesterday" ? await report("yesterday") : cmd === "/week" || cmd === "/stats7" ? await report("week") : cmd === "/stats30" || cmd === "/month" ? await report("month")
-    : "Commands:\n/note - what needs you now, per business\n/log - agent detail (/log 12 reads one, /log bulk, /log needs)\n/stats - today so far\n/yesterday\n/week - last 7 days\n/month - last 30 days\n/donations - crypto donations received\n/raikou - look up a card in your Raikou collection (picture + prices)\n/lot - send a bulk lot you found (e.g. Facebook Marketplace link + post text) to Sourcing\n\nYou get one short note every evening at 9:40 PM. Agents only ping you right away when a bulk lot needs your yes.";
-  await send(chat, reply);
+  await later(ownerCmd(chat, msg, full, text).catch(e => {
+    const why = String((e as Error)?.message || e).replaceAll(BOT, "…").slice(0, 200);
+    console.error("tgbot", why);
+    return send(chat, `That didn't work: ${why}\nTry again in a minute.`).catch(() => {});
+  }));
   return new Response("ok");
 });

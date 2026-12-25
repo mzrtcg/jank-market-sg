@@ -63,3 +63,10 @@ export function sameCard(a: { name: string; number?: unknown }, b: { name: strin
   const x = bare(a.name), y = bare(b.name);
   return !!x && (x === y || (Math.min(x.length, y.length) >= 4 && (x.startsWith(y) || y.startsWith(x))));
 }
+
+// The top price in an alert ("charizard ex under $1,200", "umbreon <50"), and the text without it.
+const TOP_PRICE = /(?:\b(?:under|below|max|less than|up to|at most)|<=?|≤)\s*(?:s?\$)?\s*(\d{1,3}(?:,\d{3})+(?!\d)|\d+)(\.\d+)?/i;
+export function alertPrice(q: string): { max: number | null; rest: string } {
+  const m = TOP_PRICE.exec(q);
+  return m ? { max: +(m[1].replace(/,/g, "") + (m[2] || "")), rest: q.replace(m[0], " ") } : { max: null, rest: q };
+}
