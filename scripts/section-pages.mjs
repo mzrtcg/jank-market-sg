@@ -101,20 +101,24 @@ async function readAll(table, params) {
 async function liveListings() {
   if (process.env.LISTINGS_JSON) return JSON.parse(readFileSync(process.env.LISTINGS_JSON, "utf8"));   // local test builds
   return readAll("listings", {
-    select: "card_name,set_name,card_number,lang,condition,variant,price,created_at,image_url,playable,supertype,ext_card_id",
+    select: "card_name,set_name,card_number,lang,condition,variant,price,created_at,image_url,playable,supertype,ext_card_id,notes",
     status: "eq.active", mod_hold: "eq.false", expires_at: "gt." + new Date().toISOString(),
     order: "set_name.asc,card_name.asc,id.asc",
   });
 }
 const LANG = { EN: "English", JP: "Japanese", CN: "Chinese", KR: "Korean", OTHER: "Other" };
+// the tag for $0 cards and the tidy set names follow the app's own rules
+const LABEL_CODE = html.match(/\/\* LISTING LABELS[^\n]*\n([\s\S]*?)\/\* END LISTING LABELS \*\//)?.[1];
+if (!LABEL_CODE) throw new Error("couldn't find the listing labels in index.html");
+const { freeLabel, setLabel } = new Function(`${LABEL_CODE}\nreturn { freeLabel, setLabel };`)();
 const money = n => +n === 0 ? "Free to claim" : "S$" + (+n).toFixed(2).replace(/\.00$/, "");   // a $0 listing is a free claim
 const table = (rows, withSet = false) => `<table><thead><tr><th>Card</th>${withSet ? "<th>Set</th>" : ""}<th>No.</th><th>Printing</th><th>Language</th><th>Condition</th><th>Price</th></tr></thead><tbody>
-${rows.map(r => `<tr><td><a href="/card/${slug(r.card_name)}/">${esc(r.card_name)}</a></td>${withSet ? `<td>${esc(r.set_name || "")}</td>` : ""}<td>${esc(r.card_number)}</td><td>${esc(r.variant)}</td><td>${esc(LANG[r.lang] || r.lang)}</td><td>${r.condition === "UNK" ? "Not stated" : esc(r.condition)}</td><td>${money(r.price)}</td></tr>`).join("\n")}
+${rows.map(r => `<tr><td><a href="/card/${slug(r.card_name)}/">${esc(r.card_name)}</a></td>${withSet ? `<td>${esc(r.set_name || "")}</td>` : ""}<td>${esc(r.card_number)}</td><td>${esc(r.variant)}</td><td>${esc(LANG[r.lang] || r.lang)}</td><td>${r.condition === "UNK" ? "Not stated" : esc(r.condition)}</td><td>${+r.price === 0 ? freeLabel(r) : money(r.price)}</td></tr>`).join("\n")}
 </tbody></table>`;
 const range = rows => { const p = rows.map(r => +r.price); return `${money(Math.min(...p))} to ${money(Math.max(...p))}`; };
 
 let rows = [];
-try { rows = await liveListings(); } catch (e) { console.warn("card pages skipped:", e.message); }
+try { rows = (await liveListings()).map(r => ({ ...r, set_name: setLabel(r.set_name) || null })); } catch (e) { console.warn("card pages skipped:", e.message); }
 
 const bySet = new Map();
 for (const r of rows) { const k = r.set_name || "Other cards"; if (!bySet.has(k)) bySet.set(k, []); bySet.get(k).push(r); }
@@ -308,7 +312,7 @@ ${FOOTER}
 
 <section data-pane="buy"><div class="shp-tools"><input type="search" id="find" placeholder="Search this shop" aria-label="Search this shop"><select id="sort" aria-label="Sort"><option value="new">Newest</option><option value="low">Price: low first</option><option value="high">Price: high first</option></select></div>
 <div id="stock" class="shp-grid"></div>
-<p id="nostock">Nothing listed yet. Check back soon.</p>
+<p id="nostock" role="status">Loading cards…</p>
 <p><button type="button" class="btn" id="more_" hidden>Show more</button></p></section>
 
 <section data-pane="sell" hidden>
@@ -333,7 +337,8 @@ ${info("postage", "Postage", set.postage)}${info("payment", "Payment", set.payme
 </div></section>
 </div>
 <script>(() => { const UNITS = ${JSON.stringify(UNITS)}; let B = ${JSON.stringify(buys).replace(/</g, "\\u003c")}; const $ = id => document.getElementById(id), box = $("calc");
-let tg = ${JSON.stringify(tg)}, all = [], shown = 24;
+let tg = ${JSON.stringify(tg)}, all = [], shown = 24, state = "loading";   // loading -> ready, or failed
+${LABEL_CODE}
 const msgLink = () => { let t = 0; const got = [];
   box.querySelectorAll("input").forEach(i => { const o = B[i.dataset.k], q = Math.max(0, o.u === "kg" ? +i.value || 0 : Math.floor(+i.value || 0)); if (!q) return;
     t += q * (+o.p || 0) / (o.u === "100" ? 100 : o.u === "1000" ? 1000 : 1); got.push((o.u === "kg" ? q + " kg of " : q + " x ") + o.n + (o.c ? " (" + o.c + ")" : "")); });
@@ -350,7 +355,8 @@ addEventListener("hashchange", () => show(location.hash.slice(1))); show(locatio
 $("share").onclick = async () => { const url = "${BASE}${SHOP}"; try { if (navigator.share) await navigator.share({ title: "Janks TCG", url }); else { await navigator.clipboard.writeText(url); $("share").textContent = "Link copied"; } } catch {} };
 try { const k = Object.keys(localStorage).find(k => /^sb-[a-z0-9]+-auth-token$/.test(k)); if (JSON.parse(localStorage.getItem(k))?.user?.id === "${OWNER}") $("manage").hidden = false; } catch {}
 const cell = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
-const draw = () => { const q = $("find").value.trim().toLowerCase(), by = $("sort").value;
+const draw = () => { if (state !== "ready") { $("nostock").textContent = state === "failed" ? "Couldn't load the cards just now. Please refresh the page to try again." : "Loading cards…"; return; }
+  const q = $("find").value.trim().toLowerCase(), by = $("sort").value;
   const list = all.filter(l => !q || [l.card_name, l.set_code, l.set_name, l.card_number].join(" ").toLowerCase().includes(q));
   if (by !== "new") list.sort((a, b) => by === "low" ? a.price - b.price : b.price - a.price);
   $("stock").textContent = "";
@@ -358,7 +364,7 @@ const draw = () => { const q = $("find").value.trim().toLowerCase(), by = $("sor
     const a = cell("a"); a.href = "/?l=" + encodeURIComponent(l.id);
     const src = (l.photos || [])[0] || l.image_url;
     if (src) { const i = cell("img"); i.src = src; i.alt = l.card_name; i.loading = "lazy"; a.append(i); } else a.append(cell("span", "shp-nopic small", "No picture"));
-    a.append(cell("b", "", l.card_name), cell("div", "small", [l.set_code || l.set_name, l.card_number, l.variant === "Normal" ? "" : l.variant].filter(Boolean).join(" · ")), cell("div", "", (+l.price ? "S$" + (+l.price).toFixed(2) : "Free") + (l.qty > 1 ? " × " + l.qty : "")));
+    a.append(cell("b", "", l.card_name), cell("div", "small", [l.set_code || setLabel(l.set_name), l.card_number, l.variant === "Normal" ? "" : l.variant].filter(Boolean).join(" · ")), cell("div", "", (+l.price ? "S$" + (+l.price).toFixed(2) : freeLabel(l)) + (l.qty > 1 ? " × " + l.qty : "")));
     $("stock").append(a);
   }
   $("more_").hidden = list.length <= shown; $("nostock").hidden = !!list.length; $("nostock").textContent = all.length ? "No card matches that search." : "Nothing listed yet. Check back soon.";
@@ -367,9 +373,9 @@ const draw = () => { const q = $("find").value.trim().toLowerCase(), by = $("sor
 const showcase = () => { const top = all.filter(l => (l.photos || [])[0] || l.image_url).sort((a, b) => b.price - a.price).slice(0, 6), box = $("show").lastElementChild;
   $("show").hidden = !top.length; box.textContent = "";
   for (const l of top) { const a = cell("a"); a.href = "/?l=" + encodeURIComponent(l.id); const i = cell("img"); i.src = (l.photos || [])[0] || l.image_url; i.alt = l.card_name; i.loading = "lazy";
-    a.append(i, cell("b", "", l.card_name), cell("div", "", +l.price ? "S$" + (+l.price).toFixed(2) : "Free")); box.append(a); } };
+    a.append(i, cell("b", "", l.card_name), cell("div", "", +l.price ? "S$" + (+l.price).toFixed(2) : freeLabel(l))); box.append(a); } };
 $("find").oninput = () => { shown = 24; draw(); }; $("sort").onchange = draw; $("more_").onclick = () => { shown += 24; draw(); };
-fetch("${DB}/rest/v1/listings?shop_id=eq.janks-tcg&status=eq.active&expires_at=gt." + new Date().toISOString() + "&select=id,card_name,set_code,set_name,card_number,variant,price,qty,image_url,photos&order=created_at.desc&limit=1000", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(list => { all = list; draw(); showcase(); }).catch(() => {});
+fetch("${DB}/rest/v1/listings?shop_id=eq.janks-tcg&status=eq.active&expires_at=gt." + new Date().toISOString() + "&select=id,card_name,set_code,set_name,card_number,variant,price,qty,image_url,photos,notes&order=created_at.desc,id.desc&limit=1000", { headers: { apikey: "${KEY}" } }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(list => { all = list; state = "ready"; draw(); showcase(); }).catch(() => { if (state !== "ready") { state = "failed"; draw(); } });
 fetch("${DB}/rest/v1/shop_settings?id=eq.janks-tcg&select=*", { headers: { apikey: "${KEY}" } }).then(r => r.ok ? r.json() : []).then(([s]) => { if (!s) return;
   // the owner's latest list, without waiting for the next site rebuild
   if (Array.isArray(s.buy_options)) { B = s.buy_options; box.textContent = "";

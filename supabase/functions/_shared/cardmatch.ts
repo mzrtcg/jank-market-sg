@@ -7,6 +7,13 @@ const DEX = "https://api.tcgdex.net/v2/en";
 const SUP: Record<string, string> = { Pokemon: "Pokémon", Trainer: "Trainer", Energy: "Energy" };
 const lc = (x: unknown) => String(x ?? "").trim().toLowerCase();
 const bareNum = (x: unknown) => String(x ?? "").split("/")[0].trim().replace(/^0+(?=\d)/, "").toLowerCase();
+// What a photo reader may write as a set name: a plain name or code. Its notes, guesses and either/or answers are dropped.
+// Same rule as setLabel in public/index.html (tests/labels.test.mjs checks they agree).
+export function setHint(name: unknown) {
+  const t = String(name ?? "").replace(/\s+/g, " ").trim()
+    .replace(/\s*\(([^()]*)(\)?)$/, (all, inside, closed) => closed && inside.length <= 24 && !/[\/,;?]|japan|chinese|\bera\b|series/i.test(inside) ? all : "").trim();
+  return t.length > 60 || /[?;]|\s\/\s|promo\/set|\bno\. ?\d|\b(?:maybe|probably|possibly|likely|unknown|unclear|unsure|appears|looks like|equivalent|copyright|illus|holo from|with the|era|style)\b/i.test(t) ? "" : t;
+}
 const ptcgFlat = (b: any) => ({ id: b.id, name: b.name, number: b.number, set_name: b.set?.name || "", set_code: b.set?.ptcgoCode || "", image: b.images?.small || "",
   supertype: b.supertype, regulationMark: b.regulationMark || null, rarity: b.rarity || "" });
 const dexFlat = (b: any) => ({ id: b.id, name: b.name, number: String(b.localId).replace(/^0+(?=\d)/, ""), set_name: b.set?.name || "", set_code: "",
