@@ -1762,6 +1762,8 @@ function searchQuery(q, lang) {
     .map(w => w === "goldstar" ? "gold star" : w).join(" ").split(" ").filter(Boolean).map(w => w.replace(/^0+(?=\d)/, ""));
   return { words: [...new Set(words)].slice(0, 8), lang: L };
 }
+// a search typed only in Japanese or Chinese has no a-z words to match, and used to show every card: match it against the name as typed
+const rawScript = q => /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(q || "") ? String(q).replace(/[%_\\*]/g, "").trim() : "";
 const searchKey = l => " " + norm([l.card_name, l.set_name, l.set_code, l.card_number, l.variant, l.lang].filter(Boolean).join(" ")).replace(/(^| )0+(?=\d)/g, "$1");
 const norm = s => String(s || "").toLowerCase().replace(/[éÉ]/g, "e").replace(/[’‘]/g, "'").replace(/[^a-z0-9]+/g, " ").trim();
 const sgd = n => n == null || isNaN(n) ? "–" : "S$" + Number(n).toFixed(2);
@@ -1972,6 +1974,10 @@ const expiry = () => new Date(Date.now() + CONFIG.LISTING_DAYS * 864e5).toISOStr
 
 function SupabaseBackend(sb) {
   const live = q => q.eq("status", "active").eq("mod_hold", false).gt("expires_at", new Date().toISOString());
+  // the database hands back at most 1,000 rows per request, whatever limit is asked for: read the rest page by page
+  const allRows = async (query, max) => { const out = [];
+    for (let from = 0; from < max; from += 1000) { const { data, error } = await query().range(from, from + 999); if (error) throw error; out.push(...data); if (data.length < 1000) break; }
+    return out; };
   return {
     demo: false,
     async session() { const { data } = await sb.auth.getSession(); return data.session ? { id: data.session.user.id, email: data.session.user.email, guest: !!data.session.user.is_anonymous } : null; },
@@ -2007,6 +2013,7 @@ function SupabaseBackend(sb) {
       if (meet?.startsWith("R:")) x = x.eq("meet_region", meet.slice(2));
       const sq = searchQuery(q, lang);
       for (const w of sq.words) x = x.ilike("search_key", `% ${w}%`);
+      if (!sq.words.length && rawScript(q)) x = x.ilike("card_name", `%${rawScript(q)}%`);
       if (sq.lang) x = x.eq("lang", sq.lang);
       if (condSet(cond)) x = x.in("condition", condSet(cond));
       if (max) x = x.lte("price", max);
@@ -2015,9 +2022,10 @@ function SupabaseBackend(sb) {
       if (play) x = x.eq("playable", true);
       if (type) x = x.eq("supertype", type);
       x = sort === "price_asc" ? x.order("price", { ascending: true }) : sort === "price_desc" ? x.order("price", { ascending: false }) : x.order("created_at", { ascending: false });
+      x = x.order("id", { ascending: false });   // cards added together share a time (and many share a price): without this, Load more repeats some and skips others
       const { data, error } = await x.range(offset, offset + limit - 1); if (error) throw error; return asShop(data);
     },
-    async setIndex() { const { data, error } = await live(sb.from("listings").select("id,lang,set_code,set_name,ext_card_id")).limit(5000); if (error) throw error; return data; },
+    async setIndex() { return allRows(() => live(sb.from("listings").select("id,lang,set_code,set_name,ext_card_id")).order("id"), 20000); },
     async tgChats() { const { data } = await sb.from("tg_chats").select("chat_id, username"); return data || []; },
     tap(kind, listing, seller) { sb.rpc("log_tap", { p_kind: kind, p_listing: listing, p_seller: seller }).then(() => {}, () => {}); },
     async tapStats(days) { const { data, error } = await sb.rpc("tap_stats", { p_days: days }); if (error) throw error; return data; },
@@ -2031,10 +2039,9 @@ function SupabaseBackend(sb) {
     async byIds(ids) { if (!ids.length) return []; const { data, error } = await live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`)).in("id", ids.slice(0, 500)); if (error) throw error; return asShop(data); },
     async forKeys(keys) {
       if (!keys.length) return [];
-      const { data, error } = await live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`)).in("card_key", keys).limit(3000);
-      if (error) throw error; return asShop(data);
+      return asShop(await allRows(() => live(sb.from("listings").select(`*, profiles(${PROFILE_COLS})`)).in("card_key", keys).order("id"), 5000));
     },
-    async mine(uid) { const { data, error } = await sb.from("listings").select("*").eq("seller_id", uid).order("created_at", { ascending: false }).limit(3000); if (error) throw error; return data; },
+    async mine(uid) { return allRows(() => sb.from("listings").select("*").eq("seller_id", uid).order("created_at", { ascending: false }).order("id", { ascending: false }), 20000); },
     async create(uid, rows) {
       for (let i = 0; i < rows.length; i += 500) {
         const { error } = await sb.from("listings").insert(rows.slice(i, i + 500).map(r => ({ ...clean(r), seller_id: uid, shop_id: listAs(), expires_at: expiry() })));
@@ -2052,6 +2059,7 @@ function SupabaseBackend(sb) {
           : await sb.from("owned_cards").delete().eq("user_id", uid).in("card_key", k); if (error) throw error; } },
     async renewAll(uid) { const { error } = await sb.from("listings").update({ expires_at: expiry() }).eq("seller_id", uid).eq("status", "active"); if (error) throw error; },
     async remove(id) { const { error } = await sb.from("listings").delete().eq("id", id); if (error) throw error; },
+    async updateMany(ids, patch) { for (let i = 0; i < ids.length; i += 200) { const { error } = await sb.from("listings").update(patch).in("id", ids.slice(i, i + 200)); if (error) throw error; } },
     async removeMany(ids) { for (let i = 0; i < ids.length; i += 200) { const { error } = await sb.from("listings").delete().in("id", ids.slice(i, i + 200)); if (error) throw error; } },
     async logAdmin(action, summary) { await sb.from("agent_log").insert({ actor: "admin", kind: "listing", action, summary }); },
     async report(uid, listingId, reason) { const { error } = await sb.from("reports").insert({ listing_id: listingId, reporter_id: uid, reason }); if (error) throw error; },
@@ -2190,7 +2198,7 @@ function DemoBackend() {
     async saveProfile(uid, p) { const old = db.profiles[uid] || {}; db.profiles[uid] = { id: uid, ...old, ...p, avatar_review: p.avatar_url && p.avatar_url !== old.avatar_url ? "pending" : (old.avatar_review || "ok") }; save(); },
     async search({ q, lang, cond, max, sort, seller, play, type, meet, free, offset = 0, limit = 48 }) {
       const sq = searchQuery(q, lang), pr = l => db.profiles[l.seller_id] || {};
-      let r = db.listings.filter(isLive).filter(l => { const k = searchKey(l); return sq.words.every(w => k.includes(" " + w)); }).filter(l => (!sq.lang || l.lang === sq.lang)
+      let r = db.listings.filter(isLive).filter(l => { const k = searchKey(l); return sq.words.every(w => k.includes(" " + w)) && (sq.words.length || !rawScript(q) || l.card_name.includes(rawScript(q))); }).filter(l => (!sq.lang || l.lang === sq.lang)
         && (!condSet(cond) || condSet(cond).includes(l.condition)) && (!max || l.price <= max) && (!free || Number(l.price) === 0) && (!seller || (l.seller_id === seller && !l.shop_id))
         && (!play || l.playable) && (!type || l.supertype === type) && !isAway(pr(l))
         && (!meet || (meet.startsWith("L:") ? (meetOf(l).lines || []).includes(meet.slice(2)) : meetOf(l).region === meet.slice(2))));
@@ -2230,6 +2238,7 @@ function DemoBackend() {
     async setOwned(uid, keys, on) { db.owned = db.owned || {}; const cur = new Set(db.owned[uid] || []); keys.forEach(k => on ? cur.add(k) : cur.delete(k)); db.owned[uid] = [...cur]; save(); },
     async renewAll(uid) { db.listings.filter(l => l.seller_id === uid && l.status === "active").forEach(l => l.expires_at = expiry()); save(); },
     async remove(id) { db.listings = db.listings.filter(l => l.id !== id); save(); },
+    async updateMany(ids, patch) { const s = new Set(ids); db.listings.forEach(l => { if (s.has(l.id)) Object.assign(l, patch); }); save(); },
     async removeMany(ids) { const s = new Set(ids); db.listings = db.listings.filter(l => !s.has(l.id)); save(); },
     async report(uid, listingId, reason) {
       db.reports = db.reports || []; db.log = db.log || [];
@@ -2453,7 +2462,19 @@ async function boot() {
   initChrome();
   if (contactCfg()) { $("#footDonA").insertAdjacentHTML("beforebegin", `<a href="#" id="footCon">Contact us</a>`); $("#footCon").onclick = e => { e.preventDefault(); viewContact(); }; }
   if (donateCfg()) $("#footDonA").onclick = e => { e.preventDefault(); viewDonate(); }; else $("#footDonA").remove();
-  S.be.onAuth(async u => { S.user = u; S.profile = u ? await S.be.getProfile(u.id).catch(() => null) : null; await loadTgUser(); S.isAdmin = u ? await S.be.isAdmin().catch(() => false) : false; S.sanction = undefined; renderWho(); route(); });
+  // Supabase also reports "signed in" when this page loads and each time the tab is looked at again. Only a real change of account
+  // redraws the page: redrawing on every report wiped half-filled forms and loaded each page twice.
+  let shownAs = null, waiting;   // whose page is on screen (null until the first page is drawn)
+  const who = u => u ? `${u.id}|${u.email || ""}|${u.guest ? 1 : 0}` : "";
+  const changeUser = async u => {
+    if (shownAs === null) { waiting = { u }; return; }
+    const key = who(u); if (key === shownAs) return;
+    shownAs = key; S.user = u;
+    const profile = u ? await S.be.getProfile(u.id).catch(() => null) : null, admin = u ? await S.be.isAdmin().catch(() => false) : false;
+    if (key !== shownAs) return;   // changed again meanwhile
+    S.profile = profile; S.isAdmin = admin; await loadTgUser(); S.sanction = undefined; renderWho(); route();
+  };
+  S.be.onAuth(u => { setTimeout(() => changeUser(u), 0); });   // not inside the callback: Supabase holds its login lock while that runs
   S.settings = {};   // site settings only drive the guest box on the login page: fetch them without holding the first page back
   S.be.settings().catch(() => ({})).then(v => { S.settings = { ...v, ...S.settings }; renderGuestBox(); });
   S.user = await S.be.session();
@@ -2464,6 +2485,7 @@ async function boot() {
   const linkErr = /error_code=|error_description=/.test(location.hash + location.search);
   if (linkErr) { history.replaceState(null, "", "/login/"); setTimeout(() => toast("That email link didn't work (it expires, and only works in the browser you asked from). Enter the code from the email instead.", 7000), 300); }
   renderWho(); route();
+  shownAs = who(S.user); if (waiting) changeUser(waiting.u);
   // footer and header links on the plain pages come here to open the same boxes
   const open = new URLSearchParams(location.search).get("open");
   if (open) { history.replaceState(null, "", location.pathname); if (open === "remove") removalDialog(); else if (open === "support" && donateCfg()) viewDonate(); }
@@ -2497,8 +2519,9 @@ function renderWho() {
     const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); };
     btn.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute("aria-expanded", String(!menu.hidden)); };
     menu.onclick = e => { if (e.target.closest("a,button")) close(); };
-    document.addEventListener("click", e => { if (!e.target.closest(".acct")) close(); });
-    document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+    const away = e => { if (!btn.isConnected) { document.removeEventListener("click", away); document.removeEventListener("keydown", away); return; }   // header was redrawn
+      if (e.type === "keydown" ? e.key === "Escape" : !e.target.closest(".acct")) close(); };
+    document.addEventListener("click", away); document.addEventListener("keydown", away);
     if ($("#mDon")) $("#mDon").onclick = viewDonate;
     if ($("#mCon")) $("#mCon").onclick = viewContact;
     wireBell();
@@ -2684,7 +2707,7 @@ async function renderImports(body) {
       $("[data-skip]", card).onclick = async () => { try { await S.be.setInbox(it.id, { status: "skipped" }); done(); } catch (e) { toast(e.message); } };
       card._publish = () => $("[data-pub]", card).onclick();
       $("[data-pub]", card).onclick = async () => {
-        const name = f("card_name").value.trim(), price = +f("price").value; if (!name) return toast("Which card is it? Fill in the card name"); if (!(price > 0)) return toast("Set a price");
+        const name = f("card_name").value.trim(), priceTxt = f("price").value.trim(), price = +priceTxt; if (!name) return toast("Which card is it? Fill in the card name"); if (priceTxt === "" || !(price >= 0)) return toast("Set a price (0 = free to claim)");
         const c = card._pick, imgs = it.images || [];
         const sc = f("set_code").value.trim(), scOk = !sc || SETCODE_OK(sc);
         const row = { card_name: name, set_code: scOk ? sc || null : null, card_number: f("card_number").value.trim() || null, set_name: c?.set?.name || it.ai?.match?.set_name || (scOk ? null : sc.slice(0, 80)), ext_card_id: c?.id || it.ai?.match?.id || null,
@@ -2994,7 +3017,7 @@ function offerDialog(l) {
     <p class="hint">The seller can accept, counter or decline. You'll get a notification (🔔) either way, then arrange payment and meetup with them directly.</p>
     <button class="btn pri" id="ofgo">Send offer</button>`);
   $("#ofgo", m).onclick = async () => { const price = Math.round(+$("#ofp", m).value * 100) / 100, qty = Math.round(+$("#ofq", m).value);
-    if (!(price >= 0)) return toast("Enter a price"); if (!(qty >= 1 && qty <= l.qty)) return toast(`Quantity 1-${l.qty}`);
+    if (!(price > 0)) return toast("Enter a price"); if (!(qty >= 1 && qty <= l.qty)) return toast(`Quantity 1-${l.qty}`);
     try { await S.be.makeOffer(S.user.id, l, { price, qty, message: $("#ofm", m).value.trim() }); $("#modal").close(); toast("Offer sent - track it under Offers", 4000); }
     catch (e) { toast(/offers_one_live|duplicate/i.test(e.message) ? "You already have an open offer on this listing - see Offers" : e.message, 5000); } };
 }
@@ -3023,15 +3046,16 @@ async function viewOffers() {
       : `<div class="empty">${OST.tab === "in" ? "No offers on your listings yet." : `You haven't made any offers. Tap <b>Offer</b> on any listing.`}</div>`;
     $$("[data-oid]", el).forEach(card => $$("[data-o]", card).forEach(b => b.onclick = async () => {
       const id = +card.dataset.oid, a = b.dataset.o; let patch = { status: a };
-      if (a === "counter") { const v = prompt("Counter price (S$ each)"); if (v == null) return; const c = Math.round(+v * 100) / 100; if (!(c >= 0)) return toast("Enter a price"); patch = { status: "countered", counter_price: c }; }
+      if (a === "counter") { const v = prompt("Counter price (S$ each)"); if (v == null) return; const c = Math.round(+v * 100) / 100; if (!(c > 0)) return toast("Enter a price"); patch = { status: "countered", counter_price: c }; }
       try { await S.be.setOffer(id, patch); toast("Done"); viewOffers(); } catch (e) { toast(e.message, 5000); } }));
   } catch (e) { fail($("#ob"), e); }
 }
 function alertFromState(st) {
-  const words = searchQuery(st.q || "", "").words, meet = st.meet || "";
-  const a = { words, lang: st.lang || null, max_price: st.max ? +st.max : null, playable: !!st.play, supertype: st.type || null, cond: (condSet(st.cond) || []).filter(x => CONDS.includes(x)).reduce((a, b) => !a || CONDS.indexOf(b) > CONDS.indexOf(a) ? b : a, null), mrt_line: meet.startsWith("L:") ? meet.slice(2) : null };
-  const bits = [st.q && `"${st.q.trim()}"`, st.play && "Standard playables", st.type, st.lang, condSet(st.cond) && condSet(st.cond).join("/"), st.max && `≤ S$${st.max}`, a.mrt_line && a.mrt_line + " line"].filter(Boolean);
-  return bits.length ? { ...a, label: bits.join(" · ").slice(0, 80) } : null;
+  const { words, lang } = searchQuery(st.q || "", st.lang || ""), meet = st.meet || "";   // "raikou jp" means Japanese only, same as the search
+  const a = { words, lang: lang || null, max_price: st.free ? 0 : st.max ? +st.max : null, playable: !!st.play, supertype: st.type || null, cond: (condSet(st.cond) || []).filter(x => CONDS.includes(x)).reduce((a, b) => !a || CONDS.indexOf(b) > CONDS.indexOf(a) ? b : a, null), mrt_line: meet.startsWith("L:") ? meet.slice(2) : null };
+  const bits = [st.q && `"${st.q.trim()}"`, st.play && "Standard playables", st.type, st.lang, condSet(st.cond) && condSet(st.cond).join("/"), st.free ? "Free to claim" : st.max && `≤ S$${st.max}`, a.mrt_line && a.mrt_line + " line"].filter(Boolean);
+  const picky = words.length || a.lang || a.max_price != null || a.playable || a.supertype || a.cond || a.mrt_line;   // never save one that matches every card
+  return bits.length && picky ? { ...a, label: bits.join(" · ").slice(0, 80) } : null;
 }
 async function saveAlert(st) {
   if (needLogin()) return;
@@ -3055,7 +3079,7 @@ async function viewAlerts() {
   $("#wlgo").onclick = async () => {
     const { items } = parseList($("#wl").value.split(/\n/).map(x => /^\s*\d/.test(x) ? x : "1 " + x).join("\n")), seen = new Set(), max = +$("#wlm").value || null, play = $("#wlp").checked;
     const rows = items.map(i => i.name.trim()).filter(n => n && !seen.has(norm(n)) && seen.add(norm(n))).slice(0, 40)
-      .map(n => ({ label: n.slice(0, 80), words: searchQuery(n, "").words, max_price: max, playable: play }));
+      .map(n => { const { words, lang } = searchQuery(n, ""); return { label: n.slice(0, 80), words, lang: lang || null, max_price: max, playable: play }; }).filter(a => a.words.length);
     if (!rows.length) return toast("Paste at least one card name");
     try { await S.be.addAlerts(S.user.id, rows); toast(`Created ${rows.length} alert${rows.length > 1 ? "s" : ""}`); viewAlerts(); } catch (e) { toast(e.message, 5000); }
   };
@@ -3102,7 +3126,8 @@ function wireBell() {
     m.hidden = false;
     if (n.some(x => !x.read)) { await S.be.readNotifs(S.user.id).catch(() => {}); n.forEach(x => x.read = true); $("#bellN").hidden = true; } };
   m.onclick = e => { if (e.target.closest("a")) close(); };
-  document.addEventListener("click", e => { if (!e.target.closest(".bellw")) close(); });
+  const away = e => { if (!b.isConnected) document.removeEventListener("click", away); else if (!e.target.closest(".bellw")) close(); };
+  document.addEventListener("click", away);
   clearInterval(bellTimer); bellTimer = setInterval(() => { if (!document.hidden) refreshBell(); }, 60000);
   refreshBell();
 }
@@ -3112,7 +3137,7 @@ function wireBell() {
 const SET_LANGS = [["en", "English", "EN"], ["ja", "Japanese", "JP"], ["zh-cn", "Chinese (Simplified)", "CN"]];   // Traditional Chinese removed: no reliable source
 const SST = { lang: "en", mode: "set", setId: "", q: "", show: "all", onlyListed: false, ...(store.get("jm_sets_state") || {}) };
 if (!SET_LANGS.some(x => x[0] === SST.lang)) { SST.lang = "en"; SST.setId = ""; }
-const saveSST = () => store.set("jm_sets_state", { lang: SST.lang, langs: SST.langs, mode: SST.mode, setId: SST.setId, q: SST.q, onlyListed: SST.onlyListed });
+const saveSST = () => store.set("jm_sets_state", { lang: SST.lang, langs: SST.langs, mode: SST.mode, setId: SST.setId, q: SST.q, onlyListed: SST.onlyListed, conds: SST.conds });
 const numKey = n => { const m = String(n || "").match(/^(\D*)(\d+)(.*)$/); return m ? [m[1], +m[2], m[3]] : [String(n), 0, ""]; };
 const byNum = (a, b) => { const x = numKey(a.number), y = numKey(b.number); return x[0].localeCompare(y[0]) || x[1] - y[1] || x[2].localeCompare(y[2]); };
 /* JP / Chinese sets come from TCGdex (free, open source, CORS-enabled). English stays on pokemontcg.io. */
@@ -3619,7 +3644,7 @@ function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the
       ${l.source === "tgphoto" && tgPost(l) ? `<a class="btn sm qvcarou" href="${esc(tgPost(l))}" target="_blank" rel="noopener">✈ Open the Telegram post ↗</a>${tgPost(l).includes("t.me/c/") ? `<p class="small qvhint">Opens in Telegram. You need to be in that group to see the post.</p>` : ""}` : ""}
       ${isExt(l) ? `<div class="qvoffer"><span class="small">Listed on <b>${esc(srcLabel(l))}</b>${l.source_name ? ` by <b>${esc(l.source_name)}</b>` : ""}. Claim it or message the seller there.${l.source === "carousell" ? ` <a href="#" data-rm="1">Are you the seller? Request removal</a>` : ""}</span>${l.claim_state === "pending" ? `<span class="small imclaim" style="display:block">⏳ Someone already commented Claim - you may be next in line if it falls through.</span>` : l.claim_state === "reserved" ? `<span class="small imclaim" style="display:block">🔒 Reserved for someone on ${esc(srcLabel(l))} - you can still ask the seller to be next in line.</span>` : ""}</div>${claimBtn(l, "btn pri qvadd")}`
         : l.seller_id === S.user?.id ? "" : `<button class="btn pri qvadd" id="qvAdd">🧺 Add to basket</button><p class="small qvhint">Gather cards, then message each seller in one go. No payment on the site.</p>`}
-      ${isExt(l) ? "" : own ? `<div class="qvoffer qvmine"><span>This is your listing - offers people make on it show up under <a href="/offers/">Offers</a></span></div>`
+      ${isExt(l) || (!own && ["sheet", "tgphoto"].includes(l.source)) ? "" : own ? `<div class="qvoffer qvmine"><span>This is your listing - offers people make on it show up under <a href="/offers/">Offers</a></span></div>`
         : `<div class="qvoffer"><label for="qvO">Or make an offer</label>
           <div class="qvoffrow"><span class="qvcur">S$</span><input type="number" id="qvO" min="0" step="0.05" value="${Math.max(0.05, Math.round(l.price * 0.9 * 20) / 20).toFixed(2)}" aria-label="Your offer in S$">
             ${l.qty > 1 ? `<input type="number" id="qvQ" min="1" max="${esc(l.qty)}" value="1" aria-label="Quantity" title="Quantity">` : ""}<button class="btn" id="qvOgo">Send offer</button></div>
@@ -3943,7 +3968,7 @@ function listingCardClassic(l, { showSeller = true } = {}) {
       ${l.notes ? `<div class="note" title="${esc(l.notes)}">${esc(l.notes)}</div>` : ""}
       <div class="foot">
       ${showSeller ? `<a class="seller" href="${sellerHref(l)}" title="View ${esc(p.display_name || "seller")}'s profile">${avatar(p)}<span class="sn">${esc(sellerName(p, l.seller_id))}</span>${shopTick(l.seller_id)}${(p.mrt_lines || []).length ? `<span class="dots">${(p.mrt_lines || []).map(c => `<i style="--lc:${(MRT_LINES.find(x => x[0] === c) || [])[2]}" title="${c} line"></i>`).join("")}</span>` : ""}<span class="sa">${esc(p.area || "")}</span><span class="chev" aria-hidden="true">›</span></a>` : ""}
-      <div class="actions">${isExt(l) ? claimBtn(l, "btn sm pri", true) : `<button class="btn sm pri" data-add="${esc(l.id)}">+ Add</button>${l.seller_id !== S.user?.id && l.source !== "sheet" ? `<button class="btn sm" data-offer="${esc(l.id)}" title="Make an offer">Offer</button>` : ""}`}<button class="btn sm" data-report="${esc(l.id)}" title="Report listing" aria-label="Report listing">⚑</button></div>
+      <div class="actions">${isExt(l) ? claimBtn(l, "btn sm pri", true) : `<button class="btn sm pri" data-add="${esc(l.id)}">+ Add</button>${l.seller_id !== S.user?.id && !["sheet", "tgphoto"].includes(l.source) ? `<button class="btn sm" data-offer="${esc(l.id)}" title="Make an offer">Offer</button>` : ""}`}<button class="btn sm" data-report="${esc(l.id)}" title="Report listing" aria-label="Report listing">⚑</button></div>
     </div></div></article>`;
 }
 function wireCards(root, list) {
@@ -4114,20 +4139,21 @@ function filterBar(st) {
 }
 async function listingsView(el, st) {
   const grid = $("#grid", el), more = $("#more", el);
-  let offset = 0, all = [];
+  let offset = 0, all = [], seq = 0;
   // nothing found: when filters are narrowing it, say so and offer to clear them (the search text stays)
   const FKEYS = ["lang", "cond", "max", "play", "type", "meet", "free"], narrowed = () => FKEYS.some(k => st[k]);
   const emptyMsg = () => `<div class="empty">No listings match${narrowed() ? " these filters" : ""}. ${narrowed() ? `<button type="button" class="btn sm" id="clrF">Clear filters</button> ` : ""}${st.seller ? "" : `Be the first — <a href="/sell/">list your cards</a>.`}</div>`;
   async function load(reset) {
+    const my = ++seq;   // a slow earlier search must not replace the results of a newer one
     if (reset) { offset = 0; all = []; grid.innerHTML = Array(8).fill(`<div class="sk" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i></div>`).join(""); }
     try {
-      const rows = await S.be.search({ ...st, offset, limit: 48 });
+      const rows = await S.be.search({ ...st, offset, limit: 48 }); if (my !== seq) return;
       all = all.concat(rows); offset += rows.length;
       grid.innerHTML = all.length ? all.map(l => listingCard(l, { showSeller: !st.seller })).join("") : emptyMsg();
       if (all.length === rows.length) $$(".lcard img", grid).slice(0, 2).forEach(i => { i.loading = "eager"; i.fetchPriority = "high"; });   // first row on a phone: load now, not lazily
       wireCards(grid, all);
       more.style.display = rows.length === 48 ? "inline-flex" : "none";
-    } catch (e) { fail(grid, e); }
+    } catch (e) { if (my !== seq) return; if (all.length) toast(e.message, 5000); else fail(grid, e); }   // Load more failed: keep the cards already shown
   }
   const upd = () => { st.q = $("#fq", el).value; st.lang = $("#fl", el).value; st.cond = $("#fc", el).value; st.max = +$("#fm", el).value || null; st.sort = $("#fs", el).value; st.play = $("#fp", el).value; st.type = $("#ft", el).value; st.meet = $("#fmt", el).value; st.free = $("#ff", el).value; load(true); };
   $("#fq", el).oninput = debounce(upd, 350);
@@ -4138,7 +4164,8 @@ async function listingsView(el, st) {
   const ids = { play: "#fp", type: "#ft", max: "#fm", lang: "#fl", cond: "#fc", free: "#ff" };
   const fcd = $("#fcd", el), condUI = () => { const v = condSet($("#fc", el).value); $$("input", fcd).forEach(c => c.checked = !!v?.includes(c.value)); $("summary", fcd).textContent = v ? "Cond: " + v.join(", ") : "Any condition"; };
   $$("input", fcd).forEach(c => c.onchange = () => { $("#fc", el).value = $$("input:checked", fcd).map(x => x.value).join(","); condUI(); syncChips(); upd(); });
-  document.addEventListener("click", e => { if (fcd.open && !fcd.contains(e.target)) fcd.open = false; });
+  const shut = e => { if (!fcd.isConnected) document.removeEventListener("click", shut); else if (fcd.open && !fcd.contains(e.target)) fcd.open = false; };
+  document.addEventListener("click", shut);
   const syncChips = () => { $$("#quick [data-qi]", el).forEach(b => { const [, f] = QUICK[+b.dataset.qi]; b.classList.toggle("on", Object.entries(f).every(([k, v]) => $(ids[k], el).value === v)); });
     const n = ["#fl", "#fc", "#fm", "#fp", "#ft", "#fmt"].filter(s => $(s, el).value).length; $("#fbtn", el).textContent = n ? `Filters · ${n}` : "Filters"; };
   const fbtn = $("#fbtn", el); fbtn.onclick = () => fbtn.setAttribute("aria-expanded", fbtn.parentElement.classList.toggle("open"));
@@ -4318,19 +4345,19 @@ function planDeck(wanted, cands, mode) {
     for (;;) {
       const score = new Map();
       for (const [n, ls] of cands) { let rem = left.get(n); if (!rem) continue;
-        const bySeller = new Map(); for (const l of ls) bySeller.set(l.seller_id, (bySeller.get(l.seller_id) || []).concat(l));
+        const bySeller = new Map(); for (const l of ls) bySeller.set(sellerKey(l), (bySeller.get(sellerKey(l)) || []).concat(l));
         for (const [sid, sl] of bySeller) { let r = rem, c = 0, cost = 0; for (const l of sl) { const k = Math.min(r, stock.get(l.id)); r -= k; c += k; cost += k * l.price; if (!r) break; }
           const s = score.get(sid) || { c: 0, cost: 0 }; s.c += c; s.cost += cost; score.set(sid, s); } }
       let best = null; for (const [sid, s] of score) if (s.c && (!best || s.c > best.s.c || (s.c === best.s.c && s.cost < best.s.cost))) best = { sid, s };
       if (!best) break;
-      for (const [n, ls] of cands) for (const l of ls) { if (l.seller_id !== best.sid) continue; const k = Math.min(left.get(n), stock.get(l.id)); if (k > 0) take(n, l, k); }
+      for (const [n, ls] of cands) for (const l of ls) { if (sellerKey(l) !== best.sid) continue; const k = Math.min(left.get(n), stock.get(l.id)); if (k > 0) take(n, l, k); }
     }
     // keep the same sellers, but buy the cheapest copies among them
-    const chosen = new Set(alloc.map(a => a.l.seller_id));
-    const cheap = planDeck(wanted, new Map([...cands].map(([n, ls]) => [n, ls.filter(l => chosen.has(l.seller_id))])), "cheapest");
+    const chosen = new Set(alloc.map(a => sellerKey(a.l)));
+    const cheap = planDeck(wanted, new Map([...cands].map(([n, ls]) => [n, ls.filter(l => chosen.has(sellerKey(l)))])), "cheapest");
     const all = planDeck(wanted, cands, "cheapest");
     // if the overall-cheapest plan needs no more sellers, it wins on both counts
-    return new Set(all.alloc.map(a => a.l.seller_id)).size <= chosen.size ? all : cheap;
+    return new Set(all.alloc.map(a => sellerKey(a.l))).size <= chosen.size ? all : cheap;
   } else {
     for (const [n, ls] of cands) for (const l of ls) { const k = Math.min(left.get(n), stock.get(l.id)); if (k > 0) take(n, l, k); if (!left.get(n)) break; }
   }
@@ -4345,7 +4372,7 @@ function renderDeck() {
   for (const a of alloc) { const g = sellers.get(sellerKey(a.l)) || { seller: { id: a.l.seller_id, key: sellerKey(a.l), ...(a.l.profiles || {}) }, items: [] }; g.items.push({ l: a.l, qty: a.qty }); sellers.set(sellerKey(a.l), g); }
   const needCopies = wanted.reduce((t, n) => t + n.qty, 0), found = alloc.reduce((t, a) => t + a.qty, 0), cost = alloc.reduce((t, a) => t + a.qty * a.l.price, 0);
   const missing = wanted.filter(n => left.get(n) > 0);
-  const summ = p => { const c = p.alloc.reduce((t, a) => t + a.qty * a.l.price, 0), s = new Set(p.alloc.map(a => a.l.seller_id)).size; return `${sgd(c)} · ${s} seller${s === 1 ? "" : "s"}`; };
+  const summ = p => { const c = p.alloc.reduce((t, a) => t + a.qty * a.l.price, 0), s = new Set(p.alloc.map(a => sellerKey(a.l))).size; return `${sgd(c)} · ${s} seller${s === 1 ? "" : "s"}`; };
   out.innerHTML = `
     ${bad.length ? `<div class="panel note">Skipped ${bad.length} line(s) we couldn't read: ${bad.slice(0, 5).map(esc).join(" · ")}</div>` : ""}
     <div class="stats">
@@ -4362,7 +4389,7 @@ function renderDeck() {
         <span class="small">${g.seller.area ? "· " + esc(g.seller.area) : ""} · ${g.items.reduce((t, i) => t + i.qty, 0)} cards · ${sgd(sub)}</span></h3>
         ${g.seller.delivery ? `<div class="small">${esc(g.seller.delivery)}</div>` : ""}
         <ul>${g.items.map(i => `<li>${i.qty}× ${esc(i.l.card_name)} <span class="small">${esc(i.l.set_code || "")} ${esc(i.l.card_number || "")}${i.l.condition === "UNK" ? "" : ` · ${esc(i.l.condition)}`} · ${sgd(i.l.price)} ea</span></li>`).join("")}</ul>
-        ${contactButtons(g.seller, messageText(g.seller, g.items))} <button class="btn sm" data-tray="${esc(g.seller.id)}">Add to basket</button></div>`; }).join("")}</div>
+        ${contactButtons(g.seller, messageText(g.seller, g.items))} <button class="btn sm" data-tray="${esc(g.seller.key || g.seller.id)}">Add to basket</button></div>`; }).join("")}</div>
     <h2>Card by card</h2>
     <div class="panel tbl"><table><tr><th>Card</th><th class="right">Need</th><th class="right">Found</th><th>Status</th></tr>
       ${wanted.map(n => { const f = n.qty - left.get(n), st = f >= n.qty ? `<span class="chip ok">✓ covered</span>` : f ? `<span class="chip warn">partial</span>` : `<span class="chip bad">✕ none listed</span>`;
@@ -4379,7 +4406,7 @@ function renderDeck() {
 function wtbText(missing, left) {
   return `WTB (Singapore) — ${missing.reduce((t, n) => t + left.get(n), 0)} cards:\n` +
     missing.map(n => `${left.get(n)}x ${n.name}${n.code ? ` (${n.code} ${n.num})` : ""}`).join("\n") +
-    `\nAny printing is fine${S.profile?.area ? ` · meetup around ${S.profile.area} or mail` : " · mail or meetup"}. DM me!`;
+    `\n${deckState.exact ? "Only these printings" : "Any printing is fine"}${S.profile?.area ? ` · meetup around ${S.profile.area} or mail` : " · mail or meetup"}. DM me!`;
 }
 
 /* ==========================================================================
@@ -5308,11 +5335,12 @@ async function viewMe() {
     $$("#ml tr[data-id]").forEach(tr => {
       const id = isNaN(+tr.dataset.id) ? tr.dataset.id : +tr.dataset.id;
       $$("[data-k]", tr).forEach(inp => inp.onchange = async () => {
-        const k = inp.dataset.k; let v = inp.value;
-        if (k === "qty") { v = Math.round(+v); if (!(v >= 1 && v <= 999)) return toast("Quantity must be 1-999"); }
-        if (k === "price") { v = Math.round(+v * 100) / 100; if (!(v >= 0)) return toast("Invalid price"); }
+        const k = inp.dataset.k, row = rows.find(x => String(x.id) === String(id)), old = k === "price" ? Number(row.price).toFixed(2) : row[k]; let v = inp.value;
+        const undo = msg => { inp.value = old; toast(msg); };   // not saved: show what buyers still see
+        if (k === "qty") { v = Math.round(+v); if (!(v >= 1 && v <= 999)) return undo("Quantity must be 1-999"); }
+        if (k === "price") { if (v.trim() === "") return undo("Enter a price"); v = Math.round(+v * 100) / 100; if (!(v >= 0)) return undo("Invalid price"); }
         const patch = { [k]: v }; if (k === "status" && v === "active") patch.expires_at = expiry();
-        try { await S.be.update(id, patch); toast("Saved"); } catch (e) { toast(e.message); }
+        try { await S.be.update(id, patch); Object.assign(row, patch); toast("Saved"); } catch (e) { undo(e.message); }
       });
       $("[data-ph]", tr).onclick = () => { const r = rows.find(x => String(x.id) === String(id));
         const body = modal(`Photos · ${r.card_name}`, `<p class="small" style="margin-top:0">Up to 4. The first one is the main picture buyers see; tap 📷 on a listing to flip through them.</p><div id="mph"></div><div class="cbtns mt"><button class="btn pri" id="mphSave">Save photos</button></div>`);
@@ -5329,7 +5357,7 @@ async function viewMe() {
     $$("#bulk [data-bulk]").forEach(b => b.onclick = async () => {
       const ids = sel(), what = b.dataset.bulk; if (!ids.length) return;
       if (what === "delete" && !(await ask(`Delete ${ids.length} listing${ids.length > 1 ? "s" : ""}?`, "Delete"))) return;
-      try { if (what === "delete") await S.be.removeMany(ids); else for (const id of ids) await S.be.update(id, what === "active" ? { status: "active", expires_at: expiry() } : { status: what });
+      try { if (what === "delete") await S.be.removeMany(ids); else await S.be.updateMany(ids, what === "active" ? { status: "active", expires_at: expiry() } : { status: what });
         toast(`${what === "delete" ? "Deleted" : "Updated"} ${ids.length}`); viewMe(); } catch (e) { toast(e.message, 5000); }
     });
   } catch (e) { fail($("#ml"), e); }
