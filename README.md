@@ -216,6 +216,19 @@ Sellers can add up to **4 photos** per listing (front, back, close-ups, high-qua
 - Published listings carry `source` (`telegram`, later `carousell`, `tiktok`, …), `source_url` and `source_name`. They show a **✈ Telegram** pill and a **Claim on Telegram ↗** button that opens the original post instead of Add / Offer. Add new marketplaces to `SOURCES` in `index.html`.
 - Private groups would need a Telegram account login (Telethon) - not built.
 
+## Seller apps (ListAllNow)
+
+A seller's own stock software can put up, reprice and take down their cards here, and see and answer the offers on them. ListAllNow is the first. It's a separate business with its own code and database, so it comes in like any outside service: one address and a key.
+
+- **Connecting:** My profile → **Connect ListAllNow** → Make a key → paste it into ListAllNow. The key is shown once and only its fingerprint is stored. A new key stops the old one, and connecting again later picks up the same listings instead of listing everything twice. For now only the owner is offered this, because ListAllNow isn't open to other shops yet (`loadAppPanel` in `index.html`).
+- **What it can do:** `functions/sellerapi` takes `hello`, `put`, `drop`, `news`, `prices`, `answer`, `forget` and `bye` (all described at the top of the file). It only sees cards it put up itself, for the one seller the key belongs to.
+- **The site's rules still apply.** `supabase/seller_apps.sql` acts as the seller, so mutes, bans, the 3,000 limit, the content checks and the offer rules decide the same way they do on the site. S$0 is refused, because here it means free to claim.
+- **Both sides can change things.** Price and count follow the app. Anything else the seller edits here stays. If they mark a card sold, hide it or delete it here, the app is told and doesn't put it back by itself. A card that sold and came back in stock gets a new listing, and only cards sold through this site are marked sold, at what they really went for. So the price history stays right. Cards sold anywhere else are hidden.
+- **Cards already listed by hand** are taken over when the same card (name, number, language, condition and version) goes up from the app, so nothing is listed twice.
+- **Prices:** an app can ask what a card goes for here: how many others list it, the lowest and middle price, and what it sold for in the last 180 days. Totals only, never whose listing it was. The seller's own listings don't count.
+- **Photos** are copied into our own store, and only ever fetched from ListAllNow's own photo store.
+- **Setup (done on 26 December 2026):** `supabase/seller_apps.sql` was run, then `sellerapi` deployed with JWT verification off. The last lines of the SQL file remove all of it.
+
 ### Recent changes
 - **Sets:** the English backup card list (used when pokemontcg.io is down) now includes Holo and Reverse holo printings, read from TCGdex through the `cardsrc` proxy (`?envar=<set>`, cached for a week). The progress line reads "N left to collect". Condition chips (Any / NM / LP / MP / HP / DMG, pick several) choose which local listings count towards "Cheapest way to finish".
 - **Browse:** the condition filter is a multi-select. Tick any mix of NM, LP, MP, HP and DMG.

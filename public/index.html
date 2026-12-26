@@ -2000,6 +2000,9 @@ function SupabaseBackend(sb) {
     async linkStart() { const { data, error } = await sb.rpc("link_start"); if (error) throw new Error(error.message); return data; },
     async setEmail(email) { const { error } = await sb.auth.updateUser({ email }); if (error) throw error; },
     async tgInfo() { const { data } = await sb.rpc("tg_claim_info"); return data; },
+    async appMine() { const { data, error } = await sb.rpc("app_mine"); if (error) throw error; return data || []; },
+    async appKeyNew(app, asShop) { const { data, error } = await sb.rpc("app_key_new", { p_app: app, p_as_shop: !!asShop }); if (error) throw new Error(error.message); return data; },
+    async appKeyOff(app) { const { error } = await sb.rpc("app_key_off", { p_app: app }); if (error) throw new Error(error.message); },
     async claimMine(keep) { const { data, error } = await sb.rpc("claim_my_telegram", { keep_auto: !!keep }); if (error) throw new Error(error.message); return data; },
     // user: the Login Widget's reply, or { initData } from a Mini App. With auto, only signs in a Telegram account that is already linked; returns false if it isn't.
     async tgLogin(user) {
@@ -4496,6 +4499,36 @@ async function loadTgPanel() {
     catch (e) { $$("#tgKeep,#tgStop").forEach(b => b.disabled = false); toast(e.message || "Couldn't take over", 5000); } };
   if (w) { $("#tgKeep").onclick = () => go(true); $("#tgStop").onclick = () => go(false); }
 }
+// Stock software that puts a seller's cards up here for them (supabase/seller_apps.sql, functions/sellerapi). ListAllNow isn't open to other
+// shops yet, so for now only the owner is offered it; anyone already connected still sees theirs.
+async function loadAppPanel(key) {
+  const box = $("#apppanel"); if (!box || S.be.demo || S.user?.guest || !S.profile) return;
+  let mine; try { mine = await S.be.appMine(); } catch { return; }   // not set up on the server yet
+  const on = mine.find(x => x.app === "listallnow"); if (!on && !S.isAdmin) return;
+  box.hidden = false;
+  const n = on?.cards.length || 0, day = t => new Date(t).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  box.innerHTML = `<div class="eyebrow">Stock software</div><h2 style="margin-top:0">${key ? "Your key for ListAllNow" : !on ? "Connect ListAllNow" : on.used_at ? "ListAllNow is connected ✓" : "Nearly there"}</h2>
+    ${key ? `<p>Copy this key and paste it into ListAllNow, under <b>Listings</b>. You only see it once.</p>
+        <div class="field"><label for="appKey">Your key</label><input type="text" id="appKey" readonly value="${esc(key)}" style="font-family:ui-monospace,monospace"></div>
+        <div class="cbtns"><button class="btn pri" id="appCopy">Copy the key</button><button class="btn" id="appDone">I've pasted it</button></div>
+        <p class="small">Treat it like a password, and don't send it to anyone. It can only change cards that ListAllNow put up.</p>`
+      : on ? `<p class="small">${on.used_at ? "" : "Paste your key into ListAllNow, under <b>Listings</b>, to finish. "}Cards go up as <b>${on.as_shop ? "Janks TCG" : esc(S.profile.display_name)}</b>.${n ? ` It looks after ${n === 1 ? "1 of your listings" : `${n} of your listings`}. Change their price and count in ListAllNow. Marking one sold here works too.` : ""}</p>
+        <p class="small">Key ending in <b>${esc(on.hint)}</b>, ${on.used_at ? `last used ${day(on.used_at)}` : "not used yet"}.</p>
+        <div class="cbtns"><button class="btn sm" id="appNew">Make a new key</button><button class="btn sm" id="appOff">Disconnect</button></div>`
+      : `<p class="small">ListAllNow keeps one stock list for your shop. Connect it and your cards go up here with the right price and count, and come down when they sell somewhere else.</p>
+        ${S.isAdmin ? `<div class="field" style="max-width:300px"><label for="appAs">List them as</label><select id="appAs"><option value="1">Janks TCG</option><option value="" ${listAs() ? "" : "selected"}>${esc(S.profile.display_name)}</option></select></div>` : ""}
+        <button class="btn pri" id="appNew">Make a key</button>`}`;
+  const make = $("#appNew", box), off = $("#appOff", box), copyB = $("#appCopy", box), done = $("#appDone", box);
+  if (make) make.onclick = async () => {
+    if (on && !(await ask("The key you have now stops working. ListAllNow needs the new one before it can change anything here again.", "Make a new key"))) return;
+    make.disabled = true;
+    try { loadAppPanel(await S.be.appKeyNew("listallnow", on ? on.as_shop : !!$("#appAs", box)?.value)); } catch (e) { make.disabled = false; toast(e.message || "Couldn't make a key", 5000); } };
+  if (off) off.onclick = async () => {
+    if (!(await ask(`ListAllNow stops looking after your cards. ${n ? `The ${n === 1 ? "listing stays" : `${n} listings stay`} up until you change or remove ${n === 1 ? "it" : "them"}.` : ""}`, "Disconnect"))) return;
+    try { await S.be.appKeyOff("listallnow"); toast("Disconnected"); loadAppPanel(); } catch (e) { toast(e.message, 5000); } };
+  if (copyB) copyB.onclick = async () => { const ok = await copy(key); if (!ok) $("#appKey", box).select(); toast(ok ? "Copied" : "Press Ctrl+C to copy it"); };
+  if (done) done.onclick = () => loadAppPanel();
+}
 function viewLogin() {
   setTimeout(() => { const g = $("#guestGo"); if (g) g.onclick = async () => { g.disabled = true; try { await S.be.guestSignIn(); toast("You're in as a guest - add a contact in your profile to sell"); } catch (e) { g.disabled = false; toast(e.message, 7000); } }; });
   if (S.user) { let next = ""; try { next = sessionStorage.getItem("jm_after_login") || ""; sessionStorage.removeItem("jm_after_login"); } catch {}
@@ -5316,6 +5349,7 @@ async function viewProfile() {   // edit profile + account settings; "see it as 
     <div class="pcols"><div class="panel">${profileForm(S.profile || {})}</div><div>
     <div class="panel" id="emailpanel" hidden></div>
     <div class="panel" id="tgpanel" hidden></div>
+    <div class="panel" id="apppanel" hidden></div>
     <details class="panel danger" style="margin-top:18px"><summary><b>Delete account</b></summary>
       <p>Deletes your profile, every listing and every photo you uploaded, then logs you out. This can't be undone.</p>
       <div class="field" style="max-width:320px"><label for="delc">Type <b>DELETE</b> to confirm</label><input type="text" id="delc" autocomplete="off"></div>
@@ -5330,6 +5364,7 @@ async function viewProfile() {   // edit profile + account settings; "see it as 
   wireProfile(el, viewProfile);
   loadEmailPanel();
   loadTgPanel();
+  loadAppPanel();
 }
 async function viewMe() {
   if (!S.user) { go("#login"); return; }
@@ -5345,14 +5380,15 @@ async function viewMe() {
   $("#exp").onclick = async () => { try { const rows = (await S.be.mine(S.user.id)).filter(l => l.status === "active");
     fileDialog(`Your ${rows.length} active listings`, "my-listings.csv", IMP.toCSV(rows)); } catch (e) { toast(e.message); } };
   try {
-    const rows = await S.be.mine(S.user.id);
+    const [rows, apps] = await Promise.all([S.be.mine(S.user.id), Promise.resolve(S.be.appMine?.()).catch(() => [])]), byApp = new Set((apps || []).flatMap(x => x.cards));   // looked after by ListAllNow
     if (!rows.length) { $("#ml").innerHTML = `<div class="empty">No listings yet. <a href="/sell/">List your first cards</a>.</div>`; return; }
     const live = rows.filter(r => r.status === "active");
     $("#ml").innerHTML = `<p class="note">${live.length} live · ${rows.length - live.length} sold or hidden · value listed ${sgd(live.reduce((t, r) => t + r.price * r.qty, 0))}</p>
+      ${rows.some(r => byApp.has(r.id)) ? `<p class="note">Cards marked <span class="chip">ListAllNow</span> get their price and count from there, so change those in ListAllNow. Marking one sold here works too.</p>` : ""}
       <div class="bulk" id="bulk"><label><input type="checkbox" id="mAll"> All</label><span id="mN" class="small">None selected</span>
         <button class="btn sm" data-bulk="sold" disabled>Mark sold</button><button class="btn sm" data-bulk="hidden" disabled>Hide</button><button class="btn sm" data-bulk="active" disabled>Relist</button><button class="btn sm bad" data-bulk="delete" disabled>Delete</button></div>
       <div class="panel tbl"><table><tr><th style="width:28px"></th><th>Card</th><th class="right">Qty</th><th class="right">Price S$</th><th>Status</th><th></th></tr>
-      ${rows.map(r => `<tr data-id="${esc(r.id)}"><td><input type="checkbox" data-m aria-label="Select ${esc(r.card_name)}"></td><td>${esc(r.card_name)} <span class="small">${esc(r.set_code || "")} ${esc(r.card_number || "")} · ${esc(r.lang)} · ${esc(r.condition)}</span>${r.mod_hold ? `<div class="small" style="color:var(--warn)">⏸ Paused by moderation: ${esc(r.mod_note || "under review")} <a href="#" data-contact>Contact us</a></div>` : ""}</td>
+      ${rows.map(r => `<tr data-id="${esc(r.id)}"><td><input type="checkbox" data-m aria-label="Select ${esc(r.card_name)}"></td><td>${esc(r.card_name)} <span class="small">${esc(r.set_code || "")} ${esc(r.card_number || "")} · ${esc(r.lang)} · ${esc(r.condition)}</span>${byApp.has(r.id) ? ` <span class="chip">ListAllNow</span>` : ""}${r.mod_hold ? `<div class="small" style="color:var(--warn)">⏸ Paused by moderation: ${esc(r.mod_note || "under review")} <a href="#" data-contact>Contact us</a></div>` : ""}</td>
           <td class="n"><input class="qtyin" type="number" min="1" max="999" value="${esc(r.qty)}" data-k="qty"></td>
           <td class="n"><input class="qtyin" type="number" min="0" step="0.05" value="${Number(r.price).toFixed(2)}" data-k="price"></td>
           <td><select data-k="status">${["active", "sold", "hidden"].map(s => `<option ${r.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></td>
