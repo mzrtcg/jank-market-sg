@@ -4514,28 +4514,41 @@ async function loadTgPanel() {
 }
 // Stock software that puts a seller's cards up here for them (supabase/seller_apps.sql, functions/sellerapi). ListAllNow isn't open to other
 // shops yet, so for now only the owner is offered it; anyone already connected still sees theirs.
+// A shop connects under My shop and its cards go up as the shop. My profile only points there, so it can't look like they go up under the account that runs it.
 async function loadAppPanel(key) {
   const box = $("#apppanel"); if (!box || S.be.demo || S.user?.guest || !S.profile) return;
   let mine; try { mine = await S.be.appMine(); } catch { return; }   // not set up on the server yet
   const on = mine.find(x => x.app === "listallnow"); if (!on && !S.isAdmin) return;
+  await shopsReady;
+  const inShop = new URLSearchParams(location.search).get("tab") === "shop", me = esc(S.profile.display_name);
+  // The admins run Janks TCG from their own accounts. A verified shop is its own account.
+  const shop = S.isAdmin ? "Janks TCG" : esc(SHOPS[S.user.id]?.shop_name || ""), forShop = !!shop && (!on || !S.isAdmin || on.as_shop);
+  if (inShop && !shop) return;
   box.hidden = false;
+  if (!inShop && forShop) {
+    box.innerHTML = `<div class="eyebrow">Stock software</div><h2 style="margin-top:0">${on ? `ListAllNow is connected to ${shop} ✓` : `Connect ListAllNow to ${shop}`}</h2>
+      <p class="small">Its cards go up in your shop, <b>${shop}</b>${S.isAdmin ? `, and never under <b>${me}</b>` : ""}. You ${on ? "look after it" : "connect it"} under My shop.</p><a class="btn sm${on ? "" : " pri"}" href="/profile/?tab=shop">Open My shop</a>`; return; }
   const n = on?.cards.length || 0, day = t => new Date(t).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-  box.innerHTML = `<div class="eyebrow">Stock software</div><h2 style="margin-top:0">${key ? "Your key for ListAllNow" : !on ? "Connect ListAllNow" : on.used_at ? "ListAllNow is connected ✓" : "Nearly there"}</h2>
-    ${key ? `<p>Copy this key and paste it into ListAllNow, under <b>Listings</b>. You only see it once.</p>
+  const as = !inShop ? `Cards go up under your own name, <b>${me}</b>.` : `Cards go up in your shop, as <b>${shop}</b>.${S.isAdmin ? ` Nothing goes up under <b>${me}</b>, the account you're logged in with.` : ""}`;
+  const name = inShop ? shop : me, wrong = inShop && !forShop && !key;   // connected, but to the person and not to the shop
+  box.innerHTML = `<div class="eyebrow">Stock software</div><h2 style="margin-top:0">${key ? `Your key for ${name}` : !on || wrong ? `Connect ListAllNow to ${name}` : on.used_at ? `ListAllNow is connected to ${name} ✓` : "Nearly there"}</h2>
+    ${key ? `<p>Copy this key and paste it into ListAllNow, under <b>Listings</b>, then <b>Where you sell</b>. You only see it once.</p>
         <div class="field"><label for="appKey">Your key</label><input type="text" id="appKey" readonly value="${esc(key)}" style="font-family:ui-monospace,monospace"></div>
         <div class="cbtns"><button class="btn pri" id="appCopy">Copy the key</button><button class="btn" id="appDone">I've pasted it</button></div>
-        <p class="small">Treat it like a password, and don't send it to anyone. It can only change cards that ListAllNow put up.</p>`
-      : on ? `<p class="small">${on.used_at ? "" : "Paste your key into ListAllNow, under <b>Listings</b>, to finish. "}Cards go up as <b>${on.as_shop ? "Janks TCG" : esc(S.profile.display_name)}</b>.${n ? ` It looks after ${n === 1 ? "1 of your listings" : `${n} of your listings`}. Change their price and count in ListAllNow. Marking one sold here works too.` : ""}</p>
-        <p class="small">Key ending in <b>${esc(on.hint)}</b>, ${on.used_at ? `last used ${day(on.used_at)}` : "not used yet"}.</p>
+        <p class="small">${as} Treat the key like a password, and don't send it to anyone. It can only change cards that ListAllNow looks after.</p>`
+      : wrong ? `<p>ListAllNow is connected to your own account right now, so its cards go up under <b>${me}</b> and not in the shop. To put them in <b>${shop}</b>, make a key here and paste it into ListAllNow.</p>
+        <button class="btn pri" id="appNew">Make a key for ${shop}</button>`
+      : on ? `<p>${on.used_at ? "" : "Paste your key into ListAllNow, under <b>Listings</b>, then <b>Where you sell</b>, to finish. "}${as}</p>
+        <p class="small">${n ? `It looks after ${n === 1 ? "1 listing" : `${n} listings`}. Change their price and count in ListAllNow. Marking one sold here works too. ` : ""}Key ending in <b>${esc(on.hint)}</b>, ${on.used_at ? `last used ${day(on.used_at)}` : "not used yet"}.</p>
         <div class="cbtns"><button class="btn sm" id="appNew">Make a new key</button><button class="btn sm" id="appOff">Disconnect</button></div>`
-      : `<p class="small">ListAllNow keeps one stock list for your shop. Connect it and your cards go up here with the right price and count, and come down when they sell somewhere else.</p>
-        ${S.isAdmin ? `<div class="field" style="max-width:300px"><label for="appAs">List them as</label><select id="appAs"><option value="1">Janks TCG</option><option value="" ${listAs() ? "" : "selected"}>${esc(S.profile.display_name)}</option></select></div>` : ""}
+      : `<p>${as}</p>
+        <p class="small">ListAllNow keeps one stock list for your shop. Connect it and your cards go up here with the right price and count, and come down when they sell somewhere else. Cards you already have up are linked, not listed twice, and keep their price.</p>
         <button class="btn pri" id="appNew">Make a key</button>`}`;
   const make = $("#appNew", box), off = $("#appOff", box), copyB = $("#appCopy", box), done = $("#appDone", box);
   if (make) make.onclick = async () => {
     if (on && !(await ask("The key you have now stops working. ListAllNow needs the new one before it can change anything here again.", "Make a new key"))) return;
     make.disabled = true;
-    try { loadAppPanel(await S.be.appKeyNew("listallnow", on ? on.as_shop : !!$("#appAs", box)?.value)); } catch (e) { make.disabled = false; toast(e.message || "Couldn't make a key", 5000); } };
+    try { loadAppPanel(await S.be.appKeyNew("listallnow", inShop && S.isAdmin)); } catch (e) { make.disabled = false; toast(e.message || "Couldn't make a key", 5000); } };
   if (off) off.onclick = async () => {
     if (!(await ask(`ListAllNow stops looking after your cards. ${n ? `The ${n === 1 ? "listing stays" : `${n} listings stay`} up until you change or remove ${n === 1 ? "it" : "them"}.` : ""}`, "Disconnect"))) return;
     try { await S.be.appKeyOff("listallnow"); toast("Disconnected"); loadAppPanel(); } catch (e) { toast(e.message, 5000); } };
@@ -5356,7 +5369,7 @@ async function viewProfile() {   // edit profile + account settings; "see it as 
   const el = app(); const banner = await sanctionBanner();
   const shopTab = new URLSearchParams(location.search).get("tab") === "shop";
   const tabs = `<div class="tabs ptabs"><a class="${shopTab ? "" : "on"}" href="/profile/">My profile</a><a class="${shopTab ? "on" : ""}" href="/profile/?tab=shop">My shop</a></div>`;
-  if (shopTab) { el.innerHTML = `<div class="eyebrow ph">Account</div><h1 class="ph">My <span class="acc">shop</span></h1>${banner}${tabs}<div id="shopBody"></div>`; renderShopEditor($("#shopBody")); return; }
+  if (shopTab) { el.innerHTML = `<div class="eyebrow ph">Account</div><h1 class="ph">My <span class="acc">shop</span></h1>${banner}${tabs}<div class="panel" id="apppanel" hidden></div><div id="shopBody"></div>`; renderShopEditor($("#shopBody")); loadAppPanel(); return; }
   el.innerHTML = `<div class="eyebrow ph">Account</div><h1 class="ph">My <span class="acc">profile</span></h1>${banner}${tabs}<p class="sub">This is what buyers see on your binder page.</p>
     ${S.profile ? `<div class="cbtns" style="margin-bottom:12px"><a class="btn sm" href="/seller/?id=${encodeURIComponent(S.user.id)}">👤 See it as buyers do</a><a class="btn sm" href="/me/">My listings</a></div>` : ""}
     <div class="pcols"><div class="panel">${profileForm(S.profile || {})}</div><div>

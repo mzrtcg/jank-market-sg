@@ -1,8 +1,9 @@
 -- Seller apps: a seller's own stock software (ListAllNow first) can put up, change and take down that seller's cards, and see and answer the
 -- offers on them. Applied on 26 December 2026, and the sellerapi function is deployed. Safe to run again.
+-- NOT APPLIED YET: a listing that was here first keeps its price and details when an app links it (app_cards.cents, and app_put).
 --
 -- How it's kept safe:
---  * The seller makes a key under My profile. Only its fingerprint is stored, so nobody can read a key back. Making a new one stops the old one.
+--  * The seller makes a key under My profile, or under My shop for a shop. Only its fingerprint is stored, so nobody can read a key back. Making a new one stops the old one.
 --  * Only the sellerapi function (service role) can call seller_app(). It acts AS the seller, the same way tg_offer() does, so everything the site
 --    already checks still applies: mutes and bans, the 3,000 limit, the content rules, who may answer an offer.
 --  * An app only sees and touches the cards it put up itself, for that one seller.
@@ -37,11 +38,13 @@ create table if not exists private.app_cards (
   at timestamptz not null default now(),
   primary key (link_id, ref)
 );
+-- The app's price for a listing that was here first and costs something else here. Until the app sends another price, the one here stays. Empty for every other card.
+alter table private.app_cards add column if not exists cents integer;
 create unique index if not exists app_cards_listing_idx on private.app_cards (listing_id);
 alter table private.app_cards enable row level security;
 revoke all on private.app_cards from public, anon, authenticated;
 
--- ---------------------------------------------------------------- the seller's side (My profile)
+-- ---------------------------------------------------------------- the seller's side (My profile and My shop)
 -- Makes a key and shows it once.
 create or replace function public.app_key_new(p_app text, p_as_shop boolean default false) returns text
 language plpgsql security definer set search_path = '' as $$
@@ -63,7 +66,7 @@ language sql security definer set search_path = '' as $$ update public.app_links
 create or replace function public.app_key_off(p_app text) returns void
 language sql security definer set search_path = '' as $$ select private.app_stop(id) from public.app_links where user_id = auth.uid() and app = p_app and not off $$;
 
--- What's connected, and which listings it looks after (for My profile and My listings).
+-- What's connected, and which listings it looks after (for My profile, My shop and My listings).
 create or replace function public.app_mine() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('app', k.app, 'hint', k.hint, 'as_shop', k.shop_id is not null, 'made_at', k.made_at, 'used_at', k.used_at,
@@ -96,7 +99,7 @@ $$;
 -- Puts cards up, or brings ones that are up in line. Each card stands alone: one that's refused doesn't stop the others.
 create or replace function private.app_put(k public.app_links, p_cards jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare c record; a private.app_cards; l public.listings; f jsonb; rest text; urls text[]; own text[]; report jsonb := '[]'; old jsonb := '[]';
+declare c record; a private.app_cards; l public.listings; f jsonb; rest text; urls text[]; own text[]; report jsonb := '[]'; old jsonb := '[]'; first boolean; stays boolean; code text;
 begin
   if jsonb_typeof(p_cards) is distinct from 'array' or jsonb_array_length(p_cards) not between 1 and 20 then raise exception 'Send 1 to 20 cards at a time'; end if;
   for c in select * from jsonb_to_recordset(p_cards) as x(ref text, what text, condition text, finish text, cents integer, qty integer, notes text, photos jsonb, facts jsonb) loop
@@ -118,24 +121,34 @@ begin
       c.finish := left(coalesce(nullif(btrim(c.finish), ''), 'Normal'), 30); c.notes := nullif(left(btrim(coalesce(c.notes, '')), 300), '');
       rest := concat_ws('|', c.condition, c.finish, c.notes);
       urls := case when c.photos is not null then array(select p ->> 'url' from jsonb_array_elements(c.photos) p where p ->> 'url' like 'https://%') end;
-      if a.ref is null then
-        -- They listed this same card by hand before connecting: that listing is taken over, so it isn't up twice.
-        select x.* into l from public.listings x where x.seller_id = k.user_id and x.shop_id is not distinct from k.shop_id and x.status = 'active' and x.source = 'site' and x.lang = c.facts ->> 'lang' and x.condition = c.condition and lower(x.variant) = lower(c.finish)
+      f := c.facts; first := a.ref is null;
+      if first then
+        -- They listed this same card by hand before connecting: that listing is linked, so it isn't up twice. One that's free to claim is something else, and stays on its own.
+        select x.* into l from public.listings x where x.seller_id = k.user_id and x.shop_id is not distinct from k.shop_id and x.status = 'active' and x.source = 'site' and x.price > 0 and x.lang = c.facts ->> 'lang' and x.condition = c.condition and lower(x.variant) = lower(c.finish)
           and (x.ext_card_id = c.facts ->> 'ext' or (x.card_key = public.norm_key(c.facts ->> 'name') and x.card_number <> '' and ltrim(split_part(x.card_number, '/', 1), '0') = ltrim(split_part(c.facts ->> 'number', '/', 1), '0') and (x.ext_card_id is null or c.facts ->> 'ext' is null)))
           and not exists (select 1 from private.app_cards o where o.listing_id = x.id) order by x.created_at limit 1 for update;
-        if l.id is not null then a.rest := rest; end if;
+        -- What the seller wrote stays. The card databases only fill in what was empty.
+        if l.id is not null then
+          a.rest := rest;
+          f := f || jsonb_strip_nulls(jsonb_build_object('name', l.card_name, 'set_name', l.set_name, 'set_code', l.set_code, 'number', l.card_number, 'image', l.image_url, 'ext', l.ext_card_id, 'supertype', l.supertype, 'mark', l.regulation_mark, 'playable', nullif(l.playable, false)));
+        end if;
       end if;
+      if f is null and l.status = 'sold' then
+        f := jsonb_build_object('name', l.card_name, 'set_name', l.set_name, 'set_code', l.set_code, 'number', l.card_number, 'lang', l.lang, 'image', l.image_url, 'ext', l.ext_card_id, 'supertype', l.supertype, 'mark', l.regulation_mark, 'playable', l.playable);
+      end if;
+      -- Its price stays too, until the app sends another one. That way nothing changes for buyers just because it was linked, or because the app asked twice.
+      stays := l.status = 'active' and (first or a.cents = c.cents);
+      -- The code buyers search by (MEW, PAL). When the app doesn't know it, this listing or others of the same set do.
+      code := coalesce(substring(f ->> 'set_code' from '^[A-Za-z0-9.-]{1,12}$'), case when l.set_name = f ->> 'set_name' then l.set_code end,
+        (select x.set_code from public.listings x where x.set_name = f ->> 'set_name' and x.lang = f ->> 'lang' and x.set_code is not null group by x.set_code order by count(*) desc limit 1));
 
       if l.id is null or l.status = 'sold' then
         -- New here, or back in stock after it sold. The sold one stays as it is, because it's part of the price history.
-        f := coalesce(c.facts, jsonb_build_object('name', l.card_name, 'set_name', l.set_name, 'set_code', l.set_code, 'number', l.card_number, 'lang', l.lang, 'image', l.image_url, 'ext', l.ext_card_id,
-          'supertype', l.supertype, 'mark', l.regulation_mark, 'playable', l.playable));
         if coalesce(btrim(f ->> 'name'), '') = '' then raise exception 'It has no name'; end if;
         urls := coalesce(urls, l.photos, '{}');
         insert into public.listings (seller_id, shop_id, card_name, set_name, set_code, card_number, lang, condition, variant, price, qty, image_url, photos, ext_card_id, notes, supertype, regulation_mark, playable)
         values (k.user_id, k.shop_id, left(btrim(f ->> 'name'), 120), nullif(left(coalesce(f ->> 'set_name', ''), 80), ''),
-          -- The code buyers search by (MEW, PAL). When the app doesn't know it, other listings of the same set do.
-          coalesce(substring(f ->> 'set_code' from '^[A-Za-z0-9.-]{1,12}$'), (select x.set_code from public.listings x where x.set_name = f ->> 'set_name' and x.lang = f ->> 'lang' and x.set_code is not null group by x.set_code order by count(*) desc limit 1)),
+          code,
           nullif(left(coalesce(f ->> 'number', ''), 16), ''), case when f ->> 'lang' in ('EN', 'JP', 'CN', 'KR') then f ->> 'lang' else 'OTHER' end, c.condition, c.finish, c.cents / 100.0, least(c.qty, 999),
           coalesce(urls[1], substring(f ->> 'image' from '^https://.*')), urls[1:4], left(f ->> 'ext', 40), c.notes,
           case when f ->> 'supertype' in ('Pokémon', 'Trainer', 'Energy') then f ->> 'supertype' end, substring(f ->> 'mark' from '^[A-Z]$'),
@@ -143,25 +156,26 @@ begin
           coalesce((f ->> 'playable')::boolean, false) or (f ->> 'supertype' in ('Trainer', 'Energy') and exists (select 1 from public.listings x where x.card_key = public.norm_key(f ->> 'name') and x.playable and x.supertype in ('Trainer', 'Energy'))))
         returning * into l;
       else
-        -- Price and count always follow the app. Everything else only when the app changed it, so what the seller adds here stays.
+        -- Count always follows the app, and price does once it's been settled (above). Everything else only when the app changed it, so what the seller adds here stays.
         own := array(select u from unnest(l.photos) u where u not like '%/app-%');
         if urls is not null then old := old || to_jsonb(array(select u from unnest(l.photos) u where u like '%/app-%' and u <> all (urls))); end if;
-        f := c.facts;
-        update public.listings x set status = 'active', shop_id = k.shop_id, price = c.cents / 100.0, qty = least(c.qty, 999),
+        update public.listings x set status = 'active', shop_id = k.shop_id, price = case when stays then x.price else c.cents / 100.0 end, qty = least(c.qty, 999),
           condition = case when a.rest <> rest then c.condition else x.condition end, variant = case when a.rest <> rest then c.finish else x.variant end, notes = case when a.rest <> rest then c.notes else x.notes end,
           photos = case when urls is null then x.photos else (urls || own)[1:4] end,
           image_url = case when urls is null and f is null then x.image_url else coalesce((coalesce(urls, x.photos) || own)[1], substring(f ->> 'image' from '^https://.*'), x.image_url) end,
           card_name = coalesce(nullif(left(btrim(f ->> 'name'), 120), ''), x.card_name), set_name = case when f is null then x.set_name else nullif(left(coalesce(f ->> 'set_name', ''), 80), '') end,
-          set_code = case when f is null then x.set_code else substring(f ->> 'set_code' from '^[A-Za-z0-9.-]{1,12}$') end, card_number = case when f is null then x.card_number else nullif(left(coalesce(f ->> 'number', ''), 16), '') end,
+          set_code = case when f is null then x.set_code else code end, card_number = case when f is null then x.card_number else nullif(left(coalesce(f ->> 'number', ''), 16), '') end,
           lang = case when f is null then x.lang when f ->> 'lang' in ('EN', 'JP', 'CN', 'KR') then f ->> 'lang' else 'OTHER' end, ext_card_id = case when f is null then x.ext_card_id else left(f ->> 'ext', 40) end,
           supertype = case when f is null then x.supertype when f ->> 'supertype' in ('Pokémon', 'Trainer', 'Energy') then f ->> 'supertype' end, regulation_mark = case when f is null then x.regulation_mark else substring(f ->> 'mark' from '^[A-Z]$') end,
           playable = case when f is null then x.playable else coalesce((f ->> 'playable')::boolean, false) end
         where x.id = l.id returning * into l;
       end if;
-      insert into private.app_cards as n (link_id, ref, listing_id, status, what, rest, photos)
-        values (k.id, c.ref, l.id, 'active', left(coalesce(c.what, ''), 400), rest, coalesce(array(select p ->> 'id' from jsonb_array_elements(c.photos) p where p ->> 'url' like 'https://%'), '{}'))
-        on conflict (link_id, ref) do update set listing_id = excluded.listing_id, status = 'active', what = excluded.what, rest = excluded.rest, photos = case when c.photos is null then n.photos else excluded.photos end, at = now();
-      report := report || jsonb_strip_nulls(jsonb_build_object('ref', c.ref, 'id', l.id, 'state', case when l.mod_hold then 'held' else 'up' end, 'message', case when l.mod_hold then l.mod_note end));
+      -- What it costs here, when that isn't what the app asked for.
+      stays := l.price * 100 <> c.cents;
+      insert into private.app_cards as n (link_id, ref, listing_id, status, what, rest, photos, cents)
+        values (k.id, c.ref, l.id, 'active', left(coalesce(c.what, ''), 400), rest, coalesce(array(select p ->> 'id' from jsonb_array_elements(c.photos) p where p ->> 'url' like 'https://%'), '{}'), case when stays then c.cents end)
+        on conflict (link_id, ref) do update set listing_id = excluded.listing_id, status = 'active', what = excluded.what, rest = excluded.rest, photos = case when c.photos is null then n.photos else excluded.photos end, cents = excluded.cents, at = now();
+      report := report || jsonb_strip_nulls(jsonb_build_object('ref', c.ref, 'id', l.id, 'state', case when l.mod_hold then 'held' else 'up' end, 'message', case when l.mod_hold then l.mod_note end, 'cents', case when stays then round(l.price * 100)::integer end));
     exception
       when raise_exception then report := report || jsonb_build_object('ref', c.ref, 'state', 'refused', 'message', sqlerrm);
       when others then report := report || jsonb_build_object('ref', c.ref, 'state', 'refused', 'message', 'That card could not be saved', 'code', sqlstate);
