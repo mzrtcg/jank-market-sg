@@ -1,5 +1,5 @@
 -- Seller apps: a seller's own stock software (ListAllNow first) can put up, change and take down that seller's cards, and see and answer the
--- offers on them. NOT APPLIED YET. Run it once in the Supabase SQL editor, then deploy the sellerapi function. Safe to run again.
+-- offers on them. Applied on 26 December 2026, and the sellerapi function is deployed. Safe to run again.
 --
 -- How it's kept safe:
 --  * The seller makes a key under My profile. Only its fingerprint is stored, so nobody can read a key back. Making a new one stops the old one.

@@ -227,7 +227,7 @@ A seller's own stock software can put up, reprice and take down their cards here
 - **Cards already listed by hand** are taken over when the same card (name, number, language, condition and version) goes up from the app, so nothing is listed twice.
 - **Prices:** an app can ask what a card goes for here: how many others list it, the lowest and middle price, and what it sold for in the last 180 days. Totals only, never whose listing it was. The seller's own listings don't count.
 - **Photos** are copied into our own store, and only ever fetched from ListAllNow's own photo store.
-- **Setup, once:** run `supabase/seller_apps.sql`, then deploy `sellerapi` with JWT verification off. The last lines of the SQL file remove all of it.
+- **Setup (done on 26 December 2026):** `supabase/seller_apps.sql` was run, then `sellerapi` deployed with JWT verification off. The last lines of the SQL file remove all of it.
 
 ### Recent changes
 - **Sets:** the English backup card list (used when pokemontcg.io is down) now includes Holo and Reverse holo printings, read from TCGdex through the `cardsrc` proxy (`?envar=<set>`, cached for a week). The progress line reads "N left to collect". Condition chips (Any / NM / LP / MP / HP / DMG, pick several) choose which local listings count towards "Cheapest way to finish".
