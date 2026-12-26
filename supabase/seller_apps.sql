@@ -1,6 +1,6 @@
 -- Seller apps: a seller's own stock software (ListAllNow first) can put up, change and take down that seller's cards, and see and answer the
 -- offers on them. Applied on 26 December 2026, and the sellerapi function is deployed. Safe to run again.
--- NOT APPLIED YET: a listing that was here first keeps its price and details when an app links it (app_cards.cents, and app_put).
+-- A listing that was here first keeps its price and details when an app links it (app_cards.cents, and app_put). Applied on 27 December 2026.
 --
 -- How it's kept safe:
 --  * The seller makes a key under My profile, or under My shop for a shop. Only its fingerprint is stored, so nobody can read a key back. Making a new one stops the old one.
