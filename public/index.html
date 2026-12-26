@@ -1780,7 +1780,20 @@ const rawScript = q => /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(q || "")
 const searchKey = l => " " + norm([l.card_name, l.set_name, l.set_code, l.card_number, l.variant, l.lang].filter(Boolean).join(" ")).replace(/(^| )0+(?=\d)/g, "$1");
 const norm = s => String(s || "").toLowerCase().replace(/[éÉ]/g, "e").replace(/[’‘]/g, "'").replace(/[^a-z0-9]+/g, " ").trim();
 const sgd = n => n == null || isNaN(n) ? "–" : "S$" + Number(n).toFixed(2);
-const lprice = l => l && l.price != null && Number(l.price) === 0 ? "Free to claim" : sgd(l?.price);   // a $0 listing is a free claim
+/* LISTING LABELS: also used by scripts/section-pages.mjs for the plain pages and the shop page, so keep this block free of other helpers */
+// a $0 listing is a free claim, but some sellers only give the card away with a purchase ("free to claim with today's purchase!"): say so on the tag
+const withPurchase = l => { const t = String(l?.notes || "").replace(/\bfree\s+(?:mailing|postage|shipping|delivery)\b[^.\n·]*/gi, " ");
+  return !/\bno (?:min(?:imum)? )?(?:purchase|spend|order)\b/i.test(t) && /\bfree\b[^.\n]{0,40}\b(?:with|w\/|when you|if you|for every|min(?:imum)?)(?![a-z])[^\n]{0,40}\b(?:purchases?|purchased|orders?|buy|spend|spent)\b|\bwith (?:any|every|each|a|your|today['’]?s) (?:[\w$.]+ )?(?:purchase|order)\b|\bmin(?:imum|\.)? (?:spend|purchase)\b/i.test(t); };
+const freeLabel = l => withPurchase(l) ? "Free with purchase" : "Free to claim";
+// Set names that came from the photo reader can hold its notes ("Stormfront? (Japanese DP-era promo/set)"). Show the plain name, or nothing when it's only a guess.
+function setLabel(name) {
+  const t = String(name || "").replace(/\s+/g, " ").trim()
+    .replace(/\s*\(([^()]*)(\)?)$/, (all, inside, closed) => closed && inside.length <= 24 && !/[\/,;?]|japan|chinese|\bera\b|series/i.test(inside) ? all : "").trim();
+  return t.length > 60 || /[?;]|\s\/\s|promo\/set|\bno\. ?\d|\b(?:maybe|probably|possibly|likely|unknown|unclear|unsure|appears|looks like|equivalent|copyright|illus|holo from|with the|era|style)\b/i.test(t) ? "" : t;
+}
+/* END LISTING LABELS */
+const setText = l => l.set_code || setLabel(l.set_name);   // the short set text on cards
+const lprice = l => l && l.price != null && Number(l.price) === 0 ? freeLabel(l) : sgd(l?.price);
 const CONDS = ["NM", "LP", "MP", "HP", "DMG"];
 // UNK = the seller didn't say (imports/Carousell). Never counted as any real grade, so NM filters and alerts don't pick it up.
 const ALL_CONDS = [...CONDS, "UNK"], condLbl = c => c === "UNK" ? "" : c || "";   // not stated: no label (the notes say so)
@@ -2089,7 +2102,7 @@ function SupabaseBackend(sb) {
     // --- offers
     async makeOffer(uid, l, o) { const { error } = await sb.from("offers").insert({ listing_id: l.id, buyer_id: uid, seller_id: l.seller_id, price: o.price, qty: o.qty, message: o.message || null }); if (error) throw error; },
     async offers(uid) {
-      const { data, error } = await sb.from("offers").select("*, listings(id, card_name, set_code, set_name, card_number, image_url, price, qty, condition, lang, status, shop_id)").or(`buyer_id.eq.${uid},seller_id.eq.${uid}`).order("updated_at", { ascending: false }).limit(200);
+      const { data, error } = await sb.from("offers").select("*, listings(id, card_name, set_code, set_name, card_number, image_url, price, notes, qty, condition, lang, status, shop_id)").or(`buyer_id.eq.${uid},seller_id.eq.${uid}`).order("updated_at", { ascending: false }).limit(200);
       if (error) throw error;
       const ids = [...new Set(data.flatMap(o => [o.buyer_id, o.seller_id]))];
       const { data: ps } = ids.length ? await sb.from("profiles").select(`id,${PROFILE_COLS}`).in("id", ids) : { data: [] };
@@ -2927,7 +2940,7 @@ async function viewAdminRun() {
     const repCard = r => { const l = r.listings; return `<div class="panel" data-rid="${esc(r.id)}">
       <div class="row" style="align-items:flex-start;flex-wrap:nowrap">
         ${l?.image_url ? `<img src="${esc(l.image_url)}" alt="" style="flex:0 0 64px;width:64px;border-radius:6px">` : ""}
-        <div style="flex:1 1 auto"><b>${l ? esc(l.card_name) : "(listing deleted)"}</b> <span class="small">${l ? `${esc(l.set_code || l.set_name || "")} ${esc(l.card_number || "")} · ${lprice(l)} · by ${esc(l.profiles?.display_name || "?")}` : ""}</span>
+        <div style="flex:1 1 auto"><b>${l ? esc(l.card_name) : "(listing deleted)"}</b> <span class="small">${l ? `${esc(setText(l))} ${esc(l.card_number || "")} · ${lprice(l)} · by ${esc(l.profiles?.display_name || "?")}` : ""}</span>
           <div class="mt"><span class="chip ${r.status === "upheld" ? "bad" : r.status === "dismissed" ? "" : "warn"}">${esc(r.status.replace("_", " "))}</span> ${r.category ? `<span class="chip">${esc(r.category)}</span>` : ""} <span class="small">${when(r.created_at)} · agent ${pct(r.agent_confidence)}${r.handled_by ? ` · decided by ${esc(r.handled_by)}` : ""}</span></div>
           <p style="margin:8px 0 4px"><b>Report:</b> ${esc(r.reason)}</p>
           ${r.agent_summary ? `<p class="small" style="margin:0">🤖 ${esc(r.agent_summary)}</p>` : ""}
@@ -2943,7 +2956,7 @@ async function viewAdminRun() {
       ${chk.listings.length > 1 ? `<div class="panel bulkbar" id="bulkbar"><label><input type="checkbox" id="bkAll"> Select all</label><span class="small" id="bkN">0 selected</span>
         <span style="flex:1"></span><button class="btn sm pri" data-bk="approve" disabled>Looks fine</button><button class="btn sm" data-bk="hold" disabled>Pause</button><button class="btn sm" data-bk="remove" disabled>Delete</button></div>` : ""}
       ${chk.listings.map(l => `<div class="panel modrow" data-cid="${esc(l.id)}" style="display:flex;gap:12px;align-items:flex-start"><input type="checkbox" class="bk" data-bid="${esc(l.id)}" aria-label="Select ${esc(l.card_name)}" style="margin-top:4px">${photosOf(l).length ? `<img src="${esc(photosOf(l)[0])}" alt="Enlarge photo" data-zoom="${esc(l.id)}" title="Tap to enlarge" style="width:56px;height:76px;object-fit:cover;border-radius:6px;cursor:zoom-in;flex:none">` : ""}
-        <div style="flex:1"><b>${esc(l.card_name)}</b> <span class="small">${esc(l.set_code || l.set_name || "")} ${esc(l.card_number || "")} · ${lprice(l)} · by ${esc(l.profiles?.display_name || "?")}</span>
+        <div style="flex:1"><b>${esc(l.card_name)}</b> <span class="small">${esc(setText(l))} ${esc(l.card_number || "")} · ${lprice(l)} · by ${esc(l.profiles?.display_name || "?")}</span>
         <div class="mt"><span class="chip ${l.review_state === "held" ? "bad" : "warn"}">${esc(l.review_state)}</span> <span class="small">${esc(l.review_reason || "")}</span></div>
         ${l.notes ? `<div class="small mt">Notes: ${esc(l.notes)}</div>` : ""}
         <input class="rvwhy" maxlength="300" placeholder="Why? (optional - the agent learns from it)" aria-label="Reason" style="width:100%;margin-top:8px;font-size:13px"><div class="cbtns mt"><button class="btn sm" data-rv="approve" data-id="${esc(l.id)}">Looks fine</button>${l.review_state !== "held" ? `<button class="btn sm" data-rv="hold" data-id="${esc(l.id)}">Pause</button>` : ""}<button class="btn sm" data-rv="remove" data-id="${esc(l.id)}">Delete</button>
@@ -3034,7 +3047,7 @@ function offerDialog(l) {
   if (l.seller_id === S.user.id) return toast("That's your own listing");
   const sug = Math.max(0.05, Math.round(l.price * 0.85 * 20) / 20);
   const m = modal("Make an offer", `<div class="row" style="align-items:center;flex-wrap:nowrap;gap:12px">${l.image_url ? `<img src="${esc(l.image_url)}" alt="" style="width:64px;border-radius:6px">` : ""}
-      <div><b>${esc(l.card_name)}</b><div class="small">${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))}${l.condition === "UNK" ? "" : ` · ${esc(l.condition)}`} · listed at ${lprice(l)}${l.qty > 1 ? ` (${l.qty} available)` : ""}</div></div></div>
+      <div><b>${esc(l.card_name)}</b><div class="small">${esc([setText(l), l.card_number].filter(Boolean).join(" · "))}${l.condition === "UNK" ? "" : ` · ${esc(l.condition)}`} · listed at ${lprice(l)}${l.qty > 1 ? ` (${l.qty} available)` : ""}</div></div></div>
     <div class="row mt"><div class="field"><label for="ofp">Your offer (S$ each)</label><input type="number" id="ofp" min="0" step="0.05" value="${sug.toFixed(2)}"></div>
       <div class="field" style="max-width:110px"><label for="ofq">Qty</label><input type="number" id="ofq" min="1" max="${esc(l.qty)}" value="1"></div></div>
     <div class="field"><label for="ofm">Message (optional)</label><input type="text" id="ofm" maxlength="300" placeholder="e.g. Can meet at Tampines this weekend"></div>
@@ -3059,7 +3072,7 @@ async function viewOffers() {
       return `<div class="panel offer" data-oid="${esc(o.id)}"><div class="row" style="flex-wrap:nowrap;gap:12px;align-items:flex-start">
         ${l.image_url ? `<img src="${esc(l.image_url)}" alt="" style="width:56px;border-radius:6px;flex:none">` : ""}
         <div style="flex:1;min-width:0"><b>${esc(l.card_name || "(listing removed)")}</b> <span class="chip ost-${esc(o.status)}">${esc(o.status)}</span>
-          <div class="small">${esc([l.set_code || l.set_name, l.card_number, condLbl(l.condition)].filter(Boolean).join(" · "))} · listed ${l.price != null ? lprice(l) : "-"}</div>
+          <div class="small">${esc([setText(l), l.card_number, condLbl(l.condition)].filter(Boolean).join(" · "))} · listed ${l.price != null ? lprice(l) : "-"}</div>
           <div class="oprice">${OST.tab === "in" ? `${esc(other?.display_name || "Someone")} offers` : "You offered"} <b>${sgd(o.price)}</b>${o.qty > 1 ? ` × ${esc(o.qty)}` : ""}${o.counter_price != null ? ` · counter <b>${sgd(o.counter_price)}</b>` : ""}</div>
           ${o.message ? `<div class="small">“${esc(o.message)}”</div>` : ""}
           <div class="cbtns mt">${OST.tab === "in"
@@ -3650,7 +3663,7 @@ document.addEventListener("click", e => {
 function gallery(l, start = 0) {   // quick view: card-shaped photo viewer + the listing's details
   const pics = photosOf(l); if (!pics.length) return; let i = Math.min(start, pics.length - 1);
   const p = l.profiles || {}, own = l.seller_id === S.user?.id, many = pics.length > 1;
-  const set = [l.set_name || l.set_code, l.card_number && `#${l.card_number}`].filter(Boolean).join(" · ");
+  const set = [setLabel(l.set_name) || l.set_code, l.card_number && `#${l.card_number}`].filter(Boolean).join(" · ");
   const dlg = $("#modal"); dlg.classList.add("qvmode"); dlg.addEventListener("close", () => dlg.classList.remove("qvmode"), { once: true });
   const body = modal(many ? `Photo ${i + 1} of ${pics.length}` : "Listing", `<div class="qv">
     <div class="qvleft">
@@ -3913,7 +3926,7 @@ function setCardStyle(k) { CSTYLE = k; document.documentElement.dataset.cstyle =
 const ago = t => { const m = (Date.now() - new Date(t)) / 6e4; return !t ? "" : m < 60 ? `${Math.max(1, Math.round(m))}m` : m < 1440 ? `${Math.round(m / 60)}h` : m < 43200 ? `${Math.round(m / 1440)}d` : new Date(t).toLocaleDateString("en-SG", { day: "numeric", month: "short" }); };
 function cardVariant(l, showSeller, style) {
   const p = l.profiles || {}, mkt = null, off = 0;   // market prices hidden: no reliable SG price source
-  const own = l.seller_id === S.user?.id, id = esc(l.id), set = esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "));
+  const own = l.seller_id === S.user?.id, id = esc(l.id), set = esc([setText(l), l.card_number].filter(Boolean).join(" · "));
   const img = l.image_url ? `<img loading="lazy" decoding="async" src="${esc(thumbOf(l.image_url))}"${thumbOf(l.image_url) !== l.image_url ? ` data-full="${esc(l.image_url)}" onerror="this.onerror=null;this.src=this.dataset.full"` : ""} alt="${esc(l.card_name)}">` : `<span class="noimg">${esc(l.card_name)}</span>`;
   const gal = galBadge(l);
   const pick = `<label class="lpick" title="Select"><input type="checkbox" data-pick="${id}" aria-label="Select ${esc(l.card_name)}"></label>`;
@@ -3986,7 +3999,7 @@ function listingCardClassic(l, { showSeller = true } = {}) {
       </div>
     <div class="body">
       <div class="name">${esc(l.card_name)}</div>
-      <div class="meta"><span class="lc">${l.playable ? `<b class="stdt">Standard</b> · ` : ""}${esc(l.lang)}${l.condition === "UNK" ? "" : ` · ${esc(l.condition)}`} · </span>${esc([l.set_code || l.set_name, l.card_number].filter(Boolean).join(" · "))}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""}</div>
+      <div class="meta"><span class="lc">${l.playable ? `<b class="stdt">Standard</b> · ` : ""}${esc(l.lang)}${l.condition === "UNK" ? "" : ` · ${esc(l.condition)}`} · </span>${esc([setText(l), l.card_number].filter(Boolean).join(" · "))}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""}</div>
       <div class="price">${lprice(l)} <small>× ${esc(l.qty)}</small></div>
       ${mkt != null ? `<div class="mk">Market ~${sgd(mkt)}</div>` : ""}
       ${l.notes ? `<div class="note" title="${esc(l.notes)}">${esc(l.notes)}</div>` : ""}
@@ -4143,7 +4156,7 @@ document.addEventListener("click", e => { const b = e.target.closest("button[dat
   $$("[data-lay]").forEach(x => { x.classList.toggle("on", x.dataset.lay === LAY); x.setAttribute("aria-pressed", x.dataset.lay === LAY); }); });
 // quick filter chips: [label, state patch]
 const QUICK = [["Playables", { play: "1" }, "Standard-legal (regulation H, I, J + basic Energy)"], ["Trainers", { type: "Trainer" }], ["Pokémon", { type: "Pokémon" }], ["Energy", { type: "Energy" }],
-  ["Under S$1", { max: "1" }], ["🎁 Free to claim", { free: "1" }, "Cards being given away for free"], ["Japanese", { lang: "JP" }], ["NM", { cond: "NM" }]];
+  ["Under S$1", { max: "1" }], ["🎁 Free to claim", { free: "1" }, "Cards at S$0. Some are free only with a purchase, and say so"], ["Japanese", { lang: "JP" }], ["NM", { cond: "NM" }]];
 document.addEventListener("keydown", e => { if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement.tagName)) { const q = $("#fq") || $("#pkq"); if (q) { e.preventDefault(); q.focus(); } } });
 function filterBar(st) {
   return `<div class="filters fold">
@@ -5016,7 +5029,7 @@ function sellOne(el) {
       if (ai.error) throw new Error(ai.error);
       if (ai.is_card === false) { msg.textContent = "That photo doesn't look like a single card - fill the details in by hand."; return; }
       const m = ai.match || {}, num = String(m.number || ai.number || "").split("/")[0].replace(/^0+(?=\d)/, "");
-      $("#n").value = m.name || ai.card_name || ""; $("#sn").value = m.set_name || ai.set_hint || ""; $("#sc").value = [m.set_code, ai.set_code].find(x => SETCODE_OK(x)) || ""; $("#no").value = num;
+      $("#n").value = m.name || ai.card_name || ""; $("#sn").value = m.set_name || setLabel(ai.set_hint); $("#sc").value = [m.set_code, ai.set_code].find(x => SETCODE_OK(x)) || ""; $("#no").value = num;
       if (LANGS.includes(m.lang || ai.lang)) $("#lg").value = m.lang || ai.lang;
       if (ai.variant && VARIANTS.includes(ai.variant)) $("#va").value = ai.variant;
       if (CONDS.includes(ai.condition)) $("#co").value = ai.condition;

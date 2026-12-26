@@ -8,7 +8,7 @@
 // The card lookup is shared with the other importers: ../_shared/cardmatch.ts.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { matchCard, matchByCaption } from "../_shared/cardmatch.ts";
+import { matchCard, matchByCaption, setHint } from "../_shared/cardmatch.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -23,7 +23,7 @@ const TOOL = { name: "report_card", description: "Report which Pokemon TCG card 
   card_name: { type: "string", description: "English card name, e.g. 'Ninetales ex', 'Flying Pikachu VMAX'. Japanese/Chinese cards: give the English name. If the caption names the card, use it to confirm." },
   number: { type: "string", description: "collector number exactly as printed at the bottom, e.g. '080/063', 'TG05/TG30', 'SWSH020'. Empty if unreadable." },
   set_code: { type: "string", description: "set code printed at the bottom-left next to the regulation mark, e.g. 'M2a', 'SV7a', 'SV2a', 'sv8', 'PAL', 'MEW'; Simplified Chinese cards print codes like 'CSV9.5C', 'CSV8C', 'CSV10.6C'. Empty if unreadable." },
-  set_hint: { type: "string", description: "set name if you know it, e.g. 'Celebrations', 'Terastal Festival ex'" },
+  set_hint: { type: "string", description: "just the set name, e.g. 'Celebrations', 'Terastal Festival ex', if printed or you recognise it; else empty. Never write reasoning, guesses, alternatives or question marks here." },
   lang: { type: "string", enum: ["EN", "JP", "CN", "KR", "OTHER"] },
   rarity: { type: "string", description: "rarity printed or recognisable, e.g. AR, SAR, SR, UR, IR, SIR, RR, Holo; empty if unsure" },
   variant: { type: "string", description: "Normal, Holo, Reverse Holo, or empty" },
@@ -48,6 +48,7 @@ async function readCard(bytes: ArrayBuffer, mime: string, caption: string, maxCa
   if (!use?.input) return { error: "AI gave no reading" };
   const out: Record<string, unknown> = { ...use.input };
   out.tokens = (j.usage?.input_tokens || 0) + (j.usage?.output_tokens || 0);
+  out.set_hint = setHint(out.set_hint);   // a plain set name only, never the reader's notes
   await matchCard(out);
   if (!out.match) await matchByCaption(out, caption.slice(0, maxCaption));
   return out;

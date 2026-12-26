@@ -6,7 +6,7 @@
 import { allRows, likeExact, sameCard, isAuction, isAuctionHouse } from "../_shared/text.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { findCard } from "../_shared/cardmatch.ts";
+import { findCard, setHint } from "../_shared/cardmatch.ts";
 
 import { isPhotoPost, type List, newerList, postOf, repostedIn, type Row, urlOf } from "../_shared/tgposts.ts";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -15,8 +15,6 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 const KEY = (Deno.env.get("ANTHROPIC_API_KEY") || "").trim().replace(/^["'`]+|["'`]+$/g, "").replace(/^ANTHROPIC_API_KEY\s*=\s*/, "").trim();
 const MIN_CONF = 0.75, MAX_CARDS = 25, MAX_PRICE = 2000, STANDARD = ["H", "I", "J"];
 const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-// a set hint is a set name or code only: drop a hint that reads like reasoning ("X? No: Y"), and long notes in brackets
-const setHint = (s: unknown) => { const t = clean(s, 120); if (!t || /\?|\bno:|\bmaybe\b|\bprobably\b|\bor\b.*\bera\b/i.test(t)) return ""; return clean(t.replace(/\s*\(([^)]{25,})\)?\s*$/, ""), 80); };
 
 const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards offered for sale in this chat post.", input_schema: { type: "object", properties: {
   visible_cards: { type: "integer", description: "how many separate cards you can count in the photo(s) - count carefully, this is checked against your list" },
