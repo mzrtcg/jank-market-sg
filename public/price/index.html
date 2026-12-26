@@ -153,6 +153,13 @@ const L3 = { "": "EN", EN: "EN", JP: "JP", CN: "CN" };
 }
 
 let seq = 0;
+// Cards whose name matches what was typed come first. The listing search also matches set names, so "charizard ex"
+// put a Charmander from a "... ex ... Charizard ..." deck set on top.
+function rank(list, q) {
+  const ws = nkey(q).split(" ").filter(Boolean);
+  const score = c => { const n = nkey(c.card_name).split(" "); return ws.filter(w => n.some(x => x === w || (w.length >= 3 && x.startsWith(w)))).length; };
+  return list.map((c, i) => [c, score(c), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);
+}
 // "mega evo", "scarlet violet" and similar name a series, not the card: leave them out of our own listing search
 const SERW = ["mega", "evolution", "scarlet", "violet", "sword", "shield", "sun", "moon", "black", "white", "diamond", "pearl"];
 function siteQ(q) { const w = q.toLowerCase().split(/\s+/).filter(Boolean); const k = w.filter(x => !SERW.some(y => x === y || (x.length >= 3 && y.startsWith(x)))); return (k.length ? k : w).join(" "); }
@@ -178,12 +185,13 @@ async function search() {
   // show Singapore results the moment they arrive; the catalogue (slower) fills in more printings afterwards
   const site = await siteP; if (my !== sseq) return;
   const list = site.data || [];
-  state.items = merge(list, []); selIdx = 0; drawStrip();
+  state.items = rank(list, q); selIdx = 0; drawStrip();
   if (state.items.length) show(state.items[0], 0); else $("#detail").innerHTML = `<div class="small" id="hint">Looking for more printings...</div>`;
   const cat = await catP; if (my !== sseq) return;
-  state.items = merge(list, cat); drawStrip();
+  const sel = state.items[selIdx], picked = selIdx > 0;   // picked: the visitor already tapped another printing
+  state.items = rank(merge(list, cat), q); selIdx = picked ? Math.max(0, state.items.indexOf(sel)) : 0; drawStrip();
   if (!state.items.length) { $("#detail").innerHTML = `<div class="small" id="hint">No cards found for "${esc(q)}". Try another spelling, or pick a different language.</div>`; return; }
-  if (!list.length) show(state.items[0], 0);
+  if (!picked && state.items[0] !== sel) show(state.items[0], 0);
 }
 let timer; $("#q").addEventListener("input", e => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value.trim(); search(); }, 180); });
 $("#cchips").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; document.querySelectorAll("#cchips .chip").forEach(x => x.classList.toggle("on", x === b)); state.cond = b.dataset.c; if (cur) paint(); });
