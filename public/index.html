@@ -3615,21 +3615,56 @@ const tgPost = l => {   // the Telegram message a listing came from (post_url is
 };
 const thumbOf = u => typeof u === "string" && /\/storage\/v1\/object\/public\/photos\/(?!thumbs\/)/.test(u) ? u.replace("/object/public/photos/", "/object/public/photos/thumbs/") : u;
 const photosOf = l => [...new Set([...(l.photos || []), l.image_url].filter(Boolean))];
-// a listing with no picture of its own shows another printing of the same card, clearly labelled as a sample
-const STANDIN = new Map();   // cleaned card name -> picture url ("" = none found)
+// a listing with no picture of its own shows that card's official picture, clearly labelled as a sample
+const STANDIN = new Map();   // name|number|set -> picture url ("" = none found)
+/* STAND-IN MATCH: tests/standin.test.mjs runs this block, so keep it free of other helpers */
 const standName = n => String(n || "").replace(/\u2019/g, "'").replace(/\((?!top\)|bottom\))[^)]*\)/gi, "").replace(/^PoGO\s+/i, "").replace(/\s+(reverse holo|legendary shine|25th anniversary|ar|ir|sr|ur|sar|151)$/i, "").trim();   // (Top)/(Bottom) stay: the two halves are different pictures
+const cardNo = v => String(v ?? "").trim().toUpperCase().replace(/^#/, "").replace(/^0+(?=.)/, "");
+// Ids like me6-84 or sv8pt5-12 name one exact card on images.scrydex.com. Card-database ids (me06-001, sv02-200, jp/M2a-1) are left out,
+// because scrydex answers an id it doesn't know with a card back, not an error. So is an id whose number isn't the listing's number.
+function scryId(id, number) {
+  const m = /^(?:me|sv|rsv|zsv)[1-9]\d?(?:pt5)?-([1-9]\d*)$/.exec(String(id || "")), n = cardNo(String(number || "").split("/")[0]);
+  return m && (!n || n === m[1]) ? m[0] : "";
+}
+// The one card with this name AND this number, in this set (or in a set of this size for "083/141"). "" when that isn't certain:
+// no picture is better than another printing's.
+function standMatch(cards, sets, { name, number, set }) {
+  const [num, total = ""] = String(number).split("/").map(cardNo), plain = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/s$/, "");
+  const setOf = x => String(x.id).slice(0, -(String(x.localId).length + 1)), named = new Set(set ? sets.filter(t => plain(t.name) === plain(set)).map(t => t.id) : []);
+  let hits = cards.filter(x => x.image && !x.image.includes("/tcgp/") && String(x.name).replace(/\u2019/g, "'").toLowerCase() === name.toLowerCase() && cardNo(x.localId) === num);
+  if (named.size) hits = hits.filter(x => named.has(setOf(x)));
+  else if (/^\d+$/.test(total)) { const sized = new Set(sets.filter(t => t.cardCount?.official === +total).map(t => t.id)); hits = hits.filter(x => sized.has(setOf(x))); }
+  else if (total && total.replace(/\d+$/, "") !== num.replace(/\d+$/, "")) hits = [];   // "339/S-P" is a promo from another language; "TG05/TG30" is fine
+  return hits.length === 1 ? hits[0].image : "";
+}
+/* END STAND-IN MATCH */
+const standList = path => fetch(`https://api.tcgdex.net/v2/en/${path}`).then(r => r.json()).then(a => Array.isArray(a) ? a : []);
+let standSets = null;   // every set with its name and size, fetched once
+function standPicture(name, number, set, lang) {
+  const key = [name, number, set, number ? lang : ""].join("|").toLowerCase();
+  if (!STANDIN.has(key)) STANDIN.set(key, (async () => {
+    if (number && lang !== "EN") return "";   // Japanese and Chinese cards are numbered differently from the English list
+    const cards = await standList(`cards?name=${encodeURIComponent(name)}`);
+    if (!number) return cards.filter(x => x.image && String(x.name).replace(/\u2019/g, "'").toLowerCase() === name.toLowerCase()).pop()?.image || "";
+    return standMatch(cards, await (standSets ||= standList("sets").catch(() => (standSets = null, []))), { name, number, set });
+  })().catch(() => ""));
+  return STANDIN.get(key);
+}
 function fillStandIns() {
   $$(".standin:not([data-done])").forEach(el => {
     el.dataset.done = "1";
-    const nm = standName(el.dataset.standin), key = nm.toLowerCase();
-    if (!STANDIN.has(key)) STANDIN.set(key, fetch(`https://api.tcgdex.net/v2/en/cards?name=${encodeURIComponent(nm)}`).then(r => r.json())
-      .then(a => (Array.isArray(a) ? a : []).filter(x => x.image && String(x.name).replace(/\u2019/g, "'").toLowerCase() === key).pop()?.image || "").catch(() => ""));
-    STANDIN.get(key).then(u => { el.innerHTML = u ? `<img src="${esc(u)}/low.webp" alt="${esc(nm)} (sample picture)" loading="lazy"><small>Sample</small>` : `<small>No picture yet</small>`; });
+    const { standin, xid, xnum, xset, xlang } = el.dataset, nm = standName(standin);
+    const show = src => { el.innerHTML = src ? `<img src="${esc(src)}" alt="${esc(nm)} (sample picture)" loading="lazy"><small>Sample</small>` : `<small>No picture yet</small>`; };
+    const byName = () => standPicture(nm, xnum, xset, xlang).then(u => show(u && `${u}/low.webp`));
+    const exact = scryId(xid, xnum);
+    if (!exact) return byName();
+    show(`https://images.scrydex.com/pokemon/${exact}/small`);
+    el.querySelector("img").onerror = byName;
   });
 }
 function galBadge(l) {
   LSEEN.set(String(l.id), l); const n = photosOf(l).length, post = tgPost(l), src = isExt(l) || ["sheet", "tgphoto"].includes(l.source) ? `<${post ? `a data-tl="${esc(l.id)}" href="${esc(post)}" target="_blank" rel="noopener"` : "span"} class="srcb s-${esc(l.source)}" title="Listed on ${esc(srcLabel(l))}${l.source_name ? ` by ${esc(l.source_name)}` : ""}">${SOURCES[l.source]?.icon || "↗"} ${esc(srcLabel(l))}${post ? " ↗" : ""}</${post ? "a" : "span"}>${l.claim_state === "pending" ? `<span class="srcb s-claim" title="Someone commented Claim on ${esc(srcLabel(l))} - the seller hasn't confirmed yet">⏳ Claim pending</span>` : l.claim_state === "reserved" ? `<span class="srcb s-claim" title="Reserved or claimed on ${esc(srcLabel(l))} - not confirmed sold yet">🔒 Reserved</span>` : ""}` : "";
-  if (!n) { setTimeout(fillStandIns, 0); return src + `<span class="standin" data-standin="${esc(l.card_name)}"></span>`; }
+  if (!n) { setTimeout(fillStandIns, 0); return src + `<span class="standin" data-standin="${esc(l.card_name)}" data-xid="${esc(l.ext_card_id || "")}" data-xnum="${esc(l.card_number || "")}" data-xset="${esc(setLabel(l.set_name))}" data-xlang="${esc(l.lang || "EN")}"></span>`; }
   return src + `<button type="button" class="galb" data-gal="${esc(l.id)}" title="${n > 1 ? `See all ${n} photos` : "Zoom in"}" aria-label="${n > 1 ? `See all ${n} photos` : "Zoom in"}">${LENS}${n > 1 ? ` ${n}` : ""}</button>`;
 }
 /* in-page photo zoom: click a photo (or "Open photo full size") to view it here - wheel / pinch / buttons to zoom, drag to pan, Esc or click outside to close */
