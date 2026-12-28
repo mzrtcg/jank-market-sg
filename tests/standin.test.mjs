@@ -18,5 +18,12 @@ for (const [want, q] of [
   ["en/x/bb/012", { number: "12", set: "30th Celebrations" }],
 ]) is(standMatch(cards, sets, { name: "Mega Rayquaza ex", set: "", ...q }), want, JSON.stringify(q));
 is(standMatch([card("A1", "084", "Mega Rayquaza ex", "en/tcgp")], sets, { name: "Mega Rayquaza ex", number: "084", set: "" }), "", "Pocket game cards are not used");
+// no card number: a picture only when there is just one printing it could be
+const one = [card("bb", "012")], two = [card("bb", "012"), { ...card("cc", "084"), image: undefined }];
+for (const [want, list, set, what] of [
+  ["", cards, "", "several printings"], ["", cards, "Delta Reign", "several in the set"], ["en/x/bb/012", cards, "30th Celebrations", "one in the set"],
+  ["", cards, "Brand New Set", "set the list doesn't know"], ["", cards, "DRI", "set code that couldn't be looked up"],
+  ["en/x/bb/012", one, "", "only one printing anywhere"], ["", two, "", "second printing has no picture yet"], ["", [], "", "no printing"],
+]) is(standMatch(list, sets, { name: "Mega Rayquaza ex", number: "", set }), want, what);
 is(standName("PoGO Moltres Reverse Holo"), "Moltres", "name tags are dropped");
 console.log(`${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0);
