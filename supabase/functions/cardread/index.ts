@@ -15,6 +15,16 @@ const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { a
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const PER_DAY = 30;
+// 30 a day for everyone. The Carousell scout's account can be given its own limit (import_settings 'carousell_daily_reads'),
+// counted from 'carousell_count_from' when that is within the last 24 hours (so a one-off trial doesn't use up the day).
+async function limitFor(uid: string) {
+  const { data } = await admin.from("import_settings").select("key, value").in("key", ["carousell_id", "carousell_daily_reads", "carousell_count_from"]);
+  const s: Record<string, string> = Object.fromEntries((data || []).map(r => [r.key, String(r.value ?? "").replace(/"/g, "")]));
+  const day = Date.now() - 864e5;
+  if (s.carousell_id !== uid) return { cap: PER_DAY, since: new Date(day).toISOString() };
+  const cap = Math.min(parseInt(s.carousell_daily_reads || "", 10) || PER_DAY, 500);
+  return { cap, since: new Date(Math.max(day, Date.parse(s.carousell_count_from || "") || 0)).toISOString() };
+}
 
 const KEY = (Deno.env.get("ANTHROPIC_API_KEY") || "").trim().replace(/^["'`]+|["'`]+$/g, "").replace(/^ANTHROPIC_API_KEY\s*=\s*/, "").trim();
 // The AI answers by filling in this form (tool use), so its reply is always valid data.
@@ -48,6 +58,7 @@ async function readCard(bytes: ArrayBuffer, mime: string, caption: string, maxCa
   if (!use?.input) return { error: "AI gave no reading" };
   const out: Record<string, unknown> = { ...use.input };
   out.tokens = (j.usage?.input_tokens || 0) + (j.usage?.output_tokens || 0);
+  out.tokens_in = j.usage?.input_tokens || 0; out.tokens_out = j.usage?.output_tokens || 0;
   out.set_hint = setHint(out.set_hint);   // a plain set name only, never the reader's notes
   await matchCard(out);
   if (!out.match) await matchByCaption(out, caption.slice(0, maxCaption));
@@ -85,8 +96,9 @@ const CARD_IMG = /^https:\/\/(images\.pokemontcg\.io|assets\.tcgdex\.net|limitle
 async function publishCarousell(url: string, raw: Record<string, unknown>, uid: string) {
   const { data: sanction } = await admin.rpc("active_sanction", { uid });   // the listing goes under the system account, so check the poster here
   if (sanction) throw new Error(`Your account is ${sanction === "ban" ? "suspended" : "muted"} - you can't add listings right now. See My listings to appeal.`);
-  const { count } = await admin.from("listings").select("id", { count: "exact", head: true }).eq("posted_by", uid).gte("created_at", new Date(Date.now() - 864e5).toISOString());
-  if ((count ?? 0) >= 30) throw new Error("That's 30 Carousell listings today - try again tomorrow");
+  const { cap, since } = await limitFor(uid);
+  const { count } = await admin.from("listings").select("id", { count: "exact", head: true }).eq("posted_by", uid).gte("created_at", since);
+  if ((count ?? 0) >= cap) throw new Error(`That's ${cap} Carousell listings today - try again tomorrow`);
   const { data: dup } = await admin.from("listings").select("id").eq("source_url", url).eq("status", "active").limit(1);
   if (dup?.length) throw new Error("That Carousell listing is already up here");
   const { seller } = await peek(url);
@@ -152,9 +164,9 @@ Deno.serve(async req => {
     if (!CAROUSELL_RE.test(url)) return json({ error: "That doesn't look like a Carousell listing link (carousell.sg/p/...)" }, 400);
     try { return json(await publishCarousell(url, b.publish.row || {}, uid)); } catch (e) { return json({ error: String((e as Error).message || e) }, 422); }
   }
-  const since = new Date(Date.now() - 864e5).toISOString();
+  const { cap, since } = await limitFor(uid);
   const { count } = await admin.from("card_reads").select("id", { count: "exact", head: true }).eq("user_id", uid).gte("at", since);
-  if ((count ?? 0) >= PER_DAY) return json({ error: `That's ${PER_DAY} photo reads today - fill this one in by hand or try again tomorrow` }, 429);
+  if ((count ?? 0) >= cap) return json({ error: `That's ${cap} photo reads today - fill this one in by hand or try again tomorrow` }, 429);
   if (b.carousell) {
     const url = String(b.carousell).trim().replace(/[?#].*$/, "").replace(/^https:\/\/carousell\./, "https://www.carousell.");
     if (!CAROUSELL_RE.test(url)) return json({ error: "That doesn't look like a Carousell listing link (carousell.sg/p/...)" }, 400);
