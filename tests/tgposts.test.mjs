@@ -31,7 +31,7 @@ globalThis.__db = { from: t => new Q(t), rpc: async () => ({ data: true, error: 
   storage: { from: () => ({ upload: async () => ({ error: null }), getPublicUrl: p => ({ data: { publicUrl: "https://x/photos/" + p } }) }) } };
 let sees = [];   // what the AI "reads" in the next photo
 globalThis.fetch = async (u, o) => {
-  if (String(u).includes("api.anthropic.com")) { const name = JSON.parse(o.body).tool_choice.name; return Response.json({ content: [{ type: "tool_use", name, input: name === "gate" ? { for_sale: true } : { is_sale: true, cards: sees } }], usage: {} }); }
+  if (String(u).includes("api.anthropic.com")) { const name = JSON.parse(o.body).tool_choice.name; return Response.json({ content: [{ type: "tool_use", name, input: { is_sale: true, cards: sees } }], usage: {} }); }
   throw new Error("unexpected address " + u); };
 let handler; globalThis.Deno = { env: { get: () => "x" }, serve: h => { handler = h; } };
 await import("../supabase/functions/tgphoto/index.ts");

@@ -48,17 +48,6 @@ async function readPost(images: string[], caption: string, model: string, lesson
   if (!use?.input) throw new Error("AI gave no reading");
   return { ...(use.input as { is_sale: boolean; visible_cards?: number; cards: Array<Record<string, any>> }), usage: { in: j.usage?.input_tokens || 0, out: j.usage?.output_tokens || 0 } };
 }
-// a cheap first look (small model): is this photo post cards for sale at all? Saves the full read on chat photos, memes, proof of purchase.
-const GATE = { name: "gate", description: "Say whether this chat post shows Pokemon TCG cards offered for sale.", input_schema: { type: "object", properties: { for_sale: { type: "boolean", description: "true only if the photo shows Pokemon TCG cards (one or more) that the poster is selling, usually with prices or a sale caption. false for chat, memes, wanted/buying posts, pulls just shown off, proof of purchase, sealed product only, or non-Pokemon items." } }, required: ["for_sale"] } };
-async function gate(images: string[], caption: string): Promise<{ ok: boolean; tok: number }> {
-  try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 100, tools: [GATE], tool_choice: { type: "tool", name: GATE.name }, messages: [{ role: "user", content: [
-        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: images[0] } }, { type: "text", text: `Is this post selling Pokemon TCG cards? Caption: ${caption.slice(0, 400) || "(none)"}` }] }] }), signal: AbortSignal.timeout(40000) });
-    const j = await r.json(); const use = (j.content || []).find((c: { type: string }) => c.type === "tool_use");
-    return { ok: use?.input?.for_sale !== false, tok: (j.usage?.input_tokens || 0) + (j.usage?.output_tokens || 0) };   // if the check itself fails, do the full read
-  } catch { return { ok: true, tok: 0 }; }
-}
 // confirm a card in the English database (shared lookup): name + number -> exact set; name + set hint when no number is readable
 const match = (c: Record<string, any>) => findCard({ ...c, set_hint: setHint(c.set_hint) }).catch(() => null);
 async function posterAccount(user: string): Promise<string> {
@@ -97,7 +86,7 @@ const b64bytes = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
 async function handlePost(p: Record<string, any>) {
   const chat = +p.chat_id, msg = +p.msg_id, user = String(p.username || "").replace(/^@/, "");
-  let use: { model?: string; in_tok?: number; out_tok?: number; gate_tok?: number } = {};
+  let use: { model?: string; in_tok?: number; out_tok?: number } = {};
   const done = async (verdict: string) => { if (!p.dry) await admin.from("tg_seen").upsert({ chat_id: chat, msg_id: msg, verdict: verdict.slice(0, 120), at: new Date().toISOString(), ...use }); return { verdict, ...use }; };
   if (!chat || !msg) return { error: "bad post" };
   if (!/^[A-Za-z0-9_]{4,32}$/.test(user)) return done("poster has no public username");
@@ -120,7 +109,6 @@ async function handlePost(p: Record<string, any>) {
     const spent = rows.reduce((t, r) => t + ((+r.in_tok || 0) * 0.1 + (+r.out_tok || 0) * 0.5 + (+r.gate_tok || 0) * 0.15) / 1e6, 0);
     if (spent >= budget) return { verdict: `monthly AI budget reached (US$${spent.toFixed(2)})`, budget: true };
   }
-  if (!p.dry && !p.recheck) { const g = await gate(images, String(p.caption || "")); use.gate_tok = g.tok; if (!g.ok) return done("not a sale post (quick check)"); }
   // what the admin said about earlier listings they reviewed (review_feedback): a few recent corrections go into the prompt
   const { data: fb } = await admin.from("review_feedback").select("verdict,card_name,price,reason").eq("source", "tgphoto").not("reason", "is", null).order("at", { ascending: false }).limit(10);
   const lessons = fb?.length ? `\nCorrections from the site admin about earlier posts (apply them): ${fb.map(f => `${f.verdict === "approve" ? "accepted" : "rejected"} ${clean(f.card_name, 40)} S$${f.price}: ${clean(f.reason, 160)}`).join("; ")}.` : "";
