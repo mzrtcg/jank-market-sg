@@ -11,6 +11,7 @@
 window.__setFont=function(k){var f=F[k]||F.nunito,l=document.getElementById("fontLink");if(f[1]){if(!l){l=document.createElement("link");l.rel="stylesheet";l.id="fontLink";document.head.appendChild(l)}l.href="https://fonts.googleapis.com/css2?family="+f[1]+"&display=swap"}else if(l)l.remove();document.documentElement.style.setProperty("--font",f[0]?'"'+f[0]+'",':" ")};
 var k;try{k=localStorage.getItem("jm_font")}catch(e){}window.__setFont(k||"nunito")})()</script>
 <meta name="color-scheme" content="dark light">
+<script>document.documentElement.classList.add("js")</script>
 <script>try{var t=localStorage.getItem("jm_theme")||"pokeball",d=document.documentElement,b=/^(pokeball|masterball|dreamball|greatball|ultraball|premierball|luxuryball|duskball|netball|nestball|repeatball|timerball|quickball|healball|fastball|moonball|loveball|safariball)$/.test(t);if(t==="raikou"||t==="lugia")d.dataset.skin=t;if(t==="light"||t==="raikou"||t==="lugia"||b)d.dataset.theme="light";if(b){d.dataset.skin=t;d.dataset.ball=""}}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>/* tgapp: opened as a Mini App inside Telegram? Keep Telegram's launch data for this visit, take it out of the address, and load tgapp.js.
@@ -281,7 +282,13 @@ dialog.qvmode #mTitle{font-size:13px;letter-spacing:.06em;text-transform:upperca
 .qvnotes{margin:0;white-space:pre-wrap}
 .qvadd{padding:10px 14px;font-size:14.5px}.carou{margin:0 0 12px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}.carou summary{cursor:pointer}.carou[open]{background:var(--soft,rgba(127,127,127,.06))}
 .qvcarou{margin-top:6px}
-.seo-static{max-width:760px;line-height:1.6;opacity:.85}.pnoimg{display:block;width:100%;aspect-ratio:5/7;border-radius:6px;background:var(--soft,rgba(127,127,127,.12))}.qvhint{margin:6px 2px 0;opacity:.75}
+.seo-static{max-width:760px;line-height:1.6;opacity:.85}
+/* While the app loads, visitors see "Loading…" instead of the plain-text copy. The text stays in the page for search engines and for
+   browsers without JavaScript, and comes back after 10s if the app never starts. !important: it beats the reduced-motion rule. */
+.js main>.seo-static:not([data-pk]){animation:seowait 10s step-end!important}
+.js main>.seo-static:not([data-pk])::before{content:"Loading…";display:block;visibility:visible;color:var(--mut);animation:seomsg 10s step-end forwards!important}
+@keyframes seowait{0%,100%{visibility:hidden}}
+@keyframes seomsg{to{visibility:hidden}}.pnoimg{display:block;width:100%;aspect-ratio:5/7;border-radius:6px;background:var(--soft,rgba(127,127,127,.12))}.qvhint{margin:6px 2px 0;opacity:.75}
 .qvoffer{display:flex;flex-direction:column;gap:7px;padding:11px 12px;border:1.5px dashed color-mix(in srgb,var(--acc) 55%,var(--line));border-radius:12px}
 .qvoffer label{font-weight:700;font-size:13px}.qvmine{font-size:13px;color:var(--mut)}
 .qvoffrow{display:flex;gap:6px;align-items:center}.qvoffrow input{min-width:0}.qvoffrow #qvO{flex:1;font-weight:700;font-size:16px}.qvoffrow #qvQ{width:60px;flex:none}
