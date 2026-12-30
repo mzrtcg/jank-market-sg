@@ -5123,7 +5123,7 @@ function sellOne(el) {
       if (cu) {
         try { ai = await S.be.readCarousell(cu); } catch (e) { if (!ph) throw e; }   // listing unreadable: fall back to the seller's own photo if they added one
         const L = ai?.listing;
-        if (L) { if (L.photos?.length) pp.add(L.photos); if (L.price != null && $("#pr").value === "") $("#pr").value = (+L.price).toFixed(2); }
+        if (L) { if (L.photos?.length) pp.add(L.photos); if (L.price != null && !L.price_hold && $("#pr").value === "") $("#pr").value = (+L.price).toFixed(2); }
         if (ai?.summary && !$("#nt").value.trim()) $("#nt").value = ai.summary;
         if (ai) { $("#cuMeet").hidden = false; $$("#cuMeet .linepick input").forEach(i => i.checked = (ai.meet_lines || []).includes(i.value)); $("#cuRg").value = REGIONS.includes(ai.meet_region) ? ai.meet_region : ""; $("#cuSp").value = ai.meet_spots || ""; }   // short version of their Carousell description - editable before listing
       }
