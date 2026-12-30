@@ -12,7 +12,7 @@ export function carousellPrice(listed: number | null, ai: Record<string, any>): 
   if (ai.price_unclear) return { price: said || page || null, hold: `${shown}; the description's price is unclear${why ? ` (${why})` : ""}` };
   if (said) {
     if (said === page || placeholder) return { price: said, hold: "" };
-    return { price: page, hold: `${shown} but the description says S$${said}` };
+    return { price: said, hold: `${shown} but the description says S$${said}, so that price is filled in` };
   }
   if (!page) return { price: null, hold: "" };
   const [n, total] = String(ai.number || "").split("/").map(x => /^\d+$/.test(x.trim()) ? +x : 0);
