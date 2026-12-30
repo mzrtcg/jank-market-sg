@@ -23,7 +23,7 @@ for (const [t, want] of [
   ["Arceus #41/DPT-P\n💰 SB: S$1\n📈 Min Increase: S$1\n⏰ Auction Ends: 25 Dec 2026, 8:30PM", true],
   ["SB $5, BIN $40", true], ["Charizard 4/102\nStarting bid $1", true], ["Umbreon ex\n🔨 AUCTION 🔨\n$1", true], ["Pikachu, 2 min anti-snipe, $3", true],
   ["pre christmas cutie salee\nunder market prices, starting from $0.50!!\nDate: 21 Dec 9pm (Monday)", false],
-  ["Raikou $6, below auction prices", false], ["Claim sale! $2 each, ends 9pm, RP $4", false], ["USB $5", false], ["SV8a set SB 187/187 $3", false],
+  ["Raikou $6, below auction prices", false], ["Claim sale! $2 each, ends 9pm, RP $4", false], ["USB $5", false], ["SV8a set SB 187/187 $3", false], ["Starting bet 50c", true],
   ["No sniping claims please. Min spend $10", false], ["Mew ex $12 (min. 2 cards to mail, price increase next week)", false]]) eq(`auction "${t}"`, isAuction(t), want);
 eq("auction house", [isAuctionHouse("FluffyShark | TCG Auction House"), isAuctionHouse("PokémonTCG_Singapore"), isAuctionHouse("Sales and Auctions")], [true, false, false]);
 const table = Array.from({ length: 2142 }, (_, i) => i);

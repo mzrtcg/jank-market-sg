@@ -34,6 +34,7 @@ export function priceOf(t: string): number | null {
 // starting bid or a bid step. No importer lists them (owner's report, 26 Dec 2026). Words a plain claim sale also uses
 // ("starting from $0.50", "RP", an end date) don't count on their own.
 const AUCTION = [
+  /\bstart(?:ing|s)?\s+bet\b/i,
   /\banti[\s-]*snip(?:e[ds]?|ing)?\b/i,
   /\bmin(?:imum)?\.?\s*(?:bid\s*)?(?:inc|incr|increments?|increase)\b/i,
   /\bbid\s*(?:increments?|steps?)\b/i,
