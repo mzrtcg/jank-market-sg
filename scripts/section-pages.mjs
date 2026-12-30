@@ -22,7 +22,9 @@ const today = new Date().toISOString().slice(0, 10);
 const written = [""];
 // Google cuts titles near 60 characters and descriptions near 160. It shows the site's name on its own line, so the
 // " | Janks Market SG" ending is the first thing to drop when a title runs long.
-const fitTitle = t => t.length <= 60 ? t : t.replace(/ \| Janks Market SG$/, "");
+// Still long after that: drop "Pokémon" (the address and description say it), then the price.
+const fitTitle = t => [s => s.replace(/ \| Janks Market SG$/, ""), s => s.replace("Pokémon Cards for Sale in Singapore", "Cards Singapore").replace(/ Pokémon (Cards? Singapore)/, " $1"),
+  s => s.replace(/ from (S\$[\d.,]+|Free to claim)$/, "")].reduce((s, f) => s.length <= 60 ? s : f(s), t);
 const fitDesc = d => d.length <= 158 ? d : d.slice(0, 157).replace(/[ ,.;:(]+\S*$/, "") + "…";
 // sitemap dates: the day a page's newest listing was added. A date that changes every day for every page teaches Google to
 // ignore it, so pages with no listings of their own carry none.
@@ -30,9 +32,16 @@ const changed = {};
 const newest = list => list.reduce((m, r) => (String(r.created_at || "").slice(0, 10) > m ? String(r.created_at).slice(0, 10) : m), "");
 const stamp = (path, list) => { const d = newest(list); if (d) changed[path] = d; };
 
+// Page copy the Growth/SEO agent writes (table seo_copy): an intro line, and a better title or description where one was
+// missing the words people search. Filled in further down, before any page is written; without it pages are as before.
+let COPY = new Map();
+const seoCopy = path => COPY.get(path) || {};
+
 function write(path, { title, desc, body, data = {}, crumbs = [], ld: extraLd = [], image, noindex = false }) {
   const url = BASE + path;
-  title = fitTitle(title); desc = fitDesc(desc);
+  const extra = seoCopy(path);
+  title = fitTitle(extra.title || title); desc = fitDesc(extra.description || desc);
+  if (extra.intro) body = body.replace("</h1>", () => `</h1>\n<p>${esc(extra.intro)}</p>`);
   const attrs = Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
   const ld = [crumbs.length ? {
     "@context": "https://schema.org", "@type": "BreadcrumbList",
@@ -53,7 +62,7 @@ function write(path, { title, desc, body, data = {}, crumbs = [], ld: extraLd = 
   if (!noindex) written.push(path);   // pages behind a login stay out of the sitemap
 }
 
-const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/pokemon/">Pokédex</a> · <a href="/artist/">Artists</a> · <a href="/sets/">Master set tracker</a> · <a href="/shops/">Shops</a> · <a href="/deck/">Deck checker</a> · <a href="/price/">Price checker</a> · <a href="/sell/">Sell for free</a> · <a href="/faq/">Questions</a> · <a href="/about/">About</a></p>`;
+const NAV = `<p><a href="/">Home</a> · <a href="/cards/">Cards for sale</a> · <a href="/pokemon/">Pokédex</a> · <a href="/artist/">Artists</a> · <a href="/sets/">Master set tracker</a> · <a href="/shops/">Shops</a> · <a href="/deck/">Deck checker</a> · <a href="/price/">Price checker</a> · <a href="/sell/">Sell for free</a> · <a href="/guides/sell-pokemon-cards-singapore/">Selling guide</a> · <a href="/faq/">Questions</a> · <a href="/about/">About</a></p>`;
 
 /* ---------- section pages ---------- */
 const SECTIONS = {
@@ -77,6 +86,15 @@ const SECTIONS = {
     `<h1>Feedback and ideas</h1>
 <p>Found a bug or want a feature on Janks Market SG? Tell us here.</p>`],
 };
+try {
+  if (process.env.SEO_COPY_JSON) COPY = new Map(JSON.parse(readFileSync(process.env.SEO_COPY_JSON, "utf8")).map(c => [c.path, c]));   // local test builds
+  else {
+    const url = html.match(/SUPABASE_URL:\s*"([^"]+)"/)?.[1], key = html.match(/SUPABASE_ANON_KEY:\s*"([^"]+)"/)?.[1];
+    const r = await fetch(`${url}/rest/v1/seo_copy?select=path,title,description,intro`, { headers: { apikey: key }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(`database said ${r.status}`);
+    COPY = new Map((await r.json()).map(c => [c.path, c]));
+  }
+} catch (e) { console.warn("SEO copy skipped:", e.message); }
 for (const [s, [title, desc, body]] of Object.entries(SECTIONS)) write(s + "/", { title, desc, body: body + "\n" + NAV, crumbs: [[title.split(" | ")[0], s + "/"]] });
 // the app's other pages need a login or show one person (a seller's binder), so they get an address but are kept out of search
 const PRIVATE = { login: "Log in", me: "My listings", offers: "Offers", alerts: "Alerts", profile: "My profile", admin: "Moderation", styles: "Card designs", seller: "Seller" };
@@ -231,7 +249,9 @@ const SEARCH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const head = (label, title, acc, sub) => `<div class="eyebrow ph">${label}</div><h1 class="ph">${title} <span class="acc">${acc}</span></h1>\n<p class="sub">${sub}</p>`;
 function writeLight(path, { title, desc, body, crumbs = [], ld = [] }) {
   const url = BASE + path;
-  title = fitTitle(title); desc = fitDesc(desc);
+  const extra = seoCopy(path);
+  title = fitTitle(extra.title || title); desc = fitDesc(extra.description || desc);
+  if (extra.intro) body = body.replace(/<p class="sub"[^>]*>[\s\S]*?<\/p>/, m => `${m}\n<p class="sub">${esc(extra.intro)}</p>`);
   const out = `<!doctype html>
 <html lang="en-SG"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -307,8 +327,8 @@ ${FOOTER}
 </style>`;
   const info = (id, title, text) => `<div id="${id}w" ${text ? "" : "hidden"}><h3>${title}</h3><p class="shp-pre" id="${id}">${esc(text || "")}</p></div>`;
   writeLight(SHOP, {
-    title: "Janks TCG | Pokémon Card Shop in Singapore",
-    desc: set.open ? "Janks TCG in Singapore: Pokémon singles for sale, and we buy your Pokémon bulk. Posted, no meetups." : "Janks TCG in Singapore: Pokémon singles for sale, posted to you.",
+    title: set.open ? "Sell Bulk Pokémon Cards in Singapore | Janks TCG" : "Janks TCG | Pokémon Card Shop in Singapore",
+    desc: set.open ? "Sell your Pokémon bulk cards to Janks TCG in Singapore, or buy singles from the shop. Posted, no meetups." : "Janks TCG in Singapore: Pokémon singles for sale, posted to you.",
     crumbs: [["Shops", "shops/"], ["Janks TCG", SHOP]],
     body: `${SHOP_CSS}<div id="shp" ${set.colour ? `style="--shpc:${esc(set.colour)}"` : ""}>
 <div class="shp-banner" id="banner_" ${set.banner_url ? `style="background-image:url('${esc(set.banner_url)}')"` : ""}></div>
@@ -685,7 +705,7 @@ writeLight("guides/where-to-buy-pokemon-cards-singapore/", {
 <p>Trade shows with dozens of sellers' tables run most months at venues like Suntec City, Singapore EXPO and The Centrepoint, and many are free to enter. They are good for chase cards and slabs, and for meeting sellers who also sell online.</p>
 <h2>Online: Telegram, Carousell and Janks Market SG</h2>
 <p>Most singles in Singapore change hands in Telegram buy and sell groups and on Carousell. The trouble is finding one card in hundreds of messages. <a href="/cards/">Janks Market SG</a> puts cards from Singapore sellers in one search, with prices in SGD and the MRT line each seller meets at. It is free to list, takes no fees and never handles your money: you message the seller directly.</p>
-<p class="cbtns"><a class="btn pri" href="/cards/">Browse cards for sale</a><a class="btn" href="/cheap-pokemon-cards/">Cheap cards under S$1</a></p>
+<p class="cbtns"><a class="btn pri" href="/cards/">Browse cards for sale</a><a class="btn" href="/cheap-pokemon-cards/">Cheap cards under S$1</a><a class="btn" href="/guides/sell-pokemon-cards-singapore/">Selling instead?</a></p>
 <h2>Avoiding scams</h2>
 <ul>
 <li>Meet in a public place, like an MRT station or mall, and check the card before you pay.</li>
@@ -693,6 +713,33 @@ writeLight("guides/where-to-buy-pokemon-cards-singapore/", {
 <li>Pay with PayNow only once you are sure who you are dealing with. Avoid paying a deposit to hold a card from a stranger.</li>
 <li>Check that the name on the PayNow account matches the seller.</li>
 </ul>
+<p class="upd">Updated ${today}.</p></div>`,
+});
+
+// selling guide: the other half of the search ("where to sell pokemon cards singapore"). No rates or claims that go stale.
+writeLight("guides/sell-pokemon-cards-singapore/", {
+  title: "Where to Sell Pokémon Cards in Singapore | Janks Market SG",
+  desc: "Where to sell Pokémon cards in Singapore: list singles free, post in Telegram groups or Carousell, try shops and card shows, or sell your bulk by post.",
+  crumbs: [["Where to sell Pokémon cards", "guides/sell-pokemon-cards-singapore/"]],
+  ld: [{ "@context": "https://schema.org", "@type": "Article", headline: "Where to sell Pokémon cards in Singapore", dateModified: today,
+    author: { "@type": "Organization", name: "Janks Market SG", url: BASE }, publisher: { "@type": "Organization", name: "Janks Market SG", url: BASE } }],
+  body: `${head("Guide", "Where to sell", "Pokémon cards", `Which place suits you depends on what you have. Sell good singles one by one to other players, and sell a big pile of commons as one lot.`)}
+<div class="panel"><h2>Singles: list them to other players</h2>
+<p><a href="/sell/">Listing on Janks Market SG</a> is free, with no commission. Add one card with photos, or paste a whole binder list or spreadsheet. Buyers message you on Telegram, WhatsApp or Carousell and you meet up or post the card.</p>
+<p>Telegram buy and sell groups and Carousell also reach many local buyers. Post a clear photo, the set and card number, the condition and the price.</p>
+<h2>Bulk: sell it as one lot</h2>
+<p>Commons, uncommons and holos are rarely worth listing one at a time. <a href="/shops/janks-tcg/">Janks TCG</a>, run by the owner of this site, shows what it buys and pays, by post. Card shops may also buy bulk, so ask before you bring it.</p>
+<h2>Shops and card shows</h2>
+<p>A shop or a show table is quick, but a buyer who has to resell usually offers less than a player would pay you directly.</p>
+<h2>Price it first</h2>
+<p>The <a href="/price/">price checker</a> shows recent sold and claimed prices in Singapore next to the market price.</p>
+<h2>Staying safe</h2>
+<ul>
+<li>Meet in a public place, like an MRT station or mall.</li>
+<li>Check the money has reached your account before you hand over or post a card. A screenshot is not proof.</li>
+<li>Use tracked mail and keep a photo of what you packed.</li>
+</ul>
+<p class="cbtns"><a class="btn pri" href="/sell/">List your cards free</a><a class="btn" href="/guides/where-to-buy-pokemon-cards-singapore/">Where to buy</a></p>
 <p class="upd">Updated ${today}.</p></div>`,
 });
 
