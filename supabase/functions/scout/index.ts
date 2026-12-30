@@ -83,7 +83,7 @@ async function consider(token: string, url: string, sellerBlocked: Set<string>) 
   const ai = rd.body as Record<string, any>, L = ai.listing || {};
   const conf = +(ai.confidence || 0), m = ai.match;
   if (ai.error) return { verdict: "reading failed", retry: true, readerDown: clean(ai.error, 160) };
-  const seen = { card: clean(ai.card_name, 60), number: clean(ai.number, 16), set: clean(ai.set_code || ai.set_hint, 40), lang: clean(ai.lang, 5), price: +L.price || null, seller: clean(L.seller, 40), in: +ai.tokens_in || 0, out: +ai.tokens_out || 0 };
+  const seen = { card: clean(ai.card_name, 60), number: clean(ai.number, 16), set: clean(ai.set_code || ai.set_hint, 40), lang: clean(ai.lang, 5), price: +L.price || null, listed: +L.listed_price || null, seller: clean(L.seller, 40), in: +ai.tokens_in || 0, out: +ai.tokens_out || 0 };
   const no = (verdict: string) => ({ verdict, seen });
   if (ai.is_card === false) return no("not a single card");
   if (ai.graded) return no("graded");
@@ -98,9 +98,10 @@ async function consider(token: string, url: string, sellerBlocked: Set<string>) 
     ext_card_id: clean(m.id, 40), lang: ["EN", "JP", "CN", "KR", "OTHER"].includes(String(ai.lang)) ? ai.lang : "EN", condition: cond, variant: clean(ai.variant || "Normal", 30) || "Normal",
     price: +L.price, qty: 1, supertype: ["Pokémon", "Trainer", "Energy"].includes(String(m.supertype)) ? m.supertype : null,
     regulation_mark: /^[A-Z]$/.test(reg) ? reg : null, playable: STANDARD.includes(reg), notes: clean(ai.summary, 200) || null, photos: L.photos,
-    meet_lines: ai.meet_lines, meet_region: ai.meet_region, meet_spots: ai.meet_spots };
+    meet_lines: ai.meet_lines, meet_region: ai.meet_region, meet_spots: ai.meet_spots, hold_reason: L.price_hold || undefined };
   const pub = await cardread(token, { publish: { carousell: url, row } });
   if (pub.status !== 200) { const why = clean((pub.body as { error?: string }).error, 80); return { verdict: `couldn't list it (${why})`, retry: pub.status >= 500, seen }; }
+  if (L.price_hold) return no(`held for price check #${(pub.body as { id: number }).id}`);
   return { listed: { id: (pub.body as { id: number }).id, name: row.card_name, price: row.price, seller: L.seller, conf }, verdict: `listed #${(pub.body as { id: number }).id}`, seen };
 }
 // a bulk lot -> Sourcing: read the listing page's own title, description and first photo, and hand them to lotintake
@@ -138,6 +139,19 @@ async function toSourcing(req: Request, url: string) {
 const ldJson = (html: string) => [...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).filter(t => /"@type"\s*:\s*"Product"/.test(t)).join("\n");
 const C_SOLD = /"availability"\s*:\s*"(?:https?:\/\/schema\.org\/)?(?:SoldOut|OutOfStock|Discontinued)"/i;
 const C_RESERVED = /"availability"\s*:\s*"(?:https?:\/\/schema\.org\/)?(?:LimitedAvailability|Reserved)"/i;
+// ?recheck=1,2: what the Carousell page says now for those listings, to correct old prices. Writes nothing.
+async function recheck(ids: number[]) {
+  const { data } = await admin.from("listings").select("id, source_url").eq("source", "carousell").in("id", ids);
+  const out: unknown[] = [];
+  for (const l of data || []) {
+    try {
+      const r = await fetch(l.source_url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15000) });
+      const html = r.ok ? await r.text() : "", desc = meta(html, "og:description") || meta(html, "description");
+      out.push({ id: l.id, status: r.status, title: clean(meta(html, "og:title"), 200), description: clean(desc, 1500) });
+    } catch (e) { out.push({ id: l.id, error: String((e as Error).message || e) }); }
+  }
+  return out;
+}
 // listings we brought over that Carousell says are gone, sold or reserved
 async function stillUp() {
   const { data } = await admin.from("listings").select("id, card_name, source_url, source_name, claim_state").eq("source", "carousell").eq("status", "active").not("source_url", "is", null)
@@ -163,6 +177,8 @@ Deno.serve(async (req) => {
   const params = new URL(req.url).searchParams, dry = !!params.get("dry"), t0 = Date.now();
   const trial = Math.min(Math.max(parseInt(params.get("reads") || "0", 10) || 0, 0), 150), only = trial ? clean(params.get("q"), 60) : "";
   try {
+    const ids = (params.get("recheck") || "").split(",").map(Number).filter(n => n > 0).slice(0, 30);
+    if (ids.length) return json({ rows: await recheck(ids) });
     const { data: cap } = await admin.from("import_settings").select("value").eq("key", "carousell_daily_reads").maybeSingle();
     const perRun = trial || Math.max(Math.ceil((parseInt(String(cap?.value || "").replace(/"/g, ""), 10) || 0) / 8), PER_RUN);
     const found = await search(only ? [only] : [...QUERIES, ...LOT_QUERIES]);

@@ -9,6 +9,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { matchCard, matchByCaption, setHint, STAMP_FIELD } from "../_shared/cardmatch.ts";
+import { carousellPrice } from "../_shared/price.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -43,6 +44,9 @@ const TOOL = { name: "report_card", description: "Report which Pokemon TCG card 
   meet_region: { type: "string", enum: ["North", "North-East", "East", "West", "Central", ""], description: "Only for a seller's listing description: the Singapore region of those meet-up spots, if they're all in one; else empty" },
   meet_spots: { type: "string", description: "Only for a seller's listing description: the meet-up / self-collect places it names, comma-separated, under 100 characters, e.g. 'Marsiling MRT, Woodlands MRT, Causeway Point'. Empty if none." },
   stamp: STAMP_FIELD,
+  price_from_text: { type: "number", description: "Only for a seller's listing description: the SGD price it asks for ONE copy of the card in the main photo, e.g. '0.5 each' = 0.5, 'selling at $15' = 15, or this card's own line in a price list; one price stated once for every card in a list counts. Never postage, a take-all / bundle total, a minimum order, a trade value or a market price you know. 0 if the description states none. Never guess." },
+  price_unclear: { type: "boolean", description: "Only for a seller's listing description: true if it says the listed price is not the real one without giving this card's price (offer / PM for price / see photo), or gives several prices and you can't tell which is this card's." },
+  price_why: { type: "string", description: "If price_unclear: under 60 characters saying why, e.g. 'PM for price'. Else empty." },
   confidence: { type: "number", description: "0 to 1: how sure you are of BOTH the card name and the number" },
   summary: { type: "string", description: "Only when the caption is a seller's listing description: under 200 characters for buyers, in plain words - the card's condition/flaws, grading, how it's protected, meet-up spots or delivery. Leave out prices, phone numbers, usernames, links, payment details, refund disclaimers and hashtags. Empty if the caption says nothing useful." } },
   required: ["is_card", "card_name", "number", "set_code", "lang", "stamp", "confidence"] } };
@@ -116,6 +120,9 @@ async function publishCarousell(url: string, raw: Record<string, unknown>, uid: 
   row.meet_region = REG.includes(String(raw.meet_region)) ? raw.meet_region : null;
   row.ext_card_id = row.ext_card_id || null;   // a 30th reprint has no database id
   row.meet_spots = String(raw.meet_spots || "").replace(/\s+/g, " ").trim().slice(0, 120) || null;
+  // the scout wasn't sure of the price: it goes to the review queue instead of going live
+  const hold = String(raw.hold_reason || "").replace(/\s+/g, " ").trim();
+  if (hold) Object.assign(row, { mod_hold: true, review_state: "held", review_reason: `Price unclear: ${hold}`.slice(0, 200), mod_note: "Waiting for a price check." });
   const extra = String(raw.notes || "").trim();
   row.notes = `Carousell seller: @${seller}${extra ? ` · ${extra}` : ""}`.slice(0, 300);
   Object.assign(row, { source: "carousell", source_url: url, source_name: `@${seller}`, seller_id: await carousellAccount(), posted_by: uid });
@@ -178,6 +185,10 @@ Deno.serve(async req => {
       const ai = await readCard(first.bytes, first.mime, `${listing.title}\n${listing.description}`, 2100);
       if (ai && !("error" in ai)) { ai.summary = String(ai.summary || "").replace(/\s+/g, " ").trim().slice(0, 240); ai.meet_spots = String(ai.meet_spots || "").replace(/\s+/g, " ").trim().slice(0, 120); }
       if (!ai) return json({ error: "Photo reading isn't set up" }, 503);
+      if (!("error" in ai)) {
+        const p = carousellPrice(listing.price, ai);
+        Object.assign(listing, { listed_price: listing.price, price: p.price, price_hold: p.hold });
+      }
       return json({ ...ai, listing });
     } catch (e) { return json({ error: String((e as Error).message || e) }, 422); }
   }
