@@ -10,6 +10,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { matchCard, matchByCaption, setHint, STAMP_FIELD } from "../_shared/cardmatch.ts";
 import { carousellPrice } from "../_shared/price.ts";
+import { isAuction } from "../_shared/text.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -187,7 +188,7 @@ Deno.serve(async req => {
       if (!ai) return json({ error: "Photo reading isn't set up" }, 503);
       if (!("error" in ai)) {
         const p = carousellPrice(listing.price, ai);
-        Object.assign(listing, { listed_price: listing.price, price: p.price, price_hold: p.hold });
+        Object.assign(listing, { listed_price: listing.price, price: p.price, price_hold: p.hold, auction: isAuction(`${listing.title}\n${listing.description}`) });
       }
       return json({ ...ai, listing });
     } catch (e) { return json({ error: String((e as Error).message || e) }, 422); }

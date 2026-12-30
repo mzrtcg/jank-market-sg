@@ -87,6 +87,7 @@ async function consider(token: string, url: string, sellerBlocked: Set<string>) 
   const no = (verdict: string) => ({ verdict, seen });
   if (ai.is_card === false) return no("not a single card");
   if (ai.graded) return no("graded");
+  if (L.auction) return no("auction, not a fixed price");
   if (!m) return no("couldn't confirm the card in the database");
   if (conf < MIN_CONF) return no(`only ${Math.round(conf * 100)}% sure`);
   if (!(+L.price > 0) || +L.price > MAX_PRICE) return no("no usable price");
