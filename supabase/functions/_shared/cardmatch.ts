@@ -21,7 +21,9 @@ const dexFlat = (b: any) => ({ id: b.id, name: b.name, number: String(b.localId)
 // ---- 30th Celebration: Classic Collection ----
 // These reprints keep the old card's name and number; what tells them apart is the 30th anniversary Pikachu stamp on the art.
 // The stamp alone isn't enough: the new 30th Celebration cards (153/128 and so on) carry it too. So all three must agree:
-// the reader saw a "30" stamp, the name and number are one of the 30 reprints, and the number isn't out of 128 (the new set).
+// the reader saw a stamp, the name and number are one of the 30 reprints, and the number isn't out of 128 (the new set).
+// The small digits are often misread (a real "30" read as "25"), so either counts, except for Charizard 4: it is the one card
+// that was also reprinted for the 25th anniversary, so there the reader must have seen "30".
 // The reader field that reports the stamp, shared by all three importers:
 export const STAMP_FIELD = { type: "string", enum: ["30", "25", ""], description: "Anniversary stamp: a yellow Pikachu head printed on top of the artwork with two large digits on its cheeks. '30' if the digits are 3 and 0, '25' if 2 and 5. Empty if the card has no such stamp. Report only what you can see on this card." };
 const REPRINTS: [string, string][] = [["charizard", "4"], ["pikachu", "58"], ["misty", "18"], ["jigglypuff", "69"], ["sneasel", "25"], ["celebi", "106"], ["lugia", "149"],
@@ -30,9 +32,10 @@ const REPRINTS: [string, string][] = [["charizard", "4"], ["pikachu", "58"], ["m
   ["buzzwole", "57"], ["zekrom", "33"], ["zacian", "138"], ["raikou", "50"], ["mew", "114"], ["arceus", "123"], ["magikarp", "203"]];
 export function reprint30(c: Record<string, any>) {
   const [num, total] = String(c.number ?? "").split("/").map(x => x.trim().replace(/^0+(?=\d)/, ""));
-  if (c.stamp !== "30" || !num || total === "128") return null;
+  if ((c.stamp !== "30" && c.stamp !== "25") || !num || total === "128") return null;
   const name = String(c.card_name || "").replace(/\s+/g, " ").trim(), words = name.toLowerCase().split(/[^a-z]+/);
-  if (!REPRINTS.some(([who, n]) => n === num && words.includes(who))) return null;
+  const hit = REPRINTS.find(([who, n]) => n === num && words.includes(who));
+  if (!hit || (hit[0] === "charizard" && c.stamp !== "30")) return null;
   return { id: "", name, number: num, set_name: "30th Celebration: Classic Collection", set_code: "30C", image: "", supertype: null, regulationMark: null, via: "30th stamp" };
 }
 // confirm an AI reading against the card databases (English cards): name + number -> exact set.

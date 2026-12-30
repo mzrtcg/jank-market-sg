@@ -12,6 +12,8 @@ is({ card_name: "Greninja BREAK", number: "41/122", stamp: "30" }, true);
 is({ card_name: "Raikou", number: "050/185", stamp: "" }, false);          // the Vivid Voltage original
 is({ card_name: "Charizard", number: "4/102", stamp: "25" }, false);       // 25th anniversary reprint
 is({ card_name: "Charizard", number: "4/102" }, false);
+is({ card_name: "Charizard", number: "4/102", stamp: "30" }, true);
+is({ card_name: "Arceus VSTAR", number: "123/172", stamp: "25" }, true);   // a 30 stamp misread: no 25th reprint of this card
 is({ card_name: "Sylveon ex", number: "153/128", stamp: "30" }, false);    // new 30th set card, stamped too
 is({ card_name: "Pikachu", number: "58/128", stamp: "30" }, false);
 is({ card_name: "Raikou", number: "", stamp: "30" }, false);
