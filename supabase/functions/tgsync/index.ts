@@ -10,7 +10,7 @@
 import { priceOf, isFree, struckOut, isAuction } from "../_shared/text.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { matchCard, matchByCaption, setHint, firstWord } from "../_shared/cardmatch.ts";
+import { matchCard, matchByCaption, setHint, firstWord, STAMP_FIELD } from "../_shared/cardmatch.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -55,8 +55,9 @@ const TOOL = { name: "report_card", description: "Report which Pokemon TCG card 
   variant: { type: "string", description: "Normal, Holo, Reverse Holo, or empty" },
   graded: { type: "string", description: "grade if slabbed, e.g. 'PSA 10'; empty otherwise" },
   condition: { type: "string", enum: ["NM", "LP", "MP", "HP", "DMG", ""], description: "card condition. Go by the seller's own words first: mint / pack fresh / straight to sleeve / NM = NM; LP / light play / lightly played / binder condition / slight or minor whitening / small edge wear = LP; MP / moderately played / visible whitening or scratches = MP; HP / heavily played = HP; damaged / crease / bend / water damage = DMG. If the text says nothing, judge from the photo only when wear is clearly visible; a graded slab = NM. Singapore sellers often hyphenate conditions, even right after the card number: 'N-M' = NM, 'L-P' = LP (e.g. '029/L-P' is card 029, Lightly Played), 'M-P' = MP, 'H-P' = HP. But longer promo codes like 'SM-P', 'S-P', 'SV-P', 'XY-P', 'BW-P', 'DP-P' are set codes, not conditions. Empty if you can't tell." },
+  stamp: STAMP_FIELD,
   confidence: { type: "number", description: "0 to 1: how sure you are of BOTH the card name and the number" } },
-  required: ["is_card", "card_name", "number", "set_code", "lang", "confidence"] } };
+  required: ["is_card", "card_name", "number", "set_code", "lang", "stamp", "confidence"] } };
 const PROMPT = "Identify the single Pokemon TCG card in this sales photo (ignore sleeves, hands, toploaders, price stickers). Read the printed name, the collector number and the set code at the bottom of the card. Also give the condition - from the seller's words if they describe it, otherwise only from clearly visible wear.";
 const b64 = (buf: ArrayBuffer) => { let s = ""; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 async function readCard(bytes: ArrayBuffer, mime: string, caption: string) {

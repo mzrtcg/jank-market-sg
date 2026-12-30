@@ -6,7 +6,7 @@
 import { allRows, likeExact, sameCard, isAuction, isAuctionHouse } from "../_shared/text.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { findCard, setHint } from "../_shared/cardmatch.ts";
+import { findCard, setHint, STAMP_FIELD } from "../_shared/cardmatch.ts";
 
 import { isPhotoPost, type List, newerList, postOf, repostedIn, type Row, urlOf } from "../_shared/tgposts.ts";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -26,6 +26,7 @@ const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards o
     set_hint: { type: "string", description: "just the set name or set code, e.g. 'Surging Sparks' or 'SSP', if printed or you recognise it; else empty. Never write reasoning, guesses or question marks here." },
     lang: { type: "string", enum: ["EN", "JP", "CN", "KR", "OTHER"] },
     variant: { type: "string", description: "Normal, Holo, Reverse Holo, or empty" },
+    stamp: STAMP_FIELD,
     photo: { type: "integer", description: "which photo (1, 2, 3...) this card is in" },
     slab: { type: "string", enum: ["yes", "no", "unsure"], description: "yes if the card is inside a graded slab (PSA/BGS/CGC plastic case with a label), no if it is a raw card (loose, sleeved, in a toploader or binder page), unsure if you cannot tell" },
     graded: { type: "string", description: "the grade if the card is in a graded slab, e.g. 'PSA 10'; empty otherwise" },
@@ -34,7 +35,7 @@ const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards o
     price_from: { type: "string", enum: ["photo", "caption"], description: "photo if this price is written in the photo, caption if it comes from the post text" },
     crossed_out: { type: "boolean", description: "true if this card's price or the card itself is struck through, crossed out, circled as sold, or marked SOLD" },
     confidence: { type: "number", description: "0 to 1: how sure you are of the card name AND its price" } },
-    required: ["where", "photo", "slab", "card_name", "price", "crossed_out", "confidence"] } } },
+    required: ["where", "photo", "slab", "card_name", "price", "crossed_out", "stamp", "confidence"] } } },
   required: ["visible_cards", "is_sale", "cards"] } };
 const PROMPT = "These photos are from a Singapore Pokemon TCG buy/sell chat. Sellers often post one photo with several cards and a price written next to or on each card, and cross the price out (or write SOLD) once a card is bought. List each single card offered for sale with its price. Mark crossed-out / sold cards as crossed_out. Prices are in Singapore dollars. Only list a card you can actually see in the photo: never add cards from memory, from the caption alone, or because a set usually has them. Don't guess unreadable cards: leave them out. Read the whole card name including its suffix (V, VMAX, VSTAR, ex, GX): a VMAX is not a V. Ignore sleeves, hands and backgrounds. Answer by calling report_post.";
 
@@ -114,7 +115,7 @@ async function handlePost(p: Record<string, any>) {
   const lessons = fb?.length ? `\nCorrections from the site admin about earlier posts (apply them): ${fb.map(f => `${f.verdict === "approve" ? "accepted" : "rejected"} ${clean(f.card_name, 40)} S$${f.price}: ${clean(f.reason, 160)}`).join("; ")}.` : "";
   const ai = await readPost(images, String(p.caption || ""), model, lessons);
   use = { ...use, model, in_tok: ai.usage.in, out_tok: ai.usage.out };
-  if (p.dry) return { model, usage: ai.usage, is_sale: ai.is_sale, visible_cards: ai.visible_cards, cards: (ai.cards || []).map(c => `p${c.photo} ${c.slab} | ${c.where} | ${c.card_name} ${c.number || ""} | $${c.price} | ${c.crossed_out ? "CROSSED" : "ok"} | ${c.confidence}`) };
+  if (p.dry) return { model, usage: ai.usage, is_sale: ai.is_sale, visible_cards: ai.visible_cards, cards: await Promise.all((ai.cards || []).map(async c => { const m = await match(c); return `p${c.photo} ${c.slab} | ${c.where} | ${c.card_name} ${c.number || ""} | $${c.price} | ${c.crossed_out ? "CROSSED" : "ok"} | ${c.confidence} | stamp ${c.stamp || "-"} | ${m ? `${m.set_name} ${m.number}` : "no match"}`; })) };
   if (p.recheck) {   // the seller edited the post: any card of ours that now shows crossed out / SOLD at the same price is marked sold
     const mine = fromPost(await activeTg(), chat, msg);
     const gone = (mine || []).filter(l => (ai.cards || []).some(c => c.crossed_out && +c.price === +l.price && (String(c.card_name).toLowerCase().includes(String(l.card_name).toLowerCase().split(" ")[0]) || String(l.card_name).toLowerCase().includes(String(c.card_name).toLowerCase().split(" ")[0]))));
@@ -164,8 +165,8 @@ async function handlePost(p: Record<string, any>) {
     const code = String(m?.set_code || "");
     seen.set(k, rows.length);
     rows.push({ seller_id: seller, card_name: clean(m?.name || c.card_name, 120), set_name: clean(m?.set_name || setHint(c.set_hint), 80) || null, set_code: /^[A-Za-z0-9.-]{1,12}$/.test(code) ? code : null,
-      card_number: clean(m?.number || c.number, 16) || null, ext_card_id: m ? clean(m.id, 40) : null, lang: ["EN", "JP", "CN", "KR", "OTHER"].includes(String(c.lang)) ? c.lang : "EN",
-      condition: cond, variant: clean(c.variant || "Normal", 30) || "Normal", price: +c.price, qty: 1, supertype: ["Pokémon", "Trainer", "Energy"].includes(String(m?.supertype)) ? m.supertype : null,
+      card_number: clean(m?.number || c.number, 16) || null, ext_card_id: clean(m?.id, 40) || null, lang: ["EN", "JP", "CN", "KR", "OTHER"].includes(String(c.lang)) ? c.lang : "EN",
+      condition: cond, variant: m?.via === "30th stamp" ? "Holo" : clean(c.variant || "Normal", 30) || "Normal", price: +c.price, qty: 1, supertype: ["Pokémon", "Trainer", "Energy"].includes(String(m?.supertype)) ? m.supertype : null,
       regulation_mark: /^[A-Z]$/.test(reg) ? reg : null, playable: STANDARD.includes(reg), image_url: m?.image || own, photos: [own],
       notes: `${cond === "UNK" ? "Condition not stated by the seller · " : ""}From a Telegram group post, price as written ${c.price_from === "caption" ? "in the post" : "on the photo"} · message @${user} to buy`.slice(0, 300),
       ...(c.slab === "unsure" ? { review_state: "held", mod_hold: true, review_reason: "Might be a graded slab - check the photo" } : !m && !(setHint(c.set_hint) && clean(c.number, 16)) && +c.confidence < 0.9 ? { review_state: "held", mod_hold: true, review_reason: "No set or card number - check the photo" } : { review_state: "ok", review_reason: null, mod_hold: false }), source: "tgphoto", source_url: null, source_name: `@${user}` });

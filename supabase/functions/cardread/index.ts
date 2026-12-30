@@ -8,7 +8,7 @@
 // The card lookup is shared with the other importers: ../_shared/cardmatch.ts.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { matchCard, matchByCaption, setHint } from "../_shared/cardmatch.ts";
+import { matchCard, matchByCaption, setHint, STAMP_FIELD } from "../_shared/cardmatch.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -42,9 +42,10 @@ const TOOL = { name: "report_card", description: "Report which Pokemon TCG card 
   meet_lines: { type: "array", items: { type: "string", enum: ["EW", "NS", "NE", "CC", "DT", "TE"] }, description: "Only for a seller's listing description: Singapore MRT lines of the meet-up / self-collect spots it names (e.g. Woodlands = NS + TE, Marsiling = NS, Tampines = EW + DT, Bishan = NS + CC, Serangoon = NE + CC). Empty if none named." },
   meet_region: { type: "string", enum: ["North", "North-East", "East", "West", "Central", ""], description: "Only for a seller's listing description: the Singapore region of those meet-up spots, if they're all in one; else empty" },
   meet_spots: { type: "string", description: "Only for a seller's listing description: the meet-up / self-collect places it names, comma-separated, under 100 characters, e.g. 'Marsiling MRT, Woodlands MRT, Causeway Point'. Empty if none." },
+  stamp: STAMP_FIELD,
   confidence: { type: "number", description: "0 to 1: how sure you are of BOTH the card name and the number" },
   summary: { type: "string", description: "Only when the caption is a seller's listing description: under 200 characters for buyers, in plain words - the card's condition/flaws, grading, how it's protected, meet-up spots or delivery. Leave out prices, phone numbers, usernames, links, payment details, refund disclaimers and hashtags. Empty if the caption says nothing useful." } },
-  required: ["is_card", "card_name", "number", "set_code", "lang", "confidence"] } };
+  required: ["is_card", "card_name", "number", "set_code", "lang", "stamp", "confidence"] } };
 const PROMPT = "Identify the single Pokemon TCG card in this sales photo (ignore sleeves, hands, toploaders, price stickers). Read the printed name, the collector number and the set code at the bottom of the card. Also give the condition - from the seller's words if they describe it, otherwise only from clearly visible wear.";
 const b64 = (buf: ArrayBuffer) => { let s = ""; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 async function readCard(bytes: ArrayBuffer, mime: string, caption: string, maxCaption = 500) {
@@ -113,6 +114,7 @@ async function publishCarousell(url: string, raw: Record<string, unknown>, uid: 
   const ml = [...new Set((Array.isArray(raw.meet_lines) ? raw.meet_lines : []).map(String).filter(x => LINES.includes(x)))];
   row.meet_lines = ml.length ? ml : null;
   row.meet_region = REG.includes(String(raw.meet_region)) ? raw.meet_region : null;
+  row.ext_card_id = row.ext_card_id || null;   // a 30th reprint has no database id
   row.meet_spots = String(raw.meet_spots || "").replace(/\s+/g, " ").trim().slice(0, 120) || null;
   const extra = String(raw.notes || "").trim();
   row.notes = `Carousell seller: @${seller}${extra ? ` · ${extra}` : ""}`.slice(0, 300);
