@@ -16,7 +16,7 @@ is("S$1 secret number, silent", f(1, { number: "109/103", rarity: "" }), 1, true
 is("unclear", f(1, { price_unclear: true, price_why: "offers only" }), 1, true);
 is("8888 placeholder, silent", f(8888, {}), 8888, true);
 is("123 placeholder, text", f(123, { price_from_text: 4 }), 4, false);
-is("real price, description differs", f(20, { price_from_text: 12 }), 12, true);
+is("price list, page shows the top price", f(55, { price_from_text: 20 }), 20, false);
 is("real price, silent", f(12, { rarity: "SAR" }), 12, false);
 is("real price matches text", f(12, { price_from_text: 12 }), 12, false);
 is("no price anywhere", f(null, {}), null, false);
