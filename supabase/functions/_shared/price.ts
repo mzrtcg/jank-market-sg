@@ -10,10 +10,8 @@ export function carousellPrice(listed: number | null, ai: Record<string, any>): 
   const why = String(ai.price_why || "").replace(/\s+/g, " ").trim().slice(0, 80);
   const shown = page ? `Carousell shows S$${page}` : "Carousell shows no price";
   if (ai.price_unclear) return { price: said || page || null, hold: `${shown}; the description's price is unclear${why ? ` (${why})` : ""}` };
-  if (said) {
-    if (said === page || placeholder) return { price: said, hold: "" };
-    return { price: said, hold: `${shown} but the description says S$${said}, so that price is filled in` };
-  }
+  // a price the description gives for this card wins, e.g. this card's line in a price list
+  if (said) return { price: said, hold: "" };
   if (!page) return { price: null, hold: "" };
   const [n, total] = String(ai.number || "").split("/").map(x => /^\d+$/.test(x.trim()) ? +x : 0);
   const valuable = HIGH_RARITY.test(String(ai.rarity || "").trim()) || (!!total && n > total);
