@@ -8,6 +8,7 @@
 // Auth: x-run-token, x-hook-secret, or x-service-key (tgbot). Switched off from the control room (agent "sourcing").
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { lotPrice } from "../_shared/price.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
@@ -72,7 +73,7 @@ Deno.serve(async (req) => {
   if (!owner) await admin.from("import_settings").upsert({ key: capKey, value: String(used + 1) });
   const topic = +p.topic || 0, id = String(Math.abs(chat)).replace(/^100/, "");
   const row = { source, chat_id: chat, msg_id: mid, topic: topic || null, chat_title: clean(p.chat_title, 80), seller: clean(p.username, 40) || null,
-    link: source === "telegram" ? `https://t.me/c/${id}/${topic > 1 ? topic + "/" : ""}${mid}` : url, post_text: caption, price: out.price > 0 ? Math.round(out.price * 100) / 100 : null,
+    link: source === "telegram" ? `https://t.me/c/${id}/${topic > 1 ? topic + "/" : ""}${mid}` : url, post_text: caption, price: lotPrice(Math.round((+out.price || 0) * 100) / 100, caption),
     est_low: out.est_low > 0 ? Math.round(out.est_low) : null, est_high: out.est_high > 0 ? Math.max(Math.round(out.est_high), Math.round(out.est_low)) : null,
     confidence: out.confidence, lang: out.lang, contents: clean(out.contents, 200), status: out.kind === "bulk_lot" ? "new" : "skipped" };
   const { data: lot, error } = await admin.from("lots").insert(row).select("id").single();

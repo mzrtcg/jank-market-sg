@@ -18,6 +18,7 @@
 // Auth: x-hook-secret or x-run-token.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { lotPrice } from "../_shared/price.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
@@ -76,10 +77,11 @@ Deno.serve(async (req) => {
     if (m.topic !== "lot") { await done(m.id, { ignored: m.topic }); continue; }
     const { data: lot } = await admin.from("lots").select("*").eq("id", +p.lot).maybeSingle();
     if (!lot) { await admin.from("agent_bus").update({ status: "failed", result: { error: "lot not found" }, done_at: new Date().toISOString() }).eq("id", m.id); continue; }
-    const price = +lot.price, lo = +lot.est_low || +lot.est_high, hi = +lot.est_high || +lot.est_low;
+    // a S$1 "come offer" lot has no price; one you typed in yourself (Re-value) is kept
+    const price = m.from_agent === "you" ? +lot.price : lotPrice(+lot.price, lot.post_text) ?? 0, lo = +lot.est_low || +lot.est_high, hi = +lot.est_high || +lot.est_low;
     if (["bought", "sold", "skipped"].includes(lot.status)) { await done(m.id, { ignored: lot.status }); continue; }
     if (!(price > 0) || !(hi > 0)) {
-      await admin.from("lots").update({ status: "valued", valuation: { needs: !(price > 0) ? "price" : "count" } }).eq("id", lot.id); await done(m.id, { parked: true }); parked++; continue;
+      await admin.from("lots").update({ status: "valued", price: price > 0 ? price : null, valuation: { needs: !(price > 0) ? "price" : "count" } }).eq("id", lot.id); await done(m.id, { parked: true }); parked++; continue;
     }
     const mid = (lo + hi) / 2, bench = BENCH[lot.lang] ?? BENCH.unknown, expected = mid / 100 * (bench + hit);
     const per100 = { low: r2(price / (hi / 100)), high: r2(price / (lo / 100)) }, breakeven = Math.max(0, r2(price / (mid / 100) - bench));
