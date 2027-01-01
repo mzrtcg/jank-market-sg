@@ -20,4 +20,16 @@ is("price list, page shows the top price", f(55, { price_from_text: 20 }), 20, f
 is("real price, silent", f(12, { rarity: "SAR" }), 12, false);
 is("real price matches text", f(12, { price_from_text: 12 }), 12, false);
 is("no price anywhere", f(null, {}), null, false);
+const lf = new Function(`${ts.match(/export (function lotPrice[\s\S]*?\n})/)[1].replace("price: number | null, post: string): number | null", "price, post)")}\nreturn lotPrice;`)();
+const lot = (name, price, post, want) => { n++; const got = lf(price, post); if (got !== want) { bad++; console.log("FAIL", name, got); } };
+lot("come offer", 1, "Janks S$1 | OFFER!! price can be discussed PM fr pics", null);
+lot("offer best price", 1, "Janks Bulk S$1 | 15k cards offer best price", null);
+lot("PM for price", 1, "Lot S$1 | PM me for price", null);
+lot("minimum price", 1, "Janks S$1 | carousell minimum pricing is $1!", null);
+lot("genuine S$1", 1, "holo lot S$1 | both for $1", 1);
+lot("S$1, nothing said", 1, "Janks Bulk S$1 | trainers and energy", 1);
+lot("S$1, no offers", 1, "Janks S$1 | no offers please", 1);
+lot("real total with offers", 15, "Bulk S$1 | take all $15, offers ok", 15);
+lot("real price", 8, "Janks S$8 | can nego", 8);
+lot("no price", 0, "x", null);
 console.log(`${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

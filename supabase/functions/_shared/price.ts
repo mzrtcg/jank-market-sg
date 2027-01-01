@@ -18,3 +18,16 @@ export function carousellPrice(listed: number | null, ai: Record<string, any>): 
   if (placeholder && (page !== 1 || valuable)) return { price: page, hold: `${shown}, likely a placeholder, and the description gives no price` };
   return { price: page, hold: "" };
 }
+
+// Bulk lots: a S$1 (or lower) price beside "come offer", "price can be discussed", "PM for price" or placeholder wording is
+// Carousell's minimum, not an asking price, so the lot has none. A S$1 the seller writes themselves still counts.
+export function lotPrice(price: number | null, post: string): number | null {
+  const p = Number(price) > 0 ? Number(price) : 0;
+  if (!p) return null;
+  if (p > 1) return p;
+  const t = String(post || "").toLowerCase().replace(/s\$\s?1\s*\|/g, " ");
+  if (/place\s?holder|minimum pric/.test(t)) return null;
+  if (/\$\s?1(?![\d,k]|\.\d)/.test(t.replace(/s\$\s?1(?![\d,.])/, " "))) return p;
+  const open = t.replace(/\b(?:no|non)[\s-]*(?:offers?|nego(?:tiable|tiation)?)\b/g, " ");
+  return /\boffers?\b|\bnego(?:tiable|tiated?)?\b|price (?:can|could) be discuss|\bpm\b[^.!?]{0,20}\bpric/.test(open) ? null : p;
+}
