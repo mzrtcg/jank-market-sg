@@ -2,6 +2,7 @@
 // and Carousell / the Sell form (cardread, which the Carousell scout calls). Fix a matching problem here once and all three get it.
 // English cards: pokemontcg.io, then TCGdex when it's down or has nothing. Japanese: Limitless via cardsrc. Chinese: tcgcollector via cardsrc.
 // Every match is a flat object: { id, name, number, set_name, set_code, image, supertype, regulationMark, rarity?, via? }.
+import { fixJpName, parseJp, hasSpecies } from "./jpnames.ts";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const DEX = "https://api.tcgdex.net/v2/en";
 const SUP: Record<string, string> = { Pokemon: "Pokémon", Trainer: "Trainer", Energy: "Energy" };
@@ -42,6 +43,7 @@ export function reprint30(c: Record<string, any>) {
 // pokemontcg.io first; TCGdex when it's down or has nothing.
 export async function matchCard(out: Record<string, unknown>) {
   delete out.match; delete out.candidates;
+  fixJpName(out);
   const cc = reprint30(out);
   if (cc) { out.match = cc; out.variant = "Holo"; return out; }
   const name = String(out.card_name || "").replace(/["*\\]/g, "").trim(), raw = String(out.number || "").split("/")[0].trim(), num = raw.replace(/^0+(?=\d)/, "");
@@ -157,7 +159,9 @@ async function jpMatch(out: Record<string, unknown>, name: string, num: string) 
     const n = String(c.num).replace(/^0+(?=\d)/, ""), m = { id: `jp/${set.code}-${n}`, name: c.name, number: n, set_name: set.name, set_code: set.code, lang: "JP",
       image: `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${set.code}/${set.code}_${n}_R_JP_SM.png`, supertype: null, regulationMark: null, via: "limitless" };
     // Limitless lists Japanese names (コダック): the printed set code + number already pins the card, so keep the AI's English name
-    if (/[^\x00-\x7F]/.test(c.name)) out.match = { ...m, name, jp_name: c.name };
+    const jp = parseJp(c.name);
+    if (jp && !hasSpecies(name, jp)) out.candidates = [{ id: m.id, set_name: `${set.name}: ${c.name}`, set_code: set.code }];   // the card at that number is another Pokemon
+    else if (/[^\x00-\x7F]/.test(c.name)) out.match = { ...m, name, jp_name: c.name };
     else if (firstWord(c.name) === firstWord(name)) out.match = m;
     else out.candidates = [{ id: m.id, set_name: `${set.name}: ${c.name}`, set_code: set.code }];   // number fits but the name doesn't - let a human look
   } catch { /* keep the AI reading */ }
