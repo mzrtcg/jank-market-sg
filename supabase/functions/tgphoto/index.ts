@@ -37,7 +37,7 @@ const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards o
     price_from: { type: "string", enum: ["photo", "caption"], description: "photo if this price is written in the photo, caption if it comes from the post text" },
     crossed_out: { type: "boolean", description: "true if this card's price or the card itself is struck through, crossed out, circled as sold, or marked SOLD" },
     confidence: { type: "number", description: "0 to 1: how sure you are of the card name AND its price" } },
-    required: ["where", "photo", "slab", "card_name", "price", "crossed_out", "stamp", "confidence"] } } },
+    required: ["where", "photo", "slab", "card_name", "price", "crossed_out", "stamp", "jp_name", "confidence"] } } },
   required: ["visible_cards", "is_sale", "cards"] } };
 const PROMPT = "These photos are from a Singapore Pokemon TCG buy/sell chat. Sellers often post one photo with several cards and a price written next to or on each card, and cross the price out (or write SOLD) once a card is bought. List each single card offered for sale with its price. Mark crossed-out / sold cards as crossed_out. Prices are in Singapore dollars. Only list a card you can actually see in the photo: never add cards from memory, from the caption alone, or because a set usually has them. Don't guess unreadable cards: leave them out. Read the whole card name including its suffix (V, VMAX, VSTAR, ex, GX): a VMAX is not a V. Ignore sleeves, hands and backgrounds. Answer by calling report_post.";
 
@@ -118,7 +118,7 @@ async function handlePost(p: Record<string, any>) {
   const lessons = fb?.length ? `\nCorrections from the site admin about earlier posts (apply them): ${fb.map(f => `${f.verdict === "approve" ? "accepted" : "rejected"} ${clean(f.card_name, 40)} S$${f.price}: ${clean(f.reason, 160)}`).join("; ")}.` : "";
   const ai = await readPost(images, String(p.caption || ""), model, lessons);
   use = { ...use, model, in_tok: ai.usage.in, out_tok: ai.usage.out };
-  if (p.dry) return { model, usage: ai.usage, is_sale: ai.is_sale, visible_cards: ai.visible_cards, cards: await Promise.all((ai.cards || []).map(async c => { const m = await match(c); return `p${c.photo} ${c.slab} | ${c.where} | ${c.card_name} ${c.number || ""} | $${c.price} | ${c.crossed_out ? "CROSSED" : "ok"} | ${c.confidence} | stamp ${c.stamp || "-"} | ${m ? `${m.set_name} ${m.number}` : "no match"}`; })) };
+  if (p.dry) return { model, usage: ai.usage, is_sale: ai.is_sale, visible_cards: ai.visible_cards, cards: await Promise.all((ai.cards || []).map(async c => { const m = await match(c); return `p${c.photo} ${c.slab} | ${c.where} | ${c.card_name} ${c.number || ""} | $${c.price} | ${c.crossed_out ? "CROSSED" : "ok"} | ${c.confidence} | stamp ${c.stamp || "-"} | jp ${c.jp_name || "-"} | ${m ? `${m.set_name} ${m.number}` : "no match"}`; })) };
   if (p.recheck) {   // the seller edited the post: any card of ours that now shows crossed out / SOLD at the same price is marked sold
     const mine = fromPost(await activeTg(), chat, msg);
     const gone = (mine || []).filter(l => (ai.cards || []).some(c => c.crossed_out && +c.price === +l.price && (String(c.card_name).toLowerCase().includes(String(l.card_name).toLowerCase().split(" ")[0]) || String(l.card_name).toLowerCase().includes(String(c.card_name).toLowerCase().split(" ")[0]))));
