@@ -52,7 +52,7 @@ const TOOL = { name: "report_card", description: "Report which Pokemon TCG card 
   price_why: { type: "string", description: "If price_unclear: under 60 characters saying why, e.g. 'PM for price'. Else empty." },
   confidence: { type: "number", description: "0 to 1: how sure you are of BOTH the card name and the number" },
   summary: { type: "string", description: "Only when the caption is a seller's listing description: under 200 characters for buyers, in plain words - the card's condition/flaws, grading, how it's protected, meet-up spots or delivery. Leave out prices, phone numbers, usernames, links, payment details, refund disclaimers and hashtags. Empty if the caption says nothing useful." } },
-  required: ["is_card", "card_name", "number", "set_code", "lang", "stamp", "confidence"] } };
+  required: ["is_card", "card_name", "number", "set_code", "lang", "jp_name", "stamp", "confidence"] } };
 const PROMPT = "Identify the single Pokemon TCG card in this sales photo (ignore sleeves, hands, toploaders, price stickers). Read the printed name, the collector number and the set code at the bottom of the card. Also give the condition - from the seller's words if they describe it, otherwise only from clearly visible wear.";
 const b64 = (buf: ArrayBuffer) => { let s = ""; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 async function readCard(bytes: ArrayBuffer, mime: string, caption: string, maxCaption = 500) {
