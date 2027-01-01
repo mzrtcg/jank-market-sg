@@ -9,6 +9,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { findCard, setHint, STAMP_FIELD } from "../_shared/cardmatch.ts";
 
 import { isPhotoPost, type List, newerList, postOf, repostedIn, type Row, urlOf } from "../_shared/tgposts.ts";
+import { fixJpName, JP_NAME_FIELD } from "../_shared/jpnames.ts";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
@@ -25,6 +26,7 @@ const TOOL = { name: "report_post", description: "Report the Pokemon TCG cards o
     number: { type: "string", description: "collector number as printed at the bottom of the card, e.g. '080/063'. Read it whenever it is legible, also on small cards in a multi-card photo; empty only if you really can't read it." },
     set_hint: { type: "string", description: "just the set name or set code, e.g. 'Surging Sparks' or 'SSP', if printed or you recognise it; else empty. Never write reasoning, guesses or question marks here." },
     lang: { type: "string", enum: ["EN", "JP", "CN", "KR", "OTHER"] },
+    jp_name: JP_NAME_FIELD,
     variant: { type: "string", description: "Normal, Holo, Reverse Holo, or empty" },
     stamp: STAMP_FIELD,
     photo: { type: "integer", description: "which photo (1, 2, 3...) this card is in" },
@@ -47,6 +49,7 @@ async function readPost(images: string[], caption: string, model: string, lesson
   const j = await r.json(); if (!r.ok) throw new Error(j?.error?.message || `AI ${r.status}`);
   const use = (j.content || []).find((c: { type: string }) => c.type === "tool_use");
   if (!use?.input) throw new Error("AI gave no reading");
+  for (const c of (use.input as { cards?: Array<Record<string, any>> }).cards || []) fixJpName(c);   // Japanese names: the printed name decides
   return { ...(use.input as { is_sale: boolean; visible_cards?: number; cards: Array<Record<string, any>> }), usage: { in: j.usage?.input_tokens || 0, out: j.usage?.output_tokens || 0 } };
 }
 // confirm a card in the English database (shared lookup): name + number -> exact set; name + set hint when no number is readable

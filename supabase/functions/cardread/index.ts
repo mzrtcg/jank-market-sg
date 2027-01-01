@@ -11,6 +11,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { matchCard, matchByCaption, setHint, STAMP_FIELD } from "../_shared/cardmatch.ts";
 import { carousellPrice } from "../_shared/price.ts";
 import { isAuction } from "../_shared/text.ts";
+import { JP_NAME_FIELD } from "../_shared/jpnames.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -37,6 +38,7 @@ const TOOL = { name: "report_card", description: "Report which Pokemon TCG card 
   set_code: { type: "string", description: "set code printed at the bottom-left next to the regulation mark, e.g. 'M2a', 'SV7a', 'SV2a', 'sv8', 'PAL', 'MEW'; Simplified Chinese cards print codes like 'CSV9.5C', 'CSV8C', 'CSV10.6C'. Empty if unreadable." },
   set_hint: { type: "string", description: "just the set name, e.g. 'Celebrations', 'Terastal Festival ex', if printed or you recognise it; else empty. Never write reasoning, guesses, alternatives or question marks here." },
   lang: { type: "string", enum: ["EN", "JP", "CN", "KR", "OTHER"] },
+  jp_name: JP_NAME_FIELD,
   rarity: { type: "string", description: "rarity printed or recognisable, e.g. AR, SAR, SR, UR, IR, SIR, RR, Holo; empty if unsure" },
   variant: { type: "string", description: "Normal, Holo, Reverse Holo, or empty" },
   graded: { type: "string", description: "grade if slabbed, e.g. 'PSA 10'; empty otherwise" },
