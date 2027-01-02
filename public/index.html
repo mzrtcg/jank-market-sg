@@ -3335,18 +3335,26 @@ async function setsFor(lang) {   // [{id, name, code, series, year, total, src}]
   return (await CardDB.sets()).slice().sort((a, b) => (b.releaseDate || "").localeCompare(a.releaseDate || ""))
     .map(x => ({ id: x.id, name: x.name, code: x.ptcgoCode || "", series: x.series || "Other", year: (x.releaseDate || "").slice(0, 4), total: x.total || x.printedTotal || 0 }));
 }
+/* CHECKLIST MATCH: which set and card a listing belongs to */
+// card ids come in two spellings (TCGdex "30th-024" / "me02.5-30", pokemontcg.io "me55-24" / "me2pt5-30"): compare them in one
+const extKey = id => { const s = String(id || ""), i = s.lastIndexOf("-"); return i < 0 ? s : `${ptcgSetId(s.slice(0, i))}-${s.slice(i + 1).replace(/^0+(?=\d)/, "")}`; };
 function listingSetMap(lang, sets, rows) {   // live listing -> set id, for this language
   const L = SET_LANGS.find(x => x[0] === lang)[2], byCode = new Map(), byName = new Map(), byId = new Set(sets.map(s => s.id));
-  for (const s of sets) { if (s.code) byCode.set(s.code.toUpperCase(), s.id); if (s.dexId) byCode.set(s.dexId.toUpperCase(), s.id); byName.set(norm(s.name), s.id); if (s.en) byName.set(norm(s.en), s.id); }
+  for (const s of sets) { if (s.dexId) byCode.set(s.dexId.toUpperCase(), s.id); byName.set(norm(s.name), s.id); if (s.en) byName.set(norm(s.en), s.id); }
+  // a sub-set can share its main set's code (30th Celebration and its Classic Collection are both 30C): the code means the biggest one
+  const shared = new Set();
+  for (const s of [...sets].sort((a, b) => (a.total || 0) - (b.total || 0))) if (s.code) { const c = s.code.toUpperCase(); if (byCode.has(c)) shared.add(c); byCode.set(c, s.id); }
   const out = new Map();
   for (const r of rows) {
     if (String(r.lang || "").toUpperCase() !== L) continue;
-    const pre = lang === "en" && r.ext_card_id ? String(r.ext_card_id).split("-")[0] : "";
-    const id = (pre && byId.has(pre) && pre) || (r.set_code && byCode.get(String(r.set_code).toUpperCase())) || (r.set_name && byName.get(norm(r.set_name)));
+    const key = lang === "en" && r.ext_card_id ? extKey(r.ext_card_id) : "", pre = key.slice(0, Math.max(0, key.lastIndexOf("-")));
+    const code = String(r.set_code || "").toUpperCase(), name = r.set_name && byName.get(norm(r.set_name));
+    const id = (pre && byId.has(pre) && pre) || (shared.has(code) && name) || (code && byCode.get(code)) || name;
     if (id) out.set(r.id, id);
   }
   return out;
 }
+/* END CHECKLIST MATCH */
 function altImg(c) {   // second source for a card picture
   if (c.dex) return (c.imgAlt || []).join("|");
   const m = String(c.set?.id || "").match(/^(sv|swsh|sm|xy|me)(\d+)(pt5)?$/), n = String(c.number || "");
@@ -3392,7 +3400,7 @@ function matchLocal(prints, listings) {
   for (const l of listings) {
     for (const pz of prints) {
       const c = pz.card; if (c.L && l.lang && String(l.lang).toUpperCase() !== c.L) continue;
-      const sameCard = l.ext_card_id && !c.dex ? l.ext_card_id === c.id
+      const sameCard = l.ext_card_id && !c.dex ? extKey(l.ext_card_id) === extKey(c.id)
         : String(l.card_number || "").replace(/^0+/, "").split("/")[0] === String(c.number).replace(/^0+/, "") && ((l.set_code && l.set_code.toUpperCase() === (c.set.ptcgoCode || "").toUpperCase()) || (l.set_name && norm(l.set_name) === norm(c.set.name)));
       if (!sameCard) continue;
       const lw = want(l.variant || ""), sib = prints.filter(x => x.card.id === c.id);
