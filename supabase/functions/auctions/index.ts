@@ -98,13 +98,20 @@ async function discover() {
   let added = 0;
   for (const s of sources ?? []) {
     try {
-      const html = await page(`https://t.me/s/${encodeURIComponent(s.handle)}`);
-      const posts = html.split("tgme_widget_message_wrap js-widget_message_wrap").slice(1).flatMap(seg => {
-        const id = seg.match(/data-post="[^"]+\/(\d+)"/)?.[1], date = seg.match(/datetime="([^"]+)"/)?.[1];
-        const text = unesc(seg.match(/class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1] || "");
-        return id && date && text ? [{ chat: s.handle, msg_id: +id, url: `https://t.me/${s.handle}/${id}`, seller: `@${s.handle}`, text, posted_at: date }] : [];
-      });
-      added += await queue(posts);
+      // one preview page holds about 20 messages, and a weekly auction posts more lots than that at once: read back a few pages
+      let before = 0;
+      for (let n = 0; n < 3; n++) {
+        const html = await page(`https://t.me/s/${encodeURIComponent(s.handle)}${before ? `?before=${before}` : ""}`);
+        const posts = html.split("tgme_widget_message_wrap js-widget_message_wrap").slice(1).flatMap(seg => {
+          const id = seg.match(/data-post="[^"]+\/(\d+)"/)?.[1], date = seg.match(/datetime="([^"]+)"/)?.[1];
+          const text = unesc(seg.match(/class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1] || "");
+          return id && date ? [{ chat: s.handle, msg_id: +id, url: `https://t.me/${s.handle}/${id}`, seller: `@${s.handle}`, text, posted_at: date }] : [];
+        });
+        added += await queue(posts);
+        const oldest = Math.min(...posts.map(p => p.msg_id));
+        if (!posts.length || oldest <= 1 || oldest === before) break;
+        before = oldest;
+      }
     } catch { /* next run */ }
   }
   return added;
