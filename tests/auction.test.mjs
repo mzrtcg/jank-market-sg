@@ -24,6 +24,11 @@ eq("snipe extends, late bid ignored", finalBid(a, talk, Date.parse(at("14:00:00"
 eq("still running", finalBid(a, talk.slice(0, 3), Date.parse(at("12:59:00"))).state, "open");
 eq("nobody bid", finalBid(a, [c("x", "nice card", "10:00:00")], Date.parse(at("14:00:00"))).state, "no_bids");
 eq("comments missing", finalBid(a, [], Date.parse(at("14:00:00"))).state, "unclear");
+const g = "💌 N #153/103\n\n💰 sb: $free\n🟢 rp: none\n🔴 bo: none\n\n🏁 auction ends: 31 december, 2359h sgt";
+eq("one-letter name, free start", (p => [p.title, p.startBid, p.endsAt])(parseAuction(g, "2026-12-30T00:00:00Z")), ["N #153/103", 0, "2026-12-31T15:59:00.000Z"]);
+eq("round-up post", parseAuction("current bids !!!\n\ngengar vmax : $6\nquaxwell : $0.50\n\nauction ends: 31 december, 2359h sgt", posted).title, "");
+eq("sb comment", finalBid({ ...a, startBid: 1 }, [c("x", "sb", "10:00:00")], Date.parse(at("14:00:00"))).price, 1);
+eq("empty thread", finalBid(a, [], Date.parse(at("14:00:00")), true).state, "no_bids");
 const u = parseAuction(umbreon, posted);
 eq("post's current bid", finalBid(u, [], Date.parse("2027-01-04")).price, 115);
 eq("silly comment ignored", finalBid(u, [{ who: "t", text: "99999", at: "2027-01-03T10:00:00Z" }], Date.parse("2027-01-04")).price, 115);
