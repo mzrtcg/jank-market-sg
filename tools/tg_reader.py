@@ -50,6 +50,30 @@ def call_fn(name, body, timeout=90):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read())
 
+# auction posts are never listed, but what they end on is kept as price history (the auctions function does the reading of them)
+AUCTION = re.compile(r"\bSB\b|anti[\s-]*snip|start(?:ing)?\s+b(?:id|et)|current\s+bid|auction|\bbid(?:s|ding)?\b", re.I)
+async def auction_prices(tg, auctions):
+    if auctions:
+        print("auctions seen:", call_fn("auctions", {"seen": auctions}))
+    for d in call_fn("auctions", {"due": True}).get("due", []):
+        try:
+            if d["c"] not in GROUPS: continue
+            m = await tg.get_messages(d["c"], ids=d["m"])
+            if m is None or type(m).__name__ == "MessageEmpty":
+                call_fn("auctions", {"result": {"id": d["id"], "gone": True}}); continue
+            comments = []
+            try:   # a channel post's comments
+                replies = [r async for r in tg.iter_messages(d["c"], reply_to=m.id, limit=200)]
+            except Exception:   # a group: the replies to the post among what came after it
+                replies = [r async for r in tg.iter_messages(d["c"], min_id=m.id, limit=1500) if getattr(r.reply_to, "reply_to_msg_id", None) == m.id]
+            for r in reversed(replies):
+                comments.append({"who": str(r.sender_id), "seller": r.sender_id == m.sender_id, "text": r.message or "", "at": r.date.isoformat()})
+            raw = await tg.download_media(m, bytes) if m.photo else None
+            print(f"auction #{m.id}:", call_fn("auctions", {"result": {"id": d["id"], "text": m.message or "", "comments": comments, "image": shrink(raw) if raw else None}}))
+            time.sleep(1)
+        except Exception as e:
+            print(f"(auction #{d['m']} skipped: {type(e).__name__}: {str(e)[:100]})")
+
 # bulk-lot sale posts ("WTS japanese janks ... all for 100") are not single cards: they go to the Sourcing agent as leads instead
 LOT_SELL = re.compile(r"\b(wts|for sale|selling)\b", re.I)
 LOT_BULK = re.compile(r"\b(janks?|bulk|lot|trays?|\d[\d,]{2,5}\s*(?:cards|pcs))\b", re.I)
@@ -110,6 +134,7 @@ async def main():
         public_names = []               # groups with a public @username: the site links listings to the original post
         sheets = {}
         posts = []                      # (date, chat_id, title, msg_id, username, caption, [messages])
+        auctions = []
         for gid in GROUPS:
             try:
                 ent = await tg.get_entity(gid)
@@ -158,6 +183,11 @@ async def main():
             if not msgs or datetime.now(timezone.utc) - msgs[0].date > DEAD_AFTER:
                 print(f"dead/empty: {title}"); continue
             stats["groups"] += 1
+            for m in msgs:   # auctions, in any topic (auction topics aren't sales topics)
+                if m.date < cutoff or m.out or not m.message or not AUCTION.search(m.message): continue
+                try: u = chan_user if broadcast else getattr(await m.get_sender(), "username", None)
+                except Exception: u = None
+                auctions.append({"c": gid, "m": m.id, "chat_username": chan_user, "user": u, "text": m.message, "date": m.date.isoformat()})
             albums = {}
             for m in msgs:
                 if m.date < cutoff or not m.photo or m.out: continue
@@ -176,6 +206,8 @@ async def main():
                 cap = next((m.message for m in ms if m.message), "")
                 posts.append((first.date, gid, title, first.id, user, cap, ms))
         if DISCOVER: return
+        try: await auction_prices(tg, auctions)
+        except Exception as e: print(f"(auction prices skipped: {type(e).__name__}: {str(e)[:100]})")
         if public_names:
             try: call_fn("tggroups", {"usernames": public_names})
             except Exception as e: print(f"(group usernames skipped: {type(e).__name__})")
