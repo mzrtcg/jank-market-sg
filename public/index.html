@@ -1802,6 +1802,7 @@ function setLabel(name) {
 }
 /* END LISTING LABELS */
 const setText = l => l.set_code || setLabel(l.set_name);   // the short set text on cards
+const cardLine = l => [setText(l), l.card_number, l.variant !== "Normal" && l.variant].filter(Boolean).join(" · ");   // set · number · finish, only what's known
 const lprice = l => l && l.price != null && Number(l.price) === 0 ? freeLabel(l) : sgd(l?.price);
 const CONDS = ["NM", "LP", "MP", "HP", "DMG"];
 // UNK = the seller didn't say (imports/Carousell). Never counted as any real grade, so NM filters and alerts don't pick it up.
@@ -3057,7 +3058,7 @@ function offerDialog(l) {
   if (l.seller_id === S.user.id) return toast("That's your own listing");
   const sug = Math.max(0.05, Math.round(l.price * 0.85 * 20) / 20);
   const m = modal("Make an offer", `<div class="row" style="align-items:center;flex-wrap:nowrap;gap:12px">${l.image_url ? `<img src="${esc(l.image_url)}" alt="" style="width:64px;border-radius:6px">` : ""}
-      <div><b>${esc(l.card_name)}</b><div class="small">${esc([setText(l), l.card_number].filter(Boolean).join(" · "))}${l.condition === "UNK" ? "" : ` · ${esc(l.condition)}`} · listed at ${lprice(l)}${l.qty > 1 ? ` (${l.qty} available)` : ""}</div></div></div>
+      <div><b>${esc(l.card_name)}</b><div class="small">${[esc(setText(l)), esc(l.card_number), l.condition === "UNK" ? "" : esc(l.condition), `listed at ${lprice(l)}`].filter(Boolean).join(" · ")}${l.qty > 1 ? ` (${l.qty} available)` : ""}</div></div></div>
     <div class="row mt"><div class="field"><label for="ofp">Your offer (S$ each)</label><input type="number" id="ofp" min="0" step="0.05" value="${sug.toFixed(2)}"></div>
       <div class="field" style="max-width:110px"><label for="ofq">Qty</label><input type="number" id="ofq" min="1" max="${esc(l.qty)}" value="1"></div></div>
     <div class="field"><label for="ofm">Message (optional)</label><input type="text" id="ofm" maxlength="300" placeholder="e.g. Can meet at Tampines this weekend"></div>
@@ -3082,7 +3083,7 @@ async function viewOffers() {
       return `<div class="panel offer" data-oid="${esc(o.id)}"><div class="row" style="flex-wrap:nowrap;gap:12px;align-items:flex-start">
         ${l.image_url ? `<img src="${esc(l.image_url)}" alt="" style="width:56px;border-radius:6px;flex:none">` : ""}
         <div style="flex:1;min-width:0"><b>${esc(l.card_name || "(listing removed)")}</b> <span class="chip ost-${esc(o.status)}">${esc(o.status)}</span>
-          <div class="small">${esc([setText(l), l.card_number, condLbl(l.condition)].filter(Boolean).join(" · "))} · listed ${l.price != null ? lprice(l) : "-"}</div>
+          <div class="small">${[esc(setText(l)), esc(l.card_number), esc(condLbl(l.condition)), `listed ${l.price != null ? lprice(l) : "-"}`].filter(Boolean).join(" · ")}</div>
           <div class="oprice">${OST.tab === "in" ? `${esc(other?.display_name || "Someone")} offers` : "You offered"} <b>${sgd(o.price)}</b>${o.qty > 1 ? ` × ${esc(o.qty)}` : ""}${o.counter_price != null ? ` · counter <b>${sgd(o.counter_price)}</b>` : ""}</div>
           ${o.message ? `<div class="small">“${esc(o.message)}”</div>` : ""}
           <div class="cbtns mt">${OST.tab === "in"
@@ -4008,7 +4009,7 @@ function cardVariant(l, showSeller, style) {
         ${isExt(l) ? claimBtn(l, "vic vo") : `<button class="vic pri" data-add="${id}" title="Add to basket" aria-label="Add to basket">+</button>${own || ["sheet", "tgphoto"].includes(l.source) ? "" : `<button class="vic vo" data-offer="${id}" title="Make an offer">Offer</button>`}`}</div></div></div></article>`;
   if (style === "slab") return `${head}
     <div class="vlabel"><div class="vl1"><span class="vname">${esc(l.card_name)}</span>${l.condition === "UNK" ? "" : `<span class="vgrade">${esc(condLbl(l.condition))}</span>`}</div>
-      <div class="vl2">${set}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""} · ${esc(l.lang)} ${std}</div></div>
+      <div class="vl2">${[esc(cardLine(l)), esc(l.lang)].filter(Boolean).join(" · ")} ${std}</div></div>
     <div class="vimg">${img}${gal}${pick}</div>
     <div class="vb"><div class="vrow"><span class="vprice">${lprice(l)}</span>${mkt != null ? `<span class="vmk">mkt ${sgd(mkt)}</span>` : ""}</div>
       ${sellerA("vseller")}<div class="vact">${btns()}</div></div></article>`;
@@ -4058,7 +4059,7 @@ function listingCardClassic(l, { showSeller = true } = {}) {
       </div>
     <div class="body">
       <div class="name">${esc(l.card_name)}</div>
-      <div class="meta"><span class="lc">${l.playable ? `<b class="stdt">Standard</b> · ` : ""}${esc(l.lang)}${l.condition === "UNK" ? "" : ` · ${esc(l.condition)}`} · </span>${esc([setText(l), l.card_number].filter(Boolean).join(" · "))}${l.variant && l.variant !== "Normal" ? ` · ${esc(l.variant)}` : ""}</div>
+      <div class="meta"><span class="lc">${l.playable ? `<b class="stdt">Standard</b> · ` : ""}${esc(l.lang)}${l.condition === "UNK" ? "" : ` · ${esc(l.condition)}`}${cardLine(l) ? " · " : ""}</span>${esc(cardLine(l))}</div>
       <div class="price">${lprice(l)} <small>× ${esc(l.qty)}</small></div>
       ${mkt != null ? `<div class="mk">Market ~${sgd(mkt)}</div>` : ""}
       ${l.notes ? `<div class="note" title="${esc(l.notes)}">${esc(l.notes)}</div>` : ""}
