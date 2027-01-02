@@ -74,9 +74,9 @@ async function readCard(b64: string, mime: string, caption: string) {
 
 // ---- finishing an auction ----
 type Row = { id: number; chat: string; msg_id: number; post_text: string; posted_at: string; ends_at: string };
-async function settle(row: Row, text: string, comments: Comment[], photo: () => Promise<{ b64: string; mime: string } | null>) {
+async function settle(row: Row, text: string, comments: Comment[], photo: () => Promise<{ b64: string; mime: string } | null>, nobody = false) {
   const a = parseAuction(text || row.post_text, row.posted_at);
-  const r = finalBid({ ...a, endsAt: a.endsAt || row.ends_at }, comments);
+  const r = finalBid({ ...a, endsAt: a.endsAt || row.ends_at }, comments, Date.now(), nobody);
   const now = Date.now(), late = now - Date.parse(r.end) > GIVE_UP;
   if (r.state === "open" || (r.state === "unclear" && !late)) {
     const next = r.state === "open" ? Date.parse(r.end) + GRACE : now + 6 * 36e5;
@@ -126,7 +126,7 @@ async function webCheck(row: Row) {
     const src = post.match(PHOTO)?.[1]; if (!src) return null;
     const img = await fetch(src, { signal: AbortSignal.timeout(15000) }); if (!img.ok) return null;
     return { b64: b64(await img.arrayBuffer()), mime: img.headers.get("content-type") || "image/jpeg" };
-  });
+  }, /Be the first to add a comment/i.test(disc));
 }
 const due = async (web: boolean) => {
   const { data, error } = await admin.from("auction_posts").select("id, chat, msg_id, post_text, posted_at, ends_at").eq("state", "open").lte("next_check_at", new Date().toISOString()).order("next_check_at").limit(500);
